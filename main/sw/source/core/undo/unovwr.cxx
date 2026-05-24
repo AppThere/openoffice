@@ -323,73 +323,7 @@ void SwUndoOverwrite::RedoImpl(::sw::UndoRedoContext & rContext)
 	}
 }
 
-SwRewriter SwUndoOverwrite::GetRewriter() const
-{
-    SwRewriter aResult;
 
-    String aString;
-
-    aString += String(SW_RES(STR_START_QUOTE));
-    aString += ShortenString(aInsStr, nUndoStringLength,
-                             String(SW_RES(STR_LDOTS)));
-    aString += String(SW_RES(STR_END_QUOTE));
-
-    aResult.AddRule(UNDO_ARG1, aString);
-
-    return aResult;
-}
-
-//------------------------------------------------------------
-
-struct _UndoTransliterate_Data
-{
-	String          sText;
-	SwHistory*      pHistory;
-	Sequence< sal_Int32 >*  pOffsets;
-	sal_uLong           nNdIdx;
-	xub_StrLen      nStart, nLen;
-
-	_UndoTransliterate_Data( sal_uLong nNd, xub_StrLen nStt, xub_StrLen nStrLen, const String& rTxt )
-		: sText( rTxt ), pHistory( 0 ), pOffsets( 0 ),
-		nNdIdx( nNd ), nStart( nStt ), nLen( nStrLen )
-	{}
-	~_UndoTransliterate_Data() { delete pOffsets; delete pHistory; }
-
-	void SetChangeAtNode( SwDoc& rDoc );
-};
-
-SwUndoTransliterate::SwUndoTransliterate(
-    const SwPaM& rPam,
-	const utl::TransliterationWrapper& rTrans )
-	: SwUndo( UNDO_TRANSLITERATE ), SwUndRng( rPam ), nType( rTrans.getType() )
-{
-}
-
-SwUndoTransliterate::~SwUndoTransliterate()
-{
-    for (size_t i = 0; i < aChanges.size();  ++i)
-        delete aChanges[i];
-}
-
-void SwUndoTransliterate::UndoImpl(::sw::UndoRedoContext & rContext)
-{
-    SwDoc & rDoc = rContext.GetDoc();
-
-    // since the changes were added to the vector from the end of the string/node towards
-    // the start, we need to revert them from the start towards the end now to keep the
-    // offset information of the undo data in sync with the changing text.
-    // Thus we need to iterate from the end of the vector to the start
-	for (sal_Int32 i = aChanges.size() - 1; i >= 0;  --i)
-		aChanges[i]->SetChangeAtNode( rDoc );
-
-    AddUndoRedoPaM(rContext, true);
-}
-
-void SwUndoTransliterate::RedoImpl(::sw::UndoRedoContext & rContext)
-{
-    SwPaM & rPam( AddUndoRedoPaM(rContext) );
-    DoTransliterate(rContext.GetDoc(), rPam);
-}
 
 void SwUndoTransliterate::RepeatImpl(::sw::RepeatContext & rContext)
 {
@@ -400,73 +334,6 @@ void SwUndoTransliterate::DoTransliterate(SwDoc & rDoc, SwPaM & rPam)
 {
 	utl::TransliterationWrapper aTrans( ::comphelper::getProcessServiceFactory(), nType );
 	rDoc.TransliterateText( rPam, aTrans );
-}
-
-void SwUndoTransliterate::AddChanges( SwTxtNode& rTNd,
-                    xub_StrLen nStart, xub_StrLen nLen,
-                    uno::Sequence <sal_Int32>& rOffsets )
-{
-	long nOffsLen = rOffsets.getLength();
-	_UndoTransliterate_Data* pNew = new _UndoTransliterate_Data(
-						rTNd.GetIndex(), nStart, (xub_StrLen)nOffsLen,
-						rTNd.GetTxt().Copy( nStart, nLen ));
-
-    aChanges.push_back( pNew );
-
-	const sal_Int32* pOffsets = rOffsets.getConstArray();
-	// where did we need less memory ?
-	const sal_Int32* p = pOffsets;
-	for( long n = 0; n < nOffsLen; ++n, ++p )
-	if( *p != ( nStart + n ))
-	{
-		// create the Offset array
-		pNew->pOffsets = new Sequence <sal_Int32> ( nLen );
-		sal_Int32* pIdx = pNew->pOffsets->getArray();
-		p = pOffsets;
-		long nMyOff, nNewVal = nStart;
-		for( n = 0, nMyOff = nStart; n < nOffsLen; ++p, ++n, ++nMyOff )
-		{
-			if( *p < nMyOff )
-			{
-				// something is deleted
-				nMyOff = *p;
-				*(pIdx-1) = nNewVal++;
-			}
-			else if( *p > nMyOff )
-			{
-				for( ; *p > nMyOff; ++nMyOff )
-					*pIdx++ = nNewVal;
-				--nMyOff;
-				--n;
-				--p;
-			}
-			else
-				*pIdx++ = nNewVal++;
-		}
-
-		// and then we need to save the attributes/bookmarks
-		// but this data must moved every time to the last in the chain!
-        for (size_t i = 0; i + 1 < aChanges.size(); ++i)    // check all changes but not the current one
-        {
-		    _UndoTransliterate_Data* pD = aChanges[i];
-			if( pD->nNdIdx == pNew->nNdIdx && pD->pHistory )
-			{
-				// same node and have a history?
-				pNew->pHistory = pD->pHistory;
-				pD->pHistory = 0;
-				break;		    // more can't exist
-			}
-        }
-
-		if( !pNew->pHistory )
-		{
-			pNew->pHistory = new SwHistory;
-			SwRegHistory aRHst( rTNd, pNew->pHistory );
-            pNew->pHistory->CopyAttr( rTNd.GetpSwpHints(),
-                    pNew->nNdIdx, 0, rTNd.GetTxt().Len(), false );
-        }
-		break;
-	}
 }
 
 void _UndoTransliterate_Data::SetChangeAtNode( SwDoc& rDoc )

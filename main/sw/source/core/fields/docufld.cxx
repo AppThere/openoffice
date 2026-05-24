@@ -1066,125 +1066,7 @@ SwDocInfoField::SwDocInfoField(SwDocInfoFieldType* pTyp, sal_uInt16 nSub, const 
 
 // ---------------------------------------------------------------------------
 
-template<class T>
-double lcl_TimeToDouble( const T& rTime )
-{
-    const double fMilliSecondsPerDay = 86400000.0;
-    return ((rTime.Hours*3600000)+(rTime.Minutes*60000)+(rTime.Seconds*1000)+(rTime.HundredthSeconds*10)) / fMilliSecondsPerDay;
-}
 
-template<class D>
-double lcl_DateToDouble( const D& rDate, const Date& rNullDate )
-{
-    long nDate = Date::DateToDays( rDate.Day, rDate.Month, rDate.Year );
-    long nNullDate = Date::DateToDays( rNullDate.GetDay(), rNullDate.GetMonth(), rNullDate.GetYear() );
-    return double( nDate - nNullDate );
-}
-
-String SwDocInfoField::Expand() const
-{
-    if ( ( nSubType & 0xFF ) == DI_CUSTOM )
-    {
-         // custom properties currently need special treatment
-         // we don't have a secure way to detect "real" custom properties in Word  Import of text fields
-        // so we treat *every* unknown property as a custom property, even the "built-in" section in Word's document summary information stream
-        // as these properties have not been inserted when the document summary information was imported, we do it here
-        // this approach is still a lot better than the old one to import such fields as "user fields" and simple text
-        SwDocShell* pDocShell = GetDoc()->GetDocShell();
-        if( !pDocShell )
-            return aContent;
-        try
-        {
-            uno::Reference<document::XDocumentPropertiesSupplier> xDPS( pDocShell->GetModel(), uno::UNO_QUERY_THROW);
-            uno::Reference<document::XDocumentProperties> xDocProps( xDPS->getDocumentProperties());
-            uno::Reference < beans::XPropertySet > xSet( xDocProps->getUserDefinedProperties(), uno::UNO_QUERY_THROW);
-            uno::Reference < beans::XPropertySetInfo > xSetInfo = xSet->getPropertySetInfo();
-
-            uno::Any aAny;
-            if( xSetInfo->hasPropertyByName( aName ) )
-                aAny = xSet->getPropertyValue( aName );
-            if ( aAny.getValueType() != ::getVoidCppuType() )
-            {
-                // "void" type means that the property has not been inserted until now
-                if ( !IsFixed() )
-                {
-                    // if the field is "fixed" we don't update it from the property
-                    ::rtl::OUString sVal;
-                    uno::Reference < script::XTypeConverter > xConverter( comphelper::getProcessServiceFactory()
-                        ->createInstance(::rtl::OUString::createFromAscii("com.sun.star.script.Converter")), uno::UNO_QUERY );
-                    util::Date aDate;
-                    util::DateTime aDateTime;
-                    util::Duration aDuration;
-                    if( aAny >>= aDate)
-                    {
-                        SvNumberFormatter* pFormatter = pDocShell->GetDoc()->GetNumberFormatter();
-                        Date* pNullDate = pFormatter->GetNullDate();
-                        sVal = ExpandValue( lcl_DateToDouble<util::Date>( aDate, *pNullDate ), GetFormat(), GetLanguage());
-                    }
-                    else if( aAny >>= aDateTime )
-                    {
-                        double fDateTime = lcl_TimeToDouble<util::DateTime>( aDateTime );
-                        SvNumberFormatter* pFormatter = pDocShell->GetDoc()->GetNumberFormatter();
-                        Date* pNullDate = pFormatter->GetNullDate();
-                        fDateTime += lcl_DateToDouble<util::DateTime>( aDateTime, *pNullDate );
-                        sVal = ExpandValue( fDateTime, GetFormat(), GetLanguage());
-                    }
-                    else if( aAny >>= aDuration )
-                    {
-                        String sText(aDuration.Negative ? '-' : '+');
-                        sText += ViewShell::GetShellRes()->sDurationFormat;
-                        sText.SearchAndReplace(String::CreateFromAscii( "%1"), String::CreateFromInt32( aDuration.Years ) );
-                        sText.SearchAndReplace(String::CreateFromAscii( "%2"), String::CreateFromInt32( aDuration.Months ) );
-                        sText.SearchAndReplace(String::CreateFromAscii( "%3"), String::CreateFromInt32( aDuration.Days   ) );
-                        sText.SearchAndReplace(String::CreateFromAscii( "%4"), String::CreateFromInt32( aDuration.Hours  ) );
-                        sText.SearchAndReplace(String::CreateFromAscii( "%5"), String::CreateFromInt32( aDuration.Minutes) );
-                        sText.SearchAndReplace(String::CreateFromAscii( "%6"), String::CreateFromInt32( aDuration.Seconds) );
-                        sVal = sText;
-                    }
-                    else
-                    {
-                        uno::Any aNew = xConverter->convertToSimpleType( aAny, uno::TypeClass_STRING );
-                        aNew >>= sVal;
-                    }
-                    ((SwDocInfoField*)this)->aContent = sVal;
-                }
-            }
-        }
-        catch (uno::Exception&) {}
-    }
-    else if ( !IsFixed() )
-		((SwDocInfoField*)this)->aContent = ((SwDocInfoFieldType*)GetTyp())->Expand(nSubType, GetFormat(), GetLanguage(), aName);
-
-	return aContent;
-}
-/* ---------------------------------------------------------------------------
-
- ---------------------------------------------------------------------------*/
-String SwDocInfoField::GetFieldName() const
-{
-    String aStr(SwFieldType::GetTypeStr(GetTypeId()));
-    aStr += ':';
-
-    sal_uInt16 const nSub = nSubType & 0xff;
-
-    switch (nSub)
-    {
-        case DI_CUSTOM:
-            aStr += aName;
-            break;
-
-        default:
-            aStr += *ViewShell::GetShellRes()
-                        ->aDocInfoLst[ nSub - DI_SUBTYPE_BEGIN ];
-            break;
-    }
-    if (IsFixed())
-    {
-        aStr += ' ';
-        aStr += ViewShell::GetShellRes()->aFixedStr;
-    }
-    return aStr;
-}
 /* ---------------------------------------------------------------------------
 
  ---------------------------------------------------------------------------*/
@@ -1875,10 +1757,6 @@ const String& SwPostItField::GetName() const
 }
 
 
-const OutlinerParaObject* SwPostItField::GetTextObject() const
-{
-    return mpText;
-}
 
 void SwPostItField::SetTextObject( OutlinerParaObject* pText )
 {
@@ -1892,72 +1770,6 @@ sal_uInt32 SwPostItField::GetNumberOfParagraphs() const
     return (mpText) ? mpText->Count() : 1;
 }
 
-
-sal_Bool SwPostItField::QueryValue( uno::Any& rAny, sal_uInt16 nWhichId ) const
-{
-    switch( nWhichId )
-    {
-    case FIELD_PROP_PAR1:
-        rAny <<= OUString(msAuthor);
-        break;
-    case FIELD_PROP_PAR2:
-        {
-            rAny <<= OUString(msCommentContent);
-            break;
-        }
-    case FIELD_PROP_PAR3:
-        rAny <<= OUString(msAuthorInitials);
-        break;
-    case FIELD_PROP_PAR4:
-        rAny <<= OUString(msName);
-        break;
-    case FIELD_PROP_TEXT:
-        {
-            if ( !m_pTextObject )
-            {
-                SwPostItFieldType* pGetType = (SwPostItFieldType*)GetTyp();
-                SwDoc* pDoc = pGetType->GetDoc();
-                SwTextAPIEditSource* pObj = new SwTextAPIEditSource( pDoc );
-                const_cast <SwPostItField*> (this)->m_pTextObject = new SwTextAPIObject( pObj );
-                m_pTextObject->acquire();
-            }
-
-            if ( mpText )
-                m_pTextObject->SetText( *mpText );
-            else
-                m_pTextObject->SetString( msCommentContent );
-
-            uno::Reference < text::XText > xText( m_pTextObject );
-            rAny <<= xText;
-            break;
-        }
-    case FIELD_PROP_DATE:
-        {
-            util::Date aSetDate;
-            aSetDate.Day = maDateTime.GetDay();
-            aSetDate.Month = maDateTime.GetMonth();
-            aSetDate.Year = maDateTime.GetYear();
-            rAny.setValue(&aSetDate, ::getCppuType((util::Date*)0));
-        }
-        break;
-    case FIELD_PROP_DATE_TIME:
-        {
-            util::DateTime DateTimeValue;
-            DateTimeValue.HundredthSeconds = maDateTime.Get100Sec();
-            DateTimeValue.Seconds = maDateTime.GetSec();
-            DateTimeValue.Minutes = maDateTime.GetMin();
-            DateTimeValue.Hours = maDateTime.GetHour();
-            DateTimeValue.Day = maDateTime.GetDay();
-            DateTimeValue.Month = maDateTime.GetMonth();
-            DateTimeValue.Year = maDateTime.GetYear();
-            rAny <<= DateTimeValue;
-        }
-        break;
-    default:
-        DBG_ERROR("illegal property");
-    }
-    return sal_True;
-}
 
 
 sal_Bool SwPostItField::PutValue( const uno::Any& rAny, sal_uInt16 nWhichId )
@@ -2035,30 +1847,6 @@ SwFieldType* SwExtUserFieldType::Copy() const
  ---------------------------------------------------------------------------*/
 String SwExtUserFieldType::Expand(sal_uInt16 nSub, sal_uInt32 ) const
 {
-    String aRet;
-	sal_uInt16 nRet = USHRT_MAX;
-	switch(nSub)
-	{
-    case EU_FIRSTNAME:      nRet = USER_OPT_FIRSTNAME; break;
-    case EU_NAME:           nRet = USER_OPT_LASTNAME;  break;
-    case EU_SHORTCUT:       nRet = USER_OPT_ID; break;
-
-    case EU_COMPANY:        nRet = USER_OPT_COMPANY;        break;
-    case EU_STREET:         nRet = USER_OPT_STREET;         break;
-    case EU_TITLE:          nRet = USER_OPT_TITLE;          break;
-    case EU_POSITION:       nRet = USER_OPT_POSITION;       break;
-    case EU_PHONE_PRIVATE:  nRet = USER_OPT_TELEPHONEHOME;    break;
-    case EU_PHONE_COMPANY:  nRet = USER_OPT_TELEPHONEWORK;    break;
-    case EU_FAX:            nRet = USER_OPT_FAX;            break;
-    case EU_EMAIL:          nRet = USER_OPT_EMAIL;          break;
-    case EU_COUNTRY:        nRet = USER_OPT_COUNTRY;        break;
-    case EU_ZIP:            nRet = USER_OPT_ZIP;            break;
-    case EU_CITY:           nRet = USER_OPT_CITY;           break;
-    case EU_STATE:          nRet = USER_OPT_STATE;          break;
-    case EU_FATHERSNAME:    nRet = USER_OPT_FATHERSNAME;    break;
-    case EU_APARTMENT:      nRet = USER_OPT_APARTMENT;      break;
-    default:                ASSERT( sal_False, "Field unknown");
-	}
 	if( USHRT_MAX != nRet )
     {
         SvtUserOptions&  rUserOpt = SW_MOD()->GetUserOptions();
@@ -2549,17 +2337,6 @@ SwFieldType* SwJumpEditFieldType::Copy() const
 }
 /* ---------------------------------------------------------------------------
 
- ---------------------------------------------------------------------------*/
-SwCharFmt* SwJumpEditFieldType::GetCharFmt()
-{
-	SwCharFmt* pFmt = pDoc->GetCharFmtFromPool( RES_POOLCHR_JUMPEDIT );
-
-	// noch nicht registriert ?
-	if( !aDep.GetRegisteredIn() )
-		pFmt->Add( &aDep );		// anmelden
-
-	return pFmt;
-}
 /* ---------------------------------------------------------------------------
 
  ---------------------------------------------------------------------------*/
@@ -2576,14 +2353,6 @@ String SwJumpEditField::Expand() const
 	String sTmp( '<' );
 	sTmp += sTxt;
 	return sTmp += '>';
-}
-/* ---------------------------------------------------------------------------
-
- ---------------------------------------------------------------------------*/
-SwField* SwJumpEditField::Copy() const
-{
-	return new SwJumpEditField( (SwJumpEditFieldType*)GetTyp(), GetFormat(),
-								sTxt, sHelp );
 }
 /* ---------------------------------------------------------------------------
 
@@ -2693,10 +2462,6 @@ SwCombinedCharFieldType::SwCombinedCharFieldType()
 {
 }
 
-SwFieldType* SwCombinedCharFieldType::Copy() const
-{
-	return new SwCombinedCharFieldType;
-}
 
 /* --------------------------------------------------------------------*/
 
@@ -2712,11 +2477,6 @@ String	SwCombinedCharField::Expand() const
 	return sCharacters;
 }
 
-SwField* SwCombinedCharField::Copy() const
-{
-	return new SwCombinedCharField( (SwCombinedCharFieldType*)GetTyp(),
-										sCharacters );
-}
 
 const String& SwCombinedCharField::GetPar1() const
 {
@@ -2728,19 +2488,6 @@ void SwCombinedCharField::SetPar1(const String& rStr)
 	sCharacters = rStr.Copy( 0, MAX_COMBINED_CHARACTERS );
 }
 
-sal_Bool SwCombinedCharField::QueryValue( uno::Any& rAny,
-                                        sal_uInt16 nWhichId ) const
-{
-    switch( nWhichId )
-	{
-	case FIELD_PROP_PAR1:
-		rAny <<= rtl::OUString( sCharacters );
-		break;
-	default:
-		DBG_ERROR("illegal property");
-	}
-	return sal_True;
-}
 
 sal_Bool SwCombinedCharField::PutValue( const uno::Any& rAny,
                                         sal_uInt16 nWhichId )
@@ -2749,9 +2496,7 @@ sal_Bool SwCombinedCharField::PutValue( const uno::Any& rAny,
 	{
 	case FIELD_PROP_PAR1:
 		::GetString( rAny, sCharacters ).Erase( MAX_COMBINED_CHARACTERS );
-		break;
 	default:
 		DBG_ERROR("illegal property");
-	}
 	return sal_True;
 }

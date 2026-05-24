@@ -328,131 +328,6 @@ void SwFmtINetFmt::SetMacro( sal_uInt16 nEvent, const SvxMacro& rMacro )
 
 
 
-const SvxMacro* SwFmtINetFmt::GetMacro( sal_uInt16 nEvent ) const
-{
-	const SvxMacro* pRet = 0;
-	if( mpMacroTbl && mpMacroTbl->IsKeyValid( nEvent ) )
-		pRet = mpMacroTbl->Get( nEvent );
-	return pRet;
-}
-
-
-
-sal_Bool SwFmtINetFmt::QueryValue( uno::Any& rVal, sal_uInt8 nMemberId ) const
-{
-	sal_Bool bRet = sal_True;
-	XubString sVal;
-    nMemberId &= ~CONVERT_TWIPS;
-	switch(nMemberId)
-	{
-		case MID_URL_URL:
-			sVal = msURL;
-		break;
-		case MID_URL_TARGET:
-			sVal = msTargetFrame;
-		break;
-		case MID_URL_HYPERLINKNAME:
-			sVal = msHyperlinkName;
-		break;
-		case MID_URL_VISITED_FMT:
-			sVal = msVisitedFmtName;
-			if( !sVal.Len() && mnVisitedFmtId != 0 )
-				SwStyleNameMapper::FillUIName( mnVisitedFmtId, sVal );
-			if( sVal.Len() )
-				SwStyleNameMapper::FillProgName( sVal, sVal, nsSwGetPoolIdFromName::GET_POOLID_CHRFMT, sal_True );
-		break;
-		case MID_URL_UNVISITED_FMT:
-			sVal = msINetFmtName;
-			if( !sVal.Len() && mnINetFmtId != 0 )
-				SwStyleNameMapper::FillUIName( mnINetFmtId, sVal );
-			if( sVal.Len() )
-				SwStyleNameMapper::FillProgName( sVal, sVal, nsSwGetPoolIdFromName::GET_POOLID_CHRFMT, sal_True );
-		break;
-		case MID_URL_HYPERLINKEVENTS:
-		{
-			// create (and return) event descriptor
-			SwHyperlinkEventDescriptor* pEvents =
-				new SwHyperlinkEventDescriptor();
-			pEvents->copyMacrosFromINetFmt(*this);
-			uno::Reference<container::XNameReplace> xNameReplace(pEvents);
-
-			// all others return a string; so we just set rVal here and exit
-			rVal <<= xNameReplace;
-			return bRet;
-		}
-        default:
-        break;
-	}
-	rVal <<= OUString(sVal);
-	return bRet;
-}
-sal_Bool SwFmtINetFmt::PutValue( const uno::Any& rVal, sal_uInt8 nMemberId  )
-{
-	sal_Bool bRet = sal_True;
-    nMemberId &= ~CONVERT_TWIPS;
-
-	// all properties except HyperlinkEvents are of type string, hence
-	// we treat HyperlinkEvents specially
-	if (MID_URL_HYPERLINKEVENTS == nMemberId)
-	{
-		uno::Reference<container::XNameReplace> xReplace;
-		rVal >>= xReplace;
-		if (xReplace.is())
-		{
-			// Create hyperlink event descriptor. Then copy events
-			// from argument into descriptor. Then copy events from
-			// the descriptor into the format.
-			SwHyperlinkEventDescriptor* pEvents = new SwHyperlinkEventDescriptor();
-            uno::Reference< lang::XServiceInfo> xHold = pEvents;
-			pEvents->copyMacrosFromNameReplace(xReplace);
-			pEvents->copyMacrosIntoINetFmt(*this);
-		}
-		else
-		{
-			// wrong type!
-			bRet = sal_False;
-		}
-	}
-	else
-	{
-		// all string properties:
-		if(rVal.getValueType() != ::getCppuType((rtl::OUString*)0))
-			return sal_False;
-		XubString sVal = *(rtl::OUString*)rVal.getValue();
-		switch(nMemberId)
-		{
-			case MID_URL_URL:
-				msURL = sVal;
-				break;
-			case MID_URL_TARGET:
-				msTargetFrame = sVal;
-				break;
-			case MID_URL_HYPERLINKNAME:
-				msHyperlinkName = sVal;
-				break;
-			case MID_URL_VISITED_FMT:
-			{
-				String aString;
-				SwStyleNameMapper::FillUIName( sVal, aString, nsSwGetPoolIdFromName::GET_POOLID_CHRFMT, sal_True );
-				msVisitedFmtName = OUString ( aString );
-				mnVisitedFmtId = SwStyleNameMapper::GetPoolIdFromUIName( msVisitedFmtName,
-											   nsSwGetPoolIdFromName::GET_POOLID_CHRFMT );
-			}
-			break;
-			case MID_URL_UNVISITED_FMT:
-			{
-				String aString;
-				SwStyleNameMapper::FillUIName( sVal, aString, nsSwGetPoolIdFromName::GET_POOLID_CHRFMT, sal_True );
-				msINetFmtName = OUString ( aString );
-				mnINetFmtId = SwStyleNameMapper::GetPoolIdFromUIName( msINetFmtName,	nsSwGetPoolIdFromName::GET_POOLID_CHRFMT );
-			}
-			break;
-			default:
-				bRet = sal_False;
-		}
-	}
-	return bRet;
-}
 
 
 /*************************************************************************
@@ -484,29 +359,10 @@ SwFmtRuby::~SwFmtRuby()
 {
 }
 
-SwFmtRuby& SwFmtRuby::operator=( const SwFmtRuby& rAttr )
-{
-	sRubyTxt = rAttr.sRubyTxt;
-	sCharFmtName = rAttr.sCharFmtName;
-	nCharFmtId = rAttr.nCharFmtId;
-	nPosition = rAttr.nPosition;
-	nAdjustment = rAttr.nAdjustment;
-	pTxtAttr =  0;
-	return *this;
-}
 
 int SwFmtRuby::operator==( const SfxPoolItem& rAttr ) const
 {
 	ASSERT( SfxPoolItem::operator==( rAttr ), "keine gleichen Attribute" );
-	return sRubyTxt == ((SwFmtRuby&)rAttr).sRubyTxt &&
-		   sCharFmtName == ((SwFmtRuby&)rAttr).sCharFmtName &&
-		   nCharFmtId == ((SwFmtRuby&)rAttr).nCharFmtId &&
-		   nPosition == ((SwFmtRuby&)rAttr).nPosition &&
-		   nAdjustment == ((SwFmtRuby&)rAttr).nAdjustment;
-}
-
-SfxPoolItem* SwFmtRuby::Clone( SfxItemPool* ) const
-{
 	return new SwFmtRuby( *this );
 }
 
@@ -561,15 +417,6 @@ sal_Bool SwFmtRuby::PutValue( const uno::Any& rVal,
 				bRet = sal_False;
 		}
 		break;
-        case MID_RUBY_ABOVE:
-        {
-            const uno::Type& rType = ::getBooleanCppuType();
-            if(rVal.hasValue() && rVal.getValueType() == rType)
-            {
-                sal_Bool bAbove = *(sal_Bool*)rVal.getValue();
-                nPosition = bAbove ? 0 : 1;
-            }
-        }
         break;
         case MID_RUBY_CHARSTYLE:
         {
@@ -590,10 +437,6 @@ sal_Bool SwFmtRuby::PutValue( const uno::Any& rVal,
  class SwFmtMeta
  ************************************************************************/
 
-SwFmtMeta * SwFmtMeta::CreatePoolDefault(const sal_uInt16 i_nWhich)
-{
-    return new SwFmtMeta(i_nWhich);
-}
 
 SwFmtMeta::SwFmtMeta(const sal_uInt16 i_nWhich)
     : SfxPoolItem( i_nWhich )
@@ -610,14 +453,6 @@ SwFmtMeta::SwFmtMeta( ::boost::shared_ptr< ::sw::Meta > const & i_pMeta,
     , m_pMeta( i_pMeta )
     , m_pTxtAttr( 0 )
 {
-    ASSERT((RES_TXTATR_META == i_nWhich) || (RES_TXTATR_METAFIELD == i_nWhich),
-            "ERROR: SwFmtMeta: invalid which id!");
-    ASSERT(m_pMeta, "SwFmtMeta: no Meta ?");
-    // DO NOT call m_pMeta->SetFmtMeta(this) here; only from SetTxtAttr!
-}
-
-SwFmtMeta::~SwFmtMeta()
-{
     if (m_pMeta && (m_pMeta->GetFmtMeta() == this))
     {
         NotifyChangeTxtNode(0);
@@ -632,12 +467,6 @@ int SwFmtMeta::operator==( const SfxPoolItem & i_rOther ) const
         && (m_pMeta == static_cast<SwFmtMeta const &>( i_rOther ).m_pMeta);
 }
 
-SfxPoolItem * SwFmtMeta::Clone( SfxItemPool * /*pPool*/ ) const
-{
-    // if this is indeed a copy, then DoCopy must be called later!
-    return (m_pMeta) // #i105148# pool default may be cloned also!
-        ? new SwFmtMeta( m_pMeta, Which() ) : new SwFmtMeta( Which() );
-}
 
 void SwFmtMeta::SetTxtAttr(SwTxtMeta * const i_pTxtAttr)
 {
@@ -659,11 +488,6 @@ void SwFmtMeta::SetTxtAttr(SwTxtMeta * const i_pTxtAttr)
             NotifyChangeTxtNode(0);
             m_pMeta->SetFmtMeta(0);
         }
-    }
-}
-
-void SwFmtMeta::NotifyChangeTxtNode(SwTxtNode *const pTxtNode)
-{
     // N.B.: do not reset m_pTxtAttr here: see call in nodes.cxx,
     // where the hint is not deleted!
     OSL_ENSURE(m_pMeta, "SwFmtMeta::NotifyChangeTxtNode: no Meta?");
@@ -690,18 +514,6 @@ void SwFmtMeta::DoCopy(::sw::MetaFieldManager & i_rTargetDocManager,
         {
             ::sw::MetaField *const pMetaField(
                 static_cast< ::sw::MetaField* >(pOriginal.get()));
-            m_pMeta = i_rTargetDocManager.makeMetaField( this,
-                pMetaField->m_nNumberFormat, pMetaField->IsFixedLanguage() );
-        }
-        // Meta must have a text node before calling RegisterAsCopyOf
-        m_pMeta->NotifyChangeTxtNode(& i_rTargetTxtNode);
-        // this cannot be done in Clone: a Clone is not necessarily a copy!
-        m_pMeta->RegisterAsCopyOf(*pOriginal);
-    }
-}
-
-
-namespace sw {
 
 /*************************************************************************
  class sw::Meta
@@ -718,15 +530,7 @@ Meta::~Meta()
 {
 }
 
-SwTxtMeta * Meta::GetTxtAttr() const
-{
-    return (m_pFmt) ? m_pFmt->GetTxtAttr() : 0;
-}
 
-SwTxtNode * Meta::GetTxtNode() const
-{
-    return m_pTxtNode;
-}
 
 void Meta::NotifyChangeTxtNodeImpl()
 {
@@ -740,39 +544,7 @@ void Meta::NotifyChangeTxtNodeImpl()
     }
 }
 
-void Meta::NotifyChangeTxtNode(SwTxtNode *const pTxtNode)
-{
-    m_pTxtNode = pTxtNode;
-    NotifyChangeTxtNodeImpl();
-    if (!pTxtNode) // text node gone? invalidate UNO object!
-    {
-        SwPtrMsgPoolItem aMsgHint( RES_REMOVE_UNO_OBJECT,
-            &static_cast<SwModify&>(*this) ); // cast to base class!
-        this->Modify(&aMsgHint, &aMsgHint);
-    }
-}
 
-// SwClient
-void Meta::Modify( const SfxPoolItem *pOld, const SfxPoolItem *pNew )
-{
-    NotifyClients(pOld, pNew);
-    if (pOld && (RES_REMOVE_UNO_OBJECT == pOld->Which()))
-    {   // invalidate cached uno object
-        SetXMeta(uno::Reference<rdf::XMetadatable>(0));
-    }
-}
-
-// sfx2::Metadatable
-::sfx2::IXmlIdRegistry& Meta::GetRegistry()
-{
-    SwTxtNode * const pTxtNode( GetTxtNode() );
-    // GetRegistry may only be called on a meta that is actually in the
-    // document, which means it has a pointer to its text node
-    OSL_ENSURE(pTxtNode, "ERROR: GetRegistry: no text node?");
-    if (!pTxtNode)
-        throw uno::RuntimeException();
-    return pTxtNode->GetRegistry();
-}
 
 bool Meta::IsInClipboard() const
 {
@@ -847,24 +619,6 @@ sal_uInt32 MetaField::GetNumberFormat(::rtl::OUString const & rContent) const
         (void) pNumberFormatter->IsNumberFormat(
                 rContent, nNumberFormat, number );
     }
-    return nNumberFormat;
-}
-
-void MetaField::SetNumberFormat(sal_uInt32 nNumberFormat)
-{
-    // effectively, the member is only a default:
-    // GetNumberFormat checks if the text actually conforms
-    m_nNumberFormat = nNumberFormat;
-}
-
-
-/*************************************************************************
- class sw::MetaFieldManager
- ************************************************************************/
-
-
-MetaFieldManager::MetaFieldManager()
-{
 }
 
 ::boost::shared_ptr<MetaField>

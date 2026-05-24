@@ -50,71 +50,9 @@ SwChapterFieldType::SwChapterFieldType()
 }
 
 
-SwFieldType* SwChapterFieldType::Copy() const
-{
-	return new SwChapterFieldType();
-}
 
 
-/*--------------------------------------------------------------------
-	Beschreibung: Kapittelfeld
- --------------------------------------------------------------------*/
 
-
-SwChapterField::SwChapterField(SwChapterFieldType* pTyp, sal_uInt32 nFmt)
-	: SwField(pTyp, nFmt), nLevel( 0 )
-{}
-
-
-String SwChapterField::Expand() const
-{
-	String sStr( sNumber );
-	switch( GetFormat() )
-	{
-		case CF_TITLE:		sStr = sTitle;	break;
-
-		case CF_NUMBER:
-		case CF_NUM_TITLE:  sStr.Insert( sPre, 0 );
-							sStr += sPost;
-							if( CF_NUM_TITLE == GetFormat() )
-								sStr += sTitle;
-							break;
-
-		case CF_NUM_NOPREPST_TITLE:	sStr += sTitle;	break;
-	}
-	return sStr;
-}
-
-
-SwField* SwChapterField::Copy() const
-{
-	SwChapterField *pTmp =
-		new SwChapterField((SwChapterFieldType*)GetTyp(), GetFormat());
-	pTmp->nLevel = nLevel;
-	pTmp->sTitle = sTitle;
-	pTmp->sNumber = sNumber;
-	pTmp->sPost = sPost;
-	pTmp->sPre = sPre;
-
-	return pTmp;
-}
-
-// --> OD 2008-02-14 #i53420#
-//void SwChapterField::ChangeExpansion( const SwFrm* pFrm,
-//                                      const SwTxtNode* pTxtNd,
-//                                      sal_Bool bSrchNum )
-//{
-//    ASSERT( pFrm, "in welchem Frame stehe ich denn?" )
-//    SwDoc* pDoc = (SwDoc*)pTxtNd->GetDoc();
-//    SwPosition aPos( pDoc->GetNodes().GetEndOfContent() );
-
-//    if( pFrm->IsInDocBody() )
-//        aPos.nNode = *pTxtNd;
-//    else if( 0 == (pTxtNd = GetBodyTxtNode( *pDoc, aPos, *pFrm )) )
-//        // kein TxtNode (Formatierung Kopf/Fusszeile)
-//        return;
-//    ChangeExpansion(*pTxtNd, bSrchNum);
-//}
 void SwChapterField::ChangeExpansion(const SwFrm* pFrm,
                                       const SwCntntNode* pCntntNode,
                                       sal_Bool bSrchNum )
@@ -127,11 +65,6 @@ void SwChapterField::ChangeExpansion(const SwFrm* pFrm,
     {
         SwPosition aDummyPos( pDoc->GetNodes().GetEndOfContent() );
         pTxtNode = GetBodyTxtNode( *pDoc, aDummyPos, *pFrm );
-    }
-
-    if ( pTxtNode )
-    {
-        ChangeExpansion( *pTxtNode, bSrchNum );
     }
 }
 // <--

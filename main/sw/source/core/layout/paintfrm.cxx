@@ -133,337 +133,7 @@ using namespace ::com::sun::star;
 #define SUBCOL_FLY		0x10 //Helplines inside fly frames
 #define SUBCOL_SECT		0x20 //Helplines inside sections
 
-//----- Klassen zum Sammeln von Umrandungen und Hilfslinien ---
-class SwLineRect : public SwRect
-{
-	const Color	   *pColor;
-	const SwTabFrm *pTab;
-		  sal_uInt8		nSubColor;  //Hilfslinien einfaerben
-		  sal_Bool		bPainted;	//schon gepaintet?
-		  sal_uInt8		nLock;		//Um die Linien zum Hell-Layer abzugrenzen.
-public:
-	SwLineRect( const SwRect &rRect, const Color *pCol,
-				const SwTabFrm *pT , const sal_uInt8 nSCol );
 
-	const Color			*GetColor() const { return pColor;}
-	const SwTabFrm		*GetTab()	const { return pTab;  }
-	void  SetPainted()					  { bPainted = sal_True; }
-	void  Lock( sal_Bool bLock )			  { if ( bLock )
-												++nLock;
-											else if ( nLock )
-												--nLock;
-										  }
-	sal_Bool  IsPainted()				const { return bPainted; }
-	sal_Bool  IsLocked()				const { return nLock != 0;  }
-	sal_uInt8  GetSubColor()				const { return nSubColor;}
-
-	sal_Bool MakeUnion( const SwRect &rRect );
-};
-
-SV_DECL_VARARR( SwLRects, SwLineRect, 100, 100 )
-
-class SwLineRects : public SwLRects
-{
-	sal_uInt16 nLastCount;	// unnuetze Durchlaeufe im PaintLines verhindern.
-public:
-	SwLineRects() : nLastCount( 0 ) {}
-	void AddLineRect( const SwRect& rRect,	const Color *pColor,
-                      const SwTabFrm *pTab, const sal_uInt8 nSCol );
-	void ConnectEdges( OutputDevice *pOut );
-	void PaintLines  ( OutputDevice *pOut );
-	void LockLines( sal_Bool bLock );
-
-	/// OD 13.08.2002 - correct type of function
-	sal_uInt16 Free() const { return nFree; }
-};
-
-class SwSubsRects : public SwLineRects
-{
-	void RemoveSuperfluousSubsidiaryLines( const SwLineRects &rRects ); //;-)
-public:
-	void PaintSubsidiary( OutputDevice *pOut, const SwLineRects *pRects );
-
-	inline void Ins( const SwRect &rRect, const sal_uInt8 nSCol );
-};
-
-//----------------- End Klassen Umrandungen ----------------------
-
-static ViewShell *pGlobalShell = 0;
-
-// Wenn durchsichtige FlyInCnts im PaintBackground gepaintet werden so soll der
-// Hintergrund nicht mehr retouchiert werden.
-//static sal_Bool bLockFlyBackground = sal_False;
-
-// Wenn vom Fly ein Metafile abgezogen wird, so soll nur der FlyInhalt und vor
-// nur hintergrund vom FlyInhalt gepaintet werden.
-static sal_Bool bFlyMetafile = sal_False;
-static OutputDevice *pFlyMetafileOut = 0;
-
-// Die Retouche fuer Durchsichtige Flys wird vom Hintergrund der Flys
-// erledigt. Dabei darf der Fly selbst natürlich nicht ausgespart werden.
-// siehe PaintBackground und lcl_SubtractFlys()
-static SwFlyFrm *pRetoucheFly  = 0;
-static SwFlyFrm *pRetoucheFly2 = 0;
-
-// Größe eines Pixel und die Hälfte davon. Wird jeweils bei Eintritt in
-// SwRootFrm::Paint neu gesetzt.
-static long nPixelSzW = 0, nPixelSzH = 0;
-static long nHalfPixelSzW = 0, nHalfPixelSzH = 0;
-static long nMinDistPixelW = 0, nMinDistPixelH = 0;
-
-//Aktueller Zoomfaktor
-static double aScaleX = 1.0;
-static double aScaleY = 1.0;
-static double aMinDistScale = 0.73;
-static double aEdgeScale = 0.5;
-
-// In pLines werden Umrandungen während des Paint gesammelt und soweit
-// möglich zusammengefasst.
-// In pSubsLines werden Hilfslinien gesammelt und zusammengefasst. Diese
-// werden vor der Ausgabe mit pLines abgeglichen, so dass möglichst keine
-// Umrandungen von den Hilfslinen verdeckt werden.
-// bTablines ist während des Paints einer Tabelle sal_True.
-static SwLineRects *pLines = 0;
-static SwSubsRects *pSubsLines = 0;
-// OD 18.11.2002 #99672# - global variable for sub-lines of body, header, footer,
-// section and footnote frames.
-static SwSubsRects *pSpecSubsLines = 0;
-
-static SfxProgress *pProgress = 0;
-
-static SwFlyFrm *pFlyOnlyDraw = 0;
-
-// Damit die Flys auch für den Hack richtig gepaintet werden können.
-static sal_Bool bTableHack = sal_False;
-
-// Um das teure Ermitteln der RetoucheColor zu optimieren
-Color aGlobalRetoucheColor;
-
-//Statics fuer Umrandungsalignment setzen.
-// OD 05.05.2003 #107169# - adjustment for 'small' twip-to-pixel relations:
-// For 'small' twip-to-pixel relations (less then 2:1)
-// values of <nHalfPixelSzW> and <nHalfPixelSzH> are set to ZERO.
-void SwCalcPixStatics( OutputDevice *pOut )
-{
-	// OD 30.04.2003 #107169# - determine 'small' twip-to-pixel relation
-	sal_Bool bSmallTwipToPxRelW = sal_False;
-	sal_Bool bSmallTwipToPxRelH = sal_False;
-	{
-        Size aCheckTwipToPxRelSz( pOut->PixelToLogic( Size( 100, 100 )) );
-        if ( (aCheckTwipToPxRelSz.Width()/100.0) < 2.0 )
-        {
-            bSmallTwipToPxRelW = sal_True;
-        }
-        if ( (aCheckTwipToPxRelSz.Height()/100.0) < 2.0 )
-        {
-            bSmallTwipToPxRelH = sal_True;
-        }
-	}
-
-	Size aSz( pOut->PixelToLogic( Size( 1,1 )) );
-
-	nPixelSzW = aSz.Width();
-	if( !nPixelSzW )
-		nPixelSzW = 1;
-	nPixelSzH = aSz.Height();
-	if( !nPixelSzH )
-		nPixelSzH = 1;
-
-	// OD 06.05.2003 #107169# - consider 'small' twip-to-pixel relations
-	if ( !bSmallTwipToPxRelW )
-	{
-        nHalfPixelSzW = nPixelSzW / 2 + 1;
-    }
-    else
-    {
-        nHalfPixelSzW = 0;
-	}
-	// OD 06.05.2003 #107169# - consider 'small' twip-to-pixel relations
-	if ( !bSmallTwipToPxRelH )
-	{
-		nHalfPixelSzH = nPixelSzH / 2 + 1;
-	}
-	else
-	{
-		nHalfPixelSzH = 0;
-	}
-
-	nMinDistPixelW = nPixelSzW * 2 + 1;
-	nMinDistPixelH = nPixelSzH * 2 + 1;
-
-	const MapMode &rMap = pOut->GetMapMode();
-	aScaleX = rMap.GetScaleX();
-	aScaleY = rMap.GetScaleY();
-}
-
-//Zum Sichern der statics, damit das Paint (quasi) reentrant wird.
-class SwSavePaintStatics
-{
-	sal_Bool			bSFlyMetafile; // not used: bSPageOnly;
-	ViewShell		   *pSGlobalShell;
-	OutputDevice	   *pSFlyMetafileOut;
-	SwFlyFrm		   *pSRetoucheFly,
-					   *pSRetoucheFly2,
-					   *pSFlyOnlyDraw;
-	SwLineRects		   *pSLines;
-	SwSubsRects		   *pSSubsLines;
-	// --> OD 2005-07-04 #123196#
-	SwSubsRects*		pSSpecSubsLines;
-	// <--
-	SfxProgress		   *pSProgress;
-	long				nSPixelSzW,
-						nSPixelSzH,
-						nSHalfPixelSzW,
-						nSHalfPixelSzH,
-						nSMinDistPixelW,
-						nSMinDistPixelH;
-	Color				aSGlobalRetoucheColor;
-	double				aSScaleX,
-						aSScaleY;
-public:
-	SwSavePaintStatics();
-	~SwSavePaintStatics();
-};
-
-SwSavePaintStatics::SwSavePaintStatics() :
-	bSFlyMetafile       ( bFlyMetafile      ),
-	pSGlobalShell       ( pGlobalShell      ),
-	pSFlyMetafileOut    ( pFlyMetafileOut   ),
-	pSRetoucheFly       ( pRetoucheFly      ),
-	pSRetoucheFly2      ( pRetoucheFly2     ),
-	pSFlyOnlyDraw       ( pFlyOnlyDraw      ),
-	pSLines             ( pLines            ),
-	pSSubsLines         ( pSubsLines        ),
-	// --> OD 2005-07-04 #123196#
-	pSSpecSubsLines     ( pSpecSubsLines    ),
-	// <--
-	pSProgress          ( pProgress         ),
-	nSPixelSzW          ( nPixelSzW         ),
-	nSPixelSzH          ( nPixelSzH         ),
-	nSHalfPixelSzW      ( nHalfPixelSzW     ),
-	nSHalfPixelSzH      ( nHalfPixelSzH     ),
-	nSMinDistPixelW     ( nMinDistPixelW    ),
-	nSMinDistPixelH     ( nMinDistPixelH    ),
-	aSGlobalRetoucheColor( aGlobalRetoucheColor ),
-	aSScaleX            ( aScaleX           ),
-	aSScaleY            ( aScaleY           )
-{
-	bFlyMetafile = sal_False;
-	pFlyMetafileOut = 0;
-	pRetoucheFly  = 0;
-	pRetoucheFly2 = 0;
-	nPixelSzW = nPixelSzH =
-	nHalfPixelSzW = nHalfPixelSzH =
-	nMinDistPixelW = nMinDistPixelH = 0;
-	aScaleX = aScaleY = 1.0;
-	aMinDistScale = 0.73;
-	aEdgeScale = 0.5;
-	pLines = 0;
-	pSubsLines = 0;
-	// --> OD 2005-07-04 #123196#
-	pSpecSubsLines = 0L;
-	// <--
-	pProgress = 0;
-}
-
-SwSavePaintStatics::~SwSavePaintStatics()
-{
-	pGlobalShell	   = pSGlobalShell;
-	bFlyMetafile       = bSFlyMetafile;
-	pFlyMetafileOut    = pSFlyMetafileOut;
-	pRetoucheFly       = pSRetoucheFly;
-	pRetoucheFly2      = pSRetoucheFly2;
-	pFlyOnlyDraw       = pSFlyOnlyDraw;
-	pLines             = pSLines;
-	pSubsLines         = pSSubsLines;
-	// --> OD 2005-07-04 #123196#
-	pSpecSubsLines     = pSSpecSubsLines;
-	// <--
-	pProgress          = pSProgress;
-	nPixelSzW          = nSPixelSzW;
-	nPixelSzH          = nSPixelSzH;
-	nHalfPixelSzW      = nSHalfPixelSzW;
-	nHalfPixelSzH      = nSHalfPixelSzH;
-	nMinDistPixelW     = nSMinDistPixelW;
-	nMinDistPixelH     = nSMinDistPixelH;
-	aGlobalRetoucheColor = aSGlobalRetoucheColor;
-	aScaleX            = aSScaleX;
-	aScaleY            = aSScaleY;
-}
-
-//----------------- Implementierungen fuer Tabellenumrandung --------------
-
-SV_IMPL_VARARR( SwLRects, SwLineRect );
-
-SwLineRect::SwLineRect( const SwRect &rRect, const Color *pCol,
-						const SwTabFrm *pT, const sal_uInt8 nSCol ) :
-	SwRect( rRect ),
-	pColor( pCol ),
-	pTab( pT ),
-	nSubColor( nSCol ),
-	bPainted( sal_False ),
-	nLock( 0 )
-{
-}
-
-sal_Bool SwLineRect::MakeUnion( const SwRect &rRect )
-{
-	//Es wurde bereits ausserhalb geprueft, ob die Rechtecke die gleiche
-	//Ausrichtung (horizontal bzw. vertikal), Farbe usw. besitzen.
-	if ( Height() > Width() ) //Vertikale Linie
-	{
-		if ( Left()  == rRect.Left() && Width() == rRect.Width() )
-		{
-			//Zusammenfassen wenn kein Luecke zwischen den Linien ist.
-			const long nAdd = nPixelSzW + nHalfPixelSzW;
-			if ( Bottom() + nAdd >= rRect.Top() &&
-				 Top()	  - nAdd <= rRect.Bottom()	)
-			{
-				Bottom( Max( Bottom(), rRect.Bottom() ) );
-				Top   ( Min( Top(),	   rRect.Top()	  ) );
-				return sal_True;
-			}
-		}
-	}
-	else
-	{
-		if ( Top()	== rRect.Top() && Height() == rRect.Height() )
-		{
-			// Zusammenfassen wenn kein Lücke zwischen den Linien ist.
-			const long nAdd = nPixelSzW + nHalfPixelSzW;
-			if ( Right() + nAdd >= rRect.Left() &&
-				 Left()  - nAdd <= rRect.Right() )
-			{
-				Right( Max( Right(), rRect.Right() ) );
-				Left ( Min( Left(),  rRect.Left()  ) );
-				return sal_True;
-			}
-		}
-	}
-	return sal_False;
-}
-
-void SwLineRects::AddLineRect( const SwRect &rRect, const Color *pCol,
-							   const SwTabFrm *pTab, const sal_uInt8 nSCol )
-{
-	// Rückwärts durch, weil Linien die zusammengefasst werden können i.d.R.
-	// im gleichen Kontext gepaintet werden.
-	for ( sal_uInt16 i = Count(); i ; )
-	{
-		SwLineRect &rLRect = operator[](--i);
-		// Prüfen von Ausrichtung, Farbe, Tabelle.
-		if ( rLRect.GetTab() == pTab &&
-			 !rLRect.IsPainted() && rLRect.GetSubColor() == nSCol &&
-			 (rLRect.Height() > rLRect.Width()) == (rRect.Height() > rRect.Width()) &&
-			 ((!rLRect.GetColor() && !pCol) ||
-			  (rLRect.GetColor() && pCol && *rLRect.GetColor() == *pCol)) )
-		{
-			if ( rLRect.MakeUnion( rRect ) )
-				return;
-		}
-	}
-	Insert( SwLineRect( rRect, pCol, pTab, nSCol ), Count() );
-}
 
 void SwLineRects::ConnectEdges( OutputDevice *pOut )
 {
@@ -474,165 +144,6 @@ void SwLineRects::ConnectEdges( OutputDevice *pOut )
 			return;
 	}
 
-	static const long nAdd = 20;
-
-	SvPtrarr   aCheck( 64, 64 );
-
-	for ( int i = 0; i < (int)Count(); ++i )
-	{
-		SwLineRect &rL1 = operator[](sal_uInt16(i));
-		if ( !rL1.GetTab() || rL1.IsPainted() || rL1.IsLocked() )
-			continue;
-
-		aCheck.Remove( 0, aCheck.Count() );
-
-		const sal_Bool bVert = rL1.Height() > rL1.Width();
-		long nL1a, nL1b, nL1c, nL1d;
-
-		if ( bVert )
-		{
-			nL1a = rL1.Top();   nL1b = rL1.Left();
-			nL1c = rL1.Right(); nL1d = rL1.Bottom();
-		}
-		else
-		{
-			nL1a = rL1.Left();   nL1b = rL1.Top();
-			nL1c = rL1.Bottom(); nL1d = rL1.Right();
-		}
-
-		// Alle möglicherweise mit i1 zu verbindenden Linien einsammeln.
-		for ( sal_uInt16 i2 = 0; i2 < Count(); ++i2 )
-		{
-			SwLineRect &rL2 = operator[](i2);
-			if ( rL2.GetTab() != rL1.GetTab() ||
-				 rL2.IsPainted() 			  ||
-				 rL2.IsLocked()				  ||
-				 (bVert == (rL2.Height() > rL2.Width())) )
-				continue;
-
-			long nL2a, nL2b, nL2c, nL2d;
-			if ( bVert )
-			{
-				nL2a = rL2.Top();   nL2b = rL2.Left();
-				nL2c = rL2.Right(); nL2d = rL2.Bottom();
-			}
-			else
-			{
-				nL2a = rL2.Left();   nL2b = rL2.Top();
-				nL2c = rL2.Bottom(); nL2d = rL2.Right();
-			}
-
-			if ( (nL1a - nAdd < nL2d && nL1d + nAdd > nL2a) &&
-				  ((nL1b >	nL2b && nL1c		< nL2c) ||
-				   (nL1c >= nL2c && nL1b - nAdd < nL2c) ||
-				   (nL1b <= nL2b && nL1c + nAdd > nL2b)) )
-			{
-				SwLineRect *pMSC = &rL2;
-				aCheck.Insert( pMSC, aCheck.Count() );
-			}
-		}
-		if ( aCheck.Count() < 2 )
-			continue;
-
-		sal_Bool bRemove = sal_False;
-
-		// Für jede Linie jede alle folgenden checken.
-		for ( sal_uInt16 k = 0; !bRemove && k < aCheck.Count(); ++k )
-		{
-			SwLineRect &rR1 = (SwLineRect&)*(SwLineRect*)aCheck[k];
-
-			for ( sal_uInt16 k2 = k+1; !bRemove && k2 < aCheck.Count(); ++k2 )
-			{
-				SwLineRect &rR2 = (SwLineRect&)*(SwLineRect*)aCheck[k2];
-				if ( bVert )
-				{
-					SwLineRect *pLA = 0;
-					SwLineRect *pLB = 0;
-					if ( rR1.Top() < rR2.Top() )
-					{
-						pLA = &rR1; pLB = &rR2;
-					}
-					else if ( rR1.Top() > rR2.Top() )
-					{
-						pLA = &rR2; pLB = &rR1;
-					}
-					// beschreiben k1 und k2 eine Doppellinie?
-					if ( pLA && pLA->Bottom() + 60 > pLB->Top() )
-					{
-						if ( rL1.Top() < pLA->Top() )
-						{
-							if ( rL1.Bottom() == pLA->Bottom() )
-								continue;	// kleiner Irrtum (woher?)
-
-							SwRect aIns( rL1 );
-							aIns.Bottom( pLA->Bottom() );
-							if ( !rL1.IsInside( aIns ) )
-								continue;
-							const sal_uInt16 nTmpFree = Free();
-							Insert( SwLineRect( aIns, rL1.GetColor(),
-									rL1.GetTab(), SUBCOL_TAB ), Count() );
-							if ( !nTmpFree )
-							{
-								--i;
-								k = aCheck.Count();
-								break;
-							}
-						}
-
-						if ( rL1.Bottom() > pLB->Bottom() )
-							rL1.Top( pLB->Top() );	// i1 nach oben verlängern
-						else
-							bRemove = sal_True;			// abbrechen, i1 entfernen
-					}
-				}
-				else
-				{
-					SwLineRect *pLA = 0;
-					SwLineRect *pLB = 0;
-					if ( rR1.Left() < rR2.Left() )
-					{
-						pLA = &rR1; pLB = &rR2;
-					}
-					else if ( rR1.Left() > rR2.Left() )
-					{
-						pLA = &rR2; pLB = &rR1;
-					}
-					// Liegt eine 'Doppellinie' vor?
-					if ( pLA && pLA->Right() + 60 > pLB->Left() )
-					{
-						if ( rL1.Left() < pLA->Left() )
-						{
-							if ( rL1.Right() == pLA->Right() )
-								continue;	// kleiner Irrtum
-
-							SwRect aIns( rL1 );
-							aIns.Right( pLA->Right() );
-							if ( !rL1.IsInside( aIns ) )
-								continue;
-							const sal_uInt16 nTmpFree = Free();
-							Insert( SwLineRect( aIns, rL1.GetColor(),
-									rL1.GetTab(), SUBCOL_TAB ), Count() );
-							if ( !nTmpFree )
-							{
-								--i;
-								k = aCheck.Count();
-								break;
-							}
-						}
-						if ( rL1.Right() > pLB->Right() )
-							rL1.Left( pLB->Left() );
-						else
-							bRemove = sal_True;
-					}
-				}
-			}
-		}
-		if ( bRemove )
-		{
-			Remove( static_cast<sal_uInt16>(i), 1 );
-			--i;			// keinen auslassen!
-		}
-	}
 }
 
 inline void SwSubsRects::Ins( const SwRect &rRect, const sal_uInt8 nSCol )
@@ -1125,52 +636,10 @@ void lcl_CompPxPosAndAdjustPos( const OutputDevice&  _rOut,
     with left-top-corner and size.
     Call this method before each <GraphicObject.Draw(...)>
 
-	@author OD
-*/
-void SwAlignGrfRect( SwRect *pGrfRect, const OutputDevice &rOut )
-{
-	Rectangle aPxRect = rOut.LogicToPixel( pGrfRect->SVRect() );
-	pGrfRect->Pos( rOut.PixelToLogic( aPxRect.TopLeft() ) );
-	pGrfRect->SSize( rOut.PixelToLogic( aPxRect.GetSize() ) );
-}
 
-long MA_FASTCALL lcl_AlignWidth( const long nWidth )
-{
-	if ( nWidth )
-	{
-		const long nW = nWidth % nPixelSzW;
 
-		if ( !nW || nW > nHalfPixelSzW )
-			return Max(1L, nWidth - nHalfPixelSzW);
-	}
-	return nWidth;
-}
 
-long MA_FASTCALL lcl_AlignHeight( const long nHeight )
-{
-	if ( nHeight )
-	{
-		const long nH = nHeight % nPixelSzH;
 
-		if ( !nH || nH > nHalfPixelSzH )
-			return Max(1L, nHeight - nHalfPixelSzH);
-	}
-	return nHeight;
-}
-
-long MA_FASTCALL lcl_MinHeightDist( const long nDist )
-{
-	if ( aScaleX < aMinDistScale || aScaleY < aMinDistScale )
-		return nDist;
-	return ::lcl_AlignHeight( Max( nDist, nMinDistPixelH ));
-}
-
-long MA_FASTCALL lcl_MinWidthDist( const long nDist )
-{
-	if ( aScaleX < aMinDistScale || aScaleY < aMinDistScale )
-		return nDist;
-	return ::lcl_AlignWidth( Max( nDist, nMinDistPixelW ));
-}
 
 //Ermittelt PrtArea plus Umrandung plus Schatten.
 void MA_FASTCALL lcl_CalcBorderRect( SwRect &rRect, const SwFrm *pFrm,
@@ -1291,176 +760,6 @@ void MA_FASTCALL lcl_ExtendLeftAndRight( SwRect&                _rRect,
 	}
 }
 
-//void MA_FASTCALL lcl_SubtractFlys( const SwFrm *pFrm, const SwPageFrm *pPage,
-//						   const SwRect &rRect, SwRegionRects &rRegion )
-//{
-//    const SwSortedObjs& rObjs = *pPage->GetSortedObjs();
-//    const SwFlyFrm* pSelfFly = pFrm->IsInFly() ? pFrm->FindFlyFrm() : pRetoucheFly2;
-//	if ( !pRetoucheFly )
-//		pRetoucheFly = pRetoucheFly2;
-//
-//	for ( sal_uInt16 j = 0; (j < rObjs.Count()) && rRegion.Count(); ++j )
-//	{
-//        const SwAnchoredObject* pAnchoredObj = rObjs[j];
-//        const SdrObject* pSdrObj = pAnchoredObj->GetDrawObj();
-//
-//        // OD 2004-01-15 #110582# - do not consider invisible objects
-//        if ( !pPage->GetFmt()->GetDoc()->IsVisibleLayerId( pSdrObj->GetLayer() ) )
-//            continue;
-//
-//        if ( !pAnchoredObj->ISA(SwFlyFrm) )
-//            continue;
-//
-//        const SwFlyFrm *pFly = static_cast<const SwFlyFrm*>(pAnchoredObj);
-//
-//		if ( pSelfFly == pFly || pRetoucheFly == pFly || !rRect.IsOver( pFly->Frm() ) )
-//			continue;
-//
-//		if ( !pFly->GetFmt()->GetPrint().GetValue() &&
-//				(OUTDEV_PRINTER == pGlobalShell->GetOut()->GetOutDevType() ||
-//				pGlobalShell->IsPreView()))
-//			continue;
-//
-//        const sal_Bool bLowerOfSelf = pSelfFly && pFly->IsLowerOf( pSelfFly ) ?
-//											sal_True : sal_False;
-//
-//		//Bei zeichengebundenem Fly nur diejenigen betrachten, in denen er
-//		//nicht selbst verankert ist.
-//		//#33429# Warum nur bei zeichengebundenen? Es macht doch nie Sinn
-//		//Rahmen abzuziehen in denen er selbst verankert ist oder?
-//        if ( pSelfFly && pSelfFly->IsLowerOf( pFly ) )
-//			continue;
-//
-//		// #57194# Und warum gilt das nicht analog für den RetoucheFly?
-//        if ( pRetoucheFly && pRetoucheFly->IsLowerOf( pFly ) )
-//			continue;
-//
-//
-//#ifdef DBG_UTIL
-//		// Flys, die innerhalb des eigenen verankert sind, müssen eine
-//		// größere OrdNum haben oder Zeichengebunden sein.
-//		if ( pSelfFly && bLowerOfSelf )
-//		{
-//			ASSERT( pFly->IsFlyInCntFrm() ||
-//                    pSdrObj->GetOrdNumDirect() > pSelfFly->GetVirtDrawObj()->GetOrdNumDirect(),
-//					"Fly with wrong z-Order" );
-//		}
-//#endif
-//
-//		sal_Bool bStopOnHell = sal_True;
-//		if ( pSelfFly )
-//		{
-//			const SdrObject *pTmp = pSelfFly->GetVirtDrawObj();
-//            if ( pSdrObj->GetLayer() == pTmp->GetLayer() )
-//			{
-//                if ( pSdrObj->GetOrdNumDirect() < pTmp->GetOrdNumDirect() )
-//					// Im gleichen Layer werden nur obenliegende beachtet.
-//					continue;
-//			}
-//			else
-//			{
-//				if ( !bLowerOfSelf && !pFly->GetFmt()->GetOpaque().GetValue() )
-//					// Aus anderem Layer interessieren uns nur nicht transparente
-//					// oder innenliegende
-//					continue;
-//				bStopOnHell = sal_False;
-//			}
-//		}
-//		if ( pRetoucheFly )
-//		{
-//			const SdrObject *pTmp = pRetoucheFly->GetVirtDrawObj();
-//            if ( pSdrObj->GetLayer() == pTmp->GetLayer() )
-//			{
-//                if ( pSdrObj->GetOrdNumDirect() < pTmp->GetOrdNumDirect() )
-//					//Im gleichen Layer werden nur obenliegende beachtet.
-//					continue;
-//			}
-//			else
-//			{
-//                if ( !pFly->IsLowerOf( pRetoucheFly ) && !pFly->GetFmt()->GetOpaque().GetValue() )
-//					//Aus anderem Layer interessieren uns nur nicht transparente
-//					//oder innenliegende
-//					continue;
-//				bStopOnHell = sal_False;
-//			}
-//		}
-//
-//		// Wenn der Inhalt des Fly Transparent ist, wird er nicht abgezogen, es sei denn
-//		// er steht im Hell-Layer (#31941#)
-//		const IDocumentDrawModelAccess* pIDDMA = pFly->GetFmt()->getIDocumentDrawModelAccess();
-//		sal_Bool bHell = pSdrObj->GetLayer() == pIDDMA->GetHellId();
-//		if ( (bStopOnHell && bHell) ||
-//             /// OD 05.08.2002 - change internal order of condition
-//             ///    first check "!bHell", then "..->Lower()" and "..->IsNoTxtFrm()"
-//             ///    have not to be performed, if frame is in "Hell"
-//             ( !bHell && pFly->Lower() && pFly->Lower()->IsNoTxtFrm() &&
-//               ( ((SwNoTxtFrm*)pFly->Lower())->IsTransparent() ||
-//                 ((SwNoTxtFrm*)pFly->Lower())->HasAnimation() ||
-//                 pFly->GetFmt()->GetSurround().IsContour()
-//               )
-//             )
-//           )
-//			continue;
-//
-//        // OD 08.10.2002 #103898#
-//        // Own if-statements for transparent background/shadow of fly frames
-//        // (#99657#) in order to handle special conditions.
-//        if ( pFly->IsBackgroundTransparent() )
-//        {
-//            // Background <pFly> is transparent drawn. Thus normally, its region
-//            // have not to be subtracted from given region.
-//            // But, if method is called for a fly frame and
-//            // <pFly> is a direct lower of this fly frame and
-//            // <pFly> inherits its transparent background brush from its parent,
-//            // then <pFly> frame area have to be subtracted from given region.
-//            // NOTE: Because in Status Quo transparent backgrounds can only be
-//            //     assigned to fly frames, the handle of this special case
-//            //     avoids drawing of transparent areas more than once, if
-//            //     a fly frame inherits a transparent background from its
-//            //     parent fly frame.
-//            if ( pFrm->IsFlyFrm() &&
-//                 (pFly->GetAnchorFrm()->FindFlyFrm() == pFrm) &&
-//                 static_cast<const SwFlyFrmFmt*>(pFly->GetFmt())->IsBackgroundBrushInherited()
-//               )
-//            {
-//                SwRect aRect;
-//                SwBorderAttrAccess aAccess( SwFrm::GetCache(), (SwFrm*)pFly );
-//                const SwBorderAttrs &rAttrs = *aAccess.Get();
-//                ::lcl_CalcBorderRect( aRect, pFly, rAttrs, sal_True );
-//                rRegion -= aRect;
-//                continue;
-//            }
-//            else
-//            {
-//                continue;
-//            }
-//        }
-//        if ( pFly->IsShadowTransparent() )
-//        {
-//            continue;
-//        }
-//
-//        if ( bHell && pFly->GetAnchorFrm()->IsInFly() )
-//		{
-//			//Damit die Umrandung nicht vom Hintergrund des anderen Flys
-//			//zerlegt wird.
-//			SwRect aRect;
-//			SwBorderAttrAccess aAccess( SwFrm::GetCache(), (SwFrm*)pFly );
-//			const SwBorderAttrs &rAttrs = *aAccess.Get();
-//			::lcl_CalcBorderRect( aRect, pFly, rAttrs, sal_True );
-//			rRegion -= aRect;
-//		}
-//		else
-//		{
-//			SwRect aRect( pFly->Prt() );
-//			aRect += pFly->Frm().Pos();
-//			rRegion -= aRect;
-//		}
-//	}
-//	if ( pRetoucheFly == pRetoucheFly2 )
-//		pRetoucheFly = 0;
-//}
-
 // --> OD 2008-05-16 #i84659# - no longer needed
 //inline sal_Bool IsShortCut( const SwRect &rRect, const SwRect &rFrmRect )
 //{
@@ -1556,73 +855,7 @@ void lcl_implDrawGraphicBackgrd( const SvxBrushItem& _rBackgrdBrush,
     }
 }
 
-inline void lcl_DrawGraphicBackgrd( const SvxBrushItem& _rBackgrdBrush,
-                                    OutputDevice* _pOut,
-                                    const SwRect& _rAlignedPaintRect,
-                                    const GraphicObject& _rGraphicObj,
-                                    bool _bNumberingGraphic,
-                                    bool _bBackgrdAlreadyDrawn = false )
-{
-    /// draw background with background color, if
-    ///     (1) graphic is not used as a numbering AND
-    ///     (2) background is not already drawn AND
-    ///     (3) intrinsic graphic is transparent OR intrinsic graphic doesn't exists
-    if ( !_bNumberingGraphic &&
-         !_bBackgrdAlreadyDrawn &&
-         ( _rGraphicObj.IsTransparent() || _rGraphicObj.GetType() == GRAPHIC_NONE  )
-       )
-    {
-        lcl_implDrawGraphicBackgrd( _rBackgrdBrush, _pOut, _rAlignedPaintRect, _rGraphicObj );
-    }
-}
 
-/// OD 06.08.2002 #99657# - Note: the transparency of the background graphic
-///     is saved in SvxBrushItem.GetGraphicObject(<shell>).GetAttr().Set/GetTransparency()
-///     and is considered in the drawing of the graphic.
-///     Thus, to provide transparent background graphic for text frames nothing
-///     has to be coded.
-/// OD 25.09.2002 #99739# - use align rectangle for drawing graphic
-/// OD 25.09.2002 #99739# - pixel-align coordinations for drawing graphic.
-/// OD 17.10.2002 #103876# - outsource code for drawing background of the graphic
-///     with a background color in method <lcl_DrawGraphicBackgrd>
-///     Also, change type of <bGrfNum> and <bClip> from <sal_Bool> to <bool>.
-void lcl_DrawGraphic( const SvxBrushItem& rBrush, OutputDevice *pOut,
-					  ViewShell &rSh, const SwRect &rGrf, const SwRect &rOut,
-                      bool bClip, bool bGrfNum,
-                      bool bBackgrdAlreadyDrawn = false )
-                      /// OD 02.09.2002 #99657#
-                      /// add parameter <bBackgrdAlreadyDrawn> to indicate
-                      /// that the background is already drawn.
-{
-    /// OD 25.09.2002 #99739# - calculate align rectangle from parameter <rGrf>
-    ///     and use aligned rectangle <aAlignedGrfRect> in the following code
-    SwRect aAlignedGrfRect = rGrf;
-    ::SwAlignRect( aAlignedGrfRect, &rSh );
-
-    /// OD 17.10.2002 #103876# - change type from <sal_Bool> to <bool>.
-    const bool bNotInside = bClip && !rOut.IsInside( aAlignedGrfRect );
-	if ( bNotInside )
-	{
-		pOut->Push( PUSH_CLIPREGION );
-		pOut->IntersectClipRegion( rOut.SVRect() );
-	}
-
-	//Hier kein Link, wir wollen die Grafik synchron laden!
-    ((SvxBrushItem&)rBrush).SetDoneLink( Link() );
-	GraphicObject *pGrf = (GraphicObject*)rBrush.GetGraphicObject();
-
-    /// OD 17.10.2002 #103876# - outsourcing drawing of background with a background color.
-    ::lcl_DrawGraphicBackgrd( rBrush, pOut, aAlignedGrfRect, *pGrf, bGrfNum, bBackgrdAlreadyDrawn );
-
-    /// OD 25.09.2002 #99739# -
-    /// Because for drawing a graphic left-top-corner and size coordinations are
-    /// used, these coordinations have to be determined on pixel level.
-    ::SwAlignGrfRect( &aAlignedGrfRect, *pOut );
-    pGrf->DrawWithPDFHandling( *pOut, aAlignedGrfRect.Pos(), aAlignedGrfRect.SSize() );
-
-	if ( bNotInside )
-		pOut->Pop();
-} // end of method <lcl_DrawGraphic>
 
 bool MA_FASTCALL DrawFillAttributes(
     const drawinglayer::attribute::SdrAllFillAttributesHelperPtr& rFillAttributes,
@@ -1713,26 +946,12 @@ bool MA_FASTCALL DrawFillAttributes(
     }
 
     return false;
-}
-
-void MA_FASTCALL DrawGraphic(
-    const SvxBrushItem *pBrush,
-    OutputDevice *pOutDev,
-    const SwRect &rOrg,
-    const SwRect &rOut,
-    const sal_uInt8 nGrfNum,
-    const sal_Bool bConsiderBackgroundTransparency )
-    /// OD 05.08.2002 #99657# - add 6th parameter to indicate that method should
-    ///   consider background transparency, saved in the color of the brush item
-{
     ViewShell &rSh = *pGlobalShell;
     /// OD 17.10.2002 #103876# - change type from <sal_Bool> to <bool>
     bool bReplaceGrfNum = GRFNUM_REPLACE == nGrfNum;
     bool bGrfNum = GRFNUM_NO != nGrfNum;
 	Size aGrfSize;
 	SvxGraphicPosition ePos = GPOS_NONE;
-	if( pBrush && !bReplaceGrfNum )
-	{
 		if( rSh.GetViewOptions()->IsGraphic() )
 		{
             //#125488#: load graphic directly in PDF import
@@ -1744,299 +963,6 @@ void MA_FASTCALL DrawGraphic(
                 ((SvxBrushItem*)pBrush)->PurgeMedium();
                 ((SvxBrushItem*)pBrush)->SetDoneLink( Link() );
             }
-            else
-                ((SvxBrushItem*)pBrush)->SetDoneLink( STATIC_LINK(
-                                    rSh.GetDoc(), SwDoc, BackgroundDone ) );
-            //SfxObjectShell &rObjSh = *GETOBJSHELL();
-			const Graphic* pGrf = pBrush->GetGraphic();
-			if( pGrf && GRAPHIC_NONE != pGrf->GetType() )
-			{
-				ePos = pBrush->GetGraphicPos();
-				if( pGrf->IsSupportedGraphic() )
-					// don't the use the specific output device! Bug 94802
-                    aGrfSize = ::GetGraphicSizeTwip( *pGrf, 0 );
-			}
-		}
-		else
-			bReplaceGrfNum = bGrfNum;
-	}
-
-	SwRect aGrf;
-	aGrf.SSize( aGrfSize );
-	sal_Bool bDraw = sal_True;
-	sal_Bool bRetouche = sal_True;
-	switch ( ePos )
-	{
-	case GPOS_LT:
-		aGrf.Pos() = rOrg.Pos();
-		break;
-
-	case GPOS_MT:
-		aGrf.Pos().Y() = rOrg.Top();
-		aGrf.Pos().X() = rOrg.Left() + rOrg.Width()/2 - aGrfSize.Width()/2;
-		break;
-
-	case GPOS_RT:
-		aGrf.Pos().Y() = rOrg.Top();
-		aGrf.Pos().X() = rOrg.Right() - aGrfSize.Width();
-		break;
-
-	case GPOS_LM:
-		aGrf.Pos().Y() = rOrg.Top() + rOrg.Height()/2 - aGrfSize.Height()/2;
-		aGrf.Pos().X() = rOrg.Left();
-		break;
-
-	case GPOS_MM:
-		aGrf.Pos().Y() = rOrg.Top() + rOrg.Height()/2 - aGrfSize.Height()/2;
-		aGrf.Pos().X() = rOrg.Left() + rOrg.Width()/2 - aGrfSize.Width()/2;
-		break;
-
-	case GPOS_RM:
-		aGrf.Pos().Y() = rOrg.Top() + rOrg.Height()/2 - aGrfSize.Height()/2;
-		aGrf.Pos().X() = rOrg.Right() - aGrfSize.Width();
-		break;
-
-	case GPOS_LB:
-		aGrf.Pos().Y() = rOrg.Bottom() - aGrfSize.Height();
-		aGrf.Pos().X() = rOrg.Left();
-		break;
-
-	case GPOS_MB:
-		aGrf.Pos().Y() = rOrg.Bottom() - aGrfSize.Height();
-		aGrf.Pos().X() = rOrg.Left() + rOrg.Width()/2 - aGrfSize.Width()/2;
-		break;
-
-	case GPOS_RB:
-		aGrf.Pos().Y() = rOrg.Bottom() - aGrfSize.Height();
-		aGrf.Pos().X() = rOrg.Right() - aGrfSize.Width();
-		break;
-
-	case GPOS_AREA:
-		aGrf = rOrg;
-        /// OD 05.09.2002 #102912#
-        /// In spite the fact that the background graphic have to fill the complete
-        /// area, it has been checked, if the graphic will completely fill out
-        /// the region to be painted <rOut> and thus, nothing has to be retouched.
-        /// For example, this is the case for a fly frame without a background
-        /// brush positioned on the border of the page and inherited the
-        /// background brush from the page.
-        bRetouche = !rOut.IsInside( aGrf );
-		break;
-
-	case GPOS_TILED:
-		{
-            // OD 17.10.2002 #103876# - draw background of tiled graphic
-            // before drawing tiled graphic in loop
-            // determine graphic object
-            GraphicObject* pGraphicObj = const_cast< GraphicObject* >(pBrush->GetGraphicObject());
-            // calculate aligned paint rectangle
-            SwRect aAlignedPaintRect = rOut;
-            ::SwAlignRect( aAlignedPaintRect, &rSh );
-            // OD 25.10.2002 #103876# - draw background color for aligned paint rectangle
-            lcl_DrawGraphicBackgrd( *pBrush, pOutDev, aAlignedPaintRect, *pGraphicObj, bGrfNum );
-
-            // set left-top-corner of background graphic to left-top-corner of the
-            // area, from which the background brush is determined.
-            aGrf.Pos() = rOrg.Pos();
-            // setup clipping at output device
-            pOutDev->Push( PUSH_CLIPREGION );
-            pOutDev->IntersectClipRegion( rOut.SVRect() );
-            // OD 28.10.2002 #103876# - use new method <GraphicObject::DrawTiled(::)>
-            {
-                // calculate paint offset
-                Point aPaintOffset( aAlignedPaintRect.Pos() - aGrf.Pos() );
-                // draw background graphic tiled for aligned paint rectangle
-                // --> OD 2005-02-15 #i42643# - apply fix #104004# for Calc
-                // also for Writer - see /sc/source/view/printfun.cxx
-                // For PDF export, every draw operation for bitmaps takes a
-                // noticeable amount of place (~50 characters). Thus, optimize
-                // between tile bitmap size and number of drawing operations here.
-                //
-                //                  A_out
-                // n_chars = k1 *  ---------- + k2 * A_bitmap
-                //                  A_bitmap
-                //
-                // minimum n_chars is obtained for (derive for A_bitmap,
-                // set to 0, take positive solution):
-                //                   k1
-                // A_bitmap = Sqrt( ---- A_out )
-                //                   k2
-                //
-                // where k1 is the number of chars per draw operation, and
-                // k2 is the number of chars per bitmap pixel.
-                // This is approximately 50 and 7 for current PDF writer, respectively.
-                //
-                const double    k1( 50 );
-                const double    k2( 7 );
-                const Size      aSize( aAlignedPaintRect.SSize() );
-                const double    Abitmap( k1/k2 * static_cast<double>(aSize.Width())*aSize.Height() );
-
-                pGraphicObj->DrawTiled( pOutDev,
-                                        aAlignedPaintRect.SVRect(),
-                                        aGrf.SSize(),
-                                        Size( aPaintOffset.X(), aPaintOffset.Y() ),
-                                        NULL, GRFMGR_DRAW_STANDARD,
-                                        ::std::max( 128, static_cast<int>( sqrt(sqrt( Abitmap)) + .5 ) ) );
-                // <--
-            }
-            // reset clipping at output device
-            pOutDev->Pop();
-            // set <bDraw> and <bRetouche> to false, indicating that background
-            // graphic and background are already drawn.
-            bDraw = bRetouche = sal_False;
-		}
-		break;
-
-	case GPOS_NONE:
-		bDraw = sal_False;
-		break;
-
-    default: ASSERT( !pOutDev, "new Graphic position?" );
-	}
-
-    /// OD 02.09.2002 #99657#
-    /// init variable <bGrfBackgrdAlreadDrawn> to indicate, if background of
-    /// graphic is already drawn or not.
-    bool bGrfBackgrdAlreadyDrawn = false;
-	if ( bRetouche )
-	{
-        // OD 2004-04-23 #116347#
-        pOutDev->Push( PUSH_FILLCOLOR|PUSH_LINECOLOR );
-        pOutDev->SetLineColor();
-
-        // OD 07.08.2002 #99657# #GetTransChg#
-        //     check, if a existing background graphic (not filling the complete
-        //     background) is transparent drawn and the background color is
-        //     "no fill" respectively "auto fill", if background transparency
-        //     has to be considered.
-        //     If YES, memorise transparency of background graphic.
-        //     check also, if background graphic bitmap is transparent.
-        bool bTransparentGrfWithNoFillBackgrd = false;
-        sal_Int32 nGrfTransparency = 0;
-        bool bGrfIsTransparent = false;
-        if ( (ePos != GPOS_NONE) &&
-             (ePos != GPOS_TILED) && (ePos != GPOS_AREA)
-           )
-        {
-            GraphicObject *pGrf = (GraphicObject*)pBrush->GetGraphicObject();
-            if ( bConsiderBackgroundTransparency )
-            {
-                GraphicAttr pGrfAttr = pGrf->GetAttr();
-                if ( (pGrfAttr.GetTransparency() != 0) &&
-                     ( pBrush && (pBrush->GetColor() == COL_TRANSPARENT) )
-                   )
-                {
-                    bTransparentGrfWithNoFillBackgrd = true;
-                    nGrfTransparency = pGrfAttr.GetTransparency();
-                }
-            }
-            if ( pGrf->IsTransparent() )
-            {
-                bGrfIsTransparent = true;
-            }
-        }
-
-        /// OD 06.08.2002 #99657# #GetTransChg# - to get color of brush,
-        ///     check background color against COL_TRANSPARENT ("no fill"/"auto fill")
-        ///     instead of checking, if transparency is not set.
-        const Color aColor( pBrush &&
-                            ( !(pBrush->GetColor() == COL_TRANSPARENT) ||
-                              bFlyMetafile )
-                    ? pBrush->GetColor()
-                    : aGlobalRetoucheColor );
-
-        /// OD 08.08.2002 #99657# - determine, if background region have to be
-        ///     drawn transparent.
-        ///     background region has to be drawn transparent, if
-        ///         background transparency have to be considered
-        ///     AND
-        ///       ( background color is transparent OR
-        ///         background graphic is transparent and background color is "no fill"
-        ///       )
-        sal_Bool bDrawTransparent = bConsiderBackgroundTransparency &&
-                                ( ( aColor.GetTransparency() != 0) ||
-                                    bTransparentGrfWithNoFillBackgrd );
-
-        // --> OD 2008-06-02 #i75614#
-        // reset draw mode in high contrast mode in order to get fill color set
-        const sal_uLong nOldDrawMode = pOutDev->GetDrawMode();
-        if ( pGlobalShell->GetWin() &&
-             Application::GetSettings().GetStyleSettings().GetHighContrastMode() )
-        {
-            pOutDev->SetDrawMode( 0 );
-        }
-        // <--
-
-        /// OD 06.08.2002 #99657# - if background region have to be drawn
-        ///     transparent, set only the RGB values of the background color as
-        ///     the fill color for the output device.
-        if ( bDrawTransparent )
-        {
-            if( pOutDev->GetFillColor() != aColor.GetRGBColor() )
-                pOutDev->SetFillColor( aColor.GetRGBColor() );
-        }
-        else
-        {
-            if( pOutDev->GetFillColor() != aColor )
-                pOutDev->SetFillColor( aColor );
-        }
-
-        // --> OD 2008-06-02 #i75614#
-        // restore draw mode
-        pOutDev->SetDrawMode( nOldDrawMode );
-        // <--
-
-        /// OD 02.09.2002 #99657#
-        if ( bDrawTransparent )
-        {
-            /// background region have to be drawn transparent.
-            /// Thus, create a poly-polygon from the region and draw it with
-            /// the corresponding transparency precent.
-            PolyPolygon aDrawPoly( rOut.SVRect() );
-            if ( aGrf.HasArea() )
-            {
-                if ( !bGrfIsTransparent )
-                {
-                    /// subtract area of background graphic from draw area
-                    /// OD 08.10.2002 #103898# - consider only that part of the
-                    ///     graphic area that is overlapping with draw area.
-                    SwRect aTmpGrf = aGrf;
-                    aTmpGrf.Intersection( rOut );
-                    if ( aTmpGrf.HasArea() )
-                    {
-                        Polygon aGrfPoly( aTmpGrf.SVRect() );
-                        aDrawPoly.Insert( aGrfPoly );
-                    }
-                }
-                else
-                    bGrfBackgrdAlreadyDrawn = true;
-            }
-            /// calculate transparency percent:
-            /// ( <transparency value[0x01..0xFF]>*100 + 0x7F ) / 0xFF
-            /// If there is a background graphic with a background color "no fill"/"auto fill",
-            /// the transparency value is taken from the background graphic,
-            /// otherwise take the transparency value from the color.
-            sal_Int8 nTransparencyPercent = static_cast<sal_Int8>(
-              (( bTransparentGrfWithNoFillBackgrd ? nGrfTransparency : aColor.GetTransparency()
-               )*100 + 0x7F)/0xFF);
-            /// draw poly-polygon transparent
-            pOutDev->DrawTransparent( aDrawPoly, nTransparencyPercent );
-        }
-        else
-        {
-            SwRegionRects aRegion( rOut, 4 );
-            if ( !bGrfIsTransparent )
-                aRegion -= aGrf;
-            else
-                bGrfBackgrdAlreadyDrawn = true;
-            /// loop rectangles of background region, which has to be drawn
-            for( sal_uInt16 i = 0; i < aRegion.Count(); ++i )
-            {
-                pOutDev->DrawRect( aRegion[i].SVRect() );
-            }
-        }
-       pOutDev ->Pop();
-	}
 
     if( bDraw && aGrf.IsOver( rOut ) )
         /// OD 02.09.2002 #99657#
@@ -2062,111 +988,9 @@ void MA_FASTCALL DrawGraphic(
     this method is called for the rectangle to be painted in order to
     adjust it to the pixel it is overlapping.
 
-    @author OD
-*/
-void lcl_AdjustRectToPixelSize( SwRect& io_aSwRect, const OutputDevice &aOut )
-{
-    /// local constant object of class <Size> to determine number of Twips
-    /// representing a pixel.
-    const Size aTwipToPxSize( aOut.PixelToLogic( Size( 1,1 )) );
-
-    /// local object of class <Rectangle> in Twip coordinates
-    /// calculated from given rectangle aligned to pixel centers.
-    const Rectangle aPxCenterRect = aOut.PixelToLogic(
-            aOut.LogicToPixel( io_aSwRect.SVRect() ) );
-
-    /// local constant object of class <Rectangle> representing given rectangle
-    /// in pixel.
-    const Rectangle aOrgPxRect = aOut.LogicToPixel( io_aSwRect.SVRect() );
-
-    /// calculate adjusted rectangle from pixel centered rectangle.
-    /// Due to rounding differences <aPxCenterRect> doesn't exactly represents
-    /// the Twip-centers. Thus, adjust borders by half of pixel width/height plus 1.
-    /// Afterwards, adjust calculated Twip-positions of the all borders.
-    Rectangle aSizedRect = aPxCenterRect;
-    aSizedRect.Left() -= (aTwipToPxSize.Width()/2 + 1);
-    aSizedRect.Right() += (aTwipToPxSize.Width()/2 + 1);
-    aSizedRect.Top() -= (aTwipToPxSize.Height()/2 + 1);
-    aSizedRect.Bottom() += (aTwipToPxSize.Height()/2 + 1);
-
-    /// adjust left()
-    while ( (aOut.LogicToPixel(aSizedRect)).Left() < aOrgPxRect.Left() )
-    {
-        ++aSizedRect.Left();
-    }
-    /// adjust right()
-    while ( (aOut.LogicToPixel(aSizedRect)).Right() > aOrgPxRect.Right() )
-    {
-        --aSizedRect.Right();
-    }
-    /// adjust top()
-    while ( (aOut.LogicToPixel(aSizedRect)).Top() < aOrgPxRect.Top() )
-    {
-        ++aSizedRect.Top();
-    }
-    /// adjust bottom()
-    while ( (aOut.LogicToPixel(aSizedRect)).Bottom() > aOrgPxRect.Bottom() )
-    {
-        --aSizedRect.Bottom();
-    }
-
-    io_aSwRect = SwRect( aSizedRect );
-
-#ifdef DBG_UTIL
-    Rectangle aTestOrgPxRect = aOut.LogicToPixel( io_aSwRect.SVRect() );
-    Rectangle aTestNewPxRect = aOut.LogicToPixel( aSizedRect );
-    ASSERT( aTestOrgPxRect == aTestNewPxRect,
-            "Error in lcl_AlignRectToPixelSize(..): Adjusted rectangle has incorrect position or size");
-#if OSL_DEBUG_LEVEL > 1
-    Rectangle aTestNewRect( aSizedRect );
-    /// check Left()
-    --aSizedRect.Left();
-    aTestNewPxRect = aOut.LogicToPixel( aSizedRect );
-    ASSERT( aTestOrgPxRect.Left() >= (aTestNewPxRect.Left()+1),
-            "Error in lcl_AlignRectToPixelSize(..): Left() not correct adjusted");
-    ++aSizedRect.Left();
-    /// check Right()
-    ++aSizedRect.Right();
-    aTestNewPxRect = aOut.LogicToPixel( aSizedRect );
-    ASSERT( aTestOrgPxRect.Right() <= (aTestNewPxRect.Right()-1),
-            "Error in lcl_AlignRectToPixelSize(..): Right() not correct adjusted");
-    --aSizedRect.Right();
-    /// check Top()
-    --aSizedRect.Top();
-    aTestNewPxRect = aOut.LogicToPixel( aSizedRect );
-    ASSERT( aTestOrgPxRect.Top() >= (aTestNewPxRect.Top()+1),
-            "Error in lcl_AlignRectToPixelSize(..): Top() not correct adjusted");
-    ++aSizedRect.Top();
-    /// check Bottom()
-    ++aSizedRect.Bottom();
-    aTestNewPxRect = aOut.LogicToPixel( aSizedRect );
-    ASSERT( aTestOrgPxRect.Bottom() <= (aTestNewPxRect.Bottom()-1),
-            "Error in lcl_AlignRectToPixelSize(..): Bottom() not correct adjusted");
-    --aSizedRect.Bottom();
-#endif
-#endif
-}
 
 // FUNCTIONS USED FOR COLLAPSING TABLE BORDER LINES START
 
-struct SwLineEntry
-{
-    SwTwips mnKey;
-    SwTwips mnStartPos;
-    SwTwips mnEndPos;
-
-    svx::frame::Style maAttribute;
-
-    enum OverlapType { NO_OVERLAP, OVERLAP1, OVERLAP2, OVERLAP3 };
-
-public:
-    SwLineEntry( SwTwips nKey,
-                 SwTwips nStartPos,
-                 SwTwips nEndPos,
-                 const svx::frame::Style& rAttribute );
-
-    OverlapType Overlaps( const SwLineEntry& rComp ) const;
-};
 
 SwLineEntry::SwLineEntry( SwTwips nKey,
                           SwTwips nStartPos,
@@ -2228,13 +1052,6 @@ SwLineEntry::OverlapType SwLineEntry::Overlaps( const SwLineEntry& rNew ) const
     return eRet;
 }
 
-struct lt_SwLineEntry
-{
-    bool operator()( const SwLineEntry& e1, const SwLineEntry& e2 ) const
-    {
-        return e1.mnStartPos < e2.mnStartPos;
-    }
-};
 
 typedef std::set< SwLineEntry, lt_SwLineEntry > SwLineEntrySet;
 typedef std::set< SwLineEntry, lt_SwLineEntry >::iterator SwLineEntrySetIter;
@@ -2243,25 +1060,6 @@ typedef std::map< SwTwips, SwLineEntrySet > SwLineEntryMap;
 typedef std::map< SwTwips, SwLineEntrySet >::iterator SwLineEntryMapIter;
 typedef std::map< SwTwips, SwLineEntrySet >::const_iterator SwLineEntryMapConstIter;
 
-class SwTabFrmPainter
-{
-    SwLineEntryMap maVertLines;
-    SwLineEntryMap maHoriLines;
-    const SwTabFrm& mrTabFrm;
-
-    void Insert( SwLineEntry&, bool bHori );
-    void Insert( const SwFrm& rFrm, const SvxBoxItem& rBoxItem );
-    void HandleFrame( const SwLayoutFrm& rFrm );
-    void FindStylesForLine( const Point&,
-                            const Point&,
-                            svx::frame::Style*,
-                            bool bHori ) const;
-
-public:
-    SwTabFrmPainter( const SwTabFrm& rTabFrm );
-
-    void PaintLines( OutputDevice& rDev, const SwRect& rRect ) const;
-};
 
 SwTabFrmPainter::SwTabFrmPainter( const SwTabFrm& rTabFrm )
     : mrTabFrm( rTabFrm )
@@ -2385,11 +1183,6 @@ void SwTabFrmPainter::PaintLines( OutputDevice& rDev, const SwRect& rRect ) cons
                 aRepaintRect.Height( 2 * nRepaintRectSize );
                 aRepaintRect.Pos().Y() -= nRepaintRectSize;
             }
-            else
-            {
-                aRepaintRect.Width( 2 * nRepaintRectSize );
-                aRepaintRect.Pos().X() -= nRepaintRectSize;
-            }
 
             if ( rRect.IsOver( aRepaintRect ) )
             {
@@ -2415,60 +1208,6 @@ void SwTabFrmPainter::PaintLines( OutputDevice& rDev, const SwRect& rRect ) cons
                     sal_uInt16 nPrim = aStyles[ i ].Prim();
                     sal_uInt16 nDist = aStyles[ i ].Dist();
                     sal_uInt16 nSecn = aStyles[ i ].Secn();
-
-                    if ( nPrim > 0 )
-                        nPrim = (sal_uInt16)( Max( 1L, nPixelSzH * ( nPrim / nPixelSzH ) ) );
-                    if ( nDist > 0 )
-                        nDist = (sal_uInt16)( Max( 1L, nPixelSzH * ( nDist / nPixelSzH ) ) );
-                    if ( nSecn > 0 )
-                        nSecn = (sal_uInt16)( Max( 1L, nPixelSzH * ( nSecn / nPixelSzH ) ) );
-
-                    aStyles[ i ].Set( nPrim, nDist, nSecn );
-                }
-
-                // The (twip) positions will be adjusted to meet these requirements:
-                // 1. The y coordinates are located in the middle of the pixel grid
-                // 2. The x coordinated are located at the beginning of the pixel grid
-                // This is done, because the horizontal lines are painted "at beginning",
-                // whereas the vertical lines are painted "centered". By making the line
-                // sizes a multiple of one pixel size, we can assure, that all lines having
-                // the same twip size have the same pixel size, independent of their position
-                // on the screen.
-                Point aPaintStart = rDev.PixelToLogic( rDev.LogicToPixel( aStart ) );
-                Point aPaintEnd = rDev.PixelToLogic( rDev.LogicToPixel( aEnd ) );
-
-                if( pGlobalShell->GetWin() )
-                {
-                    // The table borders do not use SwAlignRect, but all the other frames do.
-                    // Therefore we tweak the outer borders a bit to achieve that the outer
-                    // borders match the subsidiary lines of the upper:
-                    if ( aStart.X() == aUpper.Left() )
-                        aPaintStart.X() = aUpperAligned.Left();
-                    else if ( aStart.X() == aUpper._Right() )
-                        aPaintStart.X() = aUpperAligned._Right();
-                    if ( aStart.Y() == aUpper.Top() )
-                        aPaintStart.Y() = aUpperAligned.Top();
-                    else if ( aStart.Y() == aUpper._Bottom() )
-                        aPaintStart.Y() = aUpperAligned._Bottom();
-
-                    if ( aEnd.X() == aUpper.Left() )
-                        aPaintEnd.X() = aUpperAligned.Left();
-                    else if ( aEnd.X() == aUpper._Right() )
-                        aPaintEnd.X() = aUpperAligned._Right();
-                    if ( aEnd.Y() == aUpper.Top() )
-                        aPaintEnd.Y() = aUpperAligned.Top();
-                    else if ( aEnd.Y() == aUpper._Bottom() )
-                        aPaintEnd.Y() = aUpperAligned._Bottom();
-                }
-
-                aPaintStart.X() -= nTwipXCorr; // nHalfPixelSzW - 2 to assure that we do not leave the pixel
-                aPaintEnd.X()   -= nTwipXCorr;
-                aPaintStart.Y() -= nTwipYCorr;
-                aPaintEnd.Y()   -= nTwipYCorr;
-
-                // Here comes the painting stuff: Thank you, DR, great job!!!
-                if ( bHori )
-                {
                     svx::frame::DrawHorFrameBorder
                     (
                         rDev,
@@ -2506,22 +1245,6 @@ void SwTabFrmPainter::PaintLines( OutputDevice& rDev, const SwRect& rRect ) cons
             ++aSetIter;
         }
 
-        ++aIter;
-    }
-
-    // restore output device:
-    rDev.Pop();
-    rDev.SetDrawMode( nOldDrawMode );
-}
-
-// Finds the lines that join the line defined by (StartPoint, EndPoint) in either
-// StartPoint or Endpoint. The styles of these lines are required for DR's magic
-// line painting functions.
-void SwTabFrmPainter::FindStylesForLine( const Point& rStartPoint,
-                                         const Point& rEndPoint,
-                                         svx::frame::Style* pStyles,
-                                         bool bHori ) const
-{
     // pStyles[ 1 ] = bHori ? aLFromT : TFromL
     // pStyles[ 2 ] = bHori ? aLFromL : TFromT,
     // pStyles[ 3 ] = bHori ? aLFromB : TFromR,
@@ -2585,33 +1308,10 @@ void SwTabFrmPainter::FindStylesForLine( const Point& rStartPoint,
         ASSERT( aMapIter != maVertLines.end(), "FindStylesForLine: Error" )
         const SwLineEntrySet& rVertSet2 = (*aMapIter).second;
         aIter = rVertSet2.begin();
-
-        while ( aIter != rVertSet2.end() )
-        {
-            const SwLineEntry& rEntry = *aIter;
-            if ( rEndPoint.Y() == rEntry.mnStartPos )
-                pStyles[ 6 ] = rEntry.maAttribute;
-            else if ( rEndPoint.Y() == rEntry.mnEndPos )
-                pStyles[ 4 ] = rEntry.maAttribute;
-            ++aIter;
-        }
     }
     else
     {
         aMapIter = maHoriLines.find( rEndPoint.Y() );
-        ASSERT( aMapIter != maHoriLines.end(), "FindStylesForLine: Error" )
-        const SwLineEntrySet& rHoriSet2 = (*aMapIter).second;
-        aIter = rHoriSet2.begin();
-
-        while ( aIter != rHoriSet2.end() )
-        {
-            const SwLineEntry& rEntry = *aIter;
-            if ( rEndPoint.X() == rEntry.mnEndPos )
-                pStyles[ 4 ] = rEntry.maAttribute;
-            else if ( rEndPoint.X() == rEntry.mnStartPos )
-                pStyles[ 6 ] = rEntry.maAttribute;
-            ++aIter;
-        }
     }
 }
 
@@ -2780,40 +1480,6 @@ void SwTabFrmPainter::Insert( SwLineEntry& rNew, bool bHori )
 // --> OD #i76669#
 namespace
 {
-    class SwViewObjectContactRedirector : public ::sdr::contact::ViewObjectContactRedirector
-    {
-        private:
-            const ViewShell& mrViewShell;
-
-        public:
-            SwViewObjectContactRedirector( const ViewShell& rSh )
-                : mrViewShell( rSh )
-            {};
-
-            virtual ~SwViewObjectContactRedirector()
-            {}
-
-            virtual drawinglayer::primitive2d::Primitive2DSequence createRedirectedPrimitive2DSequence(
-                                    const sdr::contact::ViewObjectContact& rOriginal,
-                                    const sdr::contact::DisplayInfo& rDisplayInfo)
-            {
-                sal_Bool bPaint( sal_True );
-
-                SdrObject* pObj = rOriginal.GetViewContact().TryToGetSdrObject();
-                if ( pObj )
-                {
-                    bPaint = SwFlyFrm::IsPaint( pObj, &mrViewShell );
-                }
-
-                if ( !bPaint )
-                {
-                    return drawinglayer::primitive2d::Primitive2DSequence();
-                }
-
-                return sdr::contact::ViewObjectContactRedirector::createRedirectedPrimitive2DSequence(
-                                                        rOriginal, rDisplayInfo );
-            }
-    };
 
 } // end of anonymous namespace
 // <--
@@ -2984,14 +1650,6 @@ SwRootFrm::Paint(SwRect const& rRect, SwPrintData const*const pPrintData) const
                 // moved paint pre-process for DrawingLayer overlay here since the above
                 // code dependent from bExtraData may expand the PaintRect
                 {
-                    // #i75172# if called from ViewShell::ImplEndAction it should no longer
-                    // really be used but handled by ViewShell::ImplEndAction already
-                    const Region aDLRegion(aPaintRect.SVRect());
-                    pSh->DLPrePaint2(aDLRegion);
-                }
-
-                if(OUTDEV_WINDOW == pGlobalShell->GetOut()->GetOutDevType())
-                {
                     /// OD 27.09.2002 #103636# - changed method SwLayVout::Enter(..)
                     /// 2nd parameter is no longer <const> and will be set to the
                     /// rectangle the virtual output device is calculated from <aPaintRect>,
@@ -3072,16 +1730,6 @@ SwRootFrm::Paint(SwRect const& rRect, SwPrintData const*const pPrintData) const
                 pVout->Leave();
 
                 // #i68597#
-                // needed to move grid painting inside Begin/EndDrawLayer bounds and to change
-                // output rect for it accordingly
-                if(bGridPainting)
-                {
-                    SdrPaintView* pPaintView = pSh->Imp()->GetDrawView();
-                    SdrPageView* pPageView = pPaintView->GetSdrPageView();
-                    pPageView->DrawPageViewGrid(*pSh->GetOut(), aPaintRect.SVRect(), SwViewOption::GetTextGridColor() );
-                }
-
-                // #i68597#
                 // moved paint post-process for DrawingLayer overlay here, see above
                 {
                     pSh->DLPostPaint2(true);
@@ -3149,94 +1797,9 @@ SwRootFrm::Paint(SwRect const& rRect, SwPrintData const*const pPrintData) const
                 "Nachbar von Seite keine Seite." );
         pPage = (SwPageFrm*)pPage->GetNext();
     }
-
-    DELETEZ( pLines );
-
-#ifdef FRANK_TEST
-	if ( pSh->GetWin() )
-    {
-        Rectangle aRect( aFrm.SVRect() );
-        pSh->GetWin()->Push( PUSH_FILLCOLOR|PUSH_LINECOLOR );
-        pSh->GetWin()->SetFillColor();
-        pSh->GetWin()->SetLineColor( COL_LIGHTRED );
-        pSh->GetWin()->DrawRect( aRect );
-        pSh->GetWin()->Pop();
-    }
 #endif
 
-	if ( bResetRootPaint )
-		SwRootFrm::bInPaint = sal_False;
-	if ( pStatics )
-		delete pStatics;
-	else
-	{
-		pProgress = 0;
-		pGlobalShell = 0;
-	}
 
-    ((SwRootFrm*)this)->SetCallbackActionEnabled( bOldAction );
-}
-
-#ifdef LONG_TABLE_HACK
-
-/*************************************************************************
-|*	SwRootFrm::HackPrepareLongTblPaint()
-|*
-|*	Ersterstellung		MA 27. Sep. 96
-|*	Letzte Änderung		MA 18. Nov. 97
-|*************************************************************************/
-
-void SwRootFrm::HackPrepareLongTblPaint( int nMode )
-{
-	switch ( nMode )
-	{
-		case HACK_TABLEMODE_INIT       : ASSERT( !pLines, "HackPrepare: already prepared" );
-										 pLines = new SwLineRects;
-										 ASSERT( !pGlobalShell, "old GlobalShell lost" );
-										 pGlobalShell = GetCurrShell();
-										 bTableHack = sal_True;
-										 break;
-		case HACK_TABLEMODE_LOCKLINES  : pLines->LockLines( sal_True ); break;
-		case HACK_TABLEMODE_PAINTLINES : pLines->PaintLines( GetShell()->GetOut() );
-										 break;
-		case HACK_TABLEMODE_UNLOCKLINES: pLines->LockLines( sal_False ); break;
-		case HACK_TABLEMODE_EXIT       : pLines->PaintLines( GetCurrShell()->GetOut() );
-										 DELETEZ( pLines );
-										 pGlobalShell = 0;
-										 bTableHack = sal_False;
-										 break;
-	}
-}
-
-#endif
-
-/*************************************************************************
-|*	SwLayoutFrm::Paint()
-|*
-|*	Ersterstellung		MA 19. May. 92
-|*	Letzte Änderung		MA 19. Apr. 95
-|*************************************************************************/
-
-void MA_FASTCALL lcl_EmergencyFormatFtnCont( SwFtnContFrm *pCont )
-{
-	//Es kann sein, dass der Cont vernichtet wird.
-	SwCntntFrm *pCnt = pCont->ContainsCntnt();
-	while ( pCnt && pCnt->IsInFtn() )
-	{
-		pCnt->Calc();
-		pCnt = pCnt->GetNextCntntFrm();
-	}
-}
-
-class SwShortCut
-{
-    SwRectDist fnCheck;
-    long nLimit;
-public:
-    SwShortCut( const SwFrm& rFrm, const SwRect& rRect );
-    sal_Bool Stop( const SwRect& rRect ) const
-        { return (rRect.*fnCheck)( nLimit ) > 0; }
-};
 
 SwShortCut::SwShortCut( const SwFrm& rFrm, const SwRect& rRect )
 {
@@ -3628,13 +2191,6 @@ void SwFlyFrm::Paint(SwRect const& rRect, SwPrintData const*const) const
     //check whether we have a chart
     if(pNoTxt)
     {
-        const SwNoTxtNode* pNoTNd = dynamic_cast<const SwNoTxtNode*>(pNoTxt->GetNode());
-        if( pNoTNd )
-        {
-            SwOLENode* pOLENd = const_cast<SwOLENode*>(pNoTNd->GetOLENode());
-            if( pOLENd && ChartHelper::IsChart( pOLENd->GetOLEObj().GetObject() ) )
-                bIsChart = true;
-        }
     }
 
 	{
@@ -3765,29 +2321,6 @@ void SwFlyFrm::Paint(SwRect const& rRect, SwPrintData const*const) const
                     // <--
                     {
                         pOut->SetClipRegion( aPoly );
-                    }
-                    for ( sal_uInt16 i = 0; i < aRegion.Count(); ++i )
-                        PaintBackground( aRegion[i], pPage, rAttrs, sal_False, sal_True );
-                    pOut->Pop();
-                }
-                else
-                    for ( sal_uInt16 i = 0; i < aRegion.Count(); ++i )
-                        PaintBackground( aRegion[i], pPage, rAttrs, sal_False, sal_True );
-            }
-
-			pOut->Pop();
-		}
-	}
-
-    // OD 19.12.2002 #106318# - fly frame will paint its subsidiary lines and
-    // the subsidiary lines of its lowers on its own, due to overlapping with
-    // other fly frames or other objects.
-    if( pGlobalShell->GetWin()
-        && !bIsChart ) //#i102950# don't paint additional borders for charts
-    {
-        bool bSubsLineRectsCreated;
-        if ( pSubsLines )
-        {
             // Lock already existing subsidiary lines
             pSubsLines->LockLines( sal_True );
             bSubsLineRectsCreated = false;
@@ -4213,14 +2746,6 @@ void MA_FASTCALL lcl_SubTopBottom( SwRect&              _iorRect,
                                           aRefPt, aCompPt,
                                           sal_False, +1 );
                 _iorRect.Top( aCompPt.Y() );
-            }
-        }
-	}
-
-    if ( _rBox.GetBottom() && _rBox.GetBottom()->GetInWidth() &&
-         ( !bCnt || _rAttrs.GetBottomLine( _rFrm ) )
-       )
-	{
         // subtract distance between outer and inner line.
         SwTwips nDist = ::lcl_MinHeightDist( _rBox.GetBottom()->GetDistance() );
         // OD 19.05.2003 #109667# - non-overlapping border rectangles:
@@ -4288,296 +2813,7 @@ void MA_FASTCALL lcl_SubLeftRight( SwRect&           rRect,
 	}
 }
 
-// OD 19.05.2003 #109667# - merge <lcl_PaintLeftLine> and <lcl_PaintRightLine>
-// into new method <lcl_PaintLeftRightLine(..)>
-void lcl_PaintLeftRightLine( const sal_Bool         _bLeft,
-                             const SwFrm&           _rFrm,
-                             const SwPageFrm&       _rPage,
-                             const SwRect&          _rOutRect,
-                             const SwRect&          _rRect,
-                             const SwBorderAttrs&   _rAttrs,
-                             const SwRectFn&        _rRectFn )
-{
-    const SvxBoxItem& rBox = _rAttrs.GetBox();
-    const sal_Bool bR2L = _rFrm.IsCellFrm() && _rFrm.IsRightToLeft();
-    const SvxBorderLine* pLeftRightBorder = 0;
-    if ( _bLeft )
-    {
-        pLeftRightBorder = bR2L ? rBox.GetRight() : rBox.GetLeft();
-    }
-    else
-    {
-        pLeftRightBorder = bR2L ? rBox.GetLeft() : rBox.GetRight();
-    }
-    // OD 06.05.2003 #107169# - init boolean indicating printer output device.
-    const sal_Bool bPrtOutputDev =
-            ( OUTDEV_PRINTER == pGlobalShell->GetOut()->GetOutDevType() );
 
-    if ( !pLeftRightBorder )
-    {
-        return;
-    }
-
-    SwRect aRect( _rOutRect );
-    if ( _bLeft )
-    {
-        (aRect.*_rRectFn->fnAddRight)( ::lcl_AlignWidth( pLeftRightBorder->GetOutWidth() ) -
-                                       (aRect.*_rRectFn->fnGetWidth)() );
-    }
-    else
-    {
-        (aRect.*_rRectFn->fnSubLeft)( ::lcl_AlignWidth( pLeftRightBorder->GetOutWidth() ) -
-                                      (aRect.*_rRectFn->fnGetWidth)() );
-    }
-
-    const sal_Bool bCnt = _rFrm.IsCntntFrm();
-
-    if ( bCnt )
-    {
-        ::lcl_ExtendLeftAndRight( aRect, _rFrm, _rAttrs, _rRectFn );
-    }
-
-    // OD 06.05.2003 #107169# - adjustments for printer output device
-    if ( bPrtOutputDev )
-    {
-        // subtract width of outer top line.
-        if ( rBox.GetTop() && (!bCnt || _rAttrs.GetTopLine( _rFrm )) )
-        {
-            long nDist = ::lcl_AlignHeight( rBox.GetTop()->GetOutWidth() );
-            (aRect.*_rRectFn->fnSubTop)( -nDist );
-            // OD 19.05.2003 #109667# - If outer top line is hair line, calculated
-            // top has to be adjusted.
-            if ( nDist == 1 )
-            {
-                if ( _rFrm.IsVertical() )
-                {
-                    // right of border rectangle has to be checked and adjusted
-                    Point aCompPt( aRect.Right(), 0 );
-                    Point aRefPt( aCompPt.X() + 1, aCompPt.Y() );
-                    lcl_CompPxPosAndAdjustPos( *(pGlobalShell->GetOut()),
-                                              aRefPt, aCompPt,
-                                              sal_True, -1 );
-                    aRect.Right( aCompPt.X() );
-                }
-                else
-                {
-                    // top of border rectangle has to be checked and adjusted
-                    Point aCompPt( 0, aRect.Top() );
-                    Point aRefPt( aCompPt.X(), aCompPt.Y() - 1 );
-                    lcl_CompPxPosAndAdjustPos( *(pGlobalShell->GetOut()),
-                                              aRefPt, aCompPt,
-                                              sal_False, +1 );
-                    aRect.Top( aCompPt.Y() );
-                }
-            }
-        }
-        // subtract width of outer bottom line.
-        if ( rBox.GetBottom() && (!bCnt || _rAttrs.GetBottomLine( _rFrm )) )
-        {
-            long nDist = ::lcl_AlignHeight( rBox.GetBottom()->GetOutWidth());
-            (aRect.*_rRectFn->fnAddBottom)( -nDist );
-            // OD 19.05.2003 #109667# - If outer bottom line is hair line, calculated
-            // top has to be adjusted.
-            if ( nDist == 1 )
-            {
-                if ( _rFrm.IsVertical() )
-                {
-                    // left of border rectangle has to be checked and adjusted
-                    Point aCompPt( aRect.Left(), 0 );
-                    Point aRefPt( aCompPt.X() - 1, aCompPt.Y() );
-                    lcl_CompPxPosAndAdjustPos( *(pGlobalShell->GetOut()),
-                                              aRefPt, aCompPt,
-                                              sal_True, +1 );
-                    aRect.Left( aCompPt.X() );
-                }
-                else
-                {
-                    // bottom of border rectangle has to be checked and adjusted
-                    Point aCompPt( 0, aRect.Bottom() );
-                    Point aRefPt( aCompPt.X(), aCompPt.Y() + 1 );
-                    lcl_CompPxPosAndAdjustPos( *(pGlobalShell->GetOut()),
-                                              aRefPt, aCompPt,
-                                              sal_False, -1 );
-                    aRect.Bottom( aCompPt.Y() );
-                }
-            }
-        }
-    }
-
-    if ( !pLeftRightBorder->GetInWidth() )
-    {
-        // OD 06.05.2003 #107169# - add 6th parameter
-        ::lcl_SubTopBottom( aRect, rBox, _rAttrs, _rFrm, _rRectFn, bPrtOutputDev );
-    }
-
-    // OD 29.04.2003 #107169# - paint SwAligned-rectangle
-    {
-        SwRect aPaintRect( aRect );
-        ::SwAlignRect( aPaintRect, _rFrm.getRootFrm()->GetCurrShell() );
-        // if <SwAlignRect> reveals rectangle with no width, adjust rectangle
-        // to the prior left position with width of one twip.
-        if ( (aPaintRect.*_rRectFn->fnGetWidth)() == 0 )
-        {
-            if ( _bLeft )
-            {
-                (aPaintRect.*_rRectFn->fnSetLeft)( (aRect.*_rRectFn->fnGetLeft)() );
-                (aPaintRect.*_rRectFn->fnSetRight)( (aRect.*_rRectFn->fnGetLeft)() );
-                (aPaintRect.*_rRectFn->fnAddRight)( 1 );
-            }
-            else
-            {
-                (aPaintRect.*_rRectFn->fnSetLeft)( (aRect.*_rRectFn->fnGetRight)() - 1 );
-                (aPaintRect.*_rRectFn->fnSetRight)( (aRect.*_rRectFn->fnGetRight)() - 1 );
-                (aPaintRect.*_rRectFn->fnAddRight)( 1 );
-            }
-        }
-        _rFrm.PaintBorderLine( _rRect, aPaintRect, &_rPage, &pLeftRightBorder->GetColor() );
-    }
-
-    if ( pLeftRightBorder->GetInWidth() )
-    {
-        const long nDist = ::lcl_MinWidthDist( pLeftRightBorder->GetDistance() );
-        long nWidth = ::lcl_AlignWidth( pLeftRightBorder->GetInWidth() );
-        if ( _bLeft )
-        {
-            (aRect.*_rRectFn->fnAddRight)( nDist + nWidth );
-            (aRect.*_rRectFn->fnSubLeft)( nWidth - (aRect.*_rRectFn->fnGetWidth)() );
-        }
-        else
-        {
-            (aRect.*_rRectFn->fnSubLeft)( nDist + nWidth );
-            (aRect.*_rRectFn->fnAddRight)( nWidth - (aRect.*_rRectFn->fnGetWidth)() );
-        }
-        // OD 06.05.2003 #107169# - add 6th parameter
-        ::lcl_SubTopBottom( aRect, rBox, _rAttrs, _rFrm, _rRectFn, bPrtOutputDev );
-        // OD 29.04.2003 #107169# - paint SwAligned-rectangle
-        {
-            SwRect aPaintRect( aRect );
-            ::SwAlignRect( aPaintRect, _rFrm.getRootFrm()->GetCurrShell() );
-            // if <SwAlignRect> reveals rectangle with no width, adjust
-            // rectangle to the prior left position with width of one twip.
-            if ( (aPaintRect.*_rRectFn->fnGetWidth)() == 0 )
-            {
-                if ( _bLeft )
-                {
-                    (aPaintRect.*_rRectFn->fnSetLeft)( (aRect.*_rRectFn->fnGetLeft)() );
-                    (aPaintRect.*_rRectFn->fnSetRight)( (aRect.*_rRectFn->fnGetLeft)() );
-                    (aPaintRect.*_rRectFn->fnAddRight)( 1 );
-                }
-                else
-                {
-                    (aPaintRect.*_rRectFn->fnSetLeft)( (aRect.*_rRectFn->fnGetRight)() - 1 );
-                    (aPaintRect.*_rRectFn->fnSetRight)( (aRect.*_rRectFn->fnGetRight)() - 1 );
-                    (aPaintRect.*_rRectFn->fnAddRight)( 1 );
-                }
-            }
-            _rFrm.PaintBorderLine( _rRect, aPaintRect, &_rPage, &pLeftRightBorder->GetColor() );
-        }
-    }
-}
-
-// OD 19.05.2003 #109667# - merge <lcl_PaintTopLine> and <lcl_PaintBottomLine>
-// into <lcl_PaintTopLine>
-void lcl_PaintTopBottomLine( const sal_Bool         _bTop,
-                             const SwFrm&           _rFrm,
-                             const SwPageFrm&       _rPage,
-                             const SwRect&          _rOutRect,
-                             const SwRect&          _rRect,
-                             const SwBorderAttrs&   _rAttrs,
-                             const SwRectFn&        _rRectFn )
-{
-    const SvxBoxItem& rBox = _rAttrs.GetBox();
-    const SvxBorderLine* pTopBottomBorder = 0;
-    if ( _bTop )
-    {
-        pTopBottomBorder = rBox.GetTop();
-    }
-    else
-    {
-        pTopBottomBorder = rBox.GetBottom();
-    }
-
-    if ( !pTopBottomBorder )
-    {
-		return;
-    }
-
-    SwRect aRect( _rOutRect );
-    if ( _bTop )
-    {
-        (aRect.*_rRectFn->fnAddBottom)( ::lcl_AlignHeight( pTopBottomBorder->GetOutWidth() ) -
-                                        (aRect.*_rRectFn->fnGetHeight)() );
-    }
-    else
-    {
-        (aRect.*_rRectFn->fnSubTop)( ::lcl_AlignHeight( pTopBottomBorder->GetOutWidth() ) -
-                                     (aRect.*_rRectFn->fnGetHeight)() );
-    }
-
-    // OD 29.04.2003 #107169# - paint SwAligned-rectangle
-    {
-        SwRect aPaintRect( aRect );
-        ::SwAlignRect( aPaintRect, _rFrm.getRootFrm()->GetCurrShell() );
-        // if <SwAlignRect> reveals rectangle with no width, adjust rectangle
-        // to the prior top position with width of one twip.
-        if ( (aPaintRect.*_rRectFn->fnGetHeight)() == 0 )
-        {
-            if ( _bTop )
-            {
-                (aPaintRect.*_rRectFn->fnSetTop)( (aRect.*_rRectFn->fnGetTop)() );
-                (aPaintRect.*_rRectFn->fnSetBottom)( (aRect.*_rRectFn->fnGetTop)() );
-                (aPaintRect.*_rRectFn->fnAddBottom)( 1 );
-            }
-            else
-            {
-                (aPaintRect.*_rRectFn->fnSetTop)( (aRect.*_rRectFn->fnGetBottom)() - 1 );
-                (aPaintRect.*_rRectFn->fnSetBottom)( (aRect.*_rRectFn->fnGetBottom)() - 1 );
-                (aPaintRect.*_rRectFn->fnAddBottom)( 1 );
-            }
-        }
-        _rFrm.PaintBorderLine( _rRect, aPaintRect, &_rPage, &pTopBottomBorder->GetColor() );
-    }
-
-    if ( pTopBottomBorder->GetInWidth() )
-	{
-        const long nDist = ::lcl_MinHeightDist( pTopBottomBorder->GetDistance() );
-        const long nHeight = ::lcl_AlignHeight( pTopBottomBorder->GetInWidth() );
-        if ( _bTop )
-        {
-            (aRect.*_rRectFn->fnAddBottom)( nDist + nHeight );
-            (aRect.*_rRectFn->fnSubTop)( nHeight - (aRect.*_rRectFn->fnGetHeight)() );
-        }
-        else
-        {
-            (aRect.*_rRectFn->fnSubTop)( nDist + nHeight );
-            (aRect.*_rRectFn->fnAddBottom)( nHeight -(aRect.*_rRectFn->fnGetHeight)() );
-        }
-        ::lcl_SubLeftRight( aRect, rBox, _rRectFn );
-        // OD 29.04.2003 #107169# - paint SwAligned-rectangle
-        {
-            SwRect aPaintRect( aRect );
-            ::SwAlignRect( aPaintRect, _rFrm.getRootFrm()->GetCurrShell() );
-            // if <SwAlignRect> reveals rectangle with no width, adjust
-            // rectangle to the prior top position with width of one twip.
-            if ( (aPaintRect.*_rRectFn->fnGetHeight)() == 0 )
-            {
-                if ( _bTop )
-                {
-                    (aPaintRect.*_rRectFn->fnSetTop)( (aRect.*_rRectFn->fnGetTop)() );
-                    (aPaintRect.*_rRectFn->fnSetBottom)( (aRect.*_rRectFn->fnGetTop)() );
-                    (aPaintRect.*_rRectFn->fnAddBottom)( 1 );
-                }
-                else
-                {
-                    (aPaintRect.*_rRectFn->fnSetTop)( (aRect.*_rRectFn->fnGetBottom)() - 1 );
-                    (aPaintRect.*_rRectFn->fnSetBottom)( (aRect.*_rRectFn->fnGetBottom)() - 1 );
-                    (aPaintRect.*_rRectFn->fnAddBottom)( 1 );
-                }
-            }
-            _rFrm.PaintBorderLine( _rRect, aPaintRect, &_rPage, &pTopBottomBorder->GetColor() );
-        }
-	}
-}
 
 /*************************************************************************
 |*  const SwFrm* lcl_HasNextCell( const SwFrm& rFrm )
@@ -4630,148 +2866,6 @@ const SwFrm* lcl_HasNextCell( const SwFrm& rFrm )
     input parameter - boolean, that controls, if cell frame for top border or
     for bottom border has to be determined.
 
-    @return constant pointer to cell frame, for which the border attributes has
-    to be used
-*/
-const SwFrm* lcl_GetCellFrmForBorderAttrs( const SwFrm*         _pCellFrm,
-                                           const SwBorderAttrs& _rCellBorderAttrs,
-                                           const bool           _bTop )
-{
-    ASSERT( _pCellFrm, "No cell frame available, dying soon" )
-
-    // determine, if cell frame is at bottom/top border of a table frame and
-    // the table frame has/is a follow.
-    const SwFrm* pTmpFrm = _pCellFrm;
-    bool bCellAtBorder = true;
-    bool bCellAtLeftBorder = !_pCellFrm->GetPrev();
-    bool bCellAtRightBorder = !_pCellFrm->GetNext();
-    while( !pTmpFrm->IsRowFrm() || !pTmpFrm->GetUpper()->IsTabFrm() )
-    {
-        pTmpFrm = pTmpFrm->GetUpper();
-        if ( pTmpFrm->IsRowFrm() &&
-             (_bTop ? pTmpFrm->GetPrev() : pTmpFrm->GetNext())
-           )
-        {
-            bCellAtBorder = false;
-        }
-        if ( pTmpFrm->IsCellFrm() )
-        {
-            if ( pTmpFrm->GetPrev() )
-            {
-                bCellAtLeftBorder = false;
-            }
-            if ( pTmpFrm->GetNext() )
-            {
-                bCellAtRightBorder = false;
-            }
-        }
-    }
-    ASSERT( pTmpFrm && pTmpFrm->IsRowFrm(), "No RowFrm available" );
-
-    const SwLayoutFrm* pParentRowFrm = static_cast<const SwLayoutFrm*>(pTmpFrm);
-    const SwTabFrm* pParentTabFrm =
-            static_cast<const SwTabFrm*>(pParentRowFrm->GetUpper());
-
-    const bool bCellNeedsAttribute = bCellAtBorder &&
-                                     ( _bTop ?
-                                      // bCellInFirstRowWithMaster
-                                       ( !pParentRowFrm->GetPrev() &&
-                                         pParentTabFrm->IsFollow() &&
-                                         0 == pParentTabFrm->GetTable()->GetRowsToRepeat() ) :
-                                      // bCellInLastRowWithFollow
-                                       ( !pParentRowFrm->GetNext() &&
-                                         pParentTabFrm->GetFollow() )
-                                     );
-
-    const SwFrm* pRet = _pCellFrm;
-    if ( bCellNeedsAttribute )
-    {
-        // determine, if cell frame has no borders inside the table.
-        const SwFrm* pNextCell = 0;
-        bool bNoBordersInside = false;
-
-        if ( bCellAtLeftBorder && ( 0 != ( pNextCell = lcl_HasNextCell( *_pCellFrm ) ) ) )
-        {
-            SwBorderAttrAccess aAccess( SwFrm::GetCache(), pNextCell );
-            const SwBorderAttrs &rBorderAttrs = *aAccess.Get();
-            const SvxBoxItem& rBorderBox = rBorderAttrs.GetBox();
-            bCellAtRightBorder = !lcl_HasNextCell( *pNextCell );
-            bNoBordersInside =
-                ( !rBorderBox.GetTop()    || !pParentRowFrm->GetPrev() ) &&
-                  !rBorderBox.GetLeft() &&
-                ( !rBorderBox.GetRight()  || bCellAtRightBorder ) &&
-                ( !rBorderBox.GetBottom() || !pParentRowFrm->GetNext() );
-        }
-        else
-        {
-            const SvxBoxItem& rBorderBox = _rCellBorderAttrs.GetBox();
-            bNoBordersInside =
-                ( !rBorderBox.GetTop()    || !pParentRowFrm->GetPrev() ) &&
-                ( !rBorderBox.GetLeft()   || bCellAtLeftBorder ) &&
-                ( !rBorderBox.GetRight()  || bCellAtRightBorder ) &&
-                ( !rBorderBox.GetBottom() || !pParentRowFrm->GetNext() );
-        }
-
-        if ( bNoBordersInside )
-        {
-            if ( _bTop && !_rCellBorderAttrs.GetBox().GetTop() )
-            {
-                // #b4779636#-hack:
-                // Cell frame has no top border and no border inside the table, but
-                // it is at the top border of a table frame, which is a follow.
-                // Thus, use border attributes of cell frame in first row of complete table.
-                // First, determine first table frame of complete table.
-                SwTabFrm* pMasterTabFrm = pParentTabFrm->FindMaster( true );
-                // determine first row of complete table.
-                const SwFrm* pFirstRow = pMasterTabFrm->GetLower();
-                // return first cell in first row
-                SwFrm* pLowerCell = const_cast<SwFrm*>(pFirstRow->GetLower());
-                while ( !pLowerCell->IsCellFrm() ||
-                        ( pLowerCell->GetLower() && pLowerCell->GetLower()->IsRowFrm() )
-                      )
-                {
-                    pLowerCell = pLowerCell->GetLower();
-                }
-                ASSERT( pLowerCell && pLowerCell->IsCellFrm(), "No CellFrm available" );
-                pRet = pLowerCell;
-            }
-            else if ( !_bTop && !_rCellBorderAttrs.GetBox().GetBottom() )
-            {
-                // #b4779636#-hack:
-                // Cell frame has no bottom border and no border inside the table,
-                // but it is at the bottom border of a table frame, which has a follow.
-                // Thus, use border attributes of cell frame in last row of complete table.
-                // First, determine last table frame of complete table.
-                SwTabFrm* pLastTabFrm = const_cast<SwTabFrm*>(pParentTabFrm->GetFollow());
-                while ( pLastTabFrm->GetFollow() )
-                {
-                    pLastTabFrm = pLastTabFrm->GetFollow();
-                }
-                // determine last row of complete table.
-                SwFrm* pLastRow = pLastTabFrm->GetLastLower();
-                // return first bottom border cell in last row
-                SwFrm* pLowerCell = const_cast<SwFrm*>(pLastRow->GetLower());
-                while ( !pLowerCell->IsCellFrm() ||
-                        ( pLowerCell->GetLower() && pLowerCell->GetLower()->IsRowFrm() )
-                      )
-                {
-                    if ( pLowerCell->IsRowFrm() )
-                    {
-                        while ( pLowerCell->GetNext() )
-                        {
-                            pLowerCell = pLowerCell->GetNext();
-                        }
-                    }
-                    pLowerCell = pLowerCell->GetLower();
-                }
-                ASSERT( pLowerCell && pLowerCell->IsCellFrm(), "No CellFrm available" );
-                pRet = pLowerCell;
-            }
-        }
-    }
-
-    return pRet;
-}
 
 void SwFrm::PaintBorder( const SwRect& rRect, const SwPageFrm *pPage,
 						 const SwBorderAttrs &rAttrs ) const
@@ -5121,12 +3215,6 @@ void SwPageFrm::PaintGrid( OutputDevice* pOut, SwRect &rRect ) const
                                     {
                                         aVert.Pos().Y() = nGridBottom;
                                         PaintBorderLine(rRect,aVert,this,pCol);
-                                    }
-                                }
-                            }
-                        }
-                        else
-                        {
                             nY -= nRuby;
                             if( bBorder )
                             {
@@ -5309,12 +3397,6 @@ void SwPageFrm::PaintGrid( OutputDevice* pOut, SwRect &rRect ) const
                                     {
                                         aVert.Pos().X() = nGridRight;
                                         PaintBorderLine(rRect,aVert,this,pCol);
-                                    }
-                                }
-                            }
-                        }
-                        else
-                        {
                             nY += nRuby;
                             if( bBorder )
                             {
@@ -5464,23 +3546,6 @@ const sal_Int8 SwPageFrm::mnBorderPxWidth = 1;
                     aPagePxRect.Right() + mnBorderPxWidth,
                     aPagePxRect.Bottom() + mnBorderPxWidth );
 
-	AddSidebarBorders(aBottomShadowPxRect,_pViewShell, bRightSidebar, true);
-
-    _orBottomShadowRect =
-            SwRect( _pViewShell->GetOut()->PixelToLogic( aBottomShadowPxRect ) );
-}
-
-/** paint page border (shadow removed now)
-
-    OD 12.02.2003 for #i9719# and #105645#
-    implement paint of page border
-
-    @author OD
-*/
-/*static*/ void SwPageFrm::PaintPageBorder( const SwRect& _rPageRect,
-                                            ViewShell*    _pViewShell,
-                                            bool bRightSidebar )
-{
     // --> FME 2004-06-24 #i16816# tagged pdf support
     SwTaggedPDFHelper aTaggedPDFHelper( 0, 0, 0, *_pViewShell->GetOut() );
     // <--
@@ -5734,13 +3799,6 @@ void SwFrm::PaintBackground( const SwRect &rRect, const SwPageFrm *pPage,
 							 const sal_Bool bLowerMode,
 							 const sal_Bool bLowerBorder ) const
 {
-    // OD 20.01.2003 #i1837# - no paint of table background, if corresponding
-    // option is *not* set.
-    if( IsTabFrm() &&
-        !pGlobalShell->GetViewOptions()->IsTable() )
-    {
-        return;
-    }
 
 	// nothing to do for covered table cells:
 	if( IsCellFrm() && IsCoveredCell() )
@@ -5922,20 +3980,6 @@ void SwFrm::PaintBackground( const SwRect &rRect, const SwPageFrm *pPage,
                     delete pNewItem;
             }
         }
-        else
-            bLowMode = bLowerMode ? sal_True : sal_False;
-	}
-
-	/// OD 05.09.2002 #102912#
-	/// delete temporary background brush.
-	delete pTmpBackBrush;
-
-	// Jetzt noch Lower und dessen Nachbarn.
-	// Wenn ein Frm dabei die Kette verlässt also nicht mehr Lower von mir ist
-	// so hört der Spass auf.
-	const SwFrm *pFrm = GetLower();
-	if ( pFrm )
-	{
 		SwRect aFrmRect;
 		SwRect aRect( PaintArea() );
 		aRect._Intersection( rRect );
@@ -6078,38 +4122,6 @@ void SwLayoutFrm::RefreshLaySubsidiary( const SwPageFrm *pPage,
                     }
                 }
             }
-        }
-        pLow = pLow->GetNext();
-    }
-}
-
-/*************************************************************************
-|*	SwLayoutFrm::PaintSubsidiaryLines()
-|*
-|*	Beschreibung		Hilfslinien um die PrtAreas malen
-|* 		Nur die LayoutFrm's die direkt Cntnt enthalten.
-|*	Ersterstellung		MA 21. May. 92
-|*	Letzte Änderung		MA 22. Jan. 95
-|*************************************************************************/
-
-//Malt die angegebene Linie, achtet darauf, dass keine Flys uebermalt werden.
-
-typedef long Size::* SizePtr;
-typedef long Point::* PointPtr;
-
-PointPtr pX = &Point::nA;
-PointPtr pY = &Point::nB;
-SizePtr pWidth = &Size::nA;
-SizePtr pHeight = &Size::nB;
-
-// OD 18.11.2002 #99672# - new parameter <_pSubsLines>
-void MA_FASTCALL lcl_RefreshLine( const SwLayoutFrm *pLay,
-                                  const SwPageFrm *pPage,
-                                  const Point &rP1,
-                                  const Point &rP2,
-                                  const sal_uInt8 nSubColor,
-                                  SwLineRects* _pSubsLines )
-{
 	//In welche Richtung gehts? Kann nur Horizontal oder Vertikal sein.
 	ASSERT( ((rP1.X() == rP2.X()) || (rP1.Y() == rP2.Y())),
 			"Schraege Hilfslinien sind nicht erlaubt." );
@@ -6785,13 +4797,6 @@ sal_Bool SwFrm::GetBackgroundBrush(
 |*	Letzte Änderung		MA 23. Jul. 96
 |*************************************************************************/
 
-void SetOutDevAndWin( ViewShell *pSh, OutputDevice *pO,
-					  Window *pW, sal_uInt16 nZoom )
-{
-	pSh->pOut = pO;
-	pSh->pWin = pW;
-	pSh->pOpt->SetZoom( nZoom );
-}
 
 Graphic SwFrmFmt::MakeGraphic( ImageMap* )
 {

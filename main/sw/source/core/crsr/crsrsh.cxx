@@ -187,158 +187,6 @@ SwPaM & SwCrsrShell::GetCurrentShellCursor()
 
 // gebe den aktuellen zurueck
 
-SwPaM* SwCrsrShell::GetCrsr( sal_Bool bMakeTblCrsr ) const
-{
-	if( pTblCrsr )
-	{
-		if( bMakeTblCrsr && pTblCrsr->IsCrsrMovedUpdt() )
-		{
-			// geparkte Cursor werden nicht wieder erzeugt
-			const SwCntntNode* pCNd;
-			if( pTblCrsr->GetPoint()->nNode.GetIndex() &&
-				pTblCrsr->GetMark()->nNode.GetIndex() &&
-				0 != ( pCNd = pTblCrsr->GetCntntNode() ) && pCNd->getLayoutFrm( GetLayout() ) &&
-				0 != ( pCNd = pTblCrsr->GetCntntNode(sal_False) ) && pCNd->getLayoutFrm( GetLayout() ) )
-			{
-				SwShellTableCrsr* pTC = (SwShellTableCrsr*)pTblCrsr;
-				GetLayout()->MakeTblCrsrs( *pTC );
-			}
-		}
-
-		if( pTblCrsr->IsChgd() )
-		{
-            const_cast<SwCrsrShell*>(this)->pCurCrsr =
-                dynamic_cast<SwShellCrsr*>(pTblCrsr->MakeBoxSels( pCurCrsr ));
-		}
-	}
-	return pCurCrsr;
-}
-
-
-void SwCrsrShell::StartAction()
-{
-	if( !ActionPend() )
-	{
-		// fuer das Update des Ribbon-Bars merken
-		const SwNode& rNd = pCurCrsr->GetPoint()->nNode.GetNode();
-		nAktNode = rNd.GetIndex();
-		nAktCntnt = pCurCrsr->GetPoint()->nContent.GetIndex();
-		nAktNdTyp = rNd.GetNodeType();
-        bAktSelection = *pCurCrsr->GetPoint() != *pCurCrsr->GetMark();
-		if( ND_TEXTNODE & nAktNdTyp )
-			nLeftFrmPos = SwCallLink::getLayoutFrm( GetLayout(), (SwTxtNode&)rNd, nAktCntnt, sal_True );
-		else
-			nLeftFrmPos = 0;
-	}
-	ViewShell::StartAction();           // zur ViewShell
-}
-
-
-void SwCrsrShell::EndAction( const sal_Bool bIdleEnd )
-{
-/*
-//OS: Wird z.B. eine Basic-Action im Hintergrund ausgefuehrt, geht es so nicht
-	if( !bHasFocus )
-	{
-		// hat die Shell nicht den Focus, dann nur das EndAction an
-		// die ViewShell weitergeben.
-		ViewShell::EndAction( bIdleEnd );
-		return;
-	}
-*/
-
-	sal_Bool bVis = bSVCrsrVis;
-
-	// Idle-Formatierung ?
-	if( bIdleEnd && Imp()->GetRegion() )
-	{
-		pCurCrsr->Hide();
-
-#ifdef SHOW_IDLE_REGION
-if( GetWin() )
-{
-	GetWin()->Push();
-	GetWin()->ChangePen( Pen( Color( COL_YELLOW )));
-	for( sal_uInt16 n = 0; n < aPntReg.Count(); ++n )
-	{
-		SwRect aIRect( aPntReg[n] );
-		GetWin()->DrawRect( aIRect.SVRect() );
-	}
-	GetWin()->Pop();
-}
-#endif
-
-	}
-
-	// vor der letzten Action alle invaliden Numerierungen updaten
-	if( 1 == nStartAction )
-		GetDoc()->UpdateNumRule();
-
-	// Task: 76923: dont show the cursor in the ViewShell::EndAction() - call.
-	//				Only the UpdateCrsr shows the cursor.
-	sal_Bool bSavSVCrsrVis = bSVCrsrVis;
-	bSVCrsrVis = sal_False;
-
-	ViewShell::EndAction( bIdleEnd );	//der ViewShell den Vortritt lassen
-
-	bSVCrsrVis = bSavSVCrsrVis;
-
-	if( ActionPend() )
-	{
-		if( bVis )    // auch SV-Cursor wieder anzeigen
-			pVisCrsr->Show();
-
-		// falls noch ein ChgCall vorhanden ist und nur noch die Basic
-		// Klammerung vorhanden ist, dann rufe ihn. Dadurch wird die interne
-		// mit der Basic-Klammerung entkoppelt; die Shells werden umgeschaltet
-		if( !BasicActionPend() )
-		{
-			//JP 12.01.98: Bug #46496# - es muss innerhalb einer BasicAction
-			//				der Cursor geupdatet werden; um z.B. den
-			//				TabellenCursor zu erzeugen. Im UpdateCrsr wird
-			//				das jetzt beruecksichtigt!
-			UpdateCrsr( SwCrsrShell::CHKRANGE, bIdleEnd );
-
-			{
-				// Crsr-Moves ueberwachen, evt. Link callen
-				// der DTOR ist das interressante!!
-				SwCallLink aLk( *this, nAktNode, nAktCntnt, (sal_uInt8)nAktNdTyp,
-								nLeftFrmPos, bAktSelection );
-
-			}
-			if( bCallChgLnk && bChgCallFlag && aChgLnk.IsSet() )
-			{
-				aChgLnk.Call( this );
-				bChgCallFlag = sal_False;		// Flag zuruecksetzen
-			}
-		}
-		return;
-	}
-
-	sal_uInt16 nParm = SwCrsrShell::CHKRANGE;
-	if ( !bIdleEnd )
-		nParm |= SwCrsrShell::SCROLLWIN;
-//    if( !IsViewLocked() )
-	UpdateCrsr( nParm, bIdleEnd );		// Cursor-Aenderungen anzeigen
-
-	{
-		SwCallLink aLk( *this );        // Crsr-Moves ueberwachen,
-		aLk.nNode = nAktNode;           // evt. Link callen
-		aLk.nNdTyp = (sal_uInt8)nAktNdTyp;
-		aLk.nCntnt = nAktCntnt;
-		aLk.nLeftFrmPos = nLeftFrmPos;
-
-		if( !nCrsrMove ||
-			( 1 == nCrsrMove && bInCMvVisportChgd ) )
-			ShowCrsrs( bSVCrsrVis ? sal_True : sal_False );    // Cursor & Selektionen wieder anzeigen
-	}
-	// falls noch ein ChgCall vorhanden ist, dann rufe ihn
-	if( bCallChgLnk && bChgCallFlag && aChgLnk.IsSet() )
-	{
-		aChgLnk.Call( this );
-		bChgCallFlag = sal_False;		// Flag zuruecksetzen
-	}
-}
 
 
 #if defined(DBG_UTIL)
@@ -692,19 +540,6 @@ sal_Bool SwCrsrShell::MoveSection( SwWhichSection fnWhichSect,
 // Positionieren des Cursors
 
 
-SwFrm* lcl_IsInHeaderFooter( const SwNodeIndex& rIdx, Point& rPt )
-{
-	SwFrm* pFrm = 0;
-	SwCntntNode* pCNd = rIdx.GetNode().GetCntntNode();
-	if( pCNd )
-	{
-		pFrm = pCNd->getLayoutFrm( pCNd->GetDoc()->GetCurrentLayout(), &rPt, 0, sal_False )->GetUpper();
-		while( pFrm && !pFrm->IsHeaderFrm() && !pFrm->IsFooterFrm() )
-            pFrm = pFrm->IsFlyFrm() ? ((SwFlyFrm*)pFrm)->AnchorFrm()
-									: pFrm->GetUpper();
-	}
-	return pFrm;
-}
 
 sal_Bool SwCrsrShell::IsInHeaderFooter( sal_Bool* pbInHeader ) const
 {
@@ -729,14 +564,6 @@ int SwCrsrShell::SetCrsr( const Point &rLPt, sal_Bool bOnlyText, bool bBlock )
 
     SwTxtNode * pTxtNd = pCrsr->GetNode()->GetTxtNode();
 
-    if ( pTxtNd && !IsTableMode() &&
-        // --> FME 2004-11-25 #i37515# No bInFrontOfLabel during selection
-        !pCrsr->HasMark() &&
-        // <--
-        pTxtNd->HasVisibleNumberingOrBullet() )
-    {
-        aTmpState.bInFrontOfLabel = sal_True; // #i27615#
-    }
     else
     {
         aTmpState.bInFrontOfLabel = sal_False;
@@ -755,20 +582,6 @@ int SwCrsrShell::SetCrsr( const Point &rLPt, sal_Bool bOnlyText, bool bBlock )
 		eMvState = MV_RIGHTMARGIN;
 	// steht neu Pos im Header/Footer ?
 	SwFrm* pFrm = lcl_IsInHeaderFooter( aPos.nNode, aPt );
-    if( IsTableMode() && !pFrm && aPos.nNode.GetNode().StartOfSectionNode() ==
-        pCrsr->GetPoint()->nNode.GetNode().StartOfSectionNode() )
-		// gleiche Tabellenzelle und nicht im Header/Footer
-		// -> zurueck
-		return bRet;
-
-    if( pBlockCrsr && bBlock )
-    {
-        pBlockCrsr->setEndPoint( rLPt );
-        if( !pCrsr->HasMark() )
-            pBlockCrsr->setStartPoint( rLPt );
-        else if( !pBlockCrsr->getStartPoint() )
-            pBlockCrsr->setStartPoint( pCrsr->GetMkPos() );
-    }
 	if( !pCrsr->HasMark() )
 	{
 		// steht an der gleichen Position und wenn im Header/Footer,
@@ -1345,62 +1158,8 @@ void SwCrsrShell::UpdateCrsrPos()
         SizeChgNotify();
 }
 
-// JP 30.04.99: Bug 65475 - falls Point/Mark in versteckten Bereichen
-//				stehen, so mussen diese daraus verschoben werden
-static void lcl_CheckHiddenSection( SwNodeIndex& rIdx )
-{
-	const SwSectionNode* pSectNd = rIdx.GetNode().FindSectionNode();
-	if( pSectNd && pSectNd->GetSection().IsHiddenFlag() )
-	{
-		SwNodeIndex aTmp( *pSectNd );
-#if OSL_DEBUG_LEVEL > 1
-        const SwNode* pFrmNd =
-#endif
-        rIdx.GetNodes().FindPrvNxtFrmNode( aTmp, pSectNd->EndOfSectionNode() );
 
-#if OSL_DEBUG_LEVEL > 1
-        (void) pFrmNd;
-        ASSERT( pFrmNd, "keinen Node mit Frames gefunden" );
-#endif
-		rIdx = aTmp;
-	}
-}
 
-// Try to set the cursor to the next visible content node.
-static void lcl_CheckHiddenPara( SwPosition& rPos )
-{
-    SwNodeIndex aTmp( rPos.nNode );
-    SwTxtNode* pTxtNd = aTmp.GetNode().GetTxtNode();
-    while( pTxtNd && pTxtNd->HasHiddenCharAttribute( true ) )
-	{
-        SwCntntNode* pCntnt = aTmp.GetNodes().GoNext( &aTmp );
-        if ( pCntnt && pCntnt->IsTxtNode() )
-            pTxtNd = (SwTxtNode*)pCntnt;
-        else
-            pTxtNd = 0;
-	}
-
-    if ( pTxtNd )
-        rPos = SwPosition( aTmp, SwIndex( pTxtNd, 0 ) );
-}
-
-// --> OD 2005-12-14 #i27301# - helper class, which notifies the accessibility
-// about invalid text selections in its destructor
-class SwNotifyAccAboutInvalidTextSelections
-{
-    private:
-        SwCrsrShell& mrCrsrSh;
-
-    public:
-        SwNotifyAccAboutInvalidTextSelections( SwCrsrShell& _rCrsrSh )
-            : mrCrsrSh( _rCrsrSh )
-        {}
-
-        ~SwNotifyAccAboutInvalidTextSelections()
-        {
-            mrCrsrSh.InvalidateAccessibleParaTextSelection();
-        }
-};
 // <--
 void SwCrsrShell::UpdateCrsr( sal_uInt16 eFlags, sal_Bool bIdleEnd )
 {
@@ -1438,157 +1197,6 @@ void SwCrsrShell::UpdateCrsr( sal_uInt16 eFlags, sal_Bool bIdleEnd )
 	// steht der akt. Crsr in einer Tabelle und in unterschiedlichen Boxen
 	// (oder ist noch TabellenMode), dann gilt der Tabellen Mode
 	SwPaM* pTstCrsr = getShellCrsr( true );
-	if( pTstCrsr->HasMark() && !pBlockCrsr &&
-		pDoc->IsIdxInTbl( pTstCrsr->GetPoint()->nNode ) &&
-		  ( pTblCrsr ||
-            pTstCrsr->GetNode( sal_True )->StartOfSectionNode() !=
-            pTstCrsr->GetNode( sal_False )->StartOfSectionNode() ) )
-	{
-		SwShellCrsr* pITmpCrsr = getShellCrsr( true );
-		Point aTmpPt( pITmpCrsr->GetPtPos() );
-		Point aTmpMk( pITmpCrsr->GetMkPos() );
-		SwPosition* pPos = pITmpCrsr->GetPoint();
-
-		// JP 30.04.99: Bug 65475 - falls Point/Mark in versteckten Bereichen
-		//				stehen, so mussen diese daraus verschoben werden
-		lcl_CheckHiddenSection( pPos->nNode );
-		lcl_CheckHiddenSection( pITmpCrsr->GetMark()->nNode );
-
-		// Move cursor out of hidden paragraphs
-        if ( !GetViewOptions()->IsShowHiddenChar() )
-        {
-            lcl_CheckHiddenPara( *pPos );
-            lcl_CheckHiddenPara( *pITmpCrsr->GetMark() );
-        }
-
-		SwCntntFrm *pTblFrm = pPos->nNode.GetNode().GetCntntNode()->
-                              getLayoutFrm( GetLayout(), &aTmpPt, pPos, sal_False );
-
-        ASSERT( pTblFrm, "Tabelle Crsr nicht im Content ??" );
-
-        // --> FME 2005-12-02 #126107# Make code robust. The table
-        // cursor may point to a table in a currently inactive header.
-        SwTabFrm *pTab = pTblFrm ? pTblFrm->FindTabFrm() : 0;
-        // <--
-
-        if ( pTab && pTab->GetTable()->GetRowsToRepeat() > 0 )
-        {
-            // First check if point is in repeated headline:
-            bool bInRepeatedHeadline = pTab->IsFollow() && pTab->IsInHeadline( *pTblFrm );
-
-            // Second check if mark is in repeated headline:
-            if ( !bInRepeatedHeadline )
-            {
-                SwCntntFrm* pMarkTblFrm = pITmpCrsr->GetCntntNode( sal_False )->
-                    getLayoutFrm( GetLayout(), &aTmpMk, pITmpCrsr->GetMark(), sal_False );
-                ASSERT( pMarkTblFrm, "Tabelle Crsr nicht im Content ??" );
-
-                if ( pMarkTblFrm )
-                {
-                    SwTabFrm* pMarkTab = pMarkTblFrm->FindTabFrm();
-                    ASSERT( pMarkTab, "Tabelle Crsr nicht im Content ??" );
-
-                    // --> FME 2005-11-28 #120360# Make code robust:
-                    if ( pMarkTab )
-                    {
-                        bInRepeatedHeadline = pMarkTab->IsFollow() && pMarkTab->IsInHeadline( *pMarkTblFrm );
-                    }
-                    // <--
-                }
-            }
-
-            // No table cursor in repeaded headlines:
-            if ( bInRepeatedHeadline )
-            {
-                pTblFrm = 0;
-
-                SwPosSection fnPosSect = *pPos <  *pITmpCrsr->GetMark()
-                                            ? fnSectionStart
-                                            : fnSectionEnd;
-
-                // dann nur innerhalb der Box selektieren
-                if( pTblCrsr )
-                {
-                    pCurCrsr->SetMark();
-                    *pCurCrsr->GetMark() = *pTblCrsr->GetMark();
-                    pCurCrsr->GetMkPos() = pTblCrsr->GetMkPos();
-                    pTblCrsr->DeleteMark();
-                    pTblCrsr->SwSelPaintRects::Hide();
-                }
-
-                *pCurCrsr->GetPoint() = *pCurCrsr->GetMark();
-                (*fnSectionCurr)( *pCurCrsr, fnPosSect );
-            }
-		}
-
-		// wir wollen wirklich eine Tabellen-Selektion
-		if( pTab && pTblFrm )
-		{
-			if( !pTblCrsr )
-			{
-				pTblCrsr = new SwShellTableCrsr( *this,
-								*pCurCrsr->GetMark(), pCurCrsr->GetMkPos(),
-								*pPos, aTmpPt );
-				pCurCrsr->DeleteMark();
-				pCurCrsr->SwSelPaintRects::Hide();
-
-				CheckTblBoxCntnt();
-			}
-
-            SwCrsrMoveState aTmpState( MV_NONE );
-            aTmpState.bRealHeight = sal_True;
-            if( !pTblFrm->GetCharRect( aCharRect, *pTblCrsr->GetPoint(), &aTmpState ) )
-            {
-                Point aCentrPt( aCharRect.Center() );
-                aTmpState.bSetInReadOnly = IsReadOnlyAvailable();
-                pTblFrm->GetCrsrOfst( pTblCrsr->GetPoint(), aCentrPt, &aTmpState );
-#ifndef DBG_UTIL
-                pTblFrm->GetCharRect( aCharRect, *pTblCrsr->GetPoint() );
-#else
-                if ( !pTblFrm->GetCharRect( aCharRect, *pTblCrsr->GetPoint() ) )
-                    ASSERT( sal_False, "GetCharRect failed." );
-#endif
-            }
-//          ALIGNRECT( aCharRect );
-
-			pVisCrsr->Hide();       // sichtbaren Cursor immer verstecken
-			// Curosr in den sichtbaren Bereich scrollen
-			if( (eFlags & SwCrsrShell::SCROLLWIN) &&
-                (HasSelection() || eFlags & SwCrsrShell::READONLY ||
-				 !IsCrsrReadonly()) )
-			{
-				SwFrm* pBoxFrm = pTblFrm;
-				while( pBoxFrm && !pBoxFrm->IsCellFrm() )
-					pBoxFrm = pBoxFrm->GetUpper();
-				if( pBoxFrm && pBoxFrm->Frm().HasArea() )
-					MakeVisible( pBoxFrm->Frm() );
-				else
-					MakeVisible( aCharRect );
-			}
-
-			// lasse vom Layout die Crsr in den Boxen erzeugen
-			if( pTblCrsr->IsCrsrMovedUpdt() )
-				GetLayout()->MakeTblCrsrs( *pTblCrsr );
-			if( bHasFocus && !bBasicHideCrsr )
-				pTblCrsr->Show();
-
-			// Cursor-Points auf die neuen Positionen setzen
-			pTblCrsr->GetPtPos().X() = aCharRect.Left();
-			pTblCrsr->GetPtPos().Y() = aCharRect.Top();
-
-			if( bSVCrsrVis )
-			{
-				aCrsrHeight.X() = 0;
-                aCrsrHeight.Y() = aTmpState.aRealHeight.Y() < 0 ?
-                                  -aCharRect.Width() : aCharRect.Height();
-                pVisCrsr->Show();           // wieder anzeigen
-			}
-			eMvState = MV_NONE;		// Status fuers Crsr-Travelling - GetCrsrOfst
-			if( pTblFrm && Imp()->IsAccessible() )
-				Imp()->InvalidateAccessibleCursorPosition( pTblFrm );
-			return;
-		}
-	}
 
 	if( pTblCrsr )
 	{
@@ -1617,33 +1225,12 @@ void SwCrsrShell::UpdateCrsr( sal_uInt16 eFlags, sal_Bool bIdleEnd )
 			if( !FindValidCntntNode( !HasDrawView() ||
 					0 == Imp()->GetDrawView()->GetMarkedObjectList().GetMarkCount()))
 			{
-				// alles ist geschuetzt / versteckt -> besonderer Mode
-				if( bAllProtect && !IsReadOnlyAvailable() &&
-                    pSectNd->GetSection().IsProtectFlag() )
-					bChgState = sal_False;
-				else
-				{
-					eMvState = MV_NONE;		// Status fuers Crsr-Travelling
-					bAllProtect = sal_True;
-					if( GetDoc()->GetDocShell() )
-					{
-						GetDoc()->GetDocShell()->SetReadOnlyUI( sal_True );
-						CallChgLnk();		// UI bescheid sagen!
-					}
-					return;
-				}
 			}
 		}
 		if( bChgState )
 		{
 			sal_Bool bWasAllProtect = bAllProtect;
 			bAllProtect = sal_False;
-			if( bWasAllProtect && GetDoc()->GetDocShell() &&
-				GetDoc()->GetDocShell()->IsReadOnlyUI() )
-			{
-				GetDoc()->GetDocShell()->SetReadOnlyUI( sal_False );
-				CallChgLnk();		// UI bescheid sagen!
-			}
 		}
 	}
 
@@ -1657,39 +1244,6 @@ void SwCrsrShell::UpdateCrsr( sal_uInt16 eFlags, sal_Bool bIdleEnd )
     SwPaM* pCmp = pCurCrsr;
     do
     {
-        // start will move forwards, end will move backwards
-        bool bPointIsStart = ( pCmp->Start() == pCmp->GetPoint() );
-
-        // move point; forward if it's the start, backwards if it's the end
-        if( ! pCmp->GetPoint()->nNode.GetNode().IsCntntNode() )
-            pCmp->Move( bPointIsStart ? fnMoveForward : fnMoveBackward,
-                        fnGoCntnt );
-
-        // move mark (if exists); forward if it's the start, else backwards
-        if( pCmp->HasMark() )
-        {
-            if( ! pCmp->GetMark()->nNode.GetNode().IsCntntNode() )
-            {
-                pCmp->Exchange();
-                pCmp->Move( !bPointIsStart ? fnMoveForward : fnMoveBackward,
-                            fnGoCntnt );
-                pCmp->Exchange();
-            }
-        }
-
-        // iterate to next PaM in ring
-        pCmp = static_cast<SwPaM*>( pCmp->GetNext() );
-    }
-    while( pCmp != pCurCrsr );
-
-
-	SwRect aOld( aCharRect );
-	sal_Bool bFirst = sal_True;
-	SwCntntFrm *pFrm;
-	int nLoopCnt = 100;
-    SwShellCrsr* pShellCrsr = getShellCrsr( true );
-
-	do {
 		sal_Bool bAgainst;
 		do {
 			bAgainst = sal_False;
@@ -2197,28 +1751,6 @@ void SwCrsrShell::ShGetFcs( sal_Bool bUpdate )
 
 // gebe den aktuellen Frame, in dem der Cursor steht, zurueck
 
-SwCntntFrm *SwCrsrShell::GetCurrFrm( const sal_Bool bCalcFrm ) const
-{
-	SET_CURR_SHELL( (ViewShell*)this );
-	SwCntntFrm *pRet = 0;
-	SwCntntNode *pNd = pCurCrsr->GetCntntNode();
-	if ( pNd )
-	{
-		if ( bCalcFrm )
-		{
-			const sal_uInt16* pST = &nStartAction;
-			++(*((sal_uInt16*)pST));
-			const Size aOldSz( GetDocSize() );
-			pRet = pNd->getLayoutFrm( GetLayout(), &pCurCrsr->GetPtPos(), pCurCrsr->GetPoint() );
-			--(*((sal_uInt16*)pST));
-			if( aOldSz != GetDocSize() )
-                ((SwCrsrShell*)this)->SizeChgNotify();
-		}
-		else
-			pRet = pNd->getLayoutFrm( GetLayout(), &pCurCrsr->GetPtPos(), pCurCrsr->GetPoint(), sal_False);
-	}
-	return pRet;
-}
 
 
 // alle Attribut/Format-Aenderungen am akt. Node werden an den
@@ -2311,28 +1843,6 @@ String SwCrsrShell::GetText() const
 					pCurCrsr->GetPoint()->nContent.GetIndex() );
 	}
 	return aTxt;
-}
-
-// hole vom Start/Ende der akt. SSelection das nte Zeichen
-sal_Unicode SwCrsrShell::GetChar( sal_Bool bEnd, long nOffset )
-{
-	if( IsTableMode() )			// im TabelleMode nicht moeglich
-		return 0;
-
-	const SwPosition* pPos = !pCurCrsr->HasMark() ? pCurCrsr->GetPoint()
-								: bEnd ? pCurCrsr->End() : pCurCrsr->Start();
-	SwTxtNode* pTxtNd = pPos->nNode.GetNode().GetTxtNode();
-    if( !pTxtNd )
-        return 0;
-
-	xub_StrLen nPos = pPos->nContent.GetIndex();
-	const String& rStr = pTxtNd->GetTxt();
-	sal_Unicode cCh = 0;
-
-	if( ((nPos+nOffset) >= 0 ) && (nPos+nOffset) < rStr.Len() )
-		cCh = rStr.GetChar( static_cast<xub_StrLen>(nPos+nOffset) );
-
-	return cCh;
 }
 
 // erweiter die akt. SSelection am Anfang/Ende um n Zeichen
@@ -2512,76 +2022,6 @@ sal_Bool SwCrsrShell::ParkTblCrsr()
 #*	Beschreibung:  Vernichtet Selektionen und zus. Crsr aller Shell der
 #*				   verbleibende Crsr der Shell wird geparkt.
 #*	Datum		:  MA 05. Nov. 92
-#*	Update		:  JP 19.09.97
-#***********************************************************************/
-
-void SwCrsrShell::_ParkPams( SwPaM* pDelRg, SwShellCrsr** ppDelRing )
-{
-	const SwPosition *pStt = pDelRg->Start(),
-		*pEnd = pDelRg->GetPoint() == pStt ? pDelRg->GetMark() : pDelRg->GetPoint();
-
-	SwPaM *pTmpDel = 0, *pTmp = *ppDelRing;
-
-	// durchsuche den gesamten Ring
-	sal_Bool bGoNext;
-	do {
-		const SwPosition *pTmpStt = pTmp->Start(),
-						*pTmpEnd = pTmp->GetPoint() == pTmpStt ?
-										pTmp->GetMark() : pTmp->GetPoint();
-		/*
-		 * liegt ein SPoint oder GetMark innerhalb vom Crsr-Bereich
-		 * muss der alte Bereich aufgehoben werden.
-		 * Beim Vergleich ist darauf zu achten, das End() nicht mehr zum
-		 * Bereich gehoert !
-		 */
-		if( *pStt <= *pTmpStt )
-		{
-			if( *pEnd > *pTmpStt ||
-				( *pEnd == *pTmpStt && *pEnd == *pTmpEnd ))
-				pTmpDel = pTmp;
-		}
-		else
-			if( *pStt < *pTmpEnd )
-				pTmpDel = pTmp;
-
-		bGoNext = sal_True;
-		if( pTmpDel )			// ist der Pam im Bereich ?? loesche ihn
-		{
-			sal_Bool bDelete = sal_True;
-			if( *ppDelRing == pTmpDel )
-			{
-				if( *ppDelRing == pCurCrsr )
-				{
-					if( sal_True == ( bDelete = GoNextCrsr() ))
-					{
-						bGoNext = sal_False;
-						pTmp = (SwPaM*)pTmp->GetNext();
-					}
-				}
-				else
-					bDelete = sal_False;		// StackCrsr nie loeschen !!
-			}
-
-			if( bDelete )
-				delete pTmpDel; 		// hebe alten Bereich auf
-			else
-			{
-				pTmpDel->GetPoint()->nContent.Assign( 0, 0 );
-				pTmpDel->GetPoint()->nNode = 0;
-				pTmpDel->SetMark();
-				pTmpDel->DeleteMark();
-			}
-			pTmpDel = 0;
-		}
-		else if( !pTmp->HasMark() ) 	// sorge auf jedenfall dafuer, das
-		{						// nicht benutzte Indizies beachtet werden!
-			pTmp->SetMark();			// SPoint liegt nicht im Bereich,
-			pTmp->DeleteMark(); 		// aber vielleicht GetMark, also setzen
-		}
-		if( bGoNext )
-			pTmp = (SwPaM*)pTmp->GetNext();
-	} while( !bGoNext || *ppDelRing != pTmp );
-}
 
 void SwCrsrShell::ParkCrsr( const SwNodeIndex &rIdx )
 {
@@ -2753,14 +2193,6 @@ SwCrsrShell::~SwCrsrShell()
 		GetRegisteredInNonConst()->Remove( this );
 }
 
-SwShellCrsr* SwCrsrShell::getShellCrsr( bool bBlock )
-{
-    if( pTblCrsr )
-        return pTblCrsr;
-    if( pBlockCrsr && bBlock )
-        return &pBlockCrsr->getShellCrsr();
-    return pCurCrsr;
-}
 
 //Sollte fuer das Clipboard der WaitPtr geschaltet werden?
 //Warten bei TableMode, Mehrfachselektion und mehr als x Selektieren Absaetzen.
@@ -2875,19 +2307,6 @@ sal_Bool SwCrsrShell::FindValidCntntNode( sal_Bool bOnlyText )
 	{
 		// dann auf den Anfang vom Doc stellen
 		rNdIdx = pDoc->GetNodes().GetEndOfExtras();
-		pCurCrsr->GetPoint()->nContent.Assign( pDoc->GetNodes().GoNext(
-															&rNdIdx ), 0 );
-		nNdIdx = rNdIdx.GetIndex();
-	}
-
-	sal_Bool bOk = sal_True;
-
-    // #i9059# cursor may not stand in protected cells
-    //         (unless cursor in protected areas is OK.)
-    const SwTableNode* pTableNode = rNdIdx.GetNode().FindTableNode();
-    if( !IsReadOnlyAvailable()  &&
-        pTableNode != NULL  &&  rNdIdx.GetNode().IsProtect() )
-    {
         // we're in a table, and we're in a protected area, so we're
         // probably in a protected cell.
 
@@ -3090,27 +2509,6 @@ sal_Bool SwCrsrShell::HasReadonlySel() const
     return bRet;
 }
 
-sal_Bool SwCrsrShell::IsSelFullPara() const
-{
-	sal_Bool bRet = sal_False;
-
-	if( pCurCrsr->GetPoint()->nNode.GetIndex() ==
-		pCurCrsr->GetMark()->nNode.GetIndex() && pCurCrsr == pCurCrsr->GetNext() )
-	{
-		xub_StrLen nStt = pCurCrsr->GetPoint()->nContent.GetIndex(),
-				   nEnd = pCurCrsr->GetMark()->nContent.GetIndex();
-		if( nStt > nEnd )
-		{
-			xub_StrLen nTmp = nStt;
-			nStt = nEnd;
-			nEnd = nTmp;
-		}
-		const SwCntntNode* pCNd = pCurCrsr->GetCntntNode();
-		bRet = pCNd && !nStt && nEnd == pCNd->Len();
-	}
-	return bRet;
-}
-
 short SwCrsrShell::GetTextDirection( const Point* pPt ) const
 {
 	SwPosition aPos( *pCurCrsr->GetPoint() );
@@ -3249,24 +2647,7 @@ void SwCrsrShell::SetSelection( const SwPaM& rCrsr )
 	EndAction();
 }
 
-void lcl_RemoveMark( SwPaM* pPam )
-{
-    ASSERT( pPam->HasMark(), "Don't remove pPoint!" )
-    pPam->GetMark()->nContent.Assign( 0, 0 );
-    pPam->GetMark()->nNode = 0;
-    pPam->DeleteMark();
-}
 
-const SwStartNode* lcl_NodeContext( const SwNode& rNode )
-{
-    const SwStartNode *pRet = rNode.StartOfSectionNode();
-    while( pRet->IsSectionNode() || pRet->IsTableNode() ||
-        pRet->GetStartNodeType() == SwTableBoxStartNode )
-    {
-        pRet = pRet->StartOfSectionNode();
-    }
-    return pRet;
-}
 
 /**
    Checks if a position is valid. To be valid the position's node must
@@ -3284,13 +2665,6 @@ bool lcl_PosOk(const SwPosition & aPos)
    Checks if a PaM is valid. For a PaM to be valid its point must be
    valid. Additionally if the PaM has a mark this has to be valid, too.
 
-   @param aPam the PaM to check
-*/
-static bool lcl_CrsrOk(SwPaM & aPam)
-{
-    return lcl_PosOk(*aPam.GetPoint()) && (! aPam.HasMark()
-        || lcl_PosOk(*aPam.GetMark()));
-}
 
 void SwCrsrShell::ClearUpCrsrs()
 {
@@ -3378,63 +2752,7 @@ String SwCrsrShell::GetCrsrDescr() const
 
 // SMARTTAGS
 
-void lcl_FillRecognizerData( uno::Sequence< rtl::OUString >& rSmartTagTypes,
-                             uno::Sequence< uno::Reference< container::XStringKeyMap > >& rStringKeyMaps,
-                             const SwWrongList& rSmartTagList, xub_StrLen nCurrent )
-{
-    // Insert smart tag information
-    std::vector< rtl::OUString > aSmartTagTypes;
-    std::vector< uno::Reference< container::XStringKeyMap > > aStringKeyMaps;
 
-    for ( sal_uInt16 i = 0; i < rSmartTagList.Count(); ++i )
-    {
-        const xub_StrLen nSTPos = rSmartTagList.Pos( i );
-        const xub_StrLen nSTLen = rSmartTagList.Len( i );
-
-        if ( nSTPos <= nCurrent && nCurrent < nSTPos + nSTLen )
-        {
-            const SwWrongArea* pArea = rSmartTagList.GetElement( i );
-            if ( pArea )
-            {
-                aSmartTagTypes.push_back( pArea->maType );
-                aStringKeyMaps.push_back( pArea->mxPropertyBag );
-            }
-        }
-    }
-
-    if ( aSmartTagTypes.size() )
-    {
-        rSmartTagTypes.realloc( aSmartTagTypes.size() );
-        rStringKeyMaps.realloc( aSmartTagTypes.size() );
-
-        std::vector< rtl::OUString >::const_iterator aTypesIter = aSmartTagTypes.begin();
-        sal_uInt16 i = 0;
-        for ( aTypesIter = aSmartTagTypes.begin(); aTypesIter != aSmartTagTypes.end(); ++aTypesIter )
-            rSmartTagTypes[i++] = *aTypesIter;
-
-        std::vector< uno::Reference< container::XStringKeyMap > >::const_iterator aMapsIter = aStringKeyMaps.begin();
-        i = 0;
-        for ( aMapsIter = aStringKeyMaps.begin(); aMapsIter != aStringKeyMaps.end(); ++aMapsIter )
-            rStringKeyMaps[i++] = *aMapsIter;
-    }
-}
-
-void lcl_FillTextRange( uno::Reference<text::XTextRange>& rRange,
-                   SwTxtNode& rNode, xub_StrLen nBegin, xub_StrLen nLen )
-{
-    // create SwPosition for nStartIndex
-    SwIndex aIndex( &rNode, nBegin );
-    SwPosition aStartPos( rNode, aIndex );
-
-    // create SwPosition for nEndIndex
-    SwPosition aEndPos( aStartPos );
-    aEndPos.nContent = nBegin + nLen;
-
-    const uno::Reference<text::XTextRange> xRange =
-        SwXTextRange::CreateXTextRange(*rNode.GetDoc(), aStartPos, &aEndPos);
-
-    rRange = xRange;
-}
 
 void SwCrsrShell::GetSmartTagTerm( uno::Sequence< rtl::OUString >& rSmartTagTypes,
                                    uno::Sequence< uno::Reference< container::XStringKeyMap > >& rStringKeyMaps,
@@ -3452,22 +2770,6 @@ void SwCrsrShell::GetSmartTagTerm( uno::Sequence< rtl::OUString >& rSmartTagType
         if ( pSmartTagList )
         {
             xub_StrLen nCurrent = aPos.nContent.GetIndex();
-            xub_StrLen nBegin = nCurrent;
-            xub_StrLen nLen = 1;
-
-            if( pSmartTagList->InWrongWord( nBegin, nLen ) && !pNode->IsSymbol(nBegin) )
-            {
-                const sal_uInt16 nIndex = pSmartTagList->GetWrongPos( nBegin );
-                const SwWrongList* pSubList = pSmartTagList->SubList( nIndex );
-                if ( pSubList )
-                {
-                    pSmartTagList = pSubList;
-                    nCurrent = 0;
-                }
-
-                lcl_FillRecognizerData( rSmartTagTypes, rStringKeyMaps, *pSmartTagList, nCurrent );
-                lcl_FillTextRange( rRange, *pNode, nBegin, nLen );
-            }
         }
     }
 }
@@ -3489,79 +2791,4 @@ void SwCrsrShell::GetSmartTagTerm( const Point& rPt, SwRect& rSelectRect,
     eTmpState.pSpecialPos = &aSpecialPos;
     SwTxtNode *pNode;
     const SwWrongList *pSmartTagList;
-
-    if( GetLayout()->GetCrsrOfst( &aPos, aPt, &eTmpState ) &&
-        0 != (pNode = aPos.nNode.GetNode().GetTxtNode()) &&
-        0 != (pSmartTagList = pNode->GetSmartTags()) &&
-        !pNode->IsInProtectSect() )
-    {
-        xub_StrLen nCurrent = aPos.nContent.GetIndex();
-        xub_StrLen nBegin = nCurrent;
-        xub_StrLen nLen = 1;
-
-        if( pSmartTagList->InWrongWord( nBegin, nLen ) && !pNode->IsSymbol(nBegin) )
-        {
-            const sal_uInt16 nIndex = pSmartTagList->GetWrongPos( nBegin );
-            const SwWrongList* pSubList = pSmartTagList->SubList( nIndex );
-            if ( pSubList )
-            {
-                pSmartTagList = pSubList;
-                nCurrent = eTmpState.pSpecialPos->nCharOfst;
-            }
-
-            lcl_FillRecognizerData( rSmartTagTypes, rStringKeyMaps, *pSmartTagList, nCurrent );
-            lcl_FillTextRange( rRange, *pNode, nBegin, nLen );
-
-            // get smarttag word
-            String aText( pNode->GetTxt().Copy( nBegin, nLen ) );
-
-            //save the start and end positions of the line and the starting point
-            Push();
-            LeftMargin();
-            xub_StrLen nLineStart = GetCrsr()->GetPoint()->nContent.GetIndex();
-            RightMargin();
-            xub_StrLen nLineEnd = GetCrsr()->GetPoint()->nContent.GetIndex();
-            Pop(sal_False);
-
-            // make sure the selection build later from the
-            // data below does not include footnotes and other
-            // "in word" character to the left and right in order
-            // to preserve those. Therefore count those "in words"
-            // in order to modify the selection accordingly.
-            const sal_Unicode* pChar = aText.GetBuffer();
-            xub_StrLen nLeft = 0;
-            while (pChar && *pChar++ == CH_TXTATR_INWORD)
-                ++nLeft;
-            pChar = aText.Len() ? aText.GetBuffer() + aText.Len() - 1 : 0;
-            xub_StrLen nRight = 0;
-            while (pChar && *pChar-- == CH_TXTATR_INWORD)
-                ++nRight;
-
-            aPos.nContent = nBegin + nLeft;
-            pCrsr = GetCrsr();
-            *pCrsr->GetPoint() = aPos;
-            pCrsr->SetMark();
-            ExtendSelection( sal_True, nLen - nLeft - nRight );
-            //no determine the rectangle in the current line
-            xub_StrLen nWordStart = (nBegin + nLeft) < nLineStart ? nLineStart : nBegin + nLeft;
-            //take one less than the line end - otherwise the next line would be calculated
-            xub_StrLen nWordEnd = (nBegin + nLen - nLeft - nRight) > nLineEnd ? nLineEnd - 1: (nBegin + nLen - nLeft - nRight);
-            Push();
-            pCrsr->DeleteMark();
-            SwIndex& rContent = GetCrsr()->GetPoint()->nContent;
-            rContent = nWordStart;
-            SwRect aStartRect;
-            SwCrsrMoveState aState;
-            aState.bRealWidth = sal_True;
-            SwCntntNode* pCntntNode = pCrsr->GetCntntNode();
-            SwCntntFrm *pCntntFrame = pCntntNode->getLayoutFrm( GetLayout(), &rPt, pCrsr->GetPoint(), sal_False);
-
-            pCntntFrame->GetCharRect( aStartRect, *pCrsr->GetPoint(), &aState );
-            rContent = nWordEnd;
-            SwRect aEndRect;
-            pCntntFrame->GetCharRect( aEndRect, *pCrsr->GetPoint(),&aState );
-            rSelectRect = aStartRect.Union( aEndRect );
-            Pop(sal_False);
-        }
-    }
 }

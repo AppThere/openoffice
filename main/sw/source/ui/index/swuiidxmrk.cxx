@@ -499,129 +499,9 @@ void SwIndexMarkDlg::InsertUpdate()
 	nKey2Pos = aKey2DCB.GetEntryPos(aKey2DCB.GetText());
 }
 
-/*--------------------------------------------------------------------
-	 Beschreibung:	Marke einfuegen
- --------------------------------------------------------------------*/
-static void lcl_SelectSameStrings(SwWrtShell& rSh, sal_Bool bWordOnly, sal_Bool bCaseSensitive)
-{
-	rSh.Push();
-
-	SearchOptions aSearchOpt(
-						SearchAlgorithms_ABSOLUTE,
-						( bWordOnly ? SearchFlags::NORM_WORD_ONLY : 0 ),
-						rSh.GetSelTxt(), OUString(),
-						SvxCreateLocale( GetAppLanguage() ),
-						0, 0, 0,
-						(bCaseSensitive
-							? 0
-							: TransliterationModules_IGNORE_CASE) );
-
-	rSh.ClearMark();
-    sal_Bool bCancel;
-
-	//todo/mba: assuming that notes should not be searched
-	sal_Bool bSearchInNotes = sal_False;
-    rSh.Find( aSearchOpt,  bSearchInNotes, DOCPOS_START, DOCPOS_END, bCancel,
-                        (FindRanges)(FND_IN_SELALL|FND_IN_BODYONLY), sal_False );
-}
 
 
-void SwIndexMarkDlg::InsertMark()
-{
-	sal_uInt16 nPos = aTypeDCB.GetEntryPos(aTypeDCB.GetSelectEntry());
-	TOXTypes eType = nPos == POS_CONTENT ? TOX_CONTENT :
-						nPos == POS_INDEX ? TOX_INDEX : TOX_USER;
 
-	SwTOXMarkDescription aDesc(eType);
-
-	sal_uInt16 nLevel = (sal_uInt16)aLevelED.Denormalize(aLevelED.GetValue());
-	switch(nPos)
-	{
-		case POS_CONTENT : break;
-		case POS_INDEX:  	// Stichwortverzeichnismarke
-		{
-			UpdateKeyBoxes();
-			String  aPrim(aKeyDCB.GetText());
-			String  aSec(aKey2DCB.GetText());
-			aDesc.SetPrimKey(aPrim);
-			aDesc.SetSecKey(aSec);
-			aDesc.SetMainEntry(aMainEntryCB.IsChecked());
-			aDesc.SetPhoneticReadingOfAltStr(aPhoneticED0.GetText());
-			aDesc.SetPhoneticReadingOfPrimKey(aPhoneticED1.GetText());
-			aDesc.SetPhoneticReadingOfSecKey(aPhoneticED2.GetText());
-		}
-		break;
-		default:            // Userdefinedverz.-Marke
-		{
-			String aName(aTypeDCB.GetSelectEntry());
-			aDesc.SetTOUName(aName);
-		}
-	}
-	if (aOrgStr != aEntryED.GetText())
-		aDesc.SetAltStr(aEntryED.GetText());
-	sal_Bool bApplyAll = aApplyToAllCB.IsChecked();
-    sal_Bool bWordOnly = aSearchCaseWordOnlyCB.IsChecked();
-	sal_Bool bCaseSensitive = aSearchCaseSensitiveCB.IsChecked();
-
-	pSh->StartAllAction();
-	// hier muessen alle gleichen Strings selektiert werden
-	// damit der Eintrag auf alle gleichen Strings angewandt wird
-	if(bApplyAll)
-	{
-		lcl_SelectSameStrings(*pSh, bWordOnly, bCaseSensitive);
-	}
-	aDesc.SetLevel(nLevel);
-	SwTOXMgr aMgr(pSh);
-	aMgr.InsertTOXMark(aDesc);
-	if(bApplyAll)
-		pSh->Pop(sal_False);
-
-	pSh->EndAllAction();
-}
-
-/*--------------------------------------------------------------------
-	 Beschreibung:	Marke Updaten
- --------------------------------------------------------------------*/
-
-
-void SwIndexMarkDlg::UpdateMark()
-{
-	String 	aAltText(aEntryED.GetText());
-	String* pAltText = aOrgStr != aEntryED.GetText() ? &aAltText : 0;
-	//empty alternative texts are not allowed
-	if(pAltText && !pAltText->Len())
-		return;
-
-	UpdateKeyBoxes();
-
-	sal_uInt16 nPos = aTypeDCB.GetEntryPos(aTypeDCB.GetSelectEntry());
-	TOXTypes eType = TOX_USER;
-	if(POS_CONTENT == nPos)
-		eType = TOX_CONTENT;
-	else if(POS_INDEX == nPos)
-		eType = TOX_INDEX;
-
-	SwTOXMarkDescription aDesc(eType);
-    aDesc.SetLevel( static_cast< int >(aLevelED.GetValue()) );
-	if(pAltText)
-		aDesc.SetAltStr(*pAltText);
-
-	String  aPrim(aKeyDCB.GetText());
-	if(aPrim.Len())
-		aDesc.SetPrimKey(aPrim);
-	String  aSec(aKey2DCB.GetText());
-	if(aSec.Len())
-		aDesc.SetSecKey(aSec);
-
-	if(eType == TOX_INDEX)
-	{
-		aDesc.SetPhoneticReadingOfAltStr(aPhoneticED0.GetText());
-		aDesc.SetPhoneticReadingOfPrimKey(aPhoneticED1.GetText());
-		aDesc.SetPhoneticReadingOfSecKey(aPhoneticED2.GetText());
-	}
-	aDesc.SetMainEntry(aMainEntryCB.IsVisible() && aMainEntryCB.IsChecked());
-	pTOXMgr->UpdateTOXMark(aDesc);
-}
 
 /*--------------------------------------------------------------------
 	Beschreibung: Neue Keys eintragen
@@ -648,40 +528,6 @@ void SwIndexMarkDlg::UpdateKeyBoxes()
 }
 /* -----------------13.10.99 15:10-------------------
 
- --------------------------------------------------*/
-class SwNewUserIdxDlg : public ModalDialog
-{
-	OKButton 		aOKPB;
-	CancelButton 	aCancelPB;
-	HelpButton 		aHelpPB;
-    FixedLine       aNameFL;
-	FixedText		aNameFT;
-	Edit			aNameED;
-
-	SwIndexMarkDlg*	pDlg;
-
-	DECL_LINK( ModifyHdl, Edit*);
-
-	public:
-		SwNewUserIdxDlg(SwIndexMarkDlg* pParent) :
-			ModalDialog(pParent, SW_RES(DLG_NEW_USER_IDX)),
-            aOKPB(this, SW_RES(     PB_OK       )),
-            aCancelPB(this, SW_RES( PB_CANCEL   )),
-            aHelpPB(this, SW_RES(   PB_HELP     )),
-            aNameFL(this, SW_RES(    FL_NAME     )),
-            aNameFT(this, SW_RES(   FT_NAME     )),
-            aNameED(this, SW_RES(    ED_NAME     )),
-            pDlg(pParent)
-			{
-				FreeResource();
-				aNameED.SetModifyHdl(LINK(this, SwNewUserIdxDlg, ModifyHdl));
-				aOKPB.Enable(sal_False);
-				aNameED.GrabFocus();
-			}
-
-	virtual void	Apply();
-	String 	GetName(){return aNameED.GetText();}
-};
 void SwNewUserIdxDlg::Apply()
 {
 }
@@ -706,30 +552,12 @@ IMPL_LINK( SwIndexMarkDlg, NewUserIdxHdl, Button*, EMPTYARG)
 }
 /* -----------------------------17.01.00 12:18--------------------------------
 
- ---------------------------------------------------------------------------*/
-IMPL_LINK( SwIndexMarkDlg, SearchTypeHdl, CheckBox*, pBox)
-{
-	sal_Bool bEnable = pBox->IsChecked() && pBox->IsEnabled();
-	aSearchCaseWordOnlyCB.Enable(bEnable);
-	aSearchCaseSensitiveCB.Enable(bEnable);
-	return 0;
-}
 /* -----------------07.09.99 10:30-------------------
 
  --------------------------------------------------*/
 IMPL_LINK( SwIndexMarkDlg, InsertHdl, Button *, pButton )
 {
 	Apply();
-	//close the dialog if only one entry is available
-	if(!bNewMark && !aPrevBT.IsVisible() && !aNextBT.IsVisible())
-		CloseHdl(pButton);
-	return 0;
-}
-/* -----------------07.09.99 10:29-------------------
-
- --------------------------------------------------*/
-IMPL_LINK( SwIndexMarkDlg, CloseHdl, Button *, EMPTYARG )
-{
 	if(bNewMark)
 	{
 		sal_uInt16 nSlot = FN_INSERT_IDX_ENTRY_DLG;
@@ -778,31 +606,7 @@ IMPL_LINK( SwIndexMarkDlg, ModifyHdl, ListBox *, pBox )
 		}
 		else
 		{
-			bLevelEnable = sal_True;
-			aLevelED.SetMax(MAXLEVEL);
-			aLevelED.SetValue(aLevelED.Normalize(0));
-			bSetKey2 = sal_True;
-		}
-		aLevelFT.Show(bLevelEnable);
-		aLevelED.Show(bLevelEnable);
-		aMainEntryCB.Show(nPos == POS_INDEX);
-
-		aKeyFT.Enable(bKeyEnable);
-		aKeyDCB.Enable(bKeyEnable);
-		if ( bSetKey2 )
-		{
 			aKey2DCB.Enable(bKey2Enable);
-			aKey2FT.Enable(bKey2Enable);
-		}
-		aPhoneticFT0.Enable(bKeyEnable&&bEntryHasText&&bIsPhoneticReadingEnabled);
-		aPhoneticED0.Enable(bKeyEnable&&bEntryHasText&&bIsPhoneticReadingEnabled);
-		aPhoneticFT1.Enable(bKeyEnable&&bKey1HasText&&bIsPhoneticReadingEnabled);
-		aPhoneticED1.Enable(bKeyEnable&&bKey1HasText&&bIsPhoneticReadingEnabled);
-		aPhoneticFT2.Enable(bKeyEnable&&bKey2HasText&&bIsPhoneticReadingEnabled);
-		aPhoneticED2.Enable(bKeyEnable&&bKey2HasText&&bIsPhoneticReadingEnabled);
-	}
-	else //aEntryED  !!aEntryED is not a ListBox but a Edit
-	{
 		sal_Bool bHasText = (aEntryED.GetText().Len()>0);
 		if(!bHasText)
 		{
@@ -855,14 +659,6 @@ IMPL_LINK_INLINE_START( SwIndexMarkDlg, PrevHdl, Button *, EMPTYARG )
 IMPL_LINK_INLINE_END( SwIndexMarkDlg, PrevHdl, Button *, EMPTYARG )
 
 
-IMPL_LINK_INLINE_START( SwIndexMarkDlg, PrevSameHdl, Button *, EMPTYARG )
-{
-	InsertUpdate();
-	pTOXMgr->PrevTOXMark(sal_True);
-	UpdateDialog();
-
-	return 0;
-}
 IMPL_LINK_INLINE_END( SwIndexMarkDlg, PrevSameHdl, Button *, EMPTYARG )
 
 
@@ -922,9 +718,6 @@ void SwIndexMarkDlg::UpdateDialog()
 		aPhoneticED1.SetText( pMark->GetPrimaryKeyReading() );
 		aPhoneticED2.SetText( pMark->GetSecondaryKeyReading() );
 		aMainEntryCB.Check(pMark->IsMainEntry());
-	}
-	else if(TOX_CONTENT == eCurType || TOX_USER == eCurType)
-	{
 		aLevelED.SetValue(aLevelED.Normalize(pMark->GetLevel()));
 	}
 	aKeyFT.Enable(bKeyEnable);
@@ -994,10 +787,6 @@ void SwIndexMarkDlg::UpdateDialog()
 
 IMPL_LINK( SwIndexMarkDlg, PhoneticEDModifyHdl, Edit *, pEdit )
 {
-	if(&aPhoneticED0 == pEdit)
-	{
-		bPhoneticED0_ChangedByUser = pEdit->GetText().Len()>0;
-	}
 	else if(&aPhoneticED1 == pEdit)
 	{
 		bPhoneticED1_ChangedByUser = pEdit->GetText().Len()>0;
@@ -1145,52 +934,8 @@ void	SwIndexMarkModalDlg::Apply()
 }
 /* -----------------16.09.99 14:19-------------------
 
- --------------------------------------------------*/
-class SwCreateAuthEntryDlg_Impl : public ModalDialog
-{
-    FixedLine       aEntriesFL;
-
-	FixedText*		pFixedTexts[AUTH_FIELD_END];
-	ListBox*		pTypeListBox;
-	ComboBox*		pIdentifierBox;
-	Edit*			pEdits[AUTH_FIELD_END];
-
-    OKButton        aOKBT;
-	CancelButton 	aCancelBT;
-	HelpButton 		aHelpBT;
-
-	Link			aShortNameCheckLink;
-
-	SwWrtShell& 	rWrtSh;
-
-	sal_Bool			m_bNewEntryMode;
-	sal_Bool			m_bNameAllowed;
-
-	DECL_LINK(IdentifierHdl, ComboBox*);
-	DECL_LINK(ShortNameHdl, Edit*);
-	DECL_LINK(EnableHdl, ListBox* pBox);
-
-public:
-	SwCreateAuthEntryDlg_Impl(Window* pParent,
-							const String pFields[],
-							SwWrtShell& rSh,
-							sal_Bool bNewEntry,
-							sal_Bool bCreate);
-	~SwCreateAuthEntryDlg_Impl();
-
-	String			GetEntryText(ToxAuthorityField eField) const;
-
-	void			SetCheckNameHdl(const Link& rLink) {aShortNameCheckLink = rLink;}
-
-};
 /*-- 15.09.99 08:43:24---------------------------------------------------
 
-  -----------------------------------------------------------------------*/
-struct TextInfo
-{
-	sal_uInt16 nToxField;
-	const char* pHelpId;
-};
 
 static const TextInfo aTextInfoArr[] =
 {
@@ -1256,54 +1001,6 @@ SwAuthMarkDlg::SwAuthMarkDlg(  Window *pParent,
     bNewEntry(bNewDlg),
     bBibAccessInitialized(sal_False),
 
-    pSh(0)
-{
-	SetStyle(GetStyle()|WB_DIALOGCONTROL);
-	FreeResource();
-
-	aFromComponentRB.SetHelpId(HID_AUTH_MARK_DLG_FROM_COMP_RB);
-	aFromDocContentRB.SetHelpId(HID_AUTH_MARK_DLG_FROM_DOC_RB );
-	aEntryED.SetHelpId(HID_AUTH_MARK_DLG_ID_LISTBOX           );
-	aEntryLB.SetHelpId(HID_AUTH_MARK_DLG_ID_LISTBOX           );
-
-	aFromComponentRB.Show(bNewEntry);
-	aFromDocContentRB.Show(bNewEntry);
-	aFromComponentRB.Check(bIsFromComponent);
-	aFromDocContentRB.Check(!bIsFromComponent);
-
-	aOKBT		.SetHelpId(HID_INSERT_AUTH_MRK_OK   );
-	aCancelBT	.SetHelpId(HID_INSERT_AUTH_MRK_CLOSE);
-	aEntryED		.SetHelpId(HID_INSERT_AUTH_MRK_ENTRY		);
-	aCreateEntryPB  .SetHelpId(HID_INSERT_AUTH_MRK_CREATE_ENTRY	);
-	aEditEntryPB    .SetHelpId(HID_INSERT_AUTH_MRK_EDIT_ENTRY	);
-
-	aOKBT.SetClickHdl(LINK(this,SwAuthMarkDlg, InsertHdl));
-	aCancelBT.SetClickHdl(LINK(this,SwAuthMarkDlg, CloseHdl));
-	aCreateEntryPB.SetClickHdl(LINK(this,SwAuthMarkDlg, CreateEntryHdl));
-	aEditEntryPB.SetClickHdl(LINK(this,SwAuthMarkDlg, CreateEntryHdl));
-	aFromComponentRB.SetClickHdl(LINK(this,SwAuthMarkDlg, ChangeSourceHdl));
-	aFromDocContentRB.SetClickHdl(LINK(this,SwAuthMarkDlg, ChangeSourceHdl));
-    aEntryED.SetModifyHdl(LINK(this,SwAuthMarkDlg, EditModifyHdl));
-
-	GetParent()->SetText(String(SW_RES(
-					bNewEntry ? STR_AUTHMRK_INSERT : STR_AUTHMRK_EDIT)));
-	aEntryED.Show(!bNewEntry);
-	aEntryLB.Show(bNewEntry);
-	if(!bNewEntry)
-	{
-		aOKBT.SetText(sChangeST);
-	}
-	else
-	{
-		aEntryLB.SetSelectHdl(LINK(this, SwAuthMarkDlg, CompEntryHdl));
-	}
-}
-/*-- 15.09.99 08:43:25---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-SwAuthMarkDlg::~SwAuthMarkDlg()
-{
-}
 /*-- 15.09.99 08:43:25---------------------------------------------------
 
   -----------------------------------------------------------------------*/
@@ -1377,15 +1074,6 @@ IMPL_LINK( SwAuthMarkDlg, CompEntryHdl, ListBox*, pBox)
 	}
 	else
 	{
-		if(sEntry.Len())
-		{
-			const SwAuthorityFieldType* pFType = (const SwAuthorityFieldType*)
-										pSh->GetFldType(RES_AUTHORITY, aEmptyStr);
-			const SwAuthEntry* 	pEntry = pFType ? pFType->GetEntryByIdentifier(sEntry) : 0;
-			for(sal_uInt16 i = 0; i < AUTH_FIELD_END; i++)
-				m_sFields[i] = pEntry ?
-							pEntry->GetAuthorField((ToxAuthorityField)i) : aEmptyStr;
-		}
 	}
 	if(!pBox->GetSelectEntry().Len())
 	{
@@ -1418,12 +1106,6 @@ IMPL_LINK( SwAuthMarkDlg, InsertHdl, PushButton *, EMPTYARG )
 		{
 			for(sal_uInt16 i = 0; i < AUTH_FIELD_END && !bDifferent; i++)
 				bDifferent |= m_sFields[i] != pEntry->GetAuthorField((ToxAuthorityField)i);
-			if(bDifferent)
-			{
-				QueryBox aQuery(this, SW_RES(DLG_CHANGE_AUTH_ENTRY));
-				if(RET_YES != aQuery.Execute())
-					return 0;
-			}
 		}
 
 		SwFldMgr aMgr(pSh);
@@ -1888,12 +1570,6 @@ IMPL_LINK(SwCreateAuthEntryDlg_Impl, ShortNameHdl, Edit*, pEdit)
 }
 /* -----------------------------20.12.99 15:54--------------------------------
 
- ---------------------------------------------------------------------------*/
-IMPL_LINK(SwCreateAuthEntryDlg_Impl, EnableHdl, ListBox*, pBox)
-{
-	aOKBT.Enable(m_bNameAllowed && pBox->GetSelectEntryCount());
-	return 0;
-};
 /* -----------------06.10.99 10:00-------------------
 
  --------------------------------------------------*/

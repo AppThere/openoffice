@@ -185,36 +185,6 @@ SwMacroInfo* GetMacroInfo( SdrObject* pObj, sal_Bool bCreate )             // st
     	return 0;
 };
 
-void lclGetAbsPath( String& rPath, sal_uInt16 nLevel, SwDocShell* pDocShell)
-{
-	String aTmpStr;
-    	while( nLevel )
-    	{
-       	aTmpStr.AppendAscii( "../" );
-        	--nLevel;
-    	}
-	if(aTmpStr.Len())
-		aTmpStr += rPath;
-	else
-		aTmpStr = rPath;
-
-	if(aTmpStr.Len())
-	{
-       	bool bWasAbs = false;
-        	rPath = pDocShell->GetMedium()->GetURLObject().smartRel2Abs( aTmpStr, bWasAbs ).GetMainURL( INetURLObject::NO_DECODE );
-        	// full path as stored in SvxURLField must be encoded
-	}
-}
-
-void lclIgnoreString32( SvMemoryStream& rStrm, bool b16Bit )
-{
- 	sal_uInt32 nChars;
-    	rStrm >> nChars;
-    	if( b16Bit )
-       	nChars *= 2;
-    	rStrm.SeekRel( nChars );
-}
-
 String SwWW8ImplReader::ReadRawUniString( SvMemoryStream& rStrm,sal_uInt16 nChars, bool b16Bit )
 {
 	// Fixed-size characters
@@ -234,18 +204,7 @@ String SwWW8ImplReader::ReadRawUniString( SvMemoryStream& rStrm,sal_uInt16 nChar
        	sal_uInt16 nReadChar;
             	for( ;  (pcUniChar < pcEndChar); ++pcUniChar )
             	{
-              	rStrm >> (nReadChar);
-                	(*pcUniChar) = (nReadChar == WW8_NUL) ? mcNulSubst : static_cast< sal_Unicode >( nReadChar );
-            	}
-        }
-        else
-        {
         	sal_uInt8 nReadChar;
-            	for( ; (pcUniChar < pcEndChar); ++pcUniChar )
-            	{
-              	rStrm >> nReadChar ;
-                	(*pcUniChar) = (nReadChar == WW8_NUL_C) ? mcNulSubst : static_cast< sal_Unicode >( nReadChar );
-            	}
         }
 
        *pcEndChar = '\0';
@@ -507,536 +466,6 @@ void SwWW8ImplReader::SetToggleBiDiAttrFlags(sal_uInt16 nFlags)
 }
 
 
-SdrObject* SwMSDffManager::ProcessObj(SvStream& rSt,
-									   DffObjData& rObjData,
-									   void* pData,
-									   Rectangle& rTextRect,
-									   SdrObject* pObj
-									   )
-{
-	if( !rTextRect.IsEmpty() )
-	{
-		SvxMSDffImportData& rImportData = *(SvxMSDffImportData*)pData;
-		SvxMSDffImportRec* pImpRec = new SvxMSDffImportRec;
-
-		// fill Import Record with data
-		pImpRec->nShapeId   = rObjData.nShapeId;
-		pImpRec->eShapeType = rObjData.eShapeType;
-
-		rObjData.bClientAnchor = maShapeRecords.SeekToContent( rSt,
-											DFF_msofbtClientAnchor,
-											SEEK_FROM_CURRENT_AND_RESTART );
-		if( rObjData.bClientAnchor )
-			ProcessClientAnchor( rSt,
-					maShapeRecords.Current()->nRecLen,
-					pImpRec->pClientAnchorBuffer, pImpRec->nClientAnchorLen );
-
-		rObjData.bClientData = maShapeRecords.SeekToContent( rSt,
-											DFF_msofbtClientData,
-											SEEK_FROM_CURRENT_AND_RESTART );
-		if( rObjData.bClientData )
-			ProcessClientData( rSt,
-					maShapeRecords.Current()->nRecLen,
-					pImpRec->pClientDataBuffer, pImpRec->nClientDataLen );
-
-
-        // process user (== Winword) defined parameters in 0xF122 record
-        // #i84783# - set special value to determine, if property is provided or not.
-        pImpRec->nLayoutInTableCell = 0xFFFFFFFF;
-        if(    maShapeRecords.SeekToContent( rSt,
-											 DFF_msofbtUDefProp,
-											 SEEK_FROM_CURRENT_AND_RESTART )
-			&& maShapeRecords.Current()->nRecLen )
-		{
-			sal_uInt32  nBytesLeft = maShapeRecords.Current()->nRecLen;
-			sal_uInt32	nUDData;
-			sal_uInt16  nPID;
-			while( 5 < nBytesLeft )
-			{
-				rSt >> nPID;
-				if ( rSt.GetError() != 0 )
-					break;
-				rSt >> nUDData;
-				switch( nPID )
-				{
-					case 0x038F: pImpRec->nXAlign = nUDData; break;
-					case 0x0390: pImpRec->nXRelTo = nUDData; break;
-					case 0x0391: pImpRec->nYAlign = nUDData; break;
-					case 0x0392: pImpRec->nYRelTo = nUDData; break;
-                    case 0x03BF: pImpRec->nLayoutInTableCell = nUDData; break;
-				}
-				if ( rSt.GetError() != 0 )
-					break;
-				pImpRec->bHasUDefProp = sal_True;
-				nBytesLeft  -= 6;
-			}
-		}
-
-		//  Textrahmen, auch Title oder Outline
-		sal_uInt32 nTextId = GetPropertyValue( DFF_Prop_lTxid, 0 );
-		if( nTextId )
-		{
-			SfxItemSet aSet( pSdrModel->GetItemPool() );
-
-            //Originally anything that as a mso_sptTextBox was created as a
-            //textbox, this was changed to be created as a simple
-            //rect to keep impress happy. For the rest of us we'd like to turn
-            //it back into a textbox again.
-            sal_Bool bIsSimpleDrawingTextBox = (pImpRec->eShapeType == mso_sptTextBox);
-            if (!bIsSimpleDrawingTextBox)
-            {
-                //Either
-                //a) its a simple text object or
-                //b) its a rectangle with text and square wrapping.
-                bIsSimpleDrawingTextBox =
-                (
-                    (pImpRec->eShapeType == mso_sptTextSimple) ||
-                    (
-                        (pImpRec->eShapeType == mso_sptRectangle)
-                        // && (eWrapMode == mso_wrapSquare)
-                        && ShapeHasText(pImpRec->nShapeId, rObjData.rSpHd.GetRecBegFilePos() )
-                    )
-                );
-            }
-
-            // Distance of Textbox to it's surrounding Autoshape
-			sal_Int32 nTextLeft = GetPropertyValue( DFF_Prop_dxTextLeft, 91440L);
-			sal_Int32 nTextRight = GetPropertyValue( DFF_Prop_dxTextRight, 91440L );
-			sal_Int32 nTextTop = GetPropertyValue( DFF_Prop_dyTextTop, 45720L  );
-			sal_Int32 nTextBottom = GetPropertyValue( DFF_Prop_dyTextBottom, 45720L );
-
-			ScaleEmu( nTextLeft );
-			ScaleEmu( nTextRight );
-			ScaleEmu( nTextTop );
-			ScaleEmu( nTextBottom );
-
-            sal_Int32 nTextRotationAngle=0;
-            bool bVerticalText = false;
-            if ( IsProperty( DFF_Prop_txflTextFlow ) )
-            {
-                MSO_TextFlow eTextFlow = (MSO_TextFlow)(GetPropertyValue(
-                    DFF_Prop_txflTextFlow) & 0xFFFF);
-                switch( eTextFlow )
-                {
-                    case mso_txflBtoT:
-                        nTextRotationAngle = 9000;
-                    break;
-                    case mso_txflVertN:
-                    case mso_txflTtoBN:
-                        nTextRotationAngle = 27000;
-                        break;
-                    case mso_txflTtoBA:
-                        bVerticalText = true;
-                    break;
-                    case mso_txflHorzA:
-                        bVerticalText = true;
-                        nTextRotationAngle = 9000;
-                    case mso_txflHorzN:
-                    default :
-                        break;
-                }
-            }
-
-            if (nTextRotationAngle)
-			{
-                while (nTextRotationAngle > 360000)
-                    nTextRotationAngle-=9000;
-                switch (nTextRotationAngle)
-                {
-                    case 9000:
-                        {
-                            long nWidth = rTextRect.GetWidth();
-                            rTextRect.Right() = rTextRect.Left() + rTextRect.GetHeight();
-                            rTextRect.Bottom() = rTextRect.Top() + nWidth;
-
-                            sal_Int32 nOldTextLeft = nTextLeft;
-                            sal_Int32 nOldTextRight = nTextRight;
-                            sal_Int32 nOldTextTop = nTextTop;
-                            sal_Int32 nOldTextBottom = nTextBottom;
-
-                            nTextLeft = nOldTextBottom;
-                            nTextRight = nOldTextTop;
-                            nTextTop = nOldTextLeft;
-                            nTextBottom = nOldTextRight;
-                        }
-                        break;
-                    case 27000:
-                        {
-                            long nWidth = rTextRect.GetWidth();
-                            rTextRect.Right() = rTextRect.Left() + rTextRect.GetHeight();
-                            rTextRect.Bottom() = rTextRect.Top() + nWidth;
-
-                            sal_Int32 nOldTextLeft = nTextLeft;
-                            sal_Int32 nOldTextRight = nTextRight;
-                            sal_Int32 nOldTextTop = nTextTop;
-                            sal_Int32 nOldTextBottom = nTextBottom;
-
-                            nTextLeft = nOldTextTop;
-                            nTextRight = nOldTextBottom;
-                            nTextTop = nOldTextRight;
-                            nTextBottom = nOldTextLeft;
-                        }
-                        break;
-                    default:
-                        break;
-                }
-			}
-
-            if (bIsSimpleDrawingTextBox)
-            {
-                SdrObject::Free( pObj );
-				pObj = new SdrRectObj(OBJ_TEXT, rTextRect);
-            }
-
-            // Die vertikalen Absatzeinrueckungen sind im BoundRect mit drin,
-            // hier rausrechnen
-            Rectangle aNewRect(rTextRect);
-			aNewRect.Bottom() -= nTextTop + nTextBottom;
-            aNewRect.Right() -= nTextLeft + nTextRight;
-
-			// Nur falls es eine einfache Textbox ist, darf der Writer
-			// das Objekt durch einen Rahmen ersetzen, ansonsten
-			if( bIsSimpleDrawingTextBox )
-			{
-				SvxMSDffShapeInfo aTmpRec( 0, pImpRec->nShapeId );
-				aTmpRec.bSortByShapeId = sal_True;
-
-				sal_uInt16 nFound;
-				if( GetShapeInfos()->Seek_Entry( &aTmpRec, &nFound ) )
-				{
-					SvxMSDffShapeInfo& rInfo = *GetShapeInfos()->GetObject(nFound);
-					pImpRec->bReplaceByFly   = rInfo.bReplaceByFly;
-					pImpRec->bLastBoxInChain = rInfo.bLastBoxInChain;
-				}
-			}
-
-			if( bIsSimpleDrawingTextBox )
-                ApplyAttributes( rSt, aSet, rObjData );
-
-            bool bFitText = false;
-            if (GetPropertyValue(DFF_Prop_FitTextToShape) & 2)
-            {
-                aSet.Put( SdrTextAutoGrowHeightItem( sal_True ) );
-                aSet.Put( SdrTextMinFrameHeightItem(
-                    aNewRect.Bottom() - aNewRect.Top() ) );
-                aSet.Put( SdrTextMinFrameWidthItem(
-                    aNewRect.Right() - aNewRect.Left() ) );
-                bFitText = true;
-            }
-            else
-            {
-                aSet.Put( SdrTextAutoGrowHeightItem( sal_False ) );
-                aSet.Put( SdrTextAutoGrowWidthItem( sal_False ) );
-            }
-
-			switch ( (MSO_WrapMode)
-                GetPropertyValue( DFF_Prop_WrapText, mso_wrapSquare ) )
-			{
-				case mso_wrapNone :
-    				aSet.Put( SdrTextAutoGrowWidthItem( sal_True ) );
-                    pImpRec->bAutoWidth = true;
-				break;
-				case mso_wrapByPoints :
-					aSet.Put( SdrTextContourFrameItem( sal_True ) );
-				break;
-				default:
-					;
-			}
-
-			// Abstaende an den Raendern der Textbox setzen
-			aSet.Put( SdrTextLeftDistItem( nTextLeft ) );
-			aSet.Put( SdrTextRightDistItem( nTextRight ) );
-			aSet.Put( SdrTextUpperDistItem( nTextTop ) );
-			aSet.Put( SdrTextLowerDistItem( nTextBottom ) );
-			pImpRec->nDxTextLeft	= nTextLeft;
-			pImpRec->nDyTextTop		= nTextTop;
-			pImpRec->nDxTextRight	= nTextRight;
-			pImpRec->nDyTextBottom	= nTextBottom;
-
-			// --> SJ 2009-03-06 : taking the correct default (which is mso_anchorTop)
-			MSO_Anchor eTextAnchor =
-                (MSO_Anchor)GetPropertyValue( DFF_Prop_anchorText, mso_anchorTop );
-
-            SdrTextVertAdjust eTVA = bVerticalText
-                                     ? SDRTEXTVERTADJUST_BLOCK
-                                     : SDRTEXTVERTADJUST_CENTER;
-            SdrTextHorzAdjust eTHA = bVerticalText
-                                     ? SDRTEXTHORZADJUST_CENTER
-                                     : SDRTEXTHORZADJUST_BLOCK;
-
-			switch( eTextAnchor )
-            {
-                case mso_anchorTop:
-                {
-                    if ( bVerticalText )
-                        eTHA = SDRTEXTHORZADJUST_RIGHT;
-                    else
-                        eTVA = SDRTEXTVERTADJUST_TOP;
-                }
-                break;
-                case mso_anchorTopCentered:
-                {
-                    if ( bVerticalText )
-                        eTHA = SDRTEXTHORZADJUST_RIGHT;
-                    else
-                        eTVA = SDRTEXTVERTADJUST_TOP;
-                }
-                break;
-                case mso_anchorMiddle:
-                break;
-                case mso_anchorMiddleCentered:
-                break;
-                case mso_anchorBottom:
-                {
-                    if ( bVerticalText )
-                        eTHA = SDRTEXTHORZADJUST_LEFT;
-                    else
-                        eTVA = SDRTEXTVERTADJUST_BOTTOM;
-                }
-                break;
-                case mso_anchorBottomCentered:
-                {
-                    if ( bVerticalText )
-                        eTHA = SDRTEXTHORZADJUST_LEFT;
-                    else
-                        eTVA = SDRTEXTVERTADJUST_BOTTOM;
-                }
-                break;
-/*
-				case mso_anchorTopBaseline:
-				case mso_anchorBottomBaseline:
-				case mso_anchorTopCenteredBaseline:
-				case mso_anchorBottomCenteredBaseline:
-				break;
-*/
-				default:
-					;
-			}
-
-            aSet.Put( SdrTextVertAdjustItem( eTVA ) );
-            aSet.Put( SdrTextHorzAdjustItem( eTHA ) );
-
-            if (pObj != NULL)
-            {
-                pObj->SetMergedItemSet(aSet);
-                pObj->SetModel(pSdrModel);
-
-                if (bVerticalText && dynamic_cast< SdrTextObj* >( pObj ) )
-                    dynamic_cast< SdrTextObj* >( pObj )->SetVerticalWriting(sal_True);
-
-                if ( bIsSimpleDrawingTextBox )
-                {
-                    if ( nTextRotationAngle )
-                    {
-                        long nMinWH = rTextRect.GetWidth() < rTextRect.GetHeight() ?
-                            rTextRect.GetWidth() : rTextRect.GetHeight();
-                        nMinWH /= 2;
-                        Point aPivot(rTextRect.TopLeft());
-                        aPivot.X() += nMinWH;
-                        aPivot.Y() += nMinWH;
-                        double a = nTextRotationAngle * nPi180;
-                        pObj->NbcRotate(aPivot, nTextRotationAngle, sin(a), cos(a));
-                    }
-                }
-
-                if ( ( ( rObjData.nSpFlags & SP_FFLIPV ) || mnFix16Angle || nTextRotationAngle ) && dynamic_cast< SdrObjCustomShape* >( pObj ) )
-                {
-                    SdrObjCustomShape* pCustomShape = dynamic_cast< SdrObjCustomShape* >( pObj );
-
-                    double fExtraTextRotation = 0.0;
-                    if ( mnFix16Angle && !( GetPropertyValue( DFF_Prop_FitTextToShape ) & 4 ) )
-                    {	// text is already rotated, we have to take back the object rotation if DFF_Prop_RotateText is false
-                        fExtraTextRotation = -mnFix16Angle;
-                    }
-                    if ( rObjData.nSpFlags & SP_FFLIPV )	// sj: in ppt the text is flipped, whereas in word the text
-                    {										// remains unchanged, so we have to take back the flipping here
-                        fExtraTextRotation += 18000.0;		// because our core will flip text if the shape is flipped.
-                    }
-                    fExtraTextRotation += nTextRotationAngle;
-                    if ( !::basegfx::fTools::equalZero( fExtraTextRotation ) )
-                    {
-                        fExtraTextRotation /= 100.0;
-                        SdrCustomShapeGeometryItem aGeometryItem( (SdrCustomShapeGeometryItem&)pCustomShape->GetMergedItem( SDRATTR_CUSTOMSHAPE_GEOMETRY ) );
-                        const rtl::OUString	sTextRotateAngle( RTL_CONSTASCII_USTRINGPARAM ( "TextRotateAngle" ) );
-                        com::sun::star::beans::PropertyValue aPropVal;
-                        aPropVal.Name = sTextRotateAngle;
-                        aPropVal.Value <<= fExtraTextRotation;
-                        aGeometryItem.SetPropertyValue( aPropVal );
-                        pCustomShape->SetMergedItem( aGeometryItem );
-                    }
-                }
-                else if ( mnFix16Angle )
-                {
-                    // rotate text with shape ?
-                    double a = mnFix16Angle * nPi180;
-                    pObj->NbcRotate( rObjData.aBoundRect.Center(), mnFix16Angle,
-                                     sin( a ), cos( a ) );
-                }
-            }
-        }
-		else if( !pObj )
-		{
-			// simple rectangular objects are ignored by ImportObj()  :-(
-			// this is OK for Draw but not for Calc and Writer
-			// cause here these objects have a default border
-			pObj = new SdrRectObj(rTextRect);
-			pObj->SetModel( pSdrModel );
-            SfxItemSet aSet( pSdrModel->GetItemPool() );
-            ApplyAttributes( rSt, aSet, rObjData );
-
-			const SfxPoolItem* pPoolItem=NULL;
-			SfxItemState eState = aSet.GetItemState( XATTR_FILLCOLOR,
-													 sal_False, &pPoolItem );
-			if( SFX_ITEM_DEFAULT == eState )
-				aSet.Put( XFillColorItem( String(),
-						  Color( mnDefaultColor ) ) );
-			pObj->SetMergedItemSet(aSet);
-		}
-
-        //Means that fBehindDocument is set
-        if (GetPropertyValue(DFF_Prop_fPrint) & 0x20)
-		    pImpRec->bDrawHell = sal_True;
-        else
-		    pImpRec->bDrawHell = sal_False;
-        if (GetPropertyValue(DFF_Prop_fPrint) & 0x02)
-            pImpRec->bHidden = sal_True;
-		pImpRec->nNextShapeId	= GetPropertyValue( DFF_Prop_hspNext, 0 );
-
-		if ( nTextId )
-		{
-			pImpRec->aTextId.nTxBxS = (sal_uInt16)( nTextId >> 16 );
-			pImpRec->aTextId.nSequence = (sal_uInt16)nTextId;
-		}
-
-		pImpRec->nDxWrapDistLeft = GetPropertyValue(
-									DFF_Prop_dxWrapDistLeft, 114935L ) / 635L;
-		pImpRec->nDyWrapDistTop = GetPropertyValue(
-									DFF_Prop_dyWrapDistTop, 0 ) / 635L;
-		pImpRec->nDxWrapDistRight = GetPropertyValue(
-									DFF_Prop_dxWrapDistRight, 114935L ) / 635L;
-		pImpRec->nDyWrapDistBottom = GetPropertyValue(
-									DFF_Prop_dyWrapDistBottom, 0 ) / 635L;
-        // 16.16 fraction times total image width or height, as appropriate.
-
-        if (SeekToContent(DFF_Prop_pWrapPolygonVertices, rSt))
-        {
-            delete pImpRec->pWrapPolygon;
-            pImpRec->pWrapPolygon = NULL;
-
-            sal_uInt16 nNumElemVert, nNumElemMemVert, nElemSizeVert;
-            rSt >> nNumElemVert >> nNumElemMemVert >> nElemSizeVert;
-            if (nNumElemVert && ((nElemSizeVert == 8) || (nElemSizeVert == 4)))
-            {
-                pImpRec->pWrapPolygon = new Polygon(nNumElemVert);
-                for (sal_uInt16 i = 0; i < nNumElemVert; ++i)
-                {
-                    sal_Int32 nX, nY;
-                    if (nElemSizeVert == 8)
-                        rSt >> nX >> nY;
-                    else
-                    {
-                        sal_Int16 nSmallX, nSmallY;
-                        rSt >> nSmallX >> nSmallY;
-                        nX = nSmallX;
-                        nY = nSmallY;
-                    }
-                    (*(pImpRec->pWrapPolygon))[i].X() = nX;
-                    (*(pImpRec->pWrapPolygon))[i].Y() = nY;
-                }
-            }
-        }
-
-		pImpRec->nCropFromTop = GetPropertyValue(
-									DFF_Prop_cropFromTop, 0 );
-		pImpRec->nCropFromBottom = GetPropertyValue(
-									DFF_Prop_cropFromBottom, 0 );
-		pImpRec->nCropFromLeft = GetPropertyValue(
-									DFF_Prop_cropFromLeft, 0 );
-		pImpRec->nCropFromRight = GetPropertyValue(
-									DFF_Prop_cropFromRight, 0 );
-
-        sal_uInt32 nLineFlags = GetPropertyValue( DFF_Prop_fNoLineDrawDash );
-        if ( !IsHardAttribute( DFF_Prop_fLine ) &&
-             pImpRec->eShapeType == mso_sptPictureFrame )
-        {
-            nLineFlags &= ~0x08;
-        }
-        pImpRec->eLineStyle = (nLineFlags & 8)
-                              ? (MSO_LineStyle)GetPropertyValue(
-                                                    DFF_Prop_lineStyle,
-                                                    mso_lineSimple )
-                              : (MSO_LineStyle)USHRT_MAX;
-
-		pImpRec->nFlags = rObjData.nSpFlags;
-
-		if( pImpRec->nShapeId )
-		{
-			// Import-Record-Liste ergaenzen
-			pImpRec->pObj = pObj;
-			rImportData.aRecords.Insert( pImpRec );
-
-			// Eintrag in Z-Order-Liste um Zeiger auf dieses Objekt ergaenzen
-			/*Only store objects which are not deep inside the tree*/
-			if( ( rObjData.nCalledByGroup == 0 )
-				||
-				( (rObjData.nSpFlags & SP_FGROUP)
-				 && (rObjData.nCalledByGroup < 2) )
-			  )
-				StoreShapeOrder( pImpRec->nShapeId,
-								( ( (sal_uLong)pImpRec->aTextId.nTxBxS ) << 16 )
-									+ pImpRec->aTextId.nSequence, pObj );
-		}
-		else
-			delete pImpRec;
-	}
-
-	sal_uInt32 nBufferSize = GetPropertyValue( DFF_Prop_pihlShape );
-	 if( (0 < nBufferSize) && (nBufferSize <= 0xFFFF) && SeekToContent( DFF_Prop_pihlShape, rSt ) )
-	{
-		SvMemoryStream aMemStream;
-		String aStrURL;
-		struct HyperLinksTable hlStr;
-		sal_uInt16 mnRawRecId,mnRawRecSize;
-		aMemStream << sal_uInt16( 0 ) << static_cast< sal_uInt16 >( nBufferSize );
-
-		// copy from DFF stream to memory stream
-		::std::vector< sal_uInt8 > aBuffer( nBufferSize );
-		sal_uInt8* pnData = &aBuffer.front();
-		sal_uInt8 mnStreamSize;
-		if( pnData && rSt.Read( pnData, nBufferSize ) == nBufferSize )
-		{
-			aMemStream.Write( pnData, nBufferSize );
-			aMemStream.Seek( STREAM_SEEK_TO_END );
-			mnStreamSize = aMemStream.Tell();
-			aMemStream.Seek( STREAM_SEEK_TO_BEGIN );
-			bool bRet =  4 <= mnStreamSize;
-			if( bRet )
-				aMemStream >> mnRawRecId >> mnRawRecSize;
-			SwDocShell* pDocShell = rReader.mpDocShell;
-			if(pDocShell)
-			{
-				rReader.ReadEmbeddedData( aMemStream, pDocShell, hlStr);
-			}
-		}
-
-		if(pObj && hlStr.hLinkAddr.Len() > 0)
-		{
-			SwMacroInfo* pInfo = GetMacroInfo( pObj, true );
-			if( pInfo )
-			{
-				pInfo->SetShapeId( rObjData.nShapeId );
-				pInfo->SetHlink( hlStr.hLinkAddr );
-				if(hlStr.tarFrm.Len() > 0)
-					pInfo->SetTarFrm( hlStr.tarFrm );
-				String aNameStr = GetPropertyString( DFF_Prop_wzName, rSt );
-				if(aNameStr.Len() > 0)
-					pInfo->SetName( aNameStr );
-			}
-		}
-    	}
-
-	return pObj;
-}
 
 /***************************************************************************
 #  Spezial FastSave - Attribute
@@ -1066,42 +495,9 @@ void SwWW8ImplReader::Read_Majority( sal_uInt16, const sal_uInt8* , short )
 {
 }
 
-//-----------------------------------------
-//            Stack
-//-----------------------------------------
-void SwWW8FltControlStack::NewAttr(const SwPosition& rPos,
-    const SfxPoolItem& rAttr)
-{
-    ASSERT(RES_TXTATR_FIELD != rAttr.Which(), "probably don't want to put"
-        "fields into the control stack");
-    ASSERT(RES_TXTATR_ANNOTATION != rAttr.Which(), "probably don't want to put"
-        "annotations into the control stack");
-    ASSERT(RES_TXTATR_INPUTFIELD != rAttr.Which(), "probably don't want to put"
-        "input fields into the control stack");
-    ASSERT(RES_FLTR_REDLINE != rAttr.Which(), "probably don't want to put"
-        "redlines into the control stack");
-    SwFltControlStack::NewAttr(rPos, rAttr);
-}
-
 void SwWW8FltControlStack::SetAttr(const SwPosition& rPos, sal_uInt16 nAttrId,
     sal_Bool bTstEnde, long nHand, sal_Bool )
 {
-    //Doing a textbox, and using the control stack only as a temporary
-    //collection point for properties which will are not to be set into
-    //the real document
-    if (rReader.pPlcxMan && rReader.pPlcxMan->GetDoingDrawTextBox())
-    {
-        sal_uInt16 nCnt = static_cast< sal_uInt16 >(Count());
-        for (sal_uInt16 i=0; i < nCnt; ++i)
-        {
-            SwFltStackEntry* pEntry = (*this)[i];
-            if (nAttrId == pEntry->pAttr->Which())
-            {
-                DeleteAndDestroy(i--);
-                --nCnt;
-            }
-        }
-    }
     else //Normal case, set the attribute into the document
         SwFltControlStack::SetAttr(rPos, nAttrId, bTstEnde, nHand);
 }
@@ -1177,23 +573,6 @@ void SyncIndentWithList( SvxLRSpaceItem &rLR,
     }
 }
 
-const SwNumFmt* SwWW8FltControlStack::GetNumFmtFromStack(const SwPosition &rPos,
-    const SwTxtNode &rTxtNode)
-{
-    const SwNumFmt *pRet = 0;
-    const SfxPoolItem *pItem = GetStackAttr(rPos, RES_FLTR_NUMRULE);
-    if (pItem && rTxtNode.GetNumRule())
-    {
-        String sName(((SfxStringItem*)pItem)->GetValue());
-        if (rTxtNode.IsCountedInList())
-        {
-            const SwNumRule *pRule = pDoc->FindNumRulePtr(sName);
-            sal_uInt8 nLvl = static_cast< sal_uInt8 >(rTxtNode.GetActualListLevel());
-            pRet = &(pRule->Get(nLvl));
-        }
-    }
-    return pRet;
-}
 
 //Modify here for #119405, by easyfan, 2012-05-24
 sal_Int32 SwWW8FltControlStack::GetCurrAttrCP() const
@@ -1395,28 +774,6 @@ const SfxPoolItem* SwWW8FltControlStack::GetFmtAttr(const SwPosition& rPos,
     return pItem;
 }
 
-const SfxPoolItem* SwWW8FltControlStack::GetStackAttr(const SwPosition& rPos,
-    sal_uInt16 nWhich)
-{
-    SwNodeIndex aNode( rPos.nNode, -1 );
-    sal_uInt16 nIdx = rPos.nContent.GetIndex();
-
-    sal_uInt16 nSize = static_cast< sal_uInt16 >(Count());
-    while (nSize)
-    {
-        const SwFltStackEntry* pEntry = (*this)[ --nSize ];
-        if (pEntry->pAttr->Which() == nWhich)
-        {
-            if ( (pEntry->bLocked) || (
-                (pEntry->nMkNode <= aNode) && (pEntry->nPtNode >= aNode) &&
-                (pEntry->nMkCntnt <= nIdx) && (pEntry->nPtCntnt >= nIdx) ) )
-            {
-                return (const SfxPoolItem*)pEntry->pAttr;
-            }
-        }
-    }
-    return 0;
-}
 
 bool SwWW8FltRefStack::IsFtnEdnBkmField(
     const SwFmtFld& rFmtFld,
@@ -1592,24 +949,6 @@ void SwWW8ImplReader::Read_Tab(sal_uInt16 , const sal_uInt8* pData, short nLen)
     for (i=0; i < nIns; ++i)
     {
         short nPos = SVBT16ToShort(pIns + i*2);
-        aTabStop.GetTabPos() = nPos;
-        switch( SVBT8ToByte( pTyp[i].aBits1 ) & 0x7 )       // pTyp[i].jc
-        {
-            case 0:
-                aTabStop.GetAdjustment() = SVX_TAB_ADJUST_LEFT;
-                break;
-            case 1:
-                aTabStop.GetAdjustment() = SVX_TAB_ADJUST_CENTER;
-                break;
-            case 2:
-                aTabStop.GetAdjustment() = SVX_TAB_ADJUST_RIGHT;
-                break;
-            case 3:
-                aTabStop.GetAdjustment() = SVX_TAB_ADJUST_DECIMAL;
-                break;
-            case 4:
-                continue;                   // ignoriere Bar
-        }
 
         switch( SVBT8ToByte( pTyp[i].aBits1 ) >> 3 & 0x7 )
         {
@@ -1634,26 +973,6 @@ void SwWW8ImplReader::Read_Tab(sal_uInt16 , const sal_uInt8* pData, short nLen)
         aAttr.Insert(aTabStop);
     }
 
-    if (nIns || nDel)
-        NewAttr(aAttr);
-    else
-    {
-        //Here we have a tab definition which inserts no extra tabs, or deletes
-        //no existing tabs. An older version of writer is probably the creater
-        //of the document  :-( . So if we are importing a style we can just
-        //ignore it. But if we are importing into text we cannot as during
-        //text SwWW8ImplReader::Read_Tab is called at the begin and end of
-        //the range the attrib affects, and ignoring it would upset the
-        //balance
-        if (!pAktColl)  //not importing into a style
-        {
-            using namespace sw::util;
-            SvxTabStopItem aOrig = pSty ?
-            ItemGet<SvxTabStopItem>(*pSty, RES_PARATR_TABSTOP) :
-            DefaultItemGet<SvxTabStopItem>(rDoc, RES_PARATR_TABSTOP);
-            NewAttr(aOrig);
-        }
-    }
 }
 
 //-----------------------------------------
@@ -1773,20 +1092,6 @@ void SwWW8ImplReader::ImportDop()
            uno::UNO_QUERY);
         uno::Reference<beans::XPropertySet> xDocProps(xModelComp,
            uno::UNO_QUERY);
-        if (xDocProps.is())
-        {
-            uno::Reference<beans::XPropertySetInfo> xInfo =
-                xDocProps->getPropertySetInfo();
-            sal_Bool bValue = false;
-            if (xInfo.is())
-            {
-                if (xInfo->hasPropertyByName(C2U("ApplyFormDesignMode")))
-                {
-                    xDocProps->setPropertyValue(C2U("ApplyFormDesignMode"),
-                                                cppu::bool2any(bValue));
-                }
-            }
-        }
     }
 
     mpDocShell->SetModifyPasswordHash(pWDop->lKeyProtDoc);
@@ -1824,18 +1129,6 @@ void SwWW8ImplReader::ImportDopTypography(const WW8DopTypography &rTypo)
             break;
     }
 
-    /*
-    This MS hack means that level 2 of japanese is not in operation, so we put
-    in what we know are the MS defaults, there is a complementary reverse
-    hack in the writer. Its our default as well, but we can set it anyway
-    as a flag for later.
-    */
-    if (!rTypo.reserved2)
-    {
-        i18n::ForbiddenCharacters aForbidden(rTypo.GetJapanNotBeginLevel1(),
-            rTypo.GetJapanNotEndLevel1());
-        rDoc.setForbiddenCharacters(LANGUAGE_JAPANESE,aForbidden);
-    }
 
     rDoc.set(IDocumentSettingAccess::KERN_ASIAN_PUNCTUATION, rTypo.fKerningPunct);
     rDoc.setCharacterCompressionType(static_cast<SwCharCompressType>(rTypo.iJustification));
@@ -1992,14 +1285,6 @@ long SwWW8ImplReader::Read_And(WW8PLCFManResult* pRes)
     {
         const WW8_ATRD* pDescri = (const WW8_ATRD*)pSD->GetData();
 
-        if (const String* pA = GetAnnotationAuthor(SVBT16ToShort(pDescri->ibst)))
-            sAuthor = *pA;
-        else
-        {
-            sal_uInt16 nLen = SVBT16ToShort(pDescri->xstUsrInitl[0]);
-            for(sal_uInt16 nIdx = 1; nIdx <= nLen; ++nIdx)
-                sAuthor += SVBT16ToShort(pDescri->xstUsrInitl[nIdx]);
-        }
     }
 
     sal_uInt32 nDateTime = 0;
@@ -2056,19 +1341,6 @@ void SwWW8ImplReader::Read_HdFtTextAsHackedFrame(long nStart, long nLen,
     SwFrmSize eFrmSize = ATT_MIN_SIZE;
     if( eFrmSize != aSz.GetWidthSizeType() )
         aSz.SetWidthSizeType( eFrmSize );
-    pFrame->SetFmtAttr(aSz);
-    pFrame->SetFmtAttr(SwFmtSurround(SURROUND_THROUGHT));
-    pFrame->SetFmtAttr(SwFmtHoriOrient(0, text::HoriOrientation::LEFT)); //iFOO
-
-    // #i43427# - send frame for header/footer into background.
-    pFrame->SetFmtAttr( SvxOpaqueItem( RES_OPAQUE, false ) );
-    SdrObject* pFrmObj = CreateContactObject( pFrame );
-    ASSERT( pFrmObj,
-            "<SwWW8ImplReader::Read_HdFtTextAsHackedFrame(..)> - missing SdrObject instance" );
-    if ( pFrmObj )
-    {
-        pFrmObj->SetOrdNum( 0L );
-    }
     MoveInsideFly(pFrame);
 
     const SwNodeIndex* pHackIdx = pFrame->GetCntnt().GetCntntIdx();
@@ -2257,17 +1529,6 @@ void wwSectionManager::SetHdFt(wwSection &rSection, int nSect,
 
 }
 
-class AttribHere : public std::unary_function<const xub_StrLen*, bool>
-{
-private:
-    xub_StrLen nPosition;
-public:
-    AttribHere(xub_StrLen nPos) : nPosition(nPos) {}
-    bool operator()(const xub_StrLen *pPosition) const
-    {
-        return (*pPosition >= nPosition);
-    }
-};
 
 void SwWW8ImplReader::AppendTxtNode(SwPosition& rPos)
 {
@@ -2633,57 +1894,6 @@ CharSet SwWW8ImplReader::GetCurrentCharSet()
     return eSrcCharSet;
 }
 
-//Takashi Ono for CJK
-CharSet SwWW8ImplReader::GetCurrentCJKCharSet()
-{
-    /*
-    #i2015
-    If the hard charset is set use it, if not see if there is an open
-    character run that has set the charset, if not then fallback to the
-    current underlying paragraph style.
-    */
-    CharSet eSrcCharSet = eHardCharSet;
-    if (eSrcCharSet == RTL_TEXTENCODING_DONTKNOW)
-    {
-        if (!maFontSrcCJKCharSets.empty())
-            eSrcCharSet = maFontSrcCJKCharSets.top();
-        if (pCollA != NULL)
-        {
-            if ((eSrcCharSet == RTL_TEXTENCODING_DONTKNOW) && (nCharFmt != -1))
-                eSrcCharSet = pCollA[nCharFmt].GetCJKCharSet();
-            if (eSrcCharSet == RTL_TEXTENCODING_DONTKNOW)
-                eSrcCharSet = pCollA[nAktColl].GetCJKCharSet();
-        }
-        if (eSrcCharSet == RTL_TEXTENCODING_DONTKNOW)
-        { // patch from cmc for #i52786#
-            /*
-             #i22206#/#i52786#
-             The (default) character set used for a run of text is the default
-             character set for the version of Word that last saved the document.
-
-             This is a bit tentative, more might be required if the concept is correct.
-             When later version of word write older 6/95 documents the charset is
-             correctly set in the character runs involved, so its hard to reproduce
-             documents that require this to be sure of the process involved.
-            */
-            const SvxLanguageItem *pLang =
-                (const SvxLanguageItem*)GetFmtAttr(RES_CHRATR_LANGUAGE);
-            if (pLang)
-            {
-                switch (pLang->GetLanguage())
-                {
-                    case LANGUAGE_CZECH:
-                        eSrcCharSet = RTL_TEXTENCODING_MS_1250;
-                        break;
-                    default:
-                        eSrcCharSet = RTL_TEXTENCODING_MS_1252;
-                        break;
-                }
-            }
-        }
-    }
-    return eSrcCharSet;
-}
 
 void SwWW8ImplReader::PostProcessAttrs()
 {
@@ -2717,60 +1927,6 @@ void SwWW8ImplReader::PostProcessAttrs()
  is only in use for 6/7 and for 8+ if we are in 8bit mode then the encoding
  is always 1252.
 
- So a encoding converter that on an undefined character attempts to
- convert from 1252 on the undefined character
-*/
-sal_Size Custom8BitToUnicode(rtl_TextToUnicodeConverter hConverter,
-    sal_Char *pIn, sal_Size nInLen, sal_Unicode *pOut, sal_Size nOutLen)
-{
-    const sal_uInt32 nFlags =
-        RTL_TEXTTOUNICODE_FLAGS_UNDEFINED_ERROR |
-        RTL_TEXTTOUNICODE_FLAGS_MBUNDEFINED_ERROR |
-        RTL_TEXTTOUNICODE_FLAGS_INVALID_IGNORE |
-        RTL_TEXTTOUNICODE_FLAGS_FLUSH;
-
-    const sal_uInt32 nFlags2 =
-        RTL_TEXTTOUNICODE_FLAGS_UNDEFINED_IGNORE |
-        RTL_TEXTTOUNICODE_FLAGS_MBUNDEFINED_IGNORE |
-        RTL_TEXTTOUNICODE_FLAGS_INVALID_IGNORE |
-        RTL_TEXTTOUNICODE_FLAGS_FLUSH;
-
-    sal_Size nDestChars=0;
-    sal_Size nConverted=0;
-
-    do
-    {
-        sal_uInt32 nInfo = 0;
-        sal_Size nThisConverted=0;
-
-        nDestChars += rtl_convertTextToUnicode(hConverter, 0,
-            pIn+nConverted, nInLen-nConverted,
-            pOut+nDestChars, nOutLen-nDestChars,
-            nFlags, &nInfo, &nThisConverted);
-
-        ASSERT(nInfo == 0, "A character conversion failed!");
-
-        nConverted += nThisConverted;
-
-        if (
-            nInfo & RTL_TEXTTOUNICODE_FLAGS_UNDEFINED_ERROR ||
-            nInfo & RTL_TEXTTOUNICODE_FLAGS_MBUNDEFINED_ERROR
-           )
-        {
-            sal_Size nOtherConverted;
-            rtl_TextToUnicodeConverter hCP1252Converter =
-                rtl_createTextToUnicodeConverter(RTL_TEXTENCODING_MS_1252);
-            nDestChars += rtl_convertTextToUnicode(hCP1252Converter, 0,
-                pIn+nConverted, 1,
-                pOut+nDestChars, nOutLen-nDestChars,
-                nFlags2, &nInfo, &nOtherConverted);
-            rtl_destroyTextToUnicodeConverter(hCP1252Converter);
-            nConverted+=1;
-        }
-    } while (nConverted < nInLen);
-
-    return nDestChars;
-}
 
 bool SwWW8ImplReader::LangUsesHindiNumbers(sal_uInt16 nLang)
 {
@@ -2970,21 +2126,6 @@ bool SwWW8ImplReader::AddTextToParagraph(const String& rAddString)
                 rDoc.InsertString(*pPaM, rAddString);
             }
         }
-
-        bReadTable = false;
-    }
-
-    return true;
-}
-
-// Returnwert: true for para end
-bool SwWW8ImplReader::ReadChars(WW8_CP& rPos, WW8_CP nNextAttr, long nTextEnd,
-    long nCpOfs)
-{
-    long nEnd = ( nNextAttr < nTextEnd ) ? nNextAttr : nTextEnd;
-
-    if (bSymbol || bIgnoreText)
-    {
         if( bSymbol )   // Spezialzeichen einfuegen
         {
             for(sal_uInt16 nCh = 0; nCh < nEnd - rPos; ++nCh)
@@ -3049,219 +2190,6 @@ bool SwWW8ImplReader::HandlePageBreakChar()
                         *GetDfltAttr(RES_PARATR_NUMRULE));
                 }
             }
-        }
-    }
-    return bParaEndAdded;
-}
-
-bool SwWW8ImplReader::ReadChar(long nPosCp, long nCpOfs)
-{
-    bool bNewParaEnd = false;
-    // Unicode-Flag neu setzen und notfalls File-Pos korrigieren
-    // merke: Seek kostet nicht viel, da inline geprueft wird,
-    //        ob die korrekte FilePos nicht schon erreicht ist.
-    pStrm->Seek( pSBase->WW8Cp2Fc(nCpOfs+nPosCp, &bIsUnicode) );
-
-    sal_uInt8   nBCode;
-    sal_uInt16 nWCharVal;
-    if( bIsUnicode )
-        *pStrm >> nWCharVal;    // unicode  --> read 2 bytes
-    else
-    {
-        *pStrm  >>  nBCode;     // old code --> read 1 byte
-        nWCharVal = nBCode;
-    }
-
-    sal_Char cInsert = '\x0';
-    bool bRet = false;
-	//xushanchuan add for issue106569
-	if ( 0xc != nWCharVal )
-		bFirstParaOfPage = false;
-	//xushanchuan end
-    switch (nWCharVal)
-    {
-        case 0:
-            {
-                // Seitennummer
-                SwPageNumberField aFld(
-                    (SwPageNumberFieldType*)rDoc.GetSysFldType(
-                    RES_PAGENUMBERFLD ), PG_RANDOM, SVX_NUM_ARABIC);
-                rDoc.InsertPoolItem(*pPaM, SwFmtFld(aFld), 0);
-            }
-            break;
-        case 0xe:
-            // if there is only one column word treats a column break like a pagebreak.
-            if (maSectionManager.CurrentSectionColCount() < 2)
-                bRet = HandlePageBreakChar();
-            else if (!nInTable)
-            {
-                // Always insert a txtnode for a column break, e.g. ##
-                AppendTxtNode(*pPaM->GetPoint());
-                rDoc.InsertPoolItem(*pPaM,
-                    SvxFmtBreakItem(SVX_BREAK_COLUMN_BEFORE, RES_BREAK), 0);
-            }
-            break;
-        case 0x7:
-            bNewParaEnd = true;
-            TabCellEnd();       // table cell end (Flags abfragen!)
-            break;
-        case 0xf:
-            if( !bSpec )        // "Satellit"
-                cInsert = '\xa4';
-            break;
-        case 0x14:
-            if( !bSpec )        // "Para-Ende"-Zeichen
-                cInsert = '\xb5';
-            break;
-        case 0x15:
-            if( !bSpec )        // Juristenparagraph
-            {
-                cp_set::iterator aItr = maTOXEndCps.find((WW8_CP)nPosCp);
-	         if (aItr == maTOXEndCps.end())
-                    cInsert = '\xa7';
-	         else
-		      maTOXEndCps.erase(aItr);
-            }
-            break;
-        case 0x9:
-            cInsert = '\x9';    // Tab
-            break;
-        case 0xb:
-            cInsert = '\xa';    // Hard NewLine
-            break;
-        case 0xc:
-            bRet = HandlePageBreakChar();
-            break;
-        case 0x1e:   // Non-breaking hyphen
-            rDoc.InsertString( *pPaM, CHAR_HARDHYPHEN );
-            break;
-        case 0x1f:   // Non-required hyphens
-            rDoc.InsertString( *pPaM, CHAR_SOFTHYPHEN );
-            break;
-        case 0xa0:   // Non-breaking spaces
-            rDoc.InsertString( *pPaM, CHAR_HARDBLANK  );
-            break;
-        case 0x1:
-            /*
-            Current thinking is that if bObj is set then we have a
-            straightforward "traditional" ole object, otherwise we have a
-            graphic preview of an associated ole2 object (or a simple
-            graphic of course)
-            */
-			//normally in the canvas field, the code is 0x8 0x1.
-			//in a special case, the code is 0x1 0x1, which yields a simple picture
-			{
-				bool bReadObj = IsInlineEscherHack();
-				if( bReadObj )
-				{
-					long nCurPos = pStrm->Tell();
-					sal_uInt8   nByteCode;
-					sal_uInt16 nWordCode;
-
-					if( bIsUnicode )
-						*pStrm >> nWordCode;
-					else
-					{
-						*pStrm >> nByteCode;
-						nWordCode = nByteCode;
-					}
-					if( nWordCode == 0x1 )
-						bReadObj = false;
-					pStrm->Seek( nCurPos );
-				}
-				if( !bReadObj )
-				{
-					SwFrmFmt *pResult = 0;
-					if (bObj)
-						pResult = ImportOle();
-					else if (bSpec)
-						pResult = ImportGraf();
-
-					// If we have a bad 0x1 insert a space instead.
-					if (!pResult)
-					{
-						cInsert = ' ';
-						ASSERT(!bObj && !bEmbeddObj && !nObjLocFc,
-							"WW8: Please report this document, it may have a "
-							"missing graphic");
-					}
-					else
-					{
-						// reset the flags.
-						bObj = bEmbeddObj = false;
-						nObjLocFc = 0;
-					}
-				}
-			}
-			break;
-        case 0x8:
-            if( !bObj )
-                Read_GrafLayer( nPosCp );
-            break;
-        case 0xd:
-            bNewParaEnd = bRet = true;
-            if (nInTable > 1)
-            {
-                /*
-                #i9666#/#i23161#
-                Yes complex, if there is an entry in the undocumented PLCF
-                which I believe to be a record of cell and row boundaries
-                see if the magic bit which I believe to mean cell end is
-                set. I also think btw that the third byte of the 4 byte
-                value is the level of the cell
-                */
-                WW8PLCFspecial* pTest = pPlcxMan->GetMagicTables();
-                if (pTest && pTest->SeekPosExact(nPosCp+1+nCpOfs) &&
-                    pTest->Where() == nPosCp+1+nCpOfs)
-                {
-                    WW8_FC nPos;
-                    void *pData;
-                    pTest->Get(nPos, pData);
-                    sal_uInt32 nData = SVBT32ToUInt32(*(SVBT32*)pData);
-                    if (nData & 0x2)    //Might be how it works
-                    {
-                        TabCellEnd();
-                        bRet = false;
-                    }
-                }
-                else if (bWasTabCellEnd)
-                {
-                    TabCellEnd();
-                    bRet = false;
-                }
-            }
-
-            bWasTabCellEnd = false;
-
-            break;              // line end
-        case 0x5:               // Annotation reference
-        case 0x13:
-            break;
-        case 0x2:
-            if (!maFtnStack.empty())
-                cInsert = 0x2;
-            break;                  // Auto-Fussnoten-Nummer
-#if OSL_DEBUG_LEVEL > 1
-        default:
-            ::std::clog << "<unknownValue val=\"" << nWCharVal << "\">" << ::std::endl;
-            break;
-#endif
-    }
-
-    if( '\x0' != cInsert )
-    {
-        String sInsert = ByteString::ConvertToUnicode(cInsert,
-            RTL_TEXTENCODING_MS_1252 );
-        AddTextToParagraph(sInsert);
-    }
-    if (!maApos.back()) //a para end in apo doesn't count
-        bWasParaEnd = bNewParaEnd;
-    return bRet;
-}
-
-void SwWW8ImplReader::ProcessAktCollChange(WW8PLCFManResult& rRes,
-    bool* pStartAttr, bool bCallProcessSpecial)
-{
     sal_uInt16 nOldColl = nAktColl;
     nAktColl = pPlcxMan->GetColl();
 
@@ -3347,15 +2275,6 @@ long SwWW8ImplReader::ReadTextAttr(WW8_CP& rTxtPos, bool& rbStartLine)
             if (bStartAttr)
             {
                 nSkipChars = ImportExtSprm(&aRes);
-                if (
-                    (aRes.nSprmId == eFTN) || (aRes.nSprmId == eEDN) ||
-                    (aRes.nSprmId == eFLD) || (aRes.nSprmId == eAND)
-                   )
-                {
-                    // Felder/Ftn-/End-Note hier ueberlesen
-                    rTxtPos += nSkipChars;
-                    nSkipPos = rTxtPos-1;
-                }
             }
             else
                 EndExtSprm( aRes.nSprmId );
@@ -3431,30 +2350,9 @@ bool SwWW8ImplReader::IsParaEndInCPs(sal_Int32 nStart, sal_Int32 nEnd,bool bSdOD
 
 	return false;
 }
-//End of modification, by easyfan
-//Modify for #119405 by chengjh, 2012-08-16
-//Clear the para end position recorded in reader intermittently for the least impact on loading performance
-void SwWW8ImplReader::ClearParaEndPosition()
-{
-	if ( maEndParaPos.size() > 0 )
-		maEndParaPos.clear();
-}
 //End
 void SwWW8ImplReader::ReadAttrs(WW8_CP& rNext, WW8_CP& rTxtPos, bool& rbStartLine)
 {
-    if( rTxtPos >= rNext )
-    {           // Stehen Attribute an ?
-
-        do
-        {
-		//Modify here for #119405, by easyfan, 2012-05-24
-        	maCurrAttrCP = rTxtPos;
-		//End of modification, by easyfan
-            rNext = ReadTextAttr( rTxtPos, rbStartLine );
-        }
-        while( rTxtPos >= rNext );
-
-    }
     else if ( rbStartLine )
     {
 // keine Attribute, aber trotzdem neue Zeile
@@ -3528,40 +2426,6 @@ bool SwWW8ImplReader::ReadText(long nStartCp, long nTextLen, ManTypes nType)
         ReadAttrs( nNext, l, bStartLine );// behandelt auch Section-Breaks
         ASSERT(pPaM->GetNode()->GetTxtNode(), "Missing txtnode");
 
-        if (mpPostProcessAttrsInfo != NULL)
-            PostProcessAttrs();
-
-        if( l>= nStartCp + nTextLen )
-            break;
-
-        bStartLine = ReadChars(l, nNext, nStartCp+nTextLen, nCpOfs);
-
-        // If the previous paragraph was a dropcap then do not
-        // create a new txtnode and join the two paragraphs together
-
-        if (bStartLine && !pPreviousNode) // Zeilenende
-        {
-            bool bSplit = true;
-            if (mbCareFirstParaEndInToc)
-            {
-                mbCareFirstParaEndInToc = false;
-                if (pPaM->End() && pPaM->End()->nNode.GetNode().GetTxtNode() &&  pPaM->End()->nNode.GetNode().GetTxtNode()->Len() == 0)
-                    bSplit = false;
-            }
-            if (mbCareLastParaEndInToc)
-            {
-                mbCareLastParaEndInToc = false;
-                if (pPaM->End() && pPaM->End()->nNode.GetNode().GetTxtNode() &&  pPaM->End()->nNode.GetNode().GetTxtNode()->Len() == 0)
-                    bSplit = false;
-            }
-            if (bSplit)
-            {
-                // #119405# - We will record the CP of a paragraph end ('0x0D'), if current loading contents is from main stream;
-                if (mbOnLoadingMain)
-                    maEndParaPos.push_back(l-1);
-                AppendTxtNode(*pPaM->GetPoint());
-            }
-        }
 
         if (pPreviousNode && bStartLine)
         {
@@ -3898,35 +2762,6 @@ void wwSectionManager::SetUseOn(wwSection &rSection)
     }
 }
 
-//Set the page descriptor on this node, handle the different cases for a text
-//node or a table
-void GiveNodePageDesc(SwNodeIndex &rIdx, const SwFmtPageDesc &rPgDesc,
-    SwDoc &rDoc)
-{
-    /*
-    If its a table here, apply the pagebreak to the table
-    properties, otherwise we add it to the para at this
-    position
-    */
-    if (rIdx.GetNode().IsTableNode())
-    {
-        SwTable& rTable =
-            rIdx.GetNode().GetTableNode()->GetTable();
-        SwFrmFmt* pApply = rTable.GetFrmFmt();
-        ASSERT(pApply, "impossible");
-        if (pApply)
-            pApply->SetFmtAttr(rPgDesc);
-    }
-    else
-    {
-        SwPosition aPamStart(rIdx);
-        aPamStart.nContent.Assign(
-            rIdx.GetNode().GetCntntNode(), 0);
-        SwPaM aPage(aPamStart);
-
-        rDoc.InsertPoolItem(aPage, rPgDesc, 0);
-    }
-}
 
 //Map a word section with to either one or two writer page descriptors
 //depending on if the word section has a title page
@@ -4642,13 +3477,6 @@ sal_uLong SwWW8ImplReader::CoreLoad(WW8Glossary *pGloss, const SwPosition &rPos)
                             pVBAFlags->IsLoadWordBasicCode(),
                             pVBAFlags->IsLoadWordBasicStorage() );
             String s1(CREATE_CONST_ASC("Macros"));
-            String s2(CREATE_CONST_ASC("VBA"));
-            int nRet = aVBasic.Import( s1, s2 );
-            if( 2 & nRet )
-            {
-                maTracer.Log(sw::log::eContainsVisualBasic);
-                rDoc.SetContainsMSVBasic(true);
-            }
 
             StoreMacroCmds();
 
@@ -4745,12 +3573,6 @@ sal_uLong SwWW8ImplReader::CoreLoad(WW8Glossary *pGloss, const SwPosition &rPos)
                                 Font aFont = numfunc::GetDefBulletFont();
                                 int nHeight = aFont.GetHeight() * 12;
                                 Size aPrefSize( aGraphic.GetPrefSize());
-                                if (aPrefSize.Height() * aPrefSize.Width() != 0 )
-                                {
-                                    int nWidth = (nHeight * aPrefSize.Width()) / aPrefSize.Height();
-                                    Size aSize(nWidth, nHeight);
-                                    aNumFmt.SetGraphicBrush(&aBrush, &aSize);
-                                }
                                 else
                                 {
                                     aNumFmt.SetNumberingType(SVX_NUM_CHAR_SPECIAL);
@@ -5171,18 +3993,6 @@ sal_uLong SwWW8ImplReader::LoadThroughDecryption(SwPaM& rPaM ,WW8Glossary *pGlos
     return nErrRet;
 }
 
-class outlineeq : public std::unary_function<const SwTxtFmtColl*, bool>
-{
-private:
-    sal_uInt8 mnNum;
-public:
-    outlineeq(sal_uInt8 nNum) : mnNum(nNum) {}
-    bool operator()(const SwTxtFmtColl *pTest) const
-    {
-        //return pTest->GetOutlineLevel() == mnNum;	//#outline level,zhaojianwei
-		return pTest->IsAssignedToListLevelOfOutlineStyle() && pTest->GetAssignedOutlineStyleLevel() == mnNum;	//<-end,zhaojianwei
-    }
-};
 
 
 void SwWW8ImplReader::SetOutlineStyles()
@@ -5434,10 +4244,6 @@ sal_uLong SwWW8ImplReader::LoadDoc( SwPaM& rPaM,WW8Glossary *pGloss)
     return nErrRet;
 }
 
-extern "C" SAL_DLLPUBLIC_EXPORT Reader* SAL_CALL ImportDOC()
-{
-    return new WW8Reader();
-}
 
 sal_uLong WW8Reader::Read(SwDoc &rDoc, const String& rBaseURL, SwPaM &rPam, const String & /* FileName */)
 {
@@ -5694,7 +4500,3 @@ SwMacroInfo::~SwMacroInfo()
 {
 }
 
-SdrObjUserData* SwMacroInfo::Clone( SdrObject* /*pObj*/ ) const
-{
-   return new SwMacroInfo( *this );
-}

@@ -324,27 +324,6 @@ sal_Bool SwTransparencyGrf::PutValue( const uno::Any& rVal,
 
 // ------------------------------------------------------------------
 
-SfxPoolItem* SwDrawModeGrf::Clone( SfxItemPool * ) const
-{
-	return new SwDrawModeGrf( *this );
-}
-
-sal_uInt16 SwDrawModeGrf::GetValueCount() const
-{
-	// GRAPHICDRAWMODE_STANDARD = 0,
-	// GRAPHICDRAWMODE_GREYS = 1,
-	// GRAPHICDRAWMODE_MONO = 2,
-	// GRAPHICDRAWMODE_WATERMARK = 3
-	return GRAPHICDRAWMODE_WATERMARK + 1;
-}
-
-sal_Bool SwDrawModeGrf::QueryValue( uno::Any& rVal,
-								sal_uInt8 ) const
-{
-	drawing::ColorMode eRet = (drawing::ColorMode)GetEnumValue();
-	rVal <<= eRet;
-	return sal_True;
-}
 
 sal_Bool SwDrawModeGrf::PutValue( const uno::Any& rVal,
 								sal_uInt8 )

@@ -1021,52 +1021,8 @@ IMPL_LINK_INLINE_START( SwTableColumnPage, DownHdl, PercentField *, pEdit )
 };
 IMPL_LINK_INLINE_END( SwTableColumnPage, DownHdl, PercentField *, pEdit )
 
-/*------------------------------------------------------------------------
-------------------------------------------------------------------------*/
-IMPL_LINK_INLINE_START( SwTableColumnPage, LoseFocusHdl, PercentField *, pEdit )
-{
-	if(pEdit->IsModified())
-	{
-		bModified = sal_True;
-		ModifyHdl( pEdit );
-	}
-	return 0;
-};
 IMPL_LINK_INLINE_END( SwTableColumnPage, LoseFocusHdl, PercentField *, pEdit )
 
-/*------------------------------------------------------------------------
-------------------------------------------------------------------------*/
-IMPL_LINK( SwTableColumnPage, ModeHdl, CheckBox*, pBox )
-{
-	sal_Bool bCheck = pBox->IsChecked();
-	if(pBox == &aProportionalCB)
-	{
-		if(bCheck)
-			aModifyTableCB.Check();
-		aModifyTableCB.Enable(!bCheck && bModifyTbl);
-	}
-	return 0;
-};
-
-/*------------------------------------------------------------------------
-------------------------------------------------------------------------*/
-sal_Bool  SwTableColumnPage::FillItemSet( SfxItemSet& )
-{
-	for( sal_uInt16 i = 0; i < MET_FIELDS; i++ )
-	{
-		if(pFieldArr[i]->HasFocus())
-		{
-			LoseFocusHdl(pFieldArr[i]);
-			break;
-		}
-	}
-
-	if(bModified)
-	{
-		pTblData->SetColsChanged();
-	}
-	return bModified;
-};
 
 /*------------------------------------------------------------------------
 ------------------------------------------------------------------------*/
@@ -1521,13 +1477,6 @@ SwTextFlowPage::SwTextFlowPage( Window* pParent,
 {
 }
 
-/*-----------------12.12.96 12.22-------------------
---------------------------------------------------*/
-SfxTabPage*   SwTextFlowPage::Create( Window* pParent,
-								const SfxItemSet& rAttrSet)
-{
-	return new SwTextFlowPage(pParent, rAttrSet);
-}
 
 /*-----------------12.12.96 12.22-------------------
 --------------------------------------------------*/
@@ -1541,30 +1490,6 @@ sal_Bool  SwTextFlowPage::FillItemSet( SfxItemSet& rSet )
 	{
 		bModified |= 0 != rSet.Put(
 			SfxUInt16Item(FN_PARAM_TABLE_HEADLINE, aHeadLineCB.IsChecked()? sal_uInt16(aRepeatHeaderNF.GetValue()) : 0 ));
-	}
-	if(aKeepCB.IsChecked() != aKeepCB.GetSavedValue())
-        bModified |= 0 != rSet.Put( SvxFmtKeepItem( aKeepCB.IsChecked(), RES_KEEP));
-
-	if(aSplitCB.IsChecked() != aSplitCB.GetSavedValue())
-        bModified |= 0 != rSet.Put( SwFmtLayoutSplit( aSplitCB.IsChecked()));
-
-    if(aSplitRowCB.IsChecked() != aSplitRowCB.GetSavedValue())
-        bModified |= 0 != rSet.Put( SwFmtRowSplit( aSplitRowCB.IsChecked()));
-
-
-	const SvxFmtBreakItem* pBreak = (const SvxFmtBreakItem*)GetOldItem( rSet, RES_BREAK );
-	const SwFmtPageDesc* pDesc = (const SwFmtPageDesc*) GetOldItem( rSet, RES_PAGEDESC );
-
-
-	sal_Bool bState = aPageCollCB.IsChecked();
-
-	//Wenn Seitenvorlage, dann kein Break
-	sal_Bool bPageItemPut = sal_False;
-	if ( bState != aPageCollCB.GetSavedValue() ||
-		 ( bState &&
-		   aPageCollLB.GetSelectEntryPos() != aPageCollLB.GetSavedValue() )
-		   || (aPageNoNF.IsEnabled() && aPageNoNF.IsValueModified()) )
-	{
 		String sPage;
 
 		if ( bState )
@@ -1578,17 +1503,6 @@ sal_Bool  SwTextFlowPage::FillItemSet( SfxItemSet& rSet )
 		{
 			SwFmtPageDesc aFmt( pShell->FindPageDescByName( sPage, sal_True ) );
 			aFmt.SetNumOffset(bState ? nPgNum : 0);
-			bModified |= 0 != rSet.Put( aFmt );
-			bPageItemPut = bState;
-		}
-	}
-	sal_Bool bIsChecked = aPgBrkCB.IsChecked();
-	if ( !bPageItemPut &&
-		(	bState != aPageCollCB.GetSavedValue() ||
-			bIsChecked != aPgBrkCB.GetSavedValue()				||
-			aPgBrkBeforeRB.IsChecked() != aPgBrkBeforeRB.GetSavedValue()	||
-			aPgBrkRB.IsChecked() != aPgBrkRB.GetSavedValue() ))
-	{
 		SvxFmtBreakItem aBreak(
 			(const SvxFmtBreakItem&)GetItemSet().Get( RES_BREAK ) );
 
@@ -1977,12 +1891,6 @@ IMPL_LINK( SwTextFlowPage, SplitRowHdl_Impl, TriStateBox*, pBox )
     return 0;
 }
 
-IMPL_LINK( SwTextFlowPage, HeadLineCBClickHdl, void*, EMPTYARG )
-{
-	aRepeatHeaderCombo.Enable(aHeadLineCB.IsChecked());
-
-	return 0;
-}
 
 /*-----------------30.05.97 07:37-------------------
 

@@ -433,431 +433,7 @@ const wwSprmSearcher *wwSprmParser::GetWW6SprmSearcher()
     return &aSprmSrch;
 };
 
-const wwSprmSearcher *wwSprmParser::GetWW8SprmSearcher()
-{
-    //double lock me
-    //WW8+ Sprms
-    static const SprmInfo aSprms[] =
-    {
-        {     0, 0, L_FIX}, // "Default-sprm"/ wird uebersprungen
-        {0x4600, 2, L_FIX}, // "sprmPIstd" pap.istd;istd (style code);short;
-        {0xC601, 0, L_VAR}, // "sprmPIstdPermute" pap.istd;permutation vector
-        {0x2602, 1, L_FIX}, // "sprmPIncLvl" pap.istd, pap.lvl;difference
-                            // between istd of base PAP and istd of PAP to be
-                            // produced
-        {0x2403, 1, L_FIX}, // "sprmPJc" pap.jc;jc (justification);byte;
-        {0x2404, 1, L_FIX}, // "sprmPFSideBySide" pap.fSideBySide;0 or 1;byte;
-        {0x2405, 1, L_FIX}, // "sprmPFKeep" pap.fKeep;0 or 1;byte;
-        {0x2406, 1, L_FIX}, // "sprmPFKeepFollow" pap.fKeepFollow;0 or 1;byte;
-        {0x2407, 1, L_FIX}, // "sprmPFPageBreakBefore" pap.fPageBreakBefore;
-                            // 0 or 1
-        {0x2408, 1, L_FIX}, // "sprmPBrcl" pap.brcl;brcl;byte;
-        {0x2409, 1, L_FIX}, // "sprmPBrcp" pap.brcp;brcp;byte;
-        {0x260A, 1, L_FIX}, // "sprmPIlvl" pap.ilvl;ilvl;byte;
-        {0x460B, 2, L_FIX}, // "sprmPIlfo" pap.ilfo;ilfo (list index) ;short;
-        {0x240C, 1, L_FIX}, // "sprmPFNoLineNumb" pap.fNoLnn;0 or 1;byte;
-        {0xC60D, 0, L_VAR}, // "sprmPChgTabsPapx" pap.itbdMac, pap.rgdxaTab,
-                            // pap.rgtbd;complex
-        {0x840E, 2, L_FIX}, // "sprmPDxaRight" pap.dxaRight;dxa;word;
-        {0x840F, 2, L_FIX}, // "sprmPDxaLeft" pap.dxaLeft;dxa;word;
-        {0x4610, 2, L_FIX}, // "sprmPNest" pap.dxaLeft;dxa
-        {0x8411, 2, L_FIX}, // "sprmPDxaLeft1" pap.dxaLeft1;dxa;word;
-        {0x6412, 4, L_FIX}, // "sprmPDyaLine" pap.lspd;an LSPD, a long word
-                            // structure consisting of a short of dyaLine
-                            // followed by a short of fMultLinespace
-        {0xA413, 2, L_FIX}, // "sprmPDyaBefore" pap.dyaBefore;dya;word;
-        {0xA414, 2, L_FIX}, // "sprmPDyaAfter" pap.dyaAfter;dya;word;
-        {0xC615, 0, L_VAR}, // "sprmPChgTabs" pap.itbdMac, pap.rgdxaTab,
-                            // pap.rgtbd;complex
-        {0x2416, 1, L_FIX}, // "sprmPFInTable" pap.fInTable;0 or 1;byte;
-        {0x2417, 1, L_FIX}, // "sprmPFTtp" pap.fTtp;0 or 1;byte;
-        {0x8418, 2, L_FIX}, // "sprmPDxaAbs" pap.dxaAbs;dxa;word;
-        {0x8419, 2, L_FIX}, // "sprmPDyaAbs" pap.dyaAbs;dya;word;
-        {0x841A, 2, L_FIX}, // "sprmPDxaWidth" pap.dxaWidth;dxa;word;
-        {0x261B, 1, L_FIX}, // "sprmPPc" pap.pcHorz, pap.pcVert;complex
-        {0x461C, 2, L_FIX}, // "sprmPBrcTop10" pap.brcTop;BRC10;word;
-        {0x461D, 2, L_FIX}, // "sprmPBrcLeft10" pap.brcLeft;BRC10;word;
-        {0x461E, 2, L_FIX}, // "sprmPBrcBottom10" pap.brcBottom;BRC10;word;
-        {0x461F, 2, L_FIX}, // "sprmPBrcRight10" pap.brcRight;BRC10;word;
-        {0x4620, 2, L_FIX}, // "sprmPBrcBetween10" pap.brcBetween;BRC10;word;
-        {0x4621, 2, L_FIX}, // "sprmPBrcBar10" pap.brcBar;BRC10;word;
-        {0x4622, 2, L_FIX}, // "sprmPDxaFromText10" pap.dxaFromText;dxa;word;
-        {0x2423, 1, L_FIX}, // "sprmPWr" pap.wr;wr
-        {0x6424, 4, L_FIX}, // "sprmPBrcTop" pap.brcTop;BRC;long;
-        {0x6425, 4, L_FIX}, // "sprmPBrcLeft" pap.brcLeft;BRC;long;
-        {0x6426, 4, L_FIX}, // "sprmPBrcBottom" pap.brcBottom;BRC;long;
-        {0x6427, 4, L_FIX}, // "sprmPBrcRight" pap.brcRight;BRC;long;
-        {0x6428, 4, L_FIX}, // "sprmPBrcBetween" pap.brcBetween;BRC;long;
-        {0x6629, 4, L_FIX}, // "sprmPBrcBar" pap.brcBar;BRC;long;
-        {0x242A, 1, L_FIX}, // "sprmPFNoAutoHyph" pap.fNoAutoHyph;0 or 1;byte;
-        {0x442B, 2, L_FIX}, // "sprmPWHeightAbs" pap.wHeightAbs;w;word;
-        {0x442C, 2, L_FIX}, // "sprmPDcs" pap.dcs;DCS;short;
-        {0x442D, 2, L_FIX}, // "sprmPShd" pap.shd;SHD;word;
-        {0x842E, 2, L_FIX}, // "sprmPDyaFromText" pap.dyaFromText;dya;word;
-        {0x842F, 2, L_FIX}, // "sprmPDxaFromText" pap.dxaFromText;dxa;word;
-        {0x2430, 1, L_FIX}, // "sprmPFLocked" pap.fLocked;0 or 1;byte;
-        {0x2431, 1, L_FIX}, // "sprmPFWidowControl" pap.fWidowControl;0 or 1
-        {0xC632, 0, L_VAR}, // "sprmPRuler" ;;variable length;
-        {0x2433, 1, L_FIX}, // "sprmPFKinsoku" pap.fKinsoku;0 or 1;byte;
-        {0x2434, 1, L_FIX}, // "sprmPFWordWrap" pap.fWordWrap;0 or 1;byte;
-        {0x2435, 1, L_FIX}, // "sprmPFOverflowPunct" pap.fOverflowPunct;0 or 1
-        {0x2436, 1, L_FIX}, // "sprmPFTopLinePunct" pap.fTopLinePunct;0 or 1
-        {0x2437, 1, L_FIX}, // "sprmPFAutoSpaceDE" pap.fAutoSpaceDE;0 or 1
-        {0x2438, 1, L_FIX}, // "sprmPFAutoSpaceDN" pap.fAutoSpaceDN;0 or 1
-        {0x4439, 2, L_FIX}, // "sprmPWAlignFont" pap.wAlignFont;iFa
-        {0x443A, 2, L_FIX}, // "sprmPFrameTextFlow" pap.fVertical pap.fBackward
-                            // pap.fRotateFont;complex
-        {0x243B, 1, L_FIX}, // "sprmPISnapBaseLine" obsolete: not applicable in
-                            // Word97 and later versions;
-        {0xC63E, 0, L_VAR}, // "sprmPAnld" pap.anld;;variable length;
-        {0xC63F, 0, L_VAR}, // "sprmPPropRMark" pap.fPropRMark;complex
-        {0x2640, 1, L_FIX}, // "sprmPOutLvl" pap.lvl;has no effect if pap.istd
-                            // is < 1 or is > 9
-        {0x2441, 1, L_FIX}, // "sprmPFBiDi" ;;byte;
-        {0x2443, 1, L_FIX}, // "sprmPFNumRMIns" pap.fNumRMIns;1 or 0;bit;
-        {0x2444, 1, L_FIX}, // "sprmPCrLf" ;;byte;
-        {0xC645, 0, L_VAR}, // "sprmPNumRM" pap.numrm;;variable length;
-        {0x6645, 4, L_FIX}, // "sprmPHugePapx" fc in the data stream to locate
-                            // the huge grpprl
-        {0x6646, 4, L_FIX}, // "sprmPHugePapx" fc in the data stream to locate
-                            // the huge grpprl
-        {0x2447, 1, L_FIX}, // "sprmPFUsePgsuSettings" pap.fUsePgsuSettings;
-                            // 1 or 0
-        {0x2448, 1, L_FIX}, // "sprmPFAdjustRight" pap.fAdjustRight;1 or 0;byte;
-        {0x0800, 1, L_FIX}, // "sprmCFRMarkDel" chp.fRMarkDel;1 or 0;bit;
-        {0x0801, 1, L_FIX}, // "sprmCFRMark" chp.fRMark;1 or 0;bit;
-        {0x0802, 1, L_FIX}, // "sprmCFFldVanish" chp.fFldVanish;1 or 0;bit;
-        {0x6A03, 4, L_FIX}, // "sprmCPicLocation" chp.fcPic and chp.fSpec;
-        {0x4804, 2, L_FIX}, // "sprmCIbstRMark" chp.ibstRMark;index into
-                            // sttbRMark
-        {0x6805, 4, L_FIX}, // "sprmCDttmRMark" chp.dttmRMark;DTTM;long;
-        {0x0806, 1, L_FIX}, // "sprmCFData" chp.fData;1 or 0;bit;
-        {0x4807, 2, L_FIX}, // "sprmCIdslRMark" chp.idslRMReason;an index to a
-                            // table of strings defined in Word 6.0
-                            // executables;short;
-        {0xEA08, 1, L_FIX}, // "sprmCChs" chp.fChsDiff and chp.chse;
-        {0x6A09, 4, L_FIX}, // "sprmCSymbol" chp.fSpec, chp.xchSym and
-                            // chp.ftcSym
-        {0x080A, 1, L_FIX}, // "sprmCFOle2" chp.fOle2;1 or 0;bit;
-        {0x480B, 0, L_FIX}, // "sprmCIdCharType" obsolete: not applicable in
-                            // Word97 and later versions;;;
-        {0x2A0C, 1, L_FIX}, // "sprmCHighlight" chp.fHighlight,
-                            // chp.icoHighlight;ico (fHighlight is set to 1 iff
-                            // ico is not 0)
-        {0x680E, 4, L_FIX}, // "sprmCObjLocation" chp.fcObj;FC;long;
-        {0x2A10, 0, L_FIX}, // "sprmCFFtcAsciSymb" ;;;
-        {0x4A30, 2, L_FIX}, // "sprmCIstd" chp.istd;istd, see stylesheet def
-        {0xCA31, 0, L_VAR}, // "sprmCIstdPermute" chp.istd;permutation vector
-        {0x2A32, 0, L_VAR}, // "sprmCDefault" whole CHP;none;variable length;
-        {0x2A33, 0, L_FIX}, // "sprmCPlain" whole CHP;none;0;
-        {0x2A34, 1, L_FIX}, // "sprmCKcd" ;;;
-        {0x0835, 1, L_FIX}, // "sprmCFBold" chp.fBold;0,1, 128, or 129
-        {0x0836, 1, L_FIX}, // "sprmCFItalic" chp.fItalic;0,1, 128, or 129
-        {0x0837, 1, L_FIX}, // "sprmCFStrike" chp.fStrike;0,1, 128, or 129
-        {0x0838, 1, L_FIX}, // "sprmCFOutline" chp.fOutline;0,1, 128, or 129
-        {0x0839, 1, L_FIX}, // "sprmCFShadow" chp.fShadow;0,1, 128, or 129
-        {0x083A, 1, L_FIX}, // "sprmCFSmallCaps" chp.fSmallCaps;0,1, 128, or 129
-        {0x083B, 1, L_FIX}, // "sprmCFCaps" chp.fCaps;0,1, 128, or 129
-        {0x083C, 1, L_FIX}, // "sprmCFVanish" chp.fVanish;0,1, 128, or 129
-        {0x4A3D, 2, L_FIX}, // "sprmCFtcDefault" ;ftc, only used internally
-        {0x2A3E, 1, L_FIX}, // "sprmCKul" chp.kul;kul;byte;
-        {0xEA3F, 3, L_FIX}, // "sprmCSizePos" chp.hps, chp.hpsPos;3 bytes;
-        {0x8840, 2, L_FIX}, // "sprmCDxaSpace" chp.dxaSpace;dxa;word;
-        {0x4A41, 2, L_FIX}, // "sprmCLid" ;only used internally never stored
-        {0x2A42, 1, L_FIX}, // "sprmCIco" chp.ico;ico;byte;
-        {0x4A43, 2, L_FIX}, // "sprmCHps" chp.hps;hps
-        {0x2A44, 1, L_FIX}, // "sprmCHpsInc" chp.hps;
-        {0x4845, 2, L_FIX}, // "sprmCHpsPos" chp.hpsPos;hps;short; (doc wrong)
-        {0x2A46, 1, L_FIX}, // "sprmCHpsPosAdj" chp.hpsPos;hps
-        {0xCA47, 0, L_VAR}, // "sprmCMajority" chp.fBold, chp.fItalic,
-                            // chp.fSmallCaps, chp.fVanish, chp.fStrike,
-                            // chp.fCaps, chp.rgftc, chp.hps, chp.hpsPos,
-                            // chp.kul, chp.dxaSpace, chp.ico,
-                            // chp.rglid;complex;variable length, length byte
-                            // plus size of following grpprl;
-        {0x2A48, 1, L_FIX}, // "sprmCIss" chp.iss;iss;byte;
-        {0xCA49, 0, L_VAR}, // "sprmCHpsNew50" chp.hps;hps;variable width
-        {0xCA4A, 0, L_VAR}, // "sprmCHpsInc1" chp.hps;complex
-        {0x484B, 2, L_FIX}, // "sprmCHpsKern" chp.hpsKern;hps;short;
-        {0xCA4C, 2, L_FIX}, // "sprmCMajority50" chp.fBold, chp.fItalic,
-                            // chp.fSmallCaps, chp.fVanish, chp.fStrike,
-                            // chp.fCaps, chp.ftc, chp.hps, chp.hpsPos, chp.kul,
-                            // chp.dxaSpace, chp.ico,;complex
-        {0x4A4D, 2, L_FIX}, // "sprmCHpsMul" chp.hps;percentage to grow hps
-        {0x484E, 2, L_FIX}, // "sprmCYsri" chp.ysri;ysri;short;
-        {0x4A4F, 2, L_FIX}, // "sprmCRgFtc0" chp.rgftc[0];ftc for ASCII text
-        {0x4A50, 2, L_FIX}, // "sprmCRgFtc1" chp.rgftc[1];ftc for Far East text
-        {0x4A51, 2, L_FIX}, // "sprmCRgFtc2" chp.rgftc[2];ftc for non-FE text
-        {0x4852, 2, L_FIX}, // "sprmCCharScale"
-        {0x2A53, 1, L_FIX}, // "sprmCFDStrike" chp.fDStrike;;byte;
-        {0x0854, 1, L_FIX}, // "sprmCFImprint" chp.fImprint;1 or 0;bit;
-        {0x0855, 1, L_FIX}, // "sprmCFSpec" chp.fSpec ;1 or 0;bit;
-        {0x0856, 1, L_FIX}, // "sprmCFObj" chp.fObj;1 or 0;bit;
-        {0xCA57, 0, L_VAR}, // "sprmCPropRMark" chp.fPropRMark,
-                            // chp.ibstPropRMark, chp.dttmPropRMark;Complex
-        {0x0858, 1, L_FIX}, // "sprmCFEmboss" chp.fEmboss;1 or 0;bit;
-        {0x2859, 1, L_FIX}, // "sprmCSfxText" chp.sfxtText;text animation;byte;
-        {0x085A, 1, L_FIX}, // "sprmCFBiDi" ;;;
-        {0x085B, 1, L_FIX}, // "sprmCFDiacColor" ;;;
-        {0x085C, 1, L_FIX}, // "sprmCFBoldBi" ;;;
-        {0x085D, 1, L_FIX}, // "sprmCFItalicBi" ;;;
-        {0x4A5E, 2, L_FIX},
-        {0x485F, 2, L_FIX}, // "sprmCLidBi" ;;;
-        {0x4A60, 1, L_FIX}, // "sprmCIcoBi" ;;;
-        {0x4A61, 2, L_FIX}, // "sprmCHpsBi" ;;;
-        {0xCA62, 0, L_VAR}, // "sprmCDispFldRMark" chp.fDispFldRMark,
-                            // chp.ibstDispFldRMark, chp.dttmDispFldRMark ;
-        {0x4863, 2, L_FIX}, // "sprmCIbstRMarkDel" chp.ibstRMarkDel;index into
-                            // sttbRMark;short;
-        {0x6864, 4, L_FIX}, // "sprmCDttmRMarkDel" chp.dttmRMarkDel;DTTM;long;
-        {0x6865, 4, L_FIX}, // "sprmCBrc" chp.brc;BRC;long;
-        {0x4866, 2, L_FIX}, // "sprmCShd" chp.shd;SHD;short;
-        {0x4867, 2, L_FIX}, // "sprmCIdslRMarkDel" chp.idslRMReasonDel;an index
-                            // to a table of strings defined in Word 6.0
-                            // executables;short;
-        {0x0868, 1, L_FIX}, // "sprmCFUsePgsuSettings"
-                            // chp.fUsePgsuSettings;1 or 0
-        {0x486B, 2, L_FIX}, // "sprmCCpg" ;;word;
-        {0x486D, 2, L_FIX}, // "sprmCRgLid0" chp.rglid[0];LID: for non-FE text
-        {0x486E, 2, L_FIX}, // "sprmCRgLid1" chp.rglid[1];LID: for Far East text
-        {0x286F, 1, L_FIX}, // "sprmCIdctHint" chp.idctHint;IDCT:
-        {0x2E00, 1, L_FIX}, // "sprmPicBrcl" pic.brcl;brcl (see PIC definition)
-        {0xCE01, 0, L_VAR}, // "sprmPicScale" pic.mx, pic.my, pic.dxaCropleft,
-                            // pic.dyaCropTop pic.dxaCropRight,
-                            // pic.dyaCropBottom;Complex
-        {0x6C02, 4, L_FIX}, // "sprmPicBrcTop" pic.brcTop;BRC;long;
-        {0x6C03, 4, L_FIX}, // "sprmPicBrcLeft" pic.brcLeft;BRC;long;
-        {0x6C04, 4, L_FIX}, // "sprmPicBrcBottom" pic.brcBottom;BRC;long;
-        {0x6C05, 4, L_FIX}, // "sprmPicBrcRight" pic.brcRight;BRC;long;
-        {0x3000, 1, L_FIX}, // "sprmScnsPgn" sep.cnsPgn;cns;byte;
-        {0x3001, 1, L_FIX}, // "sprmSiHeadingPgn" sep.iHeadingPgn;heading number
-                            // level;byte;
-        {0xD202, 0, L_VAR}, // "sprmSOlstAnm" sep.olstAnm;OLST;variable length;
-        {0xF203, 3, L_FIX}, // "sprmSDxaColWidth" sep.rgdxaColWidthSpacing;
-        {0xF204, 3, L_FIX}, // "sprmSDxaColSpacing" sep.rgdxaColWidthSpacing;
-                            // complex
-        {0x3005, 1, L_FIX}, // "sprmSFEvenlySpaced" sep.fEvenlySpaced;1 or 0
-        {0x3006, 1, L_FIX}, // "sprmSFProtected" sep.fUnlocked;1 or 0;byte;
-        {0x5007, 2, L_FIX}, // "sprmSDmBinFirst" sep.dmBinFirst;;word;
-        {0x5008, 2, L_FIX}, // "sprmSDmBinOther" sep.dmBinOther;;word;
-        {0x3009, 1, L_FIX}, // "sprmSBkc" sep.bkc;bkc;byte;
-        {0x300A, 1, L_FIX}, // "sprmSFTitlePage" sep.fTitlePage;0 or 1;byte;
-        {0x500B, 2, L_FIX}, // "sprmSCcolumns" sep.ccolM1;# of cols - 1;word;
-        {0x900C, 2, L_FIX}, // "sprmSDxaColumns" sep.dxaColumns;dxa;word;
-        {0x300D, 1, L_FIX}, // "sprmSFAutoPgn" sep.fAutoPgn;obsolete;byte;
-        {0x300E, 1, L_FIX}, // "sprmSNfcPgn" sep.nfcPgn;nfc;byte;
-        {0xB00F, 2, L_FIX}, // "sprmSDyaPgn" sep.dyaPgn;dya;short;
-        {0xB010, 2, L_FIX}, // "sprmSDxaPgn" sep.dxaPgn;dya;short;
-        {0x3011, 1, L_FIX}, // "sprmSFPgnRestart" sep.fPgnRestart;0 or 1;byte;
-        {0x3012, 1, L_FIX}, // "sprmSFEndnote" sep.fEndnote;0 or 1;byte;
-        {0x3013, 1, L_FIX}, // "sprmSLnc" sep.lnc;lnc;byte;
-        {0x3014, 1, L_FIX}, // "sprmSGprfIhdt" sep.grpfIhdt;grpfihdt
-        {0x5015, 2, L_FIX}, // "sprmSNLnnMod" sep.nLnnMod;non-neg int.;word;
-        {0x9016, 2, L_FIX}, // "sprmSDxaLnn" sep.dxaLnn;dxa;word;
-        {0xB017, 2, L_FIX}, // "sprmSDyaHdrTop" sep.dyaHdrTop;dya;word;
-        {0xB018, 2, L_FIX}, // "sprmSDyaHdrBottom" sep.dyaHdrBottom;dya;word;
-        {0x3019, 1, L_FIX}, // "sprmSLBetween" sep.fLBetween;0 or 1;byte;
-        {0x301A, 1, L_FIX}, // "sprmSVjc" sep.vjc;vjc;byte;
-        {0x501B, 2, L_FIX}, // "sprmSLnnMin" sep.lnnMin;lnn;word;
-        {0x501C, 2, L_FIX}, // "sprmSPgnStart" sep.pgnStart;pgn;word;
-        {0x301D, 1, L_FIX}, // "sprmSBOrientation" sep.dmOrientPage;dm;byte;
-        {0x301E, 1, L_FIX}, // "sprmSBCustomize" ;;;
-        {0xB01F, 2, L_FIX}, // "sprmSXaPage" sep.xaPage;xa;word;
-        {0xB020, 2, L_FIX}, // "sprmSYaPage" sep.yaPage;ya;word;
-        {0xB021, 2, L_FIX}, // "sprmSDxaLeft" sep.dxaLeft;dxa;word;
-        {0xB022, 2, L_FIX}, // "sprmSDxaRight" sep.dxaRight;dxa;word;
-        {0x9023, 2, L_FIX}, // "sprmSDyaTop" sep.dyaTop;dya;word;
-        {0x9024, 2, L_FIX}, // "sprmSDyaBottom" sep.dyaBottom;dya;word;
-        {0xB025, 2, L_FIX}, // "sprmSDzaGutter" sep.dzaGutter;dza;word;
-        {0x5026, 2, L_FIX}, // "sprmSDmPaperReq" sep.dmPaperReq;dm;word;
-        {0xD227, 0, L_VAR}, // "sprmSPropRMark" sep.fPropRMark,
-                            // sep.ibstPropRMark, sep.dttmPropRMark ;complex
-        {0x3228, 1, L_FIX}, // "sprmSFBiDi" ;;;
-        {0x3229, 1, L_FIX}, // "sprmSFFacingCol" ;;;
-        {0x322A, 1, L_FIX}, // "sprmSFRTLGutter", set to one if gutter is on
-                            // right
-        {0x702B, 4, L_FIX}, // "sprmSBrcTop" sep.brcTop;BRC;long;
-        {0x702C, 4, L_FIX}, // "sprmSBrcLeft" sep.brcLeft;BRC;long;
-        {0x702D, 4, L_FIX}, // "sprmSBrcBottom" sep.brcBottom;BRC;long;
-        {0x702E, 4, L_FIX}, // "sprmSBrcRight" sep.brcRight;BRC;long;
-        {0x522F, 2, L_FIX}, // "sprmSPgbProp" sep.pgbProp;;word;
-        {0x7030, 4, L_FIX}, // "sprmSDxtCharSpace" sep.dxtCharSpace;dxt;long;
-        {0x9031, 2, L_FIX}, // "sprmSDyaLinePitch"
-                            // sep.dyaLinePitch;dya; WRONG:long; RIGHT:short; !
-        {0x5032, 2, L_FIX}, // "sprmSClm" ;;;
-        {0x5033, 2, L_FIX}, // "sprmSTextFlow" sep.wTextFlow;complex
-        {0x5400, 2, L_FIX}, // "sprmTJc" tap.jc;jc;word (low order byte is
-                            // significant);
-        {0x9601, 2, L_FIX}, // "sprmTDxaLeft" tap.rgdxaCenter
-        {0x9602, 2, L_FIX}, // "sprmTDxaGapHalf" tap.dxaGapHalf,
-                            // tap.rgdxaCenter
-        {0x3403, 1, L_FIX}, // "sprmTFCantSplit" tap.fCantSplit;1 or 0;byte;
-        {0x3404, 1, L_FIX}, // "sprmTTableHeader" tap.fTableHeader;1 or 0;byte;
-        {0x3466, 1, L_FIX}, // "sprmTFCantSplit90" tap.fCantSplit90;1 or 0;byte;
-        {0xD605, 0, L_VAR}, // "sprmTTableBorders" tap.rgbrcTable;complex
-        {0xD606, 0, L_VAR}, // "sprmTDefTable10" tap.rgdxaCenter,
-                            // tap.rgtc;complex
-        {0x9407, 2, L_FIX}, // "sprmTDyaRowHeight" tap.dyaRowHeight;dya;word;
-        {0xD608, 0, L_VAR}, // "sprmTDefTable" tap.rgtc;complex
-        {0xD609, 0, L_VAR}, // "sprmTDefTableShd" tap.rgshd;complex
-        {0x740A, 4, L_FIX}, // "sprmTTlp" tap.tlp;TLP;4 bytes;
-        {0x560B, 2, L_FIX}, // "sprmTFBiDi" ;;;
-        {0x740C, 1, L_FIX}, // "sprmTHTMLProps" ;;;
-        {0xD620, 0, L_VAR}, // "sprmTSetBrc" tap.rgtc[].rgbrc;complex
-        {0x7621, 4, L_FIX}, // "sprmTInsert" tap.rgdxaCenter, tap.rgtc;complex
-        {0x5622, 2, L_FIX}, // "sprmTDelete" tap.rgdxaCenter, tap.rgtc;complex
-        {0x7623, 4, L_FIX}, // "sprmTDxaCol" tap.rgdxaCenter;complex
-        {0x5624, 0, L_VAR}, // "sprmTMerge" tap.fFirstMerged, tap.fMerged;
-        {0x5625, 0, L_VAR}, // "sprmTSplit" tap.fFirstMerged, tap.fMerged;
-        {0xD626, 0, L_VAR}, // "sprmTSetBrc10" tap.rgtc[].rgbrc;complex
-        {0x7627, 0, L_VAR}, // "sprmTSetShd" tap.rgshd;complex
-        {0x7628, 0, L_VAR}, // "sprmTSetShdOdd" tap.rgshd;complex
-        {0x7629, 4, L_FIX}, // "sprmTTextFlow" tap.rgtc[].fVerticaltap,
-                            // rgtc[].fBackwardtap, rgtc[].fRotateFont;0 or 10
-                            // or 10 or 1;word;
-        {0xD62A, 1, L_FIX}, // "sprmTDiagLine" ;;;
-        {0xD62B, 0, L_VAR}, // "sprmTVertMerge" tap.rgtc[].vertMerge
-        {0xD62C, 0, L_VAR}, // "sprmTVertAlign" tap.rgtc[].vertAlign
-        {0xCA78, 0, L_VAR}, // undocumented "sprmCDoubleLine ?"
-        {0x6649, 4, L_FIX}, // undocumented
-        {0xF614, 3, L_FIX}, // undocumented
-        {0xD612, 0, L_VAR}, // undocumented, new background colours.
-        {0xD613, 0, L_VAR}, // undocumented
-        {0xD61A, 0, L_VAR}, // undocumented
-        {0xD61B, 0, L_VAR}, // undocumented
-        {0xD61C, 0, L_VAR}, // undocumented
-        {0xD61D, 0, L_VAR}, // undocumented
-        {0xD632, 0, L_VAR}, // undocumented
-        {0xD634, 0, L_VAR}, // undocumented
-        {0xD238, 0, L_VAR}, // undocumented sep
-        {0xC64E, 0, L_VAR}, // undocumented
-        {0xC64F, 0, L_VAR}, // undocumented
-        {0xC650, 0, L_VAR}, // undocumented
-        {0xC651, 0, L_VAR}, // undocumented
-        {0xF661, 3, L_FIX}, // undocumented
-        {0x4873, 2, L_FIX}, // undocumented
-        {0x4874, 2, L_FIX}, // undocumented
-        {0x6463, 4, L_FIX}, // undocumented
-        {0x2461, 1, L_FIX}, // undoc, must be asian version of "sprmPJc"
-        {0x845D, 2, L_FIX}, // undoc, must be asian version of "sprmPDxaRight"
-        {0x845E, 2, L_FIX}, // undoc, must be asian version of "sprmPDxaLeft"
-        {0x8460, 2, L_FIX}, // undoc, must be asian version of "sprmPDxaLeft1"
-        {0x3615, 1, L_FIX}, // undocumented
-        {0x360D, 1, L_FIX}, // undocumented
-        {0x703A, 4, L_FIX}, // undocumented, sep, perhaps related to textgrids ?
-        {0x303B, 1, L_FIX}, // undocumented, sep
-        {0x244B, 1, L_FIX}, // undocumented, subtable "sprmPFInTable" equiv ?
-        {0x244C, 1, L_FIX}, // undocumented, subtable "sprmPFTtp" equiv ?
-        {0x940E, 2, L_FIX}, // undocumented
-        {0x940F, 2, L_FIX}, // undocumented
-        {0x9410, 2, L_FIX}, // undocumented
-        {0x6815, 4, L_FIX}, // undocumented
-        {0x6816, 4, L_FIX}, // undocumented
-        {0x6870, 4, L_FIX}, // undocumented, text colour
-        {0xC64D, 0, L_VAR}, // undocumented, para back colour
-        {0x6467, 4, L_FIX}, // undocumented
-        {0x646B, 4, L_FIX}, // undocumented
-        {0xF617, 3, L_FIX}, // undocumented
-        {0xD660, 0, L_VAR}, // undocumented, something to do with colour.
-        {0xD670, 0, L_VAR}, // undocumented, something to do with colour.
-        {0xCA71, 0, L_VAR}, // undocumented, text backcolour
-        {0x303C, 1, L_FIX}, // undocumented, sep
-        {0x245B, 1, L_FIX}, // undocumented, para autobefore
-        {0x245C, 1, L_FIX}, // undocumented, para autoafter
-        // undocumented, don't add space between para of the same style
-        {0x246D, 1, L_FIX}
-    };
 
-    static wwSprmSearcher aSprmSrch(aSprms, sizeof(aSprms) / sizeof(aSprms[0]));
-    return &aSprmSrch;
-};
-
-wwSprmParser::wwSprmParser(ww::WordVersion eVersion) : meVersion(eVersion)
-{
-    ASSERT((meVersion >= ww::eWW2 && meVersion <= ww::eWW8),
-        "Impossible value for version");
-
-    mnDelta = (ww::IsSevenMinus(meVersion)) ? 0 : 1;
-
-    if (meVersion <= ww::eWW2)
-        mpKnownSprms = GetWW2SprmSearcher();
-    else if (meVersion < ww::eWW8)
-        mpKnownSprms = GetWW6SprmSearcher();
-    else
-        mpKnownSprms = GetWW8SprmSearcher();
-}
-
-SprmInfo wwSprmParser::GetSprmInfo(sal_uInt16 nId) const
-{
-    // Find sprm
-    SprmInfo aSrch={0,0,0};
-    aSrch.nId = nId;
-    const SprmInfo* pFound = mpKnownSprms->search(aSrch);
-    if (pFound == 0)
-    {
-        ASSERT(ww::IsEightPlus(meVersion),
-           "Unknown ww7- sprm, dangerous, report to development");
-
-        aSrch.nId = 0;
-        aSrch.nLen = 0;
-        //All the unknown ww7 sprms appear to be variable (which makes sense)
-        aSrch.nVari = L_VAR;
-
-        if (ww::IsEightPlus(meVersion)) //We can recover perfectly in this case
-        {
-            aSrch.nVari = L_FIX;
-            switch (nId >> 13)
-            {
-                case 0:
-                case 1:
-                    aSrch.nLen = 1;
-                    break;
-                case 2:
-                    aSrch.nLen = 2;
-                    break;
-                case 3:
-                    aSrch.nLen = 4;
-                    break;
-                case 4:
-                case 5:
-                    aSrch.nLen = 2;
-                    break;
-                case 6:
-                    aSrch.nLen = 0;
-                    aSrch.nVari =  L_VAR;
-                    break;
-                case 7:
-                default:
-                    aSrch.nLen = 3;
-                    break;
-            }
-        }
-
-        pFound = &aSrch;
-    }
-    return *pFound;
-}
-
-//-end
-
-inline sal_uInt8 Get_Byte( sal_uInt8 *& p )
-{
-    sal_uInt8 n = SVBT8ToByte( *(SVBT8*)p );
-    p += 1;
-    return n;
-}
-
-inline sal_uInt16 Get_UShort( sal_uInt8 *& p )
-{
-    sal_uInt16 n = SVBT16ToShort( *(SVBT16*)p );
-    p += 2;
-    return n;
-}
-
-inline short Get_Short( sal_uInt8 *& p )
-{
-    return Get_UShort(p);
-}
 
 inline sal_uLong Get_ULong( sal_uInt8 *& p )
 {
@@ -866,10 +442,6 @@ inline sal_uLong Get_ULong( sal_uInt8 *& p )
     return n;
 }
 
-inline long Get_Long( sal_uInt8 *& p )
-{
-    return Get_ULong(p);
-}
 
 WW8SprmIter::WW8SprmIter(const sal_uInt8* pSprms_, long nLen_,
     const wwSprmParser &rParser)
@@ -933,28 +505,6 @@ const sal_uInt8* WW8SprmIter::FindSprm(sal_uInt16 nId)
 }
 
 namespace {
-    bool IsPLCFPosArrayValid(
-        const sal_Int32* pPLCFPosArray,
-        const sal_Int32 nMaxIndex )
-    {
-        bool bIsValid = true;
-
-        //WW8_CP nValue = 0;
-        for ( sal_Int32 i = 0; i <= nMaxIndex; ++i )
-        {
-            if ( pPLCFPosArray[i] < 0
-                 && !( i == nMaxIndex-1 && pPLCFPosArray[i] == -63488 )   // pPLCFPosArray[nMaxIndex-1]==-63488 (0xffff0800) seems to be allowed
-                 && !( i == nMaxIndex-1 && pPLCFPosArray[i] == -65536 )   // pPLCFPosArray[nMaxIndex-1]==-65536 (0xffff0000) seems to be allowed
-                 && !( i == nMaxIndex-1 && pPLCFPosArray[i] == -61440 ) ) // pPLCFPosArray[nMaxIndex-1]==-61440 (0xffff112c) seems to be allowed
-            {
-                bIsValid = false;
-                break;
-            }
-            //nValue = pPLCFPosArray[i];
-        }
-
-        return bIsValid;
-    }
 }
 
 //-----------------------------------------
@@ -1211,9 +761,6 @@ WW8PLCFx& WW8PLCFx_PCD::operator ++( int )
 {
     if (pPcdI)
         (*pPcdI)++;
-    else {
-        ASSERT( sal_False, "pPcdI is missing");
-    }
     return *this;
 }
 
@@ -1228,26 +775,6 @@ WW8_FC WW8PLCFx_PCD::AktPieceStartCp2Fc( WW8_CP nCp )
         return WW8_FC_MAX;
     }
 
-    ASSERT( nCp >= nCpStart && nCp < nCpEnd,
-        "AktPieceCp2Fc() with false Cp found (2)" );
-
-    if( nCp < nCpStart )
-        nCp = nCpStart;
-    if( nCp >= nCpEnd )
-        nCp = nCpEnd - 1;
-
-    bool bIsUnicode = false;
-    WW8_FC nFC = SVBT32ToUInt32( ((WW8_PCD*)pData)->fc );
-    if( !bVer67 )
-        nFC = WW8PLCFx_PCD::TransformPieceAddress( nFC, bIsUnicode );
-
-    return nFC + (nCp - nCpStart) * (bIsUnicode ? 2 : 1);
-}
-
-
-void WW8PLCFx_PCD::AktPieceFc2Cp( WW8_CP& rStartPos, WW8_CP& rEndPos,
-    const WW8ScannerBase *pSBase )
-{
     //No point going anywhere with this
     if ((rStartPos == WW8_CP_MAX) && (rEndPos == WW8_CP_MAX))
         return;
@@ -1264,57 +791,6 @@ WW8_CP WW8PLCFx_PCD::AktPieceStartFc2Cp( WW8_FC nStartPos )
     {
         ASSERT( sal_False, "AktPieceStartFc2Cp() - error" );
         return WW8_CP_MAX;
-    }
-    bool bIsUnicode = false;
-    sal_Int32 nFcStart  = SVBT32ToUInt32( ((WW8_PCD*)pData)->fc );
-    if( !bVer67 )
-        nFcStart = WW8PLCFx_PCD::TransformPieceAddress( nFcStart, bIsUnicode );
-
-    sal_Int32 nUnicodeFactor = bIsUnicode ? 2 : 1;
-
-    if( nStartPos < nFcStart )
-        nStartPos = nFcStart;
-
-    if( nStartPos >= nFcStart + (nCpEnd - nCpStart)     * nUnicodeFactor )
-        nStartPos  = nFcStart + (nCpEnd - nCpStart - 1) * nUnicodeFactor;
-
-    return nCpStart + (nStartPos - nFcStart) / nUnicodeFactor;
-}
-
-//-----------------------------------------
-//      Hilfsroutinen fuer alle
-//-----------------------------------------
-
-short WW8_BRC::DetermineBorderProperties(bool bVer67, short *pSpace,
-    sal_uInt8 *pCol, short *pIdx) const
-{
-    /*
-        Word does not factor the width of the border into the width/height
-        stored in the information for graphic/table/object widths, so we need
-        to figure out this extra width here and utilize the returned size in
-        our calculations
-    */
-    short nMSTotalWidth;
-    sal_uInt8 nCol;
-    short nIdx,nSpace;
-    if( bVer67 )
-    {
-        sal_uInt16 aBrc1 = SVBT16ToShort(aBits1);
-        nCol = static_cast< sal_uInt8 >((aBrc1 >> 6) & 0x1f);   // aBor.ico
-        nSpace = (aBrc1 & 0xF800) >> 11;
-
-        nMSTotalWidth = aBrc1 & 0x07;
-        nIdx = (aBrc1 & 0x18) >> 3;
-        //Dashed/Dotted unsets double/thick
-        if (nMSTotalWidth > 5)
-        {
-            nMSTotalWidth=1;
-            nIdx = 1;
-        }
-        nMSTotalWidth = nMSTotalWidth * nIdx * 15;
-    }
-    else
-    {
         nIdx = aBits1[1];
         nCol = aBits2[0];   // aBor.ico
         nSpace = aBits2[1] & 0x1F; //space between line and object
@@ -1333,247 +809,6 @@ short WW8_BRC::DetermineBorderProperties(bool bVer67, short *pSpace,
             case 5:
             case 22:
                 DBG_WARNING("Can't create these from the menus, please report");
-            case 1:
-            case 6:
-            case 7:
-            case 8:
-            case 9:
-            case 23:    //Only 3pt in the menus, but honours the size setting.
-                break;
-            case 3:
-                /*
-                double line is three times the width of an ordinary line,
-                except for the smallest 1/4 point size which appears to have
-                exactly the same total border width as a 1/2 point size
-                ordinary line, i.e. twice the nominal line width
-                */
-                nMSTotalWidth = (nMSTotalWidth == 5) ?
-                    nMSTotalWidth*2 : nMSTotalWidth*3;
-                break;
-            case 10:
-                /*
-                triple line is five times the width of an ordinary line,
-                except that the smallest 1/4 point size appears to have
-                exactly the same total border width as a 3/4 point size
-                ordinary line, i.e. three times the nominal line width.  The
-                second smallest 1/2 point size appears to have exactly the
-                total border width as a 2 1/4 border, i.e 4.5 times the size.
-                */
-                if (nMSTotalWidth == 5)
-                    nMSTotalWidth*=3;
-                else if (nMSTotalWidth == 10)
-                    nMSTotalWidth = nMSTotalWidth*9/2;
-                else
-                    nMSTotalWidth*=5;
-                break;
-            case 11:
-            case 12:
-                /*
-                small gap thin thick and thick thin appears to have a 3/4
-                point line, a 3/4 point gap and a thick line of the specified
-                width
-                */
-                nMSTotalWidth = nMSTotalWidth + 15*2;
-                break;
-            case 13:
-                /*
-                thin thick thin appears to have two outside 3/4 point lines,
-                two 3/4 point gaps and a thick line of the specified width
-                */
-                nMSTotalWidth = nMSTotalWidth + 15*4;
-                break;
-            case 14:
-            case 15:
-                /*
-                medium gap thin thick and thick thin appears to have a line
-                50% of the thick line, and an equal sized gap and then the
-                thick line of the specified width. But it appears to only
-                use one of the existing predefined widths for the thin line,
-                so the closest smallest existing border to the halved thick
-                line is used.
-                */
-                switch (nMSTotalWidth)
-                {
-                    case 45:    //2 1/4, closest to half is 1
-                        nMSTotalWidth += 20 + (nMSTotalWidth-1)/2;
-                        break;
-                    case 5:
-                    case 10:
-                        nMSTotalWidth += 5;
-                        break;
-                    case 15:    //3/4, closest to half is 1/4
-                        nMSTotalWidth += 5 + (nMSTotalWidth-1)/2;
-                        break;
-                    default:
-                        nMSTotalWidth*=2;
-                        break;
-                }
-                break;
-            case 16:
-                /*
-                medium gap thin thick thin appears to have a line
-                50% of the thick line, and an equal sized gap and then the
-                thick line of the specified width. But it appears to only
-                use one of the existing predefined widths for the thin
-                line, so the closest smallest existing border to the halved
-                thick line is used. Though some fudging at smaller sizes is
-                still required.
-                */
-                switch (nMSTotalWidth)
-                {
-                    case 45:    //2 1/4, closest to half is 1
-                        nMSTotalWidth += nMSTotalWidth + 20 * 2;
-                        break;
-                    case 20:
-                    case 15:
-                        nMSTotalWidth += nMSTotalWidth + 7 * 2;
-                        break;
-                    case 10:
-                    case 5:
-                        nMSTotalWidth += 5 + 4;
-                        break;
-                    default:
-                        nMSTotalWidth*=3;
-                        break;
-                }
-                break;
-            case 17:
-            case 18:
-                /*
-                large gap thin thick and thick thin appears to have a thick
-                line of 1 1/2 pt and a narrow of 3/4 point, with a distance
-                between the two of the explicitly set line width
-                */
-                nMSTotalWidth+=15+30;
-                break;
-            case 19:
-                /*
-                large gap thin thick thin appears to have a thick line of 1
-                1/2 pt and two narrows of 3/4 point, with a distance between
-                the two of the explicitly set line width, though the narrowest
-                line appears to behave as if it was even smaller
-                */
-                if (nMSTotalWidth == 5)
-                    nMSTotalWidth = 3;
-                nMSTotalWidth = nMSTotalWidth*2 + 15*2 + 30;
-                break;
-            case 20:
-                /*
-                wave, the dimensions appear to be created by the drawing of
-                the wave, so we have only two possibilities in the menus, 3/4
-                point is equal to solid 3 point. This calculation seems to
-                match well to results.
-                */
-                nMSTotalWidth +=45;
-                break;
-            case 21:
-                /*
-                double wave, the dimensions appear to be created by the
-                drawing of the wave, so we have only one possibilities in the
-                menus, that of 3/4 point is equal to solid 3 point. This
-                calculation seems to match well to results.
-                */
-                nMSTotalWidth += 45*2;
-                break;
-            case 24:
-            case 25:
-                /*
-                emboss and engrave consist of a three lines, the central is of
-                the explicit point width, the other two (of equal size to each
-                other are the shadows and are either 3/4 pt of 1 1/2 depending
-                on if the central line is greater of less than 2 1/4 pt
-                */
-                if (nMSTotalWidth <= 45)
-                    nMSTotalWidth += 2*15;
-                else
-                    nMSTotalWidth += 2*30;
-                break;
-        }
-    }
-
-    if (pIdx)
-        *pIdx = nIdx;
-    if (pSpace)
-        *pSpace = nSpace*20;
-    if (pCol)
-        *pCol = nCol;
-    return nMSTotalWidth;
-}
-
-WW8_CP WW8ScannerBase::WW8Fc2Cp( WW8_FC nFcPos ) const
-{
-    WW8_CP nFallBackCpEnd = WW8_CP_MAX;
-    if( nFcPos == WW8_FC_MAX )
-        return nFallBackCpEnd;
-
-    bool bIsUnicode = false;
-    if( pPieceIter )    // Complex File ?
-    {
-        sal_uLong nOldPos = pPieceIter->GetIdx();
-
-        for (pPieceIter->SetIdx(0);
-            pPieceIter->GetIdx() < pPieceIter->GetIMax();(*pPieceIter)++)
-        {
-            WW8_CP nCpStart, nCpEnd;
-            void* pData;
-            if( !pPieceIter->Get( nCpStart, nCpEnd, pData ) )
-            {   // ausserhalb PLCFfpcd ?
-                ASSERT( sal_False, "PLCFpcd-WW8Fc2Cp() went wrong" );
-                break;
-            }
-            sal_Int32 nFcStart  = SVBT32ToUInt32( ((WW8_PCD*)pData)->fc );
-            if( 8 <= pWw8Fib->nVersion )
-            {
-                nFcStart = WW8PLCFx_PCD::TransformPieceAddress( nFcStart,
-                                                                bIsUnicode );
-            }
-            else
-            {
-                if (pWw8Fib->fExtChar)
-                    bIsUnicode=true;
-            }
-            sal_Int32 nLen = (nCpEnd - nCpStart) * (bIsUnicode ? 2 : 1);
-
-            /*
-            If this cp is inside this piece, or its the last piece and we are
-            on the very last cp of that piece
-            */
-            if (nFcPos >= nFcStart)
-            {
-                // found
-                WW8_CP nTempCp =
-                    nCpStart + ((nFcPos - nFcStart) / (bIsUnicode ? 2 : 1));
-                if (nFcPos < nFcStart + nLen)
-                {
-                    pPieceIter->SetIdx( nOldPos );
-                    return nTempCp;
-                }
-                else if (nFcPos == nFcStart + nLen)
-                {
-                    //Keep this cp as its on a piece boundary because we might
-                    //need it if tests fail
-                    nFallBackCpEnd = nTempCp;
-                }
-            }
-        }
-        // not found
-        pPieceIter->SetIdx( nOldPos );      // not found
-        /*
-        If it was not found, then this is because it has fallen between two
-        stools, i.e. either it is the last cp/fc of the last piece, or it is
-        the last cp/fc of a disjoint piece.
-        */
-        return nFallBackCpEnd;
-    }
-    // No complex file
-    if (pWw8Fib->fExtChar)
-        bIsUnicode=true;
-    return ((nFcPos - pWw8Fib->fcMin) / (bIsUnicode ? 2 : 1));
-}
-
-WW8_FC WW8ScannerBase::WW8Cp2Fc(WW8_CP nCpPos, bool* pIsUnicode,
-    WW8_CP* pNextPieceCp, bool* pTestFlag) const
-{
     if( pTestFlag )
         *pTestFlag = true;
     if( WW8_CP_MAX == nCpPos )
@@ -1638,75 +873,6 @@ WW8_FC WW8ScannerBase::WW8Cp2Fc(WW8_CP nCpPos, bool* pIsUnicode,
 //      class WW8ScannerBase
 //-----------------------------------------
 
-WW8PLCFpcd* WW8ScannerBase::OpenPieceTable( SvStream* pStr, const WW8Fib* pWwF )
-{
-    if ( ((8 > pWw8Fib->nVersion) && !pWwF->fComplex) || !pWwF->lcbClx )
-        return 0;
-
-    WW8_FC nClxPos = pWwF->fcClx;
-    sal_Int32 nClxLen = pWwF->lcbClx;
-    sal_Int32 nLeft = nClxLen;
-    sal_Int16 nGrpprl = 0;
-    sal_uInt8 clxt;
-
-    pStr->Seek( nClxPos );
-    while( nGrpprl < SAL_MAX_INT16 ) // Zaehle Zahl der Grpprls
-    {
-        *pStr >> clxt;
-        nLeft--;
-        if( 2 == clxt )                         // PLCFfpcd ?
-            break;                              // PLCFfpcd gefunden
-        if( 1 == clxt )                         // clxtGrpprl ?
-            nGrpprl++;
-        sal_uInt16 nLen;
-        *pStr >> nLen;
-        nLeft -= 2 + nLen;
-        if( nLeft < 0 )
-            return 0;                           // schiefgegangen
-        pStr->SeekRel( nLen );                  // ueberlies grpprl
-    }
-    if ( nGrpprl == SAL_MAX_INT16 )
-        return 0;
-    pStr->Seek( nClxPos );
-    nLeft = nClxLen;
-    pPieceGrpprls = new sal_uInt8*[nGrpprl + 1];
-    memset( pPieceGrpprls, 0, ( nGrpprl + 1 ) * sizeof(sal_uInt8 *) );
-    nPieceGrpprls = nGrpprl;
-    sal_Int16 nAktGrpprl = 0;                       // lies Grpprls ein
-    while( 1 )
-    {
-        *pStr >> clxt;
-        nLeft--;
-        if( 2 == clxt)                          // PLCFfpcd ?
-            break;                              // PLCFfpcd gefunden
-        sal_uInt16 nLen;
-        *pStr >> nLen;
-        nLeft -= 2 + nLen;
-        if( nLeft < 0 )
-            return 0;                           // schiefgegangen
-        if( 1 == clxt )                         // clxtGrpprl ?
-        {
-            sal_uInt8* p = new sal_uInt8[nLen+2];         // alloziere
-            ShortToSVBT16(nLen, p);             // trage Laenge ein
-            pStr->Read( p+2, nLen );            // lies grpprl
-            pPieceGrpprls[nAktGrpprl++] = p;    // trage in Array ein
-        }
-        else
-            pStr->SeekRel( nLen );              // ueberlies nicht-Grpprl
-    }
-    // lies Piece Table PLCF ein
-    sal_Int32 nPLCFfLen;
-    if (pWwF->GetFIBVersion() <= ww::eWW2)
-    {
-        sal_Int16 nWordTwoLen;
-        *pStr >> nWordTwoLen;
-        nPLCFfLen = nWordTwoLen;
-    }
-    else
-        *pStr >> nPLCFfLen;
-    ASSERT( 65536 > nPLCFfLen, "PLCFfpcd ueber 64 k" );
-    return new WW8PLCFpcd( pStr, pStr->Tell(), nPLCFfLen, 8 );
-}
 
 void WW8ScannerBase::DeletePieceTable()
 {
@@ -1996,79 +1162,6 @@ static bool WW8SkipField(WW8PLCFspecial& rPLCF)
     return true;
 }
 
-static bool WW8GetFieldPara(WW8PLCFspecial& rPLCF, WW8FieldDesc& rF)
-{
-    void* pData;
-    sal_uLong nOldIdx = rPLCF.GetIdx();
-
-    rF.nLen = rF.nId = rF.nOpt = rF.bCodeNest = rF.bResNest = 0;
-
-    if( !rPLCF.Get( rF.nSCode, pData ) )             // Ende des PLCFspecial ?
-        goto Err;
-
-    rPLCF++;
-
-    if((((sal_uInt8*)pData)[0] & 0x1f ) != 0x13 )        // Kein Anfang ?
-        goto Err;
-
-    rF.nId = ((sal_uInt8*)pData)[1];
-
-    if( !rPLCF.Get( rF.nLCode, pData ) )
-        goto Err;
-
-    rF.nSRes = rF.nLCode;                           // Default
-    rF.nSCode++;                                    // ohne Marken
-    rF.nLCode -= rF.nSCode;                         // Pos zu Laenge
-
-    while((((sal_uInt8*)pData)[0] & 0x1f ) == 0x13 )
-    {
-        // immer noch neue (nested) Anfaenge ?
-        WW8SkipField( rPLCF );              // nested Field im Beschreibungsteil
-        rF.bCodeNest = true;
-        if( !rPLCF.Get( rF.nSRes, pData ) )
-            goto Err;
-    }
-
-    if((((sal_uInt8*)pData)[0] & 0x1f ) == 0x14 ){       // Field Separator ?
-        rPLCF++;
-
-        if( !rPLCF.Get( rF.nLRes, pData ) )
-            goto Err;
-
-        while((((sal_uInt8*)pData)[0] & 0x1f ) == 0x13 )
-        {
-            // immer noch neue (nested) Anfaenge ?
-            WW8SkipField( rPLCF );              // nested Field im Resultatteil
-            rF.bResNest = true;
-            if( !rPLCF.Get( rF.nLRes, pData ) )
-                goto Err;
-        }
-        rF.nLen = rF.nLRes - rF.nSCode + 2; // nLRes ist noch die Endposition
-        rF.nLRes -= rF.nSRes;                       // nun: nLRes = Laenge
-        rF.nSRes++;                                 // Endpos encl. Marken
-        rF.nLRes--;
-
-    }else{
-        rF.nLRes = 0;                               // Kein Result vorhanden
-        rF.nLen = rF.nSRes - rF.nSCode + 2;         // Gesamtlaenge
-    }
-
-    rPLCF++;
-    if((((sal_uInt8*)pData)[0] & 0x1f ) == 0x15 )
-    {
-        // Field Ende ?
-        // INDEX-Fld hat Bit7 gesetzt!?!
-        rF.nOpt = ((sal_uInt8*)pData)[1];                // Ja -> Flags uebernehmen
-    }else{
-        rF.nId = 0;                                 // Nein -> Feld ungueltig
-    }
-
-    rPLCF.SetIdx( nOldIdx );
-    return true;
-Err:
-    rPLCF.SetIdx( nOldIdx );
-    return false;
-}
 
 
 //-----------------------------------------
@@ -2202,33 +1295,6 @@ xub_StrLen WW8ScannerBase::WW8ReadString( SvStream& rStrm, String& rStr,
 //              WW8PLCFspecial
 //-----------------------------------------
 
-// Bei nStartPos < 0 wird das erste Element des PLCFs genommen
-WW8PLCFspecial::WW8PLCFspecial(SvStream* pSt, long nFilePos, long nPLCF,
-    long nStruct, long nStartPos)
-    : nIdx(0), nStru(nStruct)
-{
-    nIMax = ( nPLCF - 4 ) / ( 4 + nStruct );
-    // Pointer auf Pos- u. Struct-Array
-    pPLCF_PosArray = new sal_Int32[ ( nPLCF + 3 ) / 4 ];
-
-    long nOldPos = pSt->Tell();
-
-    pSt->Seek( nFilePos );
-    pSt->Read( pPLCF_PosArray, nPLCF );
-#ifdef OSL_BIGENDIAN
-    for( nIdx = 0; nIdx <= nIMax; nIdx++ )
-        pPLCF_PosArray[nIdx] = SWAPLONG( pPLCF_PosArray[nIdx] );
-    nIdx = 0;
-#endif // OSL_BIGENDIAN
-    if( nStruct ) // Pointer auf Inhalts-Array
-        pPLCF_Contents = (sal_uInt8*)&pPLCF_PosArray[nIMax + 1];
-    else
-        pPLCF_Contents = 0;                         // kein Inhalt
-    if( nStartPos >= 0 )
-        SeekPos( nStartPos );
-
-    pSt->Seek( nOldPos );
-}
 
 bool WW8PLCFspecial::IsValid()
 {
@@ -2351,25 +1417,6 @@ WW8PLCF::WW8PLCF(
         SeekPos( nStartPos );
 }
 
-// Ctor *nur* fuer Fkps
-// Die letzten 2 Parameter sind fuer PLCF.Chpx und PLCF.Papx noetig.  ist ncpN
-// != 0, dann wird ein unvollstaendiger PLCF vervollstaendigt.  Das ist bei
-// WW6 bei Resourcenmangel und bei WordPad (W95) immer noetig.  Bei nStartPos
-// < 0 wird das erste Element des PLCFs genommen
-WW8PLCF::WW8PLCF( SvStream* pSt, WW8_FC nFilePos, sal_Int32 nPLCF, int nStruct,
-    WW8_CP nStartPos, sal_Int32 nPN, sal_Int32 ncpN ) : pPLCF_PosArray(0), nIdx(0),
-    nStru(nStruct)
-{
-    nIMax = ( nPLCF - 4 ) / ( 4 + nStruct );
-
-    if( nIMax >= ncpN )
-        ReadPLCF( pSt, nFilePos, nPLCF );
-    else
-        GeneratePLCF( pSt, nPN, ncpN );
-
-    if( nStartPos >= 0 )
-        SeekPos( nStartPos );
-}
 
 bool WW8PLCF::IsValid()
 {
@@ -2562,14 +1609,6 @@ WW8PLCFpcd::WW8PLCFpcd( SvStream* pSt, long nFilePos, long nPLCF, long nStruct )
       pPLCF_PosArray[nI] = SWAPLONG( pPLCF_PosArray[nI] );
 #endif // OSL_BIGENDIAN
 
-    // Pointer auf Inhalts-Array
-    pPLCF_Contents = (sal_uInt8*)&pPLCF_PosArray[nIMax + 1];
-
-    pSt->Seek( nOldPos );
-}
-
-bool WW8PLCFpcd::IsValid()
-{
     return IsPLCFPosArrayValid( pPLCF_PosArray, nIMax );
 }
 
@@ -2642,15 +1681,7 @@ bool WW8PLCFx_Fc_FKP::WW8Fkp::Entry::operator<
     return (mnFC < rSecond.mnFC);
 }
 
-bool IsReplaceAllSprm(sal_uInt16 nSpId)
-{
-    return (0x6645 == nSpId || 0x6646 == nSpId);
-}
 
-bool IsExpandableSprm(sal_uInt16 nSpId)
-{
-    return 0x646B == nSpId;
-}
 
 WW8PLCFx_Fc_FKP::WW8Fkp::WW8Fkp(ww::WordVersion eVersion, SvStream* pSt,
     SvStream* pDataSt, long _nFilePos, long nItemSiz, ePLCFT ePl,
@@ -2727,36 +1758,6 @@ WW8PLCFx_Fc_FKP::WW8Fkp::WW8Fkp(ww::WordVersion eVersion, SvStream* pSt,
 
                         sal_uInt16 nSpId = aEntry.mnLen ? maSprmParser.GetSprmId(aEntry.mpData) : 0;
 
-                        /*
-                         If we replace then we throw away the old data, if we
-                         are expanding, then we tack the old data onto the end
-                         of the new data
-                        */
-                        bool bExpand = IsExpandableSprm(nSpId);
-                        if (IsReplaceAllSprm(nSpId) || bExpand)
-                        {
-                            sal_uInt16 nOrigLen = bExpand ? aEntry.mnLen : 0;
-                            sal_uInt8 *pOrigData = bExpand ? aEntry.mpData : 0;
-
-                            sal_uInt32 nCurr = pDataSt->Tell();
-
-                            sal_uInt32 nPos = SVBT32ToUInt32(aEntry.mpData + 2);
-                            pDataSt->Seek(nPos);
-                            *pDataSt >> aEntry.mnLen;
-                            aEntry.mpData =
-                                new sal_uInt8[aEntry.mnLen + nOrigLen];
-                            aEntry.mbMustDelete = true;
-                            pDataSt->Read(aEntry.mpData, aEntry.mnLen);
-
-                            pDataSt->Seek( nCurr );
-
-                            if (pOrigData)
-                            {
-                                memcpy(aEntry.mpData + aEntry.mnLen,
-                                    pOrigData, nOrigLen);
-                                aEntry.mnLen = aEntry.mnLen + nOrigLen;
-                            }
-                        }
                     }
                     break;
                 default:
@@ -2957,16 +1958,6 @@ void WW8PLCFx::SetIdx2(sal_uLong )
 {
 }
 
-class SamePos :
-    public std::unary_function<const WW8PLCFx_Fc_FKP::WW8Fkp *, bool>
-{
-private:
-    long mnPo;
-public:
-    SamePos(long nPo) : mnPo(nPo) {};
-    bool operator()(const WW8PLCFx_Fc_FKP::WW8Fkp *pFkp)
-        {return mnPo == pFkp->GetFilePos();}
-};
 
 //-----------------------------------------
 bool WW8PLCFx_Fc_FKP::NewFkp()
@@ -3127,20 +2118,6 @@ bool WW8PLCFx_Fc_FKP::SeekPos(WW8_FC nFcPos)
     return bRet;
 }
 
-WW8_FC WW8PLCFx_Fc_FKP::Where()
-{
-    if( !pFkp )
-    {
-        if( !NewFkp() )
-            return WW8_FC_MAX;
-    }
-    WW8_FC nP = pFkp->Where();
-    if( nP != WW8_FC_MAX )
-        return nP;
-
-    pFkp = 0;                   // FKP beendet -> hole neuen
-    return Where();                     // am einfachsten rekursiv
-}
 
 sal_uInt8* WW8PLCFx_Fc_FKP::GetSprmsAndPos(WW8_FC& rStart, WW8_FC& rEnd, sal_Int32& rLen)
 {
@@ -3240,20 +2217,6 @@ bool WW8PLCFx_Fc_FKP::HasSprm(sal_uInt16 nId, std::vector<const sal_uInt8 *> &rR
 
     pFkp->HasSprm(nId, rResult);
 
-    WW8PLCFxDesc aDesc;
-    GetPCDSprms( aDesc );
-
-    if (aDesc.pMemPos)
-    {
-        WW8SprmIter aIter(aDesc.pMemPos, aDesc.nSprmsLen,
-            pFkp->GetSprmParser());
-        while(aIter.GetSprms())
-        {
-            if (aIter.GetAktId() == nId)
-                rResult.push_back(aIter.GetAktParams());
-            aIter++;
-        };
-    }
     return !rResult.empty();
 }
 
@@ -3416,21 +2379,6 @@ void WW8PLCFx_Cp_FKP::GetSprms(WW8PLCFxDesc* p)
 
                 WW8_FC nLimitFC = SVBT32ToUInt32( ((WW8_PCD*)pData)->fc );
                 WW8_FC nBeginLimitFC = nLimitFC;
-                if (IsEightPlus(GetFIBVersion()))
-                {
-                    nBeginLimitFC =
-                        WW8PLCFx_PCD::TransformPieceAddress(nLimitFC,
-                        bIsUnicode);
-                }
-
-                nLimitFC = nBeginLimitFC +
-                    (nCpEnd - nCpStart) * (bIsUnicode ? 2 : 1);
-
-                if (nOldEndPos <= nLimitFC)
-                {
-                    p->nEndPos = nCpEnd -
-                        (nLimitFC-nOldEndPos) / (bIsUnicode ? 2 : 1);
-                }
                 else
                 {
                     if (ePLCF == CHP)
@@ -3555,18 +2503,6 @@ WW8PLCFx_SEPX::WW8PLCFx_SEPX(
             ? new WW8PLCF(pTblSt, rFib.fcPlcfsed, rFib.lcbPlcfsed,
               GetFIBVersion() <= ww::eWW2 ? 6 : 12, nStartCp)
             : 0;
-
-    pSprms = new sal_uInt8[nArrMax];     // maximum length
-}
-
-WW8PLCFx_SEPX::~WW8PLCFx_SEPX()
-{
-    delete pPLCF;
-    delete[] pSprms;
-}
-
-bool WW8PLCFx_SEPX::HasValidPLCF()
-{
     return pPLCF == 0 || pPLCF->IsValid();
 }
 
@@ -3725,24 +2661,6 @@ const sal_uInt8* WW8PLCFx_SEPX::HasSprm( sal_uInt16 nId, sal_uInt8 n2nd ) const
         i = i + x;
         pSp += x;
     }
-
-    return 0;   // Sprm nicht gefunden
-}
-
-//-----------------------------------------
-WW8PLCFx_SubDoc::WW8PLCFx_SubDoc(
-    SvStream* pSt,
-    ww::WordVersion eVersion,
-    WW8_CP nStartCp,
-    long nFcRef,
-    long nLenRef,
-    long nFcTxt,
-    long nLenTxt,
-    long nStruct)
-    : WW8PLCFx(eVersion, true)
-    , pRef(0)
-    , pTxt(0)
-{
     if( nLenRef && nLenTxt )
     {
         pRef = new WW8PLCF( pSt, nFcRef, nLenRef, nStruct, nStartCp );
@@ -3760,24 +2678,6 @@ bool WW8PLCFx_SubDoc::HasValidPLCF()
 {
     return ( pRef == 0 || pRef->IsValid() )
            && ( pTxt == 0 || pTxt->IsValid() );
-}
-
-sal_uLong WW8PLCFx_SubDoc::GetIdx() const
-{
-    // Wahrscheinlich pTxt... nicht noetig
-    if( pRef )
-        return ( pRef->GetIdx() << 16 | pTxt->GetIdx() );
-    return 0;
-}
-
-void WW8PLCFx_SubDoc::SetIdx( sal_uLong nIdx )
-{
-    if( pRef )
-    {
-        pRef->SetIdx( nIdx >> 16 );
-        // Wahrscheinlich pTxt... nicht noetig
-        pTxt->SetIdx( nIdx & 0xFFFF );
-    }
 }
 
 bool WW8PLCFx_SubDoc::SeekPos( WW8_CP nCpPos )
@@ -3931,17 +2831,6 @@ bool WW8PLCFx_FLD::EndPosIsFieldEnd(WW8_CP& nCP)
 
     if (pPLCF)
     {
-        long n = pPLCF->GetIdx();
-
-        (*pPLCF)++;
-
-        void* pData;
-        sal_Int32 nTest;
-        if ( pPLCF->Get(nTest, pData) && ((((sal_uInt8*)pData)[0] & 0x1f) == 0x15) )
-        {
-            nCP = nTest;
-            bRet = true;
-        }
 
         pPLCF->SetIdx(n);
     }
@@ -4238,41 +3127,6 @@ long WW8PLCFx_Book::GetNoSprms( WW8_CP& rStart, WW8_CP& rEnd, sal_Int32& rLen )
     return pBook[nIsEnd]->GetIdx();
 }
 
-// Der Operator ++ hat eine Tuecke: Wenn 2 Bookmarks aneinandergrenzen, dann
-// sollte erst das Ende des ersten und dann der Anfang des 2. erreicht werden.
-// Liegen jedoch 2 Bookmarks der Laenge 0 aufeinander, *muss* von jedem Bookmark
-// erst der Anfang und dann das Ende gefunden werden.
-// Der Fall: ][
-//            [...]
-//           ][
-// ist noch nicht geloest, dabei muesste ich in den Anfangs- und Endindices
-// vor- und zurueckspringen, wobei ein weiterer Index oder ein Bitfeld
-// oder etwas aehnliches zum Merken der bereits abgearbeiteten Bookmarks
-// noetig wird.
-WW8PLCFx& WW8PLCFx_Book::operator ++( int )
-{
-    if( pBook[0] && pBook[1] && nIMax )
-    {
-        (*pBook[nIsEnd])++;
-
-        sal_uLong l0 = pBook[0]->Where();
-        sal_uLong l1 = pBook[1]->Where();
-        if( l0 < l1 )
-            nIsEnd = 0;
-        else if( l1 < l0 )
-            nIsEnd = 1;
-        else
-        {
-            const void * p = pBook[0]->GetData(pBook[0]->GetIdx());
-            long nPairFor = (p == NULL)? 0L : SVBT16ToShort(*((SVBT16*) p));
-            if (nPairFor == pBook[1]->GetIdx())
-                nIsEnd = 0;
-            else
-                nIsEnd = ( nIsEnd ) ? 0 : 1;
-        }
-    }
-    return *this;
-}
 
 long WW8PLCFx_Book::GetLen() const
 {
@@ -4301,13 +3155,6 @@ void WW8PLCFx_Book::SetStatus(sal_uInt16 nIndex, eBookStatus eStat )
         pStatus[nIndex] = (eBookStatus)( pStatus[nIndex] | eStat );
 }
 
-eBookStatus WW8PLCFx_Book::GetStatus() const
-{
-    if( !pStatus )
-        return BOOK_NORMAL;
-    long nEndIdx = GetHandle();
-    return ( nEndIdx < nIMax ) ? pStatus[nEndIdx] : BOOK_NORMAL;
-}
 
 long WW8PLCFx_Book::GetHandle() const
 {
@@ -4888,16 +3735,6 @@ void WW8PLCFMan::GetNoSprmStart( short nIdx, WW8PLCFManResult* pRes ) const
 
 void WW8PLCFMan::GetNoSprmEnd( short nIdx, WW8PLCFManResult* pRes ) const
 {
-    pRes->nMemLen = -1;     // Ende-Kennzeichen
-
-    if( &aD[nIdx] == pBkm )
-        pRes->nSprmId = eBKN;
-    else if( &aD[nIdx] == pPcd )
-    {
-        //We slave the piece table attributes to the piece table, the piece
-        //table attribute iterator contains the sprms for this piece.
-        GetSprmEnd( nIdx+1, pRes );
-    }
     else
         pRes->nSprmId = 0;
 }
@@ -4940,13 +3777,6 @@ void WW8PLCFMan::AdvSprm(short nIdx, bool bStart)
                 // Gesamtlaenge Sprms um SprmLaenge verringern
                 p->nSprmsLen -= nSprmL;
 
-                // Pos des evtl. naechsten Sprm
-                if (p->nSprmsLen < maSprmParser.MinSprmLen())
-                {
-                    // sicherheitshalber auf Null setzen, da Enden folgen!
-                    p->pMemPos = 0;
-                    p->nSprmsLen = 0;
-                }
                 else
                     p->pMemPos += nSprmL;
             }
@@ -5085,23 +3915,6 @@ void WW8PLCFMan::AdvNoSprm(short nIdx, bool bStart)
     }
 }
 
-WW8PLCFMan& WW8PLCFMan::operator ++(int)
-{
-    bool bStart;
-    sal_uInt16 nIdx = WhereIdx(&bStart);
-    if (nIdx < nPLCF)
-    {
-        WW8PLCFxDesc* p = &aD[nIdx];
-
-        p->bFirstSprm = true;                       // Default
-
-        if( p->pPLCFx->IsSprm() )
-            AdvSprm( nIdx, bStart );
-        else                                        // NoSprm
-            AdvNoSprm( nIdx, bStart );
-    }
-    return *this;
-}
 
 // Rueckgabe true fuer Anfang eines Attributes oder Fehler,
 //           false fuer Ende d. Attr
@@ -5129,11 +3942,6 @@ bool WW8PLCFMan::Get(WW8PLCFManResult* pRes) const
         else
         {
             GetSprmEnd( nIdx, pRes );
-            return false;
-        }
-    }
-    else
-    {
         if( bStart )
         {
             GetNoSprmStart( nIdx, pRes );
@@ -5158,10 +3966,6 @@ sal_uInt16 WW8PLCFMan::GetColl() const
     }
 }
 
-WW8PLCFx_FLD* WW8PLCFMan::GetFld() const
-{
-    return (WW8PLCFx_FLD*)pFld->pPLCFx;
-}
 
 const sal_uInt8* WW8PLCFMan::HasParaSprm( sal_uInt16 nId ) const
 {
@@ -5185,12 +3989,6 @@ void WW8PLCFx::Save( WW8PLCFxSave1& rSave ) const
 {
     rSave.nPLCFxPos    = GetIdx();
     rSave.nPLCFxPos2   = GetIdx2();
-    rSave.nPLCFxMemOfs = 0;
-    rSave.nStartFC     = GetStartFc();
-}
-
-void WW8PLCFx::Restore( const WW8PLCFxSave1& rSave )
-{
     SetIdx(     rSave.nPLCFxPos  );
     SetIdx2(    rSave.nPLCFxPos2 );
     SetStartFc( rSave.nStartFC   );
@@ -5275,63 +4073,8 @@ void WW8PLCFxDesc::Restore( const WW8PLCFxSave1& rSave )
 
 namespace
 {
-    sal_uInt32 Readcb(SvStream& rSt, ww::WordVersion eVer)
-    {
-        if (eVer <= ww::eWW2)
-        {
-            sal_uInt16 nShort;
-            rSt >> nShort;
-            return nShort;
-        }
-        else
-        {
-            sal_uInt32 nLong;
-            rSt >> nLong;
-            return nLong;
-        }
-    }
 }
 
-WW8_CP WW8Fib::GetBaseCp(ManTypes nType) const
-{
-    WW8_CP nOffset = 0;
-
-    switch( nType )
-    {
-        default:
-        case MAN_MAINTEXT:
-            break;
-        case MAN_FTN:
-            nOffset = ccpText;
-            break;
-        case MAN_HDFT:
-            nOffset = ccpText + ccpFtn;
-            break;
-/*
- * A subdocument of this kind probably exists in some defunct version
- * of MSWord, but now ccpMcr is always 0
- */
-#if 0
-        case MAN_MACRO:
-            nOffset = ccpText + ccpFtn + ccpHdr;
-            break;
-#endif
-        case MAN_AND:
-            nOffset = ccpText + ccpFtn + ccpHdr + ccpMcr;
-            break;
-        case MAN_EDN:
-            nOffset = ccpText + ccpFtn + ccpHdr + ccpMcr + ccpAtn;
-            break;
-        case MAN_TXBX:
-            nOffset = ccpText + ccpFtn + ccpHdr + ccpMcr + ccpAtn + ccpEdn;
-            break;
-        case MAN_TXBX_HDFT:
-            nOffset = ccpText + ccpFtn + ccpHdr + ccpMcr + ccpAtn + ccpEdn +
-                ccpTxbx;
-            break;
-    }
-    return nOffset;
-}
 
 ww::WordVersion WW8Fib::GetFIBVersion() const
 {
@@ -5801,17 +4544,6 @@ WW8Fib::WW8Fib(sal_uInt8 nVer)
         case LANGUAGE_JAPANESE:
             lidFE = nLang;
             fFarEast = true;
-            break;
-        default:
-            lidFE = lid;
-            fFarEast = false;
-            break;
-    };
-    // <-- #i90932#
-}
-
-bool WW8Fib::WriteHeader(SvStream& rStrm)
-{
 	bool bVer8 = 8 == nVersion;
 
 	size_t nUnencryptedHdr = bVer8 ? 0x44 : 0x24;
@@ -5873,18 +4605,6 @@ bool WW8Fib::WriteHeader(SvStream& rStrm)
 
 // Einschub fuer WW8 *****************************************************
 
-	// Marke: "rgsw"  Beginning of the array of shorts
-	if( bVer8 )
-	{
-		Set_UInt16( pData, csw );
-		Set_UInt16( pData, wMagicCreated );
-		Set_UInt16( pData, wMagicRevised );
-		Set_UInt16( pData, wMagicCreatedPrivate );
-		Set_UInt16( pData, wMagicRevisedPrivate );
-		pData += 9 * sizeof( sal_Int16 );
-		Set_UInt16( pData, lidFE );
-		Set_UInt16( pData, clw );
-	}
 
 // Ende des Einschubs fuer WW8 *******************************************
 
@@ -5991,149 +4711,12 @@ bool WW8Fib::Write(SvStream& rStrm)
     Set_UInt32( pData, lcbPlcffldFtn );
     Set_UInt32( pData, fcPlcffldAtn );
     Set_UInt32( pData, lcbPlcffldAtn );
-    Set_UInt32( pData, fcPlcffldMcr );
-    Set_UInt32( pData, lcbPlcffldMcr );
-    Set_UInt32( pData, fcSttbfbkmk );
-    Set_UInt32( pData, lcbSttbfbkmk );
-    Set_UInt32( pData, fcPlcfbkf );
-    Set_UInt32( pData, lcbPlcfbkf );
-    Set_UInt32( pData, fcPlcfbkl );
-    Set_UInt32( pData, lcbPlcfbkl );
-    Set_UInt32( pData, fcCmds );
-    Set_UInt32( pData, lcbCmds );
-    Set_UInt32( pData, fcPlcfmcr );
-    Set_UInt32( pData, lcbPlcfmcr );
-    Set_UInt32( pData, fcSttbfmcr );
-    Set_UInt32( pData, lcbSttbfmcr );
-    Set_UInt32( pData, fcPrDrvr );
-    Set_UInt32( pData, lcbPrDrvr );
-    Set_UInt32( pData, fcPrEnvPort );
-    Set_UInt32( pData, lcbPrEnvPort );
-    Set_UInt32( pData, fcPrEnvLand );
-    Set_UInt32( pData, lcbPrEnvLand );
-    Set_UInt32( pData, fcWss );
-    Set_UInt32( pData, lcbWss );
-    Set_UInt32( pData, fcDop );
-    Set_UInt32( pData, lcbDop );
-    Set_UInt32( pData, fcSttbfAssoc );
-    Set_UInt32( pData, lcbSttbfAssoc );
-    Set_UInt32( pData, fcClx );
-    Set_UInt32( pData, lcbClx );
-    Set_UInt32( pData, fcPlcfpgdFtn );
-    Set_UInt32( pData, lcbPlcfpgdFtn );
-    Set_UInt32( pData, fcAutosaveSource );
-    Set_UInt32( pData, lcbAutosaveSource );
-    Set_UInt32( pData, fcGrpStAtnOwners );
-    Set_UInt32( pData, lcbGrpStAtnOwners );
-    Set_UInt32( pData, fcSttbfAtnbkmk );
-    Set_UInt32( pData, lcbSttbfAtnbkmk );
-
-    // weiteres short nur bei Ver67 ueberspringen
-    if( !bVer8 )
-    {
-        pData += 1*sizeof( sal_Int16);
-        Set_UInt16( pData, (sal_uInt16)pnChpFirst );
-        Set_UInt16( pData, (sal_uInt16)pnPapFirst );
-        Set_UInt16( pData, (sal_uInt16)cpnBteChp );
-        Set_UInt16( pData, (sal_uInt16)cpnBtePap );
-    }
-
-    Set_UInt32( pData, fcPlcfdoaMom ); // nur bei Ver67, in Ver8 unused
-    Set_UInt32( pData, lcbPlcfdoaMom ); // nur bei Ver67, in Ver8 unused
-    Set_UInt32( pData, fcPlcfdoaHdr ); // nur bei Ver67, in Ver8 unused
-    Set_UInt32( pData, lcbPlcfdoaHdr ); // nur bei Ver67, in Ver8 unused
-
-    Set_UInt32( pData, fcPlcfspaMom ); // in Ver67 leere Reserve
-    Set_UInt32( pData, lcbPlcfspaMom ); // in Ver67 leere Reserve
-    Set_UInt32( pData, fcPlcfspaHdr ); // in Ver67 leere Reserve
-    Set_UInt32( pData, lcbPlcfspaHdr ); // in Ver67 leere Reserve
-
-    Set_UInt32( pData, fcPlcfAtnbkf );
-    Set_UInt32( pData, lcbPlcfAtnbkf );
-    Set_UInt32( pData, fcPlcfAtnbkl );
-    Set_UInt32( pData, lcbPlcfAtnbkl );
-    Set_UInt32( pData, fcPms );
-    Set_UInt32( pData, lcbPMS );
-    Set_UInt32( pData, fcFormFldSttbf );
-    Set_UInt32( pData, lcbFormFldSttbf );
-    Set_UInt32( pData, fcPlcfendRef );
-    Set_UInt32( pData, lcbPlcfendRef );
-    Set_UInt32( pData, fcPlcfendTxt );
-    Set_UInt32( pData, lcbPlcfendTxt );
-    Set_UInt32( pData, fcPlcffldEdn );
-    Set_UInt32( pData, lcbPlcffldEdn );
-    Set_UInt32( pData, fcPlcfpgdEdn );
-    Set_UInt32( pData, lcbPlcfpgdEdn );
-    Set_UInt32( pData, fcDggInfo ); // in Ver67 leere Reserve
-    Set_UInt32( pData, lcbDggInfo ); // in Ver67 leere Reserve
-    Set_UInt32( pData, fcSttbfRMark );
-    Set_UInt32( pData, lcbSttbfRMark );
-    Set_UInt32( pData, fcSttbfCaption );
-    Set_UInt32( pData, lcbSttbfCaption );
-    Set_UInt32( pData, fcSttbAutoCaption );
-    Set_UInt32( pData, lcbSttbAutoCaption );
-    Set_UInt32( pData, fcPlcfwkb );
-    Set_UInt32( pData, lcbPlcfwkb );
-    Set_UInt32( pData, fcPlcfspl ); // in Ver67 leere Reserve
-    Set_UInt32( pData, lcbPlcfspl ); // in Ver67 leere Reserve
-    Set_UInt32( pData, fcPlcftxbxTxt );
-    Set_UInt32( pData, lcbPlcftxbxTxt );
-    Set_UInt32( pData, fcPlcffldTxbx );
-    Set_UInt32( pData, lcbPlcffldTxbx );
-    Set_UInt32( pData, fcPlcfHdrtxbxTxt );
-    Set_UInt32( pData, lcbPlcfHdrtxbxTxt );
-    Set_UInt32( pData, fcPlcffldHdrTxbx );
-    Set_UInt32( pData, lcbPlcffldHdrTxbx );
-
-    if( bVer8 )
-    {
-        pData += 0x2da - 0x27a;         // Pos + Offset (fcPlcfLst - fcStwUser)
-		Set_UInt32( pData, fcSttbFnm);
-		Set_UInt32( pData, lcbSttbFnm);
-        Set_UInt32( pData, fcPlcfLst );
-        Set_UInt32( pData, lcbPlcfLst );
-        Set_UInt32( pData, fcPlfLfo );
-        Set_UInt32( pData, lcbPlfLfo );
-        Set_UInt32( pData, fcPlcftxbxBkd );
-        Set_UInt32( pData, lcbPlcftxbxBkd );
-        Set_UInt32( pData, fcPlcfHdrtxbxBkd );
-        Set_UInt32( pData, lcbPlcfHdrtxbxBkd );
-
-        pData += 0x372 - 0x302; // Pos + Offset (fcSttbListNames - fcDocUndo)
-        Set_UInt32( pData, fcSttbListNames );
-        Set_UInt32( pData, lcbSttbListNames );
-
-        pData += 0x382 - 0x37A;
-        Set_UInt32( pData, fcPlcfTch );
-        Set_UInt32( pData, lcbPlcfTch );
-
-        pData += 0x3FA - 0x38A;
-        Set_UInt16( pData, (sal_uInt16)0x0002);
-        Set_UInt16( pData, (sal_uInt16)0x00D9);
-
-        pData += 0x41A - 0x3FE;
-        Set_UInt32( pData, fcAtrdExtra );
-        Set_UInt32( pData, lcbAtrdExtra );
-
-        pData += 0x4DA - 0x422;
-        Set_UInt32( pData, fcHplxsdr );
-        Set_UInt32( pData, 0);
-    }
 
 	rStrm.Write( pDataPtr, fcMin - nUnencryptedHdr );
 	delete[] pDataPtr;
 	return 0 == rStrm.GetError();
 }
 
-rtl_TextEncoding WW8Fib::GetFIBCharset(sal_uInt16 chs)
-{
-    ASSERT(chs <= 0x100, "overflowed winword charset set");
-    rtl_TextEncoding eCharSet =
-        (0x0100 == chs)
-        ? RTL_TEXTENCODING_APPLE_ROMAN
-        : rtl_getTextEncodingFromWindowsCharset( static_cast<sal_uInt8>(chs) );
-    return eCharSet;
-}
 
 WW8Style::WW8Style(SvStream& rStream, WW8Fib& rFibPara)
     : rFib(rFibPara), rSt(rStream), cstd(0), cbSTDBaseInFile(0),
@@ -6184,27 +4767,6 @@ WW8Style::WW8Style(SvStream& rStream, WW8Fib& rFibPara)
 
         if( 14 > nRead ) break;
         rSt >> ftcAsci;
-
-        if( 16 > nRead ) break;
-        rSt >> ftcFE;
-
-        if ( 18 > nRead ) break;
-        rSt >> ftcOther;
-
-        ftcBi = ftcOther;
-
-        if ( 20 > nRead ) break;
-        rSt >> ftcBi;
-
-        // if necessary check the rest
-        if( 20 < nRead )
-            rSt.SeekRel( nRead-20 );
-    }
-    while( 0 ); // Trick: The above block is run through exactly once
-                // and can be prematurely left by "break".
-
-    if( 0 != rSt.GetError() )
-    {
         // wie denn nun den Error melden?
     }
 }
@@ -6257,24 +4819,6 @@ WW8_STD* WW8Style::Read1STDFixed( short& rSkip, short* pcbStd )
             // from Ver8 these two fields should be added
             if(10 > nRead ) break;
             rSt >> a16Bit;
-            pStd->fAutoRedef =   a16Bit & 0x0001       ;
-            pStd->fHidden    = ( a16Bit & 0x0002 ) >> 1;
-
-            // you never know: as a precaution, we read over any
-            // filler that still belongs to the BASE part...
-            if( 10 < nRead )
-                rSt.SeekRel( nRead-10 );
-        }
-        while( 0 ); // Trick: above block is run through exactly once and
-                    // can be prematurely left by "break".
-
-        if( (0 != rSt.GetError()) || !nRead )
-            DELETEZ( pStd );        // per NULL den Error melden
-
-      rSkip = cbStd - cbSTDBaseInFile;
-    }
-    else
-    {           // Fixed part zu kurz
         if( cbStd )
             rSt.SeekRel( cbStd );           // ueberlies Reste
         rSkip = 0;
@@ -6284,126 +4828,12 @@ WW8_STD* WW8Style::Read1STDFixed( short& rSkip, short* pcbStd )
     return pStd;
 }
 
-WW8_STD* WW8Style::Read1Style( short& rSkip, String* pString, short* pcbStd )
-{
-    // Attention: MacWord-Documents have their Stylenames
-    // always in ANSI, even if eStructCharSet == CHARSET_MAC !!
-
-    WW8_STD* pStd = Read1STDFixed( rSkip, pcbStd );         // lese STD
-
-    // String gewuenscht ?
-    if( pString )
-    {   // echter Style ?
-        if ( pStd )
-        {
-            switch( rFib.nVersion )
-            {
-                case 6:
-                case 7:
-                    // lies Pascal-String
-                    *pString = WW8ReadPString( rSt, RTL_TEXTENCODING_MS_1252 );
-                    // leading len and trailing zero --> 2
-                    rSkip -= 2+ pString->Len();
-                    break;
-                case 8:
-                    // handle Unicode-String with leading length short and
-                    // trailing zero
-                    if (ww8String::TestBeltAndBraces(rSt))
-                    {
-                        *pString = WW8Read_xstz(rSt, 0, true);
-                        rSkip -= (pString->Len() + 2) * 2;
-                    }
-                    else
-                    {
-                        /*
-                        #i8114#
-                        This is supposed to be impossible, its just supposed
-                        to be 16 bit count followed by the string and ending
-                        in a 0 short. But "Lotus SmartSuite Product: Word Pro"
-                        is creating invalid style names in ww7- format. So we
-                        use the belt and braces of the ms strings to see if
-                        they are not corrupt. If they are then we try them as
-                        8bit ones
-                        */
-                        *pString = WW8ReadPString(rSt,RTL_TEXTENCODING_MS_1252);
-                        // leading len and trailing zero --> 2
-                        rSkip -= 2+ pString->Len();
-                    }
-                    break;
-                default:
-                    ASSERT(sal_False, "It was forgotten to encode nVersion!");
-                    break;
-            }
-        }
-        else
-            *pString = aEmptyStr;   // Kann keinen Namen liefern
-    }
-    return pStd;
-}
 
 
 //-----------------------------------------
 
 
-struct WW8_FFN_Ver6 : public WW8_FFN_BASE
-{
-    // ab Ver6
-    sal_Char szFfn[65]; // 0x6 bzw. 0x40 ab Ver8 zero terminated string that
-                        // records name of font.
-                        // Maximal size of szFfn is 65 characters.
-                        // Vorsicht: Dieses Array kann auch kleiner sein!!!
-                        // Possibly followed by a second sz which records the
-                        // name of an alternate font to use if the first named
-                        // font does not exist on this system.
-};
-struct WW8_FFN_Ver8 : public WW8_FFN_BASE
-{
-    // ab Ver8 sind folgende beiden Felder eingeschoben,
-    // werden von uns ignoriert.
-    sal_Char panose[ 10 ];  //  0x6   PANOSE
-    sal_Char fs[ 24     ];  //  0x10  FONTSIGNATURE
 
-    // ab Ver8 als Unicode
-    sal_uInt16 szFfn[65];   // 0x6 bzw. 0x40 ab Ver8 zero terminated string that
-                        // records name of font.
-                        // Maximal size of szFfn is 65 characters.
-                        // Vorsicht: Dieses Array kann auch kleiner sein!!!
-                        // Possibly followed by a second sz which records the
-                        // name of an alternate font to use if the first named
-                        // font does not exist on this system.
-};
-
-// #i43762# check font name for illegal characters
-void lcl_checkFontname( String& sString )
-{
-    // for efficiency, we'd like to use String methods as far as possible.
-    // Hence, we will:
-    // 1) convert all invalid chars to \u0001
-    // 2) then erase all \u0001 chars (if any were found), and
-    // 3) erase leading/trailing ';', in case a font name was
-    //    completely removed
-
-    // convert all invalid chars to \u0001
-    sal_Unicode* pBuffer = sString.GetBufferAccess();
-    xub_StrLen nLen = sString.Len();
-    bool bFound = false;
-    for( xub_StrLen n = 0; n < nLen; n++ )
-    {
-        if( pBuffer[n] < sal_Unicode( 0x20 ) )
-        {
-            pBuffer[n] = sal_Unicode( 1 );
-            bFound = true;
-        }
-    }
-    sString.ReleaseBufferAccess();
-
-    // if anything was found, remove \u0001 + leading/trailing ';'
-    if( bFound )
-    {
-        sString.EraseAllChars( sal_Unicode( 1 ) );
-        sString.EraseLeadingAndTrailingChars( sal_Unicode( ';' ) );
-    }
-}
 
 WW8Fonts::WW8Fonts( SvStream& rSt, WW8Fib& rFib )
     : pFontA(0), nMax(0)
@@ -6488,64 +4918,7 @@ WW8Fonts::WW8Fonts( SvStream& rSt, WW8Fib& rFib )
                 p->ff        = 0;
 
                 p->wWeight   = ( *(((sal_uInt8*)pVer2) + 1) );
-                p->chs   = ( *(((sal_uInt8*)pVer2) + 2) );
-        	/*
-                 #i8726# 7- seems to encode the name in the same encoding as
-                 the font, e.g load the doc in 97 and save to see the unicode
-                 ver of the asian fontnames in that example to confirm.
-                */
-                rtl_TextEncoding eEnc = WW8Fib::GetFIBCharset(p->chs);
-                if ((eEnc == RTL_TEXTENCODING_SYMBOL) || (eEnc == RTL_TEXTENCODING_DONTKNOW))
-                    eEnc = RTL_TEXTENCODING_MS_1252;
-
-                p->sFontname = String ( (((const sal_Char*)pVer2) + 1 + 2), eEnc);
-                pVer2 = (WW8_FFN_BASE*)( ((sal_uInt8*)pVer2) + pVer2->cbFfnM1 + 1 );
-            }
-	}
-        else if( eVersion < ww::eWW8 )
-        {
             WW8_FFN_Ver6* pVer6 = (WW8_FFN_Ver6*)pA;
-            sal_uInt8 c2;
-            for(sal_uInt16 i=0; i<nMax; ++i, ++p)
-            {
-                p->cbFfnM1   = pVer6->cbFfnM1;
-                c2           = *(((sal_uInt8*)pVer6) + 1);
-
-                p->prg       =  c2 & 0x02;
-                p->fTrueType = (c2 & 0x04) >> 2;
-                // ein Reserve-Bit ueberspringen
-                p->ff        = (c2 & 0x70) >> 4;
-
-                p->wWeight   = SVBT16ToShort( *(SVBT16*)&pVer6->wWeight );
-                p->chs       = pVer6->chs;
-                p->ibszAlt   = pVer6->ibszAlt;
-                /*
-                 #i8726# 7- seems to encode the name in the same encoding as
-                 the font, e.g load the doc in 97 and save to see the unicode
-                 ver of the asian fontnames in that example to confirm.
-                 */
-                rtl_TextEncoding eEnc = WW8Fib::GetFIBCharset(p->chs);
-                if ((eEnc == RTL_TEXTENCODING_SYMBOL) || (eEnc == RTL_TEXTENCODING_DONTKNOW))
-                    eEnc = RTL_TEXTENCODING_MS_1252;
-                p->sFontname = String(pVer6->szFfn, eEnc);
-                if (p->ibszAlt)
-                {
-                    p->sFontname.Append(';');
-                    p->sFontname += String(pVer6->szFfn+p->ibszAlt, eEnc);
-                }
-                else
-                {
-                    //#i18369# if its a symbol font set Symbol as fallback
-                    if (
-                         RTL_TEXTENCODING_SYMBOL == WW8Fib::GetFIBCharset(p->chs)
-                         && !p->sFontname.EqualsAscii("Symbol")
-                       )
-                    {
-                        p->sFontname.APPEND_CONST_ASC(";Symbol");
-                    }
-                }
-                pVer6 = (WW8_FFN_Ver6*)( ((sal_uInt8*)pVer6) + pVer6->cbFfnM1 + 1 );
-            }
         }
         else
         {
@@ -6596,13 +4969,6 @@ WW8Fonts::WW8Fonts( SvStream& rSt, WW8Fib& rFib )
     delete[] pA;
 }
 
-const WW8_FFN* WW8Fonts::GetFont( sal_uInt16 nNum ) const
-{
-    if( !pFontA || nNum >= nMax )
-        return 0;
-
-    return &pFontA[ nNum ];
-}
 
 
 
@@ -6971,11 +5337,6 @@ WW8Dop::WW8Dop() : bUseThaiLineBreakingRules(false)
     cDBC = /**!!**/ 0;
     cDBCFtnEdn = /**!!**/ 0;
 
-    fAcetateShowAtn = true;
-}
-
-void WW8Dop::SetCompatabilityOptions(sal_uInt32 a32Bit)
-{
     fNoTabForInd                = ( a32Bit &  0x00000001 )       ;
     fNoSpaceRaiseLower          = ( a32Bit &  0x00000002 ) >>  1 ;
     fSupressSpbfAfterPageBreak  = ( a32Bit &  0x00000004 ) >>  2 ;
@@ -7130,259 +5491,6 @@ sal_uInt32 WW8Dop::GetCompatabilityOptions2() const
 
 bool WW8Dop::Write(SvStream& rStrm, WW8Fib& rFib) const
 {
-    const int nMaxDopLen = 610;
-    sal_uInt32 nLen = 8 == rFib.nVersion ? nMaxDopLen : 84;
-    rFib.fcDop =  rStrm.Tell();
-    rFib.lcbDop = nLen;
-
-    sal_uInt8 aData[ nMaxDopLen ];
-    memset( aData, 0, nMaxDopLen );
-    sal_uInt8* pData = aData;
-
-    // dann mal die Daten auswerten
-    sal_uInt16 a16Bit;
-    sal_uInt8   a8Bit;
-
-    a16Bit = 0;                         // 0 0x00
-    if (fFacingPages)
-        a16Bit |= 0x0001;
-    if (fWidowControl)
-        a16Bit |= 0x0002;
-    if (fPMHMainDoc)
-        a16Bit |= 0x0004;
-    a16Bit |= ( 0x0018 & (grfSuppression << 3));
-    a16Bit |= ( 0x0060 & (fpc << 5));
-    a16Bit |= ( 0xff00 & (grpfIhdt << 8));
-    Set_UInt16( pData, a16Bit );
-
-    a16Bit = 0;                         // 2 0x02
-    a16Bit |= ( 0x0003 & rncFtn );
-    a16Bit |= ( ~0x0003 & (nFtn << 2));
-    Set_UInt16( pData, a16Bit );
-
-    a8Bit = 0;                          // 4 0x04
-    if( fOutlineDirtySave ) a8Bit |= 0x01;
-    Set_UInt8( pData, a8Bit );
-
-    a8Bit = 0;                          // 5 0x05
-    if( fOnlyMacPics )  a8Bit |= 0x01;
-    if( fOnlyWinPics )  a8Bit |= 0x02;
-    if( fLabelDoc )     a8Bit |= 0x04;
-    if( fHyphCapitals ) a8Bit |= 0x08;
-    if( fAutoHyphen )   a8Bit |= 0x10;
-    if( fFormNoFields ) a8Bit |= 0x20;
-    if( fLinkStyles )   a8Bit |= 0x40;
-    if( fRevMarking )   a8Bit |= 0x80;
-    Set_UInt8( pData, a8Bit );
-
-    a8Bit = 0;                          // 6 0x06
-    if( fBackup )               a8Bit |= 0x01;
-    if( fExactCWords )          a8Bit |= 0x02;
-    if( fPagHidden )            a8Bit |= 0x04;
-    if( fPagResults )           a8Bit |= 0x08;
-    if( fLockAtn )              a8Bit |= 0x10;
-    if( fMirrorMargins )        a8Bit |= 0x20;
-    if( fReadOnlyRecommended )  a8Bit |= 0x40;
-    if( fDfltTrueType )         a8Bit |= 0x80;
-    Set_UInt8( pData, a8Bit );
-
-    a8Bit = 0;                          // 7 0x07
-    if( fPagSuppressTopSpacing )    a8Bit |= 0x01;
-    if( fProtEnabled )              a8Bit |= 0x02;
-    if( fDispFormFldSel )           a8Bit |= 0x04;
-    if( fRMView )                   a8Bit |= 0x08;
-    if( fRMPrint )                  a8Bit |= 0x10;
-    if( fWriteReservation )         a8Bit |= 0x20;
-    if( fLockRev )                  a8Bit |= 0x40;
-    if( fEmbedFonts )               a8Bit |= 0x80;
-    Set_UInt8( pData, a8Bit );
-
-
-    a8Bit = 0;                          // 8 0x08
-    if( copts_fNoTabForInd )            a8Bit |= 0x01;
-    if( copts_fNoSpaceRaiseLower )      a8Bit |= 0x02;
-    if( copts_fSupressSpbfAfterPgBrk )  a8Bit |= 0x04;
-    if( copts_fWrapTrailSpaces )        a8Bit |= 0x08;
-    if( copts_fMapPrintTextColor )      a8Bit |= 0x10;
-    if( copts_fNoColumnBalance )        a8Bit |= 0x20;
-    if( copts_fConvMailMergeEsc )       a8Bit |= 0x40;
-    if( copts_fSupressTopSpacing )      a8Bit |= 0x80;
-    Set_UInt8( pData, a8Bit );
-
-    a8Bit = 0;                          // 9 0x09
-    if( copts_fOrigWordTableRules )     a8Bit |= 0x01;
-    if( copts_fTransparentMetafiles )   a8Bit |= 0x02;
-    if( copts_fShowBreaksInFrames )     a8Bit |= 0x04;
-    if( copts_fSwapBordersFacingPgs )   a8Bit |= 0x08;
-    if( copts_fExpShRtn )               a8Bit |= 0x20;  // #i56856#
-    Set_UInt8( pData, a8Bit );
-
-    Set_UInt16( pData, dxaTab );        // 10 0x0a
-    Set_UInt16( pData, wSpare );        // 12 0x0c
-    Set_UInt16( pData, dxaHotZ );       // 14 0x0e
-    Set_UInt16( pData, cConsecHypLim ); // 16 0x10
-    Set_UInt16( pData, wSpare2 );       // 18 0x12
-    Set_UInt32( pData, dttmCreated );   // 20 0x14
-    Set_UInt32( pData, dttmRevised );   // 24 0x18
-    Set_UInt32( pData, dttmLastPrint ); // 28 0x1c
-    Set_UInt16( pData, nRevision );     // 32 0x20
-    Set_UInt32( pData, tmEdited );      // 34 0x22
-    Set_UInt32( pData, cWords );        // 38 0x26
-    Set_UInt32( pData, cCh );           // 42 0x2a
-    Set_UInt16( pData, cPg );           // 46 0x2e
-    Set_UInt32( pData, cParas );        // 48 0x30
-
-    a16Bit = 0;                         // 52 0x34
-    a16Bit |= ( 0x0003 & rncEdn );
-    a16Bit |= (~0x0003 & ( nEdn << 2));
-    Set_UInt16( pData, a16Bit );
-
-    a16Bit = 0;                         // 54 0x36
-    a16Bit |= (0x0003 & epc );
-    a16Bit |= (0x003c & (nfcFtnRef << 2));
-    a16Bit |= (0x03c0 & (nfcEdnRef << 6));
-    if( fPrintFormData )    a16Bit |= 0x0400;
-    if( fSaveFormData )     a16Bit |= 0x0800;
-    if( fShadeFormData )    a16Bit |= 0x1000;
-    if( fWCFtnEdn )         a16Bit |= 0x8000;
-    Set_UInt16( pData, a16Bit );
-
-    Set_UInt32( pData, cLines );        // 56 0x38
-    Set_UInt32( pData, cWordsFtnEnd );  // 60 0x3c
-    Set_UInt32( pData, cChFtnEdn );     // 64 0x40
-    Set_UInt16( pData, cPgFtnEdn );     // 68 0x44
-    Set_UInt32( pData, cParasFtnEdn );  // 70 0x46
-    Set_UInt32( pData, cLinesFtnEdn );  // 74 0x4a
-    Set_UInt32( pData, lKeyProtDoc );   // 78 0x4e
-
-    a16Bit = 0;                         // 82 0x52
-    if (wvkSaved)
-        a16Bit |= 0x0007;
-    a16Bit |= (0x0ff8 & (wScaleSaved << 3));
-    a16Bit |= (0x3000 & (zkSaved << 12));
-    Set_UInt16( pData, a16Bit );
-
-    if( 8 == rFib.nVersion )
-    {
-        Set_UInt32(pData, GetCompatabilityOptions());  // 84 0x54
-
-        Set_UInt16( pData, adt );                      // 88 0x58
-
-        doptypography.WriteToMem(pData);               // 400 0x190
-
-        memcpy( pData, &dogrid, sizeof( WW8_DOGRID ));
-        pData += sizeof( WW8_DOGRID );
-
-        a16Bit = 0x12;      // lvl auf 9 setzen        // 410 0x19a
-        if( fHtmlDoc )          a16Bit |= 0x0200;
-        if( fSnapBorder )       a16Bit |= 0x0800;
-        if( fIncludeHeader )    a16Bit |= 0x1000;
-        if( fIncludeFooter )    a16Bit |= 0x2000;
-        if( fForcePageSizePag ) a16Bit |= 0x4000;
-        if( fMinFontSizePag )   a16Bit |= 0x8000;
-        Set_UInt16( pData, a16Bit );
-
-        a16Bit = 0;                                    // 412 0x19c
-        if( fHaveVersions ) a16Bit |= 0x0001;
-        if( fAutoVersion )  a16Bit |= 0x0002;
-        Set_UInt16( pData, a16Bit );
-
-        pData += 12;                                   // 414 0x19e
-
-        Set_UInt32( pData, cChWS );                    // 426 0x1aa
-        Set_UInt32( pData, cChWSFtnEdn );              // 430 0x1ae
-        Set_UInt32( pData, grfDocEvents );             // 434 0x1b2
-
-        pData += 4+30+8;  // 438 0x1b6; 442 0x1ba; 472 0x1d8; 476 0x1dc
-
-        Set_UInt32( pData, cDBC );                     // 480 0x1e0
-        Set_UInt32( pData, cDBCFtnEdn );               // 484 0x1e4
-
-        pData += 1 * sizeof( sal_Int32);                   // 488 0x1e8
-
-        Set_UInt16( pData, nfcFtnRef );                // 492 0x1ec
-        Set_UInt16( pData, nfcEdnRef );                // 494 0x1ee
-        Set_UInt16( pData, hpsZoonFontPag );           // 496 0x1f0
-        Set_UInt16( pData, dywDispPag );               // 498 0x1f2
-
-        //500 -> 508, Appear to be repeated here in 2000+
-        pData += 8;
-        Set_UInt32(pData, GetCompatabilityOptions());
-		Set_UInt32(pData, GetCompatabilityOptions2());
-        pData += 32;
-
-        a16Bit = 0;
-        if (fAcetateShowMarkup)
-            a16Bit |= 0x1000;
-        //Word XP at least requires fAcetateShowMarkup to honour fAcetateShowAtn
-        if (fAcetateShowAtn)
-        {
-            a16Bit |= 0x1000;
-            a16Bit |= 0x2000;
-        }
-        Set_UInt16(pData, a16Bit);
-
-        pData += 48;
-        a16Bit = 0x0080;
-        Set_UInt16(pData, a16Bit);
-    }
-    rStrm.Write( aData, nLen );
-    return 0 == rStrm.GetError();
-}
-
-void WW8DopTypography::ReadFromMem(sal_uInt8 *&pData)
-{
-    sal_uInt16 a16Bit = Get_UShort(pData);
-    fKerningPunct = (a16Bit & 0x0001);
-    iJustification = (a16Bit & 0x0006) >>  1;
-    iLevelOfKinsoku = (a16Bit & 0x0018) >>  3;
-    f2on1 = (a16Bit & 0x0020) >>  5;
-    reserved1 = (a16Bit & 0x03C0) >>  6;
-    reserved2 = (a16Bit & 0xFC00) >>  10;
-
-    cchFollowingPunct = Get_Short(pData);
-    cchLeadingPunct = Get_Short(pData);
-
-    sal_Int16 i;
-    for (i=0; i < nMaxFollowing; ++i)
-        rgxchFPunct[i] = Get_Short(pData);
-    for (i=0; i < nMaxLeading; ++i)
-        rgxchLPunct[i] = Get_Short(pData);
-
-    if (cchFollowingPunct >= 0 && cchFollowingPunct < nMaxFollowing)
-        rgxchFPunct[cchFollowingPunct]=0;
-    else
-        rgxchFPunct[nMaxFollowing - 1]=0;
-
-    if (cchLeadingPunct >= 0 && cchLeadingPunct < nMaxLeading)
-        rgxchLPunct[cchLeadingPunct]=0;
-    else
-        rgxchLPunct[nMaxLeading - 1]=0;
-
-}
-
-void WW8DopTypography::WriteToMem(sal_uInt8 *&pData) const
-{
-    sal_uInt16 a16Bit = fKerningPunct;
-    a16Bit |= (iJustification << 1) & 0x0006;
-    a16Bit |= (iLevelOfKinsoku << 3) & 0x0018;
-    a16Bit |= (f2on1 << 5) & 0x002;
-    a16Bit |= (reserved1 << 6) & 0x03C0;
-    a16Bit |= (reserved2 << 10) & 0xFC00;
-    Set_UInt16(pData,a16Bit);
-
-    Set_UInt16(pData,cchFollowingPunct);
-    Set_UInt16(pData,cchLeadingPunct);
-
-    sal_Int16 i;
-    for (i=0; i < nMaxFollowing; ++i)
-        Set_UInt16(pData,rgxchFPunct[i]);
-    for (i=0; i < nMaxLeading; ++i)
-        Set_UInt16(pData,rgxchLPunct[i]);
-}
-
-sal_uInt16 WW8DopTypography::GetConvertedLang() const
-{
     sal_uInt16 nLang;
     //I have assumed peoples republic/taiwan == simplified/traditional
 
@@ -7442,17 +5550,6 @@ sal_uInt16 wwSprmParser::GetSprmTailLen(sal_uInt16 nId, const sal_uInt8* pSprm)
             else
             {
                 sal_uInt8 nDel = pSprm[2 + mnDelta];
-                sal_uInt8 nIns = pSprm[3 + mnDelta + 4 * nDel];
-
-                nL = 2 + 4 * nDel + 3 * nIns;
-            }
-            break;
-        case 0xD608:
-            nL = SVBT16ToShort( &pSprm[1 + mnDelta] );
-            break;
-        default:
-            switch (aSprm.nVari)
-            {
                 case L_FIX:
                     nL = aSprm.nLen;        // Excl. Token
                     break;

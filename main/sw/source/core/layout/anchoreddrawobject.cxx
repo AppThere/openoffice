@@ -51,71 +51,10 @@
 
 using namespace ::com::sun::star;
 
-// ============================================================================
-// helper class for correct notification due to the positioning of
-// the anchored drawing object
-// ============================================================================
-class SwPosNotify
-{
-    private:
-        SwAnchoredDrawObject* mpAnchoredDrawObj;
-        SwRect maOldObjRect;
-        SwPageFrm* mpOldPageFrm;
-
-    public:
-        SwPosNotify( SwAnchoredDrawObject* _pAnchoredDrawObj );
-        ~SwPosNotify();
-        // --> OD 2004-08-12 #i32795#
-        Point LastObjPos() const;
-        // <--
-};
 
 SwPosNotify::SwPosNotify( SwAnchoredDrawObject* _pAnchoredDrawObj ) :
     mpAnchoredDrawObj( _pAnchoredDrawObj )
 {
-    maOldObjRect = mpAnchoredDrawObj->GetObjRect();
-    // --> OD 2004-10-20 #i35640# - determine correct page frame
-    mpOldPageFrm = mpAnchoredDrawObj->GetPageFrm();
-    // <--
-}
-
-SwPosNotify::~SwPosNotify()
-{
-    if ( maOldObjRect != mpAnchoredDrawObj->GetObjRect() )
-    {
-        if( maOldObjRect.HasArea() && mpOldPageFrm )
-        {
-            mpAnchoredDrawObj->NotifyBackground( mpOldPageFrm, maOldObjRect,
-                                                 PREP_FLY_LEAVE );
-        }
-        SwRect aNewObjRect( mpAnchoredDrawObj->GetObjRect() );
-        if( aNewObjRect.HasArea() )
-        {
-            // --> OD 2004-10-20 #i35640# - determine correct page frame
-            SwPageFrm* pNewPageFrm = mpAnchoredDrawObj->GetPageFrm();
-            // <--
-            if( pNewPageFrm )
-                mpAnchoredDrawObj->NotifyBackground( pNewPageFrm, aNewObjRect,
-                                                     PREP_FLY_ARRIVE );
-        }
-
-        ::ClrContourCache( mpAnchoredDrawObj->GetDrawObj() );
-
-        // --> OD 2004-10-20 #i35640# - additional notify anchor text frame
-        // Needed for negative positioned drawing objects
-        // --> OD 2005-03-01 #i43255# - refine condition to avoid unneeded
-        // invalidations: anchored object had to be on the page of its anchor
-        // text frame.
-        if ( mpAnchoredDrawObj->GetAnchorFrm()->IsTxtFrm() &&
-             mpOldPageFrm == mpAnchoredDrawObj->GetAnchorFrm()->FindPageFrm() )
-        {
-            mpAnchoredDrawObj->AnchorFrm()->Prepare( PREP_FLY_LEAVE );
-        }
-        // <--
-
-        // indicate a restart of the layout process
-        mpAnchoredDrawObj->SetRestartLayoutProcess( true );
-    }
     else
     {
         // lock position
@@ -145,25 +84,6 @@ Point SwPosNotify::LastObjPos() const
 }
 //<--
 
-// ============================================================================
-// OD 2004-08-12 #i32795#
-// helper class for oscillation control on object positioning
-// ============================================================================
-class SwObjPosOscillationControl
-{
-    private:
-        sal_uInt8 mnPosStackSize;
-
-        const SwAnchoredDrawObject* mpAnchoredDrawObj;
-
-        std::vector<Point*> maObjPositions;
-
-    public:
-        SwObjPosOscillationControl( const SwAnchoredDrawObject& _rAnchoredDrawObj );
-        ~SwObjPosOscillationControl();
-
-        bool OscillationDetected();
-};
 
 SwObjPosOscillationControl::SwObjPosOscillationControl(
                                 const SwAnchoredDrawObject& _rAnchoredDrawObj )
@@ -186,12 +106,6 @@ SwObjPosOscillationControl::~SwObjPosOscillationControl()
 bool SwObjPosOscillationControl::OscillationDetected()
 {
     bool bOscillationDetected = false;
-
-    if ( maObjPositions.size() == mnPosStackSize )
-    {
-        // position stack is full -> oscillation
-        bOscillationDetected = true;
-    }
     else
     {
         Point* pNewObjPos = new Point( mpAnchoredDrawObj->GetObjRect().Pos() );
@@ -199,13 +113,6 @@ bool SwObjPosOscillationControl::OscillationDetected()
               aObjPosIter != maObjPositions.end();
               ++aObjPosIter )
         {
-            if ( *(pNewObjPos) == *(*aObjPosIter) )
-            {
-                // position already occurred -> oscillation
-                bOscillationDetected = true;
-                delete pNewObjPos;
-                break;
-            }
         }
         if ( !bOscillationDetected )
         {
@@ -679,12 +586,6 @@ SwFrmFmt& SwAnchoredDrawObject::GetFrmFmt()
             "<SwAnchoredDrawObject::GetFrmFmt()> - missing frame format -> crash." );
     return *(static_cast<SwDrawContact*>(GetUserCall(GetDrawObj()))->GetFmt());
 }
-const SwFrmFmt& SwAnchoredDrawObject::GetFrmFmt() const
-{
-    ASSERT( static_cast<SwDrawContact*>(GetUserCall(GetDrawObj()))->GetFmt(),
-            "<SwAnchoredDrawObject::GetFrmFmt()> - missing frame format -> crash." );
-    return *(static_cast<SwDrawContact*>(GetUserCall(GetDrawObj()))->GetFmt());
-}
 
 const SwRect SwAnchoredDrawObject::GetObjRect() const
 {
@@ -721,38 +622,6 @@ bool SwAnchoredDrawObject::_SetObjLeft( const SwTwips _nLeft )
 
     OD 2004-08-24 #i33313# - add second optional parameter <_pNewObjRect>
 
-    @author OD
-*/
-void SwAnchoredDrawObject::AdjustPositioningAttr( const SwFrm* _pNewAnchorFrm,
-                                                  const SwRect* _pNewObjRect )
-{
-    SwTwips nHoriRelPos = 0;
-    SwTwips nVertRelPos = 0;
-    const Point aAnchorPos = _pNewAnchorFrm->GetFrmAnchorPos( ::HasWrap( GetDrawObj() ) );
-    // --> OD 2004-08-24 #i33313#
-    const SwRect aObjRect( _pNewObjRect ? *_pNewObjRect : GetObjRect() );
-    // <--
-    const bool bVert = _pNewAnchorFrm->IsVertical();
-    const bool bR2L = _pNewAnchorFrm->IsRightToLeft();
-    if ( bVert )
-    {
-        nHoriRelPos = aObjRect.Top() - aAnchorPos.Y();
-        nVertRelPos = aAnchorPos.X() - aObjRect.Right();
-    }
-    else if ( bR2L )
-    {
-        nHoriRelPos = aAnchorPos.X() - aObjRect.Right();
-        nVertRelPos = aObjRect.Top() - aAnchorPos.Y();
-    }
-    else
-    {
-        nHoriRelPos = aObjRect.Left() - aAnchorPos.X();
-        nVertRelPos = aObjRect.Top() - aAnchorPos.Y();
-    }
-
-    GetFrmFmt().SetFmtAttr( SwFmtHoriOrient( nHoriRelPos, text::HoriOrientation::NONE, text::RelOrientation::FRAME ) );
-    GetFrmFmt().SetFmtAttr( SwFmtVertOrient( nVertRelPos, text::VertOrientation::NONE, text::RelOrientation::FRAME ) );
-}
 
 // --> OD 2004-09-29 #i34748# - change return type
 const Rectangle* SwAnchoredDrawObject::GetLastObjRect() const
@@ -768,13 +637,6 @@ void SwAnchoredDrawObject::SetLastObjRect( const Rectangle& _rNewLastRect )
     if ( !mpLastObjRect )
     {
         mpLastObjRect = new Rectangle;
-    }
-    *(mpLastObjRect) = _rNewLastRect;
-}
-// <--
-
-void SwAnchoredDrawObject::ObjectAttachedToAnchorFrame()
-{
     // --> OD 2004-07-27 #i31698#
     SwAnchoredObject::ObjectAttachedToAnchorFrame();
     // <--

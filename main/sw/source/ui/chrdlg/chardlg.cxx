@@ -374,33 +374,6 @@ sal_Bool SwCharURLPage::FillItemSet(SfxItemSet& rSet)
 
 --------------------------------------------------*/
 
-SfxTabPage* SwCharURLPage::Create( 	Window* pParent,
-						const SfxItemSet& rAttrSet )
-{
-	return ( new SwCharURLPage( pParent, rAttrSet ) );
-}
-
-/*-----------------14.08.96 15.00-------------------
 
 --------------------------------------------------*/
 
-IMPL_LINK( SwCharURLPage, InsertFileHdl, PushButton *, EMPTYARG )
-{
-    FileDialogHelper aDlgHelper( TemplateDescription::FILEOPEN_SIMPLE, 0 );
-    if( aDlgHelper.Execute() == ERRCODE_NONE )
-    {
-        Reference < XFilePicker > xFP = aDlgHelper.GetFilePicker();
-        aURLED.SetText(xFP->getFiles().getConstArray()[0]);
-    }
-	return 0;
-}
-/*-----------------14.08.96 15.00-------------------
-
---------------------------------------------------*/
-
-IMPL_LINK( SwCharURLPage, EventHdl, PushButton *, EMPTYARG )
-{
-	bModified |= SwMacroAssignDlg::INetFmtDlg( this,
-					::GetActiveView()->GetWrtShell(), pINetItem );
-	return 0;
-}

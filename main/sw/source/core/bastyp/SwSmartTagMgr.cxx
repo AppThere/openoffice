@@ -38,24 +38,6 @@ using namespace com::sun::star::uno;
 
 SwSmartTagMgr* SwSmartTagMgr::mpTheSwSmartTagMgr = 0;
 
-SwSmartTagMgr& SwSmartTagMgr::Get()
-{
-    if ( !mpTheSwSmartTagMgr )
-    {
-        mpTheSwSmartTagMgr = new SwSmartTagMgr( SwDocShell::Factory().GetModuleName() );
-        mpTheSwSmartTagMgr->Init( rtl::OUString::createFromAscii("Writer") );
-    }
-    return *mpTheSwSmartTagMgr;
-}
-
-SwSmartTagMgr::SwSmartTagMgr( const rtl::OUString& rModuleName ) :
-    SmartTagMgr( rModuleName )
-{
-}
-
-SwSmartTagMgr::~SwSmartTagMgr()
-{
-}
 
 // ::com::sun::star::util::XModifyListener
 void SwSmartTagMgr::modified( const lang::EventObject& rEO ) throw( RuntimeException )

@@ -144,101 +144,6 @@ SwGetPoolIdFromName lcl_GetSwEnumFromSfxEnum ( SfxStyleFamily eFamily )
 	}
 }
 
-class SwAutoStylesEnumImpl
-{
-    std::vector<SfxItemSet_Pointer_t> mAutoStyles;
-    std::vector<SfxItemSet_Pointer_t>::iterator aIter;
-    SwDoc* pDoc;
-    IStyleAccess::SwAutoStyleFamily eFamily;
-public:
-    SwAutoStylesEnumImpl( SwDoc* pInitDoc, IStyleAccess::SwAutoStyleFamily eFam );
-    ::sal_Bool hasMoreElements() { return aIter != mAutoStyles.end(); }
-    SfxItemSet_Pointer_t nextElement() { return *(aIter++); }
-    IStyleAccess::SwAutoStyleFamily getFamily() const { return eFamily; }
-    SwDoc* getDoc() const { return pDoc; }
-};
-
-
-/******************************************************************
- * SwXStyleFamilies
- ******************************************************************/
-/* -----------------------------06.04.00 11:24--------------------------------
-
- ---------------------------------------------------------------------------*/
-OUString SwXStyleFamilies::getImplementationName(void) throw( uno::RuntimeException )
-{
-    return C2U("SwXStyleFamilies");
-}
-/* -----------------------------06.04.00 11:24--------------------------------
-
- ---------------------------------------------------------------------------*/
-sal_Bool SwXStyleFamilies::supportsService(const OUString& rServiceName) throw( uno::RuntimeException )
-{
-    return C2U("com.sun.star.style.StyleFamilies") == rServiceName;
-}
-/* -----------------------------06.04.00 11:24--------------------------------
-
- ---------------------------------------------------------------------------*/
-uno::Sequence< OUString > SwXStyleFamilies::getSupportedServiceNames(void) throw( uno::RuntimeException )
-{
-    uno::Sequence< OUString > aRet(1);
-    OUString* pArray = aRet.getArray();
-    pArray[0] = C2U("com.sun.star.style.StyleFamilies");
-    return aRet;
-}
-/*-- 16.12.98 15:13:26---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-SwXStyleFamilies::SwXStyleFamilies(SwDocShell& rDocShell) :
-    SwUnoCollection(rDocShell.GetDoc()),
-    pDocShell(&rDocShell),
-    pxCharStyles(0),
-    pxParaStyles(0),
-    pxFrameStyles(0),
-    pxPageStyles(0),
-    pxNumberingStyles(0)
-{
-
-}
-/*-- 16.12.98 15:13:26---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-SwXStyleFamilies::~SwXStyleFamilies()
-{
-    delete pxCharStyles;
-    delete pxParaStyles;
-    delete pxFrameStyles;
-    delete pxPageStyles;
-    delete pxNumberingStyles;
-}
-/*-- 21.12.98 12:05:22---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-uno::Any SAL_CALL SwXStyleFamilies::getByName(const OUString& Name)
-    throw(
-        container::NoSuchElementException,
-        lang::WrappedTargetException,
-        uno::RuntimeException )
-{
-    vos::OGuard aGuard(Application::GetSolarMutex());
-// der Index kommt aus const unsigned short aStyleByIndex[] =
-    uno::Any aRet;
-    if(!IsValid())
-        throw uno::RuntimeException();
-    if(Name.compareToAscii("CharacterStyles") == 0 )
-        aRet = getByIndex(0);
-    else if(Name.compareToAscii("ParagraphStyles") == 0)
-        aRet = getByIndex(1);
-    else if(Name.compareToAscii("FrameStyles") == 0 )
-        aRet = getByIndex(3);
-    else if(Name.compareToAscii("PageStyles") == 0 )
-        aRet = getByIndex(2);
-    else if(Name.compareToAscii("NumberingStyles") == 0 )
-        aRet = getByIndex(4);
-    else
-        throw container::NoSuchElementException();
-    return aRet;
-}
 /*-- 21.12.98 12:05:22---------------------------------------------------
 
   -----------------------------------------------------------------------*/
@@ -1093,44 +998,6 @@ void SwXStyleFamily::Notify( SfxBroadcaster& rBC, const SfxHint& rHint )
 }
 /*-- 16.12.98 16:03:59---------------------------------------------------
 
-  -----------------------------------------------------------------------*/
-SwXStyle*   SwXStyleFamily::_FindStyle(const String& rStyleName)const
-{
-    sal_uInt16  nLCount = pBasePool->GetListenerCount();
-    SfxListener* pListener = 0;
-    for( sal_uInt16 i = 0; i < nLCount; i++)
-    {
-        pListener = pBasePool->GetListener( i );
-        SwXStyle* pTempStyle = dynamic_cast<SwXStyle*>( pListener );
-        if(pTempStyle && pTempStyle->GetFamily() == eFamily && pTempStyle->GetStyleName() == rStyleName)
-        {
-            return pTempStyle;
-        }
-    }
-    return 0;
-}
-/******************************************************************
- *
- ******************************************************************/
-class SwStyleProperties_Impl
-{
-    const PropertyEntryVector_t aPropertyEntries;
-    uno::Any**                  pAnyArr;
-    sal_uInt32                  nArrLen;
-
-public:
-    SwStyleProperties_Impl(const SfxItemPropertyMap* _pMap);
-    ~SwStyleProperties_Impl();
-
-    sal_Bool    SetProperty(const ::rtl::OUString& rName, uno::Any aVal);
-    sal_Bool    GetProperty(const ::rtl::OUString& rName, uno::Any*& rpAny);
-    sal_Bool    ClearProperty( const ::rtl::OUString& rPropertyName );
-    void    ClearAllProperties( );
-    void        GetProperty(const ::rtl::OUString &rPropertyName, const uno::Reference < beans::XPropertySet > &rxPropertySet, uno::Any& rAny );
-
-    const PropertyEntryVector_t& GetPropertyVector() const {return aPropertyEntries; }
-
-};
 //--------------------------------------------------------------------
 //--------------------------------------------------------------------
 SwStyleProperties_Impl::SwStyleProperties_Impl(const SfxItemPropertyMap* pMap) :
@@ -1145,14 +1012,6 @@ SwStyleProperties_Impl::SwStyleProperties_Impl(const SfxItemPropertyMap* pMap) :
     for ( sal_uInt32 i =0 ; i < nArrLen; i++ )
 		pAnyArr[i] = 0;
 }
-//--------------------------------------------------------------------
-//--------------------------------------------------------------------
-SwStyleProperties_Impl::~SwStyleProperties_Impl()
-{
-	for ( sal_uInt16 i =0 ; i < nArrLen; i++ )
-		delete pAnyArr[i];
-    delete[] pAnyArr;
-}
 
 //--------------------------------------------------------------------
 //--------------------------------------------------------------------
@@ -1163,13 +1022,6 @@ sal_Bool SwStyleProperties_Impl::SetProperty(const ::rtl::OUString& rName, uno::
     PropertyEntryVector_t::const_iterator aIt = aPropertyEntries.begin();
     while( aIt != aPropertyEntries.end() )
     {
-        if(rName == aIt->sName)
-        {
-            delete pAnyArr[nPos];
-            pAnyArr[nPos] = new uno::Any ( aVal );
-            bRet = sal_True;
-            break;
-        }
         ++nPos;
         ++aIt;
     }
@@ -1179,20 +1031,6 @@ sal_Bool SwStyleProperties_Impl::SetProperty(const ::rtl::OUString& rName, uno::
 sal_Bool SwStyleProperties_Impl::ClearProperty( const OUString& rName )
 {
     sal_Bool bRet = sal_False;
-    sal_uInt16 nPos = 0;
-    PropertyEntryVector_t::const_iterator aIt = aPropertyEntries.begin();
-    while( aIt != aPropertyEntries.end() )
-    {
-        if( rName == aIt->sName )
-        {
-            delete pAnyArr[nPos];
-            pAnyArr[ nPos ] = 0;
-            bRet = sal_True;
-            break;
-        }
-        ++nPos;
-        ++aIt;
-    }
     return bRet;
 }
 void SwStyleProperties_Impl::ClearAllProperties( )
@@ -1203,44 +1041,12 @@ void SwStyleProperties_Impl::ClearAllProperties( )
 		pAnyArr[ i ] = 0;
 	}
 }
-//--------------------------------------------------------------------
-//--------------------------------------------------------------------
-sal_Bool SwStyleProperties_Impl::GetProperty(const ::rtl::OUString& rName, uno::Any*& rpAny )
-{
-    sal_Bool bRet = sal_False;
-    sal_uInt16 nPos = 0;
-    PropertyEntryVector_t::const_iterator aIt = aPropertyEntries.begin();
-    while( aIt != aPropertyEntries.end() )
-    {
-        if( rName == aIt->sName )
-        {
-            rpAny = pAnyArr[nPos];
-            bRet = sal_True;
-            break;
-        }
-        ++nPos;
-        ++aIt;
-    }
-
-    return bRet;
-}
-
-void SwStyleProperties_Impl::GetProperty( const OUString &rPropertyName, const uno::Reference < beans::XPropertySet > &rxPropertySet, uno::Any & rAny )
-{
-	rAny = rxPropertySet->getPropertyValue( rPropertyName );
-}
 
 /******************************************************************
  *
  ******************************************************************/
 /* -----------------------------10.03.00 18:02--------------------------------
 
- ---------------------------------------------------------------------------*/
-const uno::Sequence< sal_Int8 > & SwXStyle::getUnoTunnelId()
-{
-    static uno::Sequence< sal_Int8 > aSeq = ::CreateUnoTunnelId();
-    return aSeq;
-}
 /* -----------------------------10.03.00 18:04--------------------------------
 
  ---------------------------------------------------------------------------*/
@@ -1605,68 +1411,6 @@ void SwXStyle::setParentStyle(const OUString& rParentStyle)
 
   -----------------------------------------------------------------------*/
 
-uno::Reference< beans::XPropertySetInfo > lcl_getPropertySetInfo( SfxStyleFamily eFamily, sal_Bool bIsConditional )
-{
-    uno::Reference< beans::XPropertySetInfo >  xRet;
-    switch( eFamily )
-    {
-        case SFX_STYLE_FAMILY_CHAR:
-        {
-            static uno::Reference< beans::XPropertySetInfo >  xCharRef;
-            if(!xCharRef.is())
-            {
-                xCharRef = aSwMapProvider.GetPropertySet(PROPERTY_MAP_CHAR_STYLE)->getPropertySetInfo();
-            }
-            xRet = xCharRef;
-        }
-        break;
-        case SFX_STYLE_FAMILY_PARA:
-        {
-            static uno::Reference< beans::XPropertySetInfo >  xParaRef;
-            if(!xParaRef.is())
-            {
-                sal_uInt16 nMapId = bIsConditional ? PROPERTY_MAP_CONDITIONAL_PARA_STYLE : PROPERTY_MAP_PARA_STYLE;
-                xParaRef = aSwMapProvider.GetPropertySet(nMapId)->getPropertySetInfo();
-            }
-            xRet = xParaRef;
-        }
-        break;
-        case SFX_STYLE_FAMILY_PAGE     :
-        {
-            static uno::Reference< beans::XPropertySetInfo >  xPageRef;
-            if(!xPageRef.is())
-            {
-                xPageRef = aSwMapProvider.GetPropertySet(PROPERTY_MAP_PAGE_STYLE)->getPropertySetInfo();
-            }
-            xRet = xPageRef;
-        }
-        break;
-        case SFX_STYLE_FAMILY_FRAME    :
-        {
-            static uno::Reference< beans::XPropertySetInfo >  xFrameRef;
-            if(!xFrameRef.is())
-            {
-                xFrameRef = aSwMapProvider.GetPropertySet(PROPERTY_MAP_FRAME_STYLE)->getPropertySetInfo();
-            }
-            xRet = xFrameRef;
-        }
-        break;
-        case SFX_STYLE_FAMILY_PSEUDO:
-        {
-            static uno::Reference< beans::XPropertySetInfo >  xNumRef;
-            if(!xNumRef.is())
-            {
-                xNumRef = aSwMapProvider.GetPropertySet(PROPERTY_MAP_NUM_STYLE)->getPropertySetInfo();
-            }
-            xRet = xNumRef;
-        }
-        break;
-
-		default:
-			;
-    }
-    return xRet;
-}
 
 uno::Reference< beans::XPropertySetInfo >  SwXStyle::getPropertySetInfo(void)
     throw( uno::RuntimeException )
@@ -1696,675 +1440,13 @@ void    SwXStyle::ApplyDescriptorProperties()
 
 /*-- 18.04.01 13:07:27---------------------------------------------------
 
-  -----------------------------------------------------------------------*/
-class SwStyleBase_Impl
-{
-private:
-    SwDoc&                              mrDoc;
-    const SwPageDesc*                   mpOldPageDesc;
-    rtl::Reference< SwDocStyleSheet >   mxNewBase;
-    SfxItemSet*                         mpItemSet;
-    const String&                       mrStyleName;
-    sal_uInt16                          mnPDescPos;
-    const SwAttrSet*                    mpParentStyle;
-
-public:
-    SwStyleBase_Impl(
-        SwDoc& rSwDoc,
-        const String& rName,
-        const SwAttrSet* pParentStyle)
-    :   mrDoc(rSwDoc),
-        mpOldPageDesc(0),
-        mxNewBase(),
-        mpItemSet(0),
-        mrStyleName(rName),
-        mnPDescPos(0xffff),
-        mpParentStyle(pParentStyle)
-    {
-    }
-
-    ~SwStyleBase_Impl()
-    {
-        delete mpItemSet;
-    }
-
-    rtl::Reference< SwDocStyleSheet >& getNewBase()
-    {
-        return mxNewBase;
-    }
-
-    void setNewBase(SwDocStyleSheet* pNew)
-    {
-        mxNewBase = pNew;
-    }
-
-    sal_Bool HasItemSet()
-    {
-        return mxNewBase.is();
-    }
-
-    SfxItemSet* replaceItemSet(SfxItemSet* pNew)
-    {
-        SfxItemSet* pRetval = mpItemSet;
-        mpItemSet = pNew;
-        return pRetval;
-    }
-
-    SfxItemSet& GetItemSet()
-    {
-        DBG_ASSERT(mxNewBase.is(), "no SwDocStyleSheet available");
-
-        if(!mpItemSet)
-        {
-            mpItemSet = new SfxItemSet(mxNewBase->GetItemSet());
-
-            //UUUU set parent style to have the correct XFillStyle setting as XFILL_NONE
-            if(!mpItemSet->GetParent() && mpParentStyle)
-            {
-                mpItemSet->SetParent(mpParentStyle);
-            }
-        }
-
-        return *mpItemSet;
-    }
-
-    const SwPageDesc& GetOldPageDesc();
-};
 /* -----------------------------25.04.01 12:44--------------------------------
 
- ---------------------------------------------------------------------------*/
-const SwPageDesc& SwStyleBase_Impl::GetOldPageDesc()
-{
-    if(!mpOldPageDesc)
-    {
-        sal_uInt16 i;
-        sal_uInt16 nPDescCount = mrDoc.GetPageDescCnt();
-        for(i = 0; i < nPDescCount; i++)
-        {
-            const SwPageDesc& rDesc =
-                const_cast<const SwDoc &>(mrDoc).GetPageDesc( i );
-            if(rDesc.GetName() == mrStyleName)
-            {
-                mpOldPageDesc = & rDesc;
-                mnPDescPos = i;
-                break;
-            }
-        }
-        if(!mpOldPageDesc)
-        {
-            for(i = RC_POOLPAGEDESC_BEGIN; i <= STR_POOLPAGE_LANDSCAPE; ++i)
-            {
-                const String aFmtName(SW_RES(i));
-                if(aFmtName == mrStyleName)
-                {
-                    mpOldPageDesc = mrDoc.GetPageDescFromPool( static_cast< sal_uInt16 >(RES_POOLPAGE_BEGIN + i - RC_POOLPAGEDESC_BEGIN) );
-                    break;
-                }
-            }
-            for(i = 0; i < nPDescCount + 1; i++)
-            {
-                const SwPageDesc& rDesc =
-                    const_cast<const SwDoc &>(mrDoc).GetPageDesc( i );
-                if(rDesc.GetName() == mrStyleName)
-                {
-                    mnPDescPos = i;
-                    break;
-                }
-            }
-        }
-    }
-    return *mpOldPageDesc;
-}
 
 /* -----------------------------19.04.01 09:44--------------------------------
 
  ---------------------------------------------------------------------------*/
 
-void lcl_SetStyleProperty(
-    const SfxItemPropertySimpleEntry& rEntry,
-    const SfxItemPropertySet& rPropSet,
-    const uno::Any& rValue,
-    SwStyleBase_Impl& rBase,
-    SfxStyleSheetBasePool* pBasePool,
-    SwDoc* pDoc,
-    SfxStyleFamily eFamily)
-throw(beans::PropertyVetoException, lang::IllegalArgumentException, lang::WrappedTargetException, uno::RuntimeException)
-{
-    //UUUU adapted switch logic to a more readable state; removed goto's and made
-    // execution of standard setting of proerty in ItemSet dependent of this variable
-    bool bDone(false);
-
-    //UUUU
-    const sal_uInt8 nMemberId(rEntry.nMemberId & (~SFX_METRIC_ITEM));
-    uno::Any aValue(rValue);
-
-    //UUUU check for needed metric translation
-    if(rEntry.nMemberId & SFX_METRIC_ITEM)
-    {
-        bool bDoIt(true);
-
-        if(XATTR_FILLBMP_SIZEX == rEntry.nWID || XATTR_FILLBMP_SIZEY == rEntry.nWID)
-        {
-            // exception: If these ItemTypes are used, do not convert when these are negative
-            // since this means they are intended as percent values
-            sal_Int32 nValue = 0;
-
-            if(aValue >>= nValue)
-            {
-                bDoIt = nValue > 0;
-            }
-        }
-
-        if(bDoIt && pDoc)
-        {
-            const SfxItemPool& rPool = pDoc->GetAttrPool();
-            const SfxMapUnit eMapUnit(rPool.GetMetric(rEntry.nWID));
-
-            if(eMapUnit != SFX_MAPUNIT_100TH_MM)
-            {
-                SvxUnoConvertFromMM(eMapUnit, aValue);
-            }
-        }
-    }
-
-    switch(rEntry.nWID)
-    {
-        case XATTR_FILLGRADIENT:
-        case XATTR_FILLHATCH:
-        case XATTR_FILLBITMAP:
-        case XATTR_FILLFLOATTRANSPARENCE:
-        // not yet needed; activate when LineStyle support may be added
-        // case XATTR_LINESTART:
-        // case XATTR_LINEEND:
-        // case XATTR_LINEDASH:
-        {
-            if(MID_NAME == nMemberId)
-            {
-                //UUUU add set commands for FillName items
-                OUString aTempName;
-                SfxItemSet& rStyleSet = rBase.GetItemSet();
-
-                if(!(aValue >>= aTempName))
-                {
-                    throw lang::IllegalArgumentException();
-                }
-
-                SvxShape::SetFillAttribute(rEntry.nWID, aTempName, rStyleSet);
-                bDone = true;
-            }
-            else if(MID_GRAFURL == nMemberId)
-            {
-                if(XATTR_FILLBITMAP == rEntry.nWID)
-                {
-                    //UUUU Bitmap also has the MID_GRAFURL mode where a Bitmap URL is used
-                    const Graphic aNullGraphic;
-                    SfxItemSet& rStyleSet = rBase.GetItemSet();
-                    XFillBitmapItem aXFillBitmapItem(rStyleSet.GetPool(), aNullGraphic);
-
-                    aXFillBitmapItem.PutValue(aValue, nMemberId);
-                    rStyleSet.Put(aXFillBitmapItem);
-                    bDone = true;
-                }
-            }
-
-            break;
-        }
-        case RES_BACKGROUND:
-        {
-            //UUUU
-            SfxItemSet& rStyleSet = rBase.GetItemSet();
-            const SvxBrushItem aOriginalBrushItem(getSvxBrushItemFromSourceSet(rStyleSet, RES_BACKGROUND));
-            SvxBrushItem aChangedBrushItem(aOriginalBrushItem);
-
-            aChangedBrushItem.PutValue(aValue, nMemberId);
-
-            if(!(aChangedBrushItem == aOriginalBrushItem))
-            {
-                setSvxBrushItemAsFillAttributesToTargetSet(aChangedBrushItem, rStyleSet);
-            }
-
-            bDone = true;
-            break;
-        }
-        case OWN_ATTR_FILLBMP_MODE:
-        {
-            //UUUU
-            drawing::BitmapMode eMode;
-
-            if(!(aValue >>= eMode))
-            {
-                sal_Int32 nMode = 0;
-
-                if(!(aValue >>= nMode))
-                {
-                    throw lang::IllegalArgumentException();
-                }
-
-                eMode = (drawing::BitmapMode)nMode;
-            }
-
-            SfxItemSet& rStyleSet = rBase.GetItemSet();
-
-            rStyleSet.Put(XFillBmpStretchItem(drawing::BitmapMode_STRETCH == eMode));
-            rStyleSet.Put(XFillBmpTileItem(drawing::BitmapMode_REPEAT == eMode));
-
-            bDone = true;
-            break;
-        }
-        case RES_PAPER_BIN:
-        {
-            SfxPrinter *pPrinter = pDoc->getPrinter( true );
-            OUString sTmp;
-            sal_uInt16 nBin = USHRT_MAX;
-            if ( !( aValue >>= sTmp ) )
-                throw lang::IllegalArgumentException();
-            if ( sTmp.equalsAsciiL ( RTL_CONSTASCII_STRINGPARAM ( "[From printer settings]" ) ) )
-                nBin = USHRT_MAX-1;
-            else if ( pPrinter )
-            {
-                for (sal_uInt16 i=0, nEnd = pPrinter->GetPaperBinCount(); i < nEnd; i++ )
-                {
-                    if (sTmp == OUString ( pPrinter->GetPaperBinName ( i ) ) )
-                    {
-                        nBin = i;
-                        break;
-                    }
-                }
-            }
-            if ( nBin == USHRT_MAX )
-                throw lang::IllegalArgumentException();
-            else
-            {
-                SfxItemSet& rStyleSet = rBase.GetItemSet();
-                SfxItemSet aSet(*rStyleSet.GetPool(), rEntry.nWID, rEntry.nWID);
-                aSet.SetParent(&rStyleSet);
-                rPropSet.setPropertyValue(rEntry, uno::makeAny ( static_cast < sal_Int8 > ( nBin == USHRT_MAX-1 ? -1 : nBin ) ), aSet);
-                rStyleSet.Put(aSet);
-            }
-
-            bDone = true;
-            break;
-        }
-        case  FN_UNO_NUM_RULES: //Sonderbehandlung fuer das SvxNumRuleItem:
-        {
-            if(aValue.getValueType() == ::getCppuType((uno::Reference< container::XIndexReplace>*)0) )
-            {
-                uno::Reference< container::XIndexReplace > * pxRulesRef =
-                        (uno::Reference< container::XIndexReplace > *)aValue.getValue();
-
-                uno::Reference<lang::XUnoTunnel> xNumberTunnel( *pxRulesRef, uno::UNO_QUERY);
-
-                SwXNumberingRules* pSwXRules = 0;
-                if(xNumberTunnel.is())
-                {
-                    pSwXRules = reinterpret_cast< SwXNumberingRules * >(
-                        	sal::static_int_cast< sal_IntPtr >(xNumberTunnel->getSomething( SwXNumberingRules::getUnoTunnelId()) ));
-                }
-                if(pSwXRules)
-                {
-                    const String* pCharStyleNames = pSwXRules->GetNewCharStyleNames();
-                    const String* pBulletFontNames = pSwXRules->GetBulletFontNames();
-
-                    SwNumRule aSetRule(*pSwXRules->GetNumRule());
-                    const SwCharFmts* pFmts = pDoc->GetCharFmts();
-                    sal_uInt16 nChCount = pFmts->Count();
-                    for(sal_uInt16 i = 0; i < MAXLEVEL; i++)
-                    {
-
-                        const SwNumFmt* pFmt = aSetRule.GetNumFmt( i );
-                        if(pFmt)
-                        {
-                            SwNumFmt aFmt(*pFmt);
-                            if(
-                                pCharStyleNames[i] != SwXNumberingRules::GetInvalidStyle() &&
-                                ((pCharStyleNames[i].Len() && !pFmt->GetCharFmt()) ||
-                                (pCharStyleNames[i].Len() &&
-                                            pFmt->GetCharFmt()->GetName() != pCharStyleNames[i]) ))
-                            {
-
-                                SwCharFmt* pCharFmt = 0;
-                                if(pCharStyleNames[i].Len())
-                                {
-                                    for(sal_uInt16 j = 0; j< nChCount; j++)
-                                    {
-                                        SwCharFmt* pTmp = (*pFmts)[j];
-                                        if(pTmp->GetName() == pCharStyleNames[i])
-                                        {
-                                            pCharFmt = pTmp;
-                                            break;
-                                        }
-                                    }
-                                    if(!pCharFmt)
-                                    {
-
-                                        SfxStyleSheetBase* pBase;
-                                        pBase = ((SfxStyleSheetBasePool*)pBasePool)->Find(pCharStyleNames[i], SFX_STYLE_FAMILY_CHAR);
-                                        if(!pBase)
-                                            pBase = &pBasePool->Make(pCharStyleNames[i], SFX_STYLE_FAMILY_CHAR);
-                                        pCharFmt = ((SwDocStyleSheet*)pBase)->GetCharFmt();
-
-                                    }
-
-                                    aFmt.SetCharFmt( pCharFmt );
-                                }
-                            }
-                            //jetzt nochmal fuer Fonts
-                            if(pBulletFontNames[i] != SwXNumberingRules::GetInvalidStyle() &&
-                                ((pBulletFontNames[i].Len() && !pFmt->GetBulletFont()) ||
-                                (pBulletFontNames[i].Len() &&
-                                        pFmt->GetBulletFont()->GetName() != pBulletFontNames[i]) ))
-                            {
-                                const SvxFontListItem* pFontListItem =
-                                        (const SvxFontListItem* )pDoc->GetDocShell()
-                                                            ->GetItem( SID_ATTR_CHAR_FONTLIST );
-                                const FontList*  pList = pFontListItem->GetFontList();
-                                FontInfo aInfo = pList->Get(
-                                    pBulletFontNames[i],WEIGHT_NORMAL, ITALIC_NONE);
-                                Font aFont(aInfo);
-                                aFmt.SetBulletFont(&aFont);
-                            }
-                            aSetRule.Set( i, &aFmt );
-                        }
-                    }
-                    rBase.getNewBase()->SetNumRule(aSetRule);
-                }
-            }
-            else
-                throw lang::IllegalArgumentException();
-
-            bDone = true;
-            break;
-        }
-
-        case RES_PARATR_OUTLINELEVEL:
-        {
-            sal_Int16 nLevel = 0;
-            aValue >>= nLevel;
-            if( 0 <= nLevel && nLevel <= MAXLEVEL)
-                rBase.getNewBase()->GetCollection()->SetAttrOutlineLevel( nLevel );
-
-            bDone = true;
-            break;
-        }
-
-        case FN_UNO_FOLLOW_STYLE:
-        {
-            OUString sTmp;
-            aValue >>= sTmp;
-            String aString;
-            SwStyleNameMapper::FillUIName(sTmp, aString, lcl_GetSwEnumFromSfxEnum ( eFamily ), sal_True ) ;
-            rBase.getNewBase()->SetFollow( aString );
-
-            bDone = true;
-            break;
-        }
-        case RES_PAGEDESC :
-        {
-            if( MID_PAGEDESC_PAGEDESCNAME == nMemberId)
-            {
-                // Sonderbehandlung RES_PAGEDESC
-                if(aValue.getValueType() != ::getCppuType((const OUString*)0))
-                    throw lang::IllegalArgumentException();
-                SfxItemSet& rStyleSet = rBase.GetItemSet();
-
-                SwFmtPageDesc* pNewDesc = 0;
-                const SfxPoolItem* pItem;
-                if(SFX_ITEM_SET == rStyleSet.GetItemState( RES_PAGEDESC, sal_True, &pItem ) )
-                {
-                    pNewDesc = new SwFmtPageDesc(*((SwFmtPageDesc*)pItem));
-                }
-                if(!pNewDesc)
-                    pNewDesc = new SwFmtPageDesc();
-                OUString uDescName;
-                aValue >>= uDescName;
-                String sDescName;
-                SwStyleNameMapper::FillUIName(uDescName, sDescName, nsSwGetPoolIdFromName::GET_POOLID_PAGEDESC, sal_True );
-                if(!pNewDesc->GetPageDesc() || pNewDesc->GetPageDesc()->GetName() != sDescName)
-                {
-                    //sal_uInt16 nCount = pDoc->GetPageDescCnt();
-                    sal_Bool bPut = sal_False;
-                    if(sDescName.Len())
-                    {
-                        SwPageDesc* pPageDesc = ::GetPageDescByName_Impl(*pDoc, sDescName);
-                        if(pPageDesc)
-                        {
-                            pNewDesc->RegisterToPageDesc( *pPageDesc );
-                            bPut = sal_True;
-                        }
-                        else
-                        {
-                            throw lang::IllegalArgumentException();
-                        }
-                    }
-                    if(!bPut)
-                    {
-                        rStyleSet.ClearItem(RES_BREAK);
-                        rStyleSet.Put(SwFmtPageDesc());
-                    }
-                    else
-                        rStyleSet.Put(*pNewDesc);
-                }
-
-                delete pNewDesc;
-                bDone = true;
-            }
-
-            break;
-        }
-        case FN_UNO_IS_AUTO_UPDATE:
-        {
-            sal_Bool bAuto = *(sal_Bool*)aValue.getValue();
-            if(SFX_STYLE_FAMILY_PARA == eFamily)
-                rBase.getNewBase()->GetCollection()->SetAutoUpdateFmt(bAuto);
-            else if(SFX_STYLE_FAMILY_FRAME == eFamily)
-                rBase.getNewBase()->GetFrmFmt()->SetAutoUpdateFmt(bAuto);
-
-            bDone = true;
-            break;
-        }
-        case FN_UNO_PARA_STYLE_CONDITIONS:
-        {
-            uno::Sequence< beans::NamedValue > aSeq;
-            if (!(aValue >>= aSeq))
-                throw lang::IllegalArgumentException();
-
-            DBG_ASSERT(COND_COMMAND_COUNT == 28,
-                    "invalid size of comman count?");
-            const beans::NamedValue *pSeq = aSeq.getConstArray();
-            sal_Int32 nLen = aSeq.getLength();
-
-            sal_Bool bFailed = sal_False;
-            SwCondCollItem aCondItem;
-            for(sal_uInt16 i = 0; i < nLen; i++)
-            {
-                OUString aTmp;
-                if ((pSeq[i].Value >>= aTmp))
-                {
-                    // get UI style name from programmatic style name
-                    String aStyleName;
-                    SwStyleNameMapper::FillUIName( aTmp, aStyleName, lcl_GetSwEnumFromSfxEnum ( eFamily ), sal_True );
-
-                    //
-                    // check for correct context and style name
-                    //
-                    sal_Int16 nIdx = GetCommandContextIndex( pSeq[i].Name );
-                    //
-                    pBasePool->SetSearchMask( SFX_STYLE_FAMILY_PARA, SFXSTYLEBIT_ALL );
-                    sal_Bool bStyleFound = sal_False;
-                    const SfxStyleSheetBase* pBase = pBasePool->First();
-                    while (pBase && !bStyleFound)
-                    {
-                        if(pBase->GetName() == aStyleName)
-                            bStyleFound = sal_True;
-                        pBase = pBasePool->Next();
-                    }
-                    //
-                    if (nIdx == -1 || !bStyleFound)
-                    {
-                        bFailed = sal_True;
-                        break;
-                    }
-
-                    aCondItem.SetStyle( &aStyleName, nIdx);
-                }
-                else
-                    bFailed = sal_True;
-            }
-            if (bFailed)
-                throw lang::IllegalArgumentException();
-            rBase.GetItemSet().Put( aCondItem );
-            bDone = true;
-            break;
-        }
-        case FN_UNO_CATEGORY:
-        {
-            if(!rBase.getNewBase()->IsUserDefined())
-                throw lang::IllegalArgumentException();
-            short nSet = 0;
-            aValue >>= nSet;
-
-            sal_uInt16 nId;
-            switch( nSet )
-            {
-                case style::ParagraphStyleCategory::TEXT:
-                    nId = SWSTYLEBIT_TEXT;
-                    break;
-                case style::ParagraphStyleCategory::CHAPTER:
-                    nId = SWSTYLEBIT_CHAPTER;
-                    break;
-                case style::ParagraphStyleCategory::LIST:
-                    nId = SWSTYLEBIT_LIST;
-                    break;
-                case style::ParagraphStyleCategory::INDEX:
-                    nId = SWSTYLEBIT_IDX;
-                    break;
-                case style::ParagraphStyleCategory::EXTRA:
-                    nId = SWSTYLEBIT_EXTRA;
-                    break;
-                case style::ParagraphStyleCategory::HTML:
-                    nId = SWSTYLEBIT_HTML;
-                    break;
-                default: throw lang::IllegalArgumentException();
-            }
-
-            rBase.getNewBase()->SetMask( nId|SFXSTYLEBIT_USERDEF );
-            bDone = true;
-            break;
-        }
-        case SID_SWREGISTER_COLLECTION:
-        {
-            OUString sName;
-            aValue >>= sName;
-            SwRegisterItem aReg( sName.getLength() != 0);
-            aReg.SetWhich(SID_SWREGISTER_MODE);
-            rBase.GetItemSet().Put(aReg);
-            String aString;
-            SwStyleNameMapper::FillUIName(sName, aString, nsSwGetPoolIdFromName::GET_POOLID_TXTCOLL, sal_True);
-
-            rBase.GetItemSet().Put(SfxStringItem(SID_SWREGISTER_COLLECTION, aString ) );
-            bDone = true;
-            break;
-        }
-        case RES_TXTATR_CJK_RUBY:
-        {
-            if(MID_RUBY_CHARSTYLE == nMemberId )
-            {
-                OUString sTmp;
-                if(aValue >>= sTmp)
-                {
-                    SfxItemSet& rStyleSet = rBase.GetItemSet();
-                    SwFmtRuby* pRuby = 0;
-                    const SfxPoolItem* pItem;
-                    if(SFX_ITEM_SET == rStyleSet.GetItemState( RES_TXTATR_CJK_RUBY, sal_True, &pItem ) )
-                        pRuby = new SwFmtRuby(*((SwFmtRuby*)pItem));
-                    if(!pRuby)
-                        pRuby = new SwFmtRuby(aEmptyStr);
-                    String sStyle;
-                    SwStyleNameMapper::FillUIName(sTmp, sStyle, nsSwGetPoolIdFromName::GET_POOLID_CHRFMT, sal_True );
-                    pRuby->SetCharFmtName( sTmp );
-                    pRuby->SetCharFmtId( 0 );
-                    if(sTmp.getLength())
-                    {
-                        sal_uInt16 nId = SwStyleNameMapper::GetPoolIdFromUIName( sTmp, nsSwGetPoolIdFromName::GET_POOLID_CHRFMT );
-                        pRuby->SetCharFmtId(nId);
-                    }
-                    rStyleSet.Put(*pRuby);
-                    delete pRuby;
-                }
-                else
-                    throw lang::IllegalArgumentException();
-            }
-            break;
-        }
-        case RES_PARATR_DROP:
-        {
-            if( MID_DROPCAP_CHAR_STYLE_NAME == nMemberId)
-            {
-                if(aValue.getValueType() == ::getCppuType((const OUString*)0))
-                {
-                    SfxItemSet& rStyleSet = rBase.GetItemSet();
-
-                    SwFmtDrop* pDrop = 0;
-                    const SfxPoolItem* pItem;
-                    if(SFX_ITEM_SET == rStyleSet.GetItemState( RES_PARATR_DROP, sal_True, &pItem ) )
-                        pDrop = new SwFmtDrop(*((SwFmtDrop*)pItem));
-                    if(!pDrop)
-                        pDrop = new SwFmtDrop();
-                    OUString uStyle;
-                    aValue >>= uStyle;
-                    String sStyle;
-                    SwStyleNameMapper::FillUIName(uStyle, sStyle, nsSwGetPoolIdFromName::GET_POOLID_CHRFMT, sal_True );
-                    SwDocStyleSheet* pStyle =
-                        (SwDocStyleSheet*)pDoc->GetDocShell()->GetStyleSheetPool()->Find(sStyle, SFX_STYLE_FAMILY_CHAR);
-                    if(pStyle)
-                        pDrop->SetCharFmt(pStyle->GetCharFmt());
-                    else
-                        throw lang::IllegalArgumentException();
-                    rStyleSet.Put(*pDrop);
-                    delete pDrop;
-                }
-                else
-                    throw lang::IllegalArgumentException();
-
-                bDone = true;
-            }
-            break;
-        }
-        default:
-        {
-            // nothing to do
-            break;
-        }
-    }
-
-    if(!bDone)
-    {
-        // default ItemSet handling
-        SfxItemSet& rStyleSet = rBase.GetItemSet();
-        SfxItemSet aSet(*rStyleSet.GetPool(), rEntry.nWID, rEntry.nWID);
-        aSet.SetParent(&rStyleSet);
-        rPropSet.setPropertyValue(rEntry, aValue, aSet);
-        rStyleSet.Put(aSet);
-
-        // --> OD 2006-10-18 #i70223#
-        if ( SFX_STYLE_FAMILY_PARA == eFamily &&
-                rEntry.nWID == RES_PARATR_NUMRULE &&
-                rBase.getNewBase().is() && rBase.getNewBase()->GetCollection() &&
-                //rBase.getNewBase()->GetCollection()->GetOutlineLevel() < MAXLEVEL /* assigned to list level of outline style */)	//#outline level,removed by zhaojianwei
-                rBase.getNewBase()->GetCollection()->IsAssignedToListLevelOfOutlineStyle() )		////<-end,add by zhaojianwei
-        {
-            OUString sNewNumberingRuleName;
-            aValue >>= sNewNumberingRuleName;
-            String sTmp( sNewNumberingRuleName );
-            if ( sNewNumberingRuleName.getLength() == 0 || sTmp != pDoc->GetOutlineNumRule()->GetName() )
-            {
-                // delete assignment to list level of outline style.
-                //rBase.getNewBase()->GetCollection()->SetOutlineLevel( NO_NUMBERING );			//#outline level,removed by zhaojianwei
-                rBase.getNewBase()->GetCollection()->DeleteAssignmentToListLevelOfOutlineStyle();	//<-end,adde by zhaojianwei
-            }
-        }
-    }
-}
 /* -----------------------------18.04.01 13:29--------------------------------
 
  ---------------------------------------------------------------------------*/
@@ -2379,18 +1461,6 @@ throw( beans::UnknownPropertyException, beans::PropertyVetoException, lang::Ille
     sal_Int8 nPropSetId = PROPERTY_MAP_CHAR_STYLE;
 
     switch(eFamily)
-    {
-        case SFX_STYLE_FAMILY_PARA  : nPropSetId = bIsConditional ? PROPERTY_MAP_CONDITIONAL_PARA_STYLE : PROPERTY_MAP_PARA_STYLE; break;
-        case SFX_STYLE_FAMILY_FRAME : nPropSetId = PROPERTY_MAP_FRAME_STYLE ;break;
-        case SFX_STYLE_FAMILY_PAGE  : nPropSetId = PROPERTY_MAP_PAGE_STYLE  ;break;
-        case SFX_STYLE_FAMILY_PSEUDO: nPropSetId = PROPERTY_MAP_NUM_STYLE   ;break;
-        default: ;
-    }
-
-    const SfxItemPropertySet* pPropSet = aSwMapProvider.GetPropertySet(nPropSetId);
-    const SfxItemPropertyMap *pMap = pPropSet->getPropertyMap();
-
-    if(rPropertyNames.getLength() != rValues.getLength())
     {
         throw lang::IllegalArgumentException();
     }
@@ -2446,348 +1516,10 @@ throw( beans::UnknownPropertyException, beans::PropertyVetoException, lang::Ille
     }
 }
 
-void SwXStyle::setPropertyValues(
-    const uno::Sequence< OUString >& rPropertyNames,
-    const uno::Sequence< uno::Any >& rValues )
-throw(beans::PropertyVetoException, lang::IllegalArgumentException, lang::WrappedTargetException, uno::RuntimeException)
-{
-    vos::OGuard aGuard(Application::GetSolarMutex());
-
-    // workaround for bad designed API
-    try
-    {
-        SetPropertyValues_Impl( rPropertyNames, rValues );
-    }
-    catch (beans::UnknownPropertyException &rException)
-    {
-        // wrap the original (here not allowed) exception in
-        // a lang::WrappedTargetException that gets thrown instead.
-        lang::WrappedTargetException aWExc;
-        aWExc.TargetException <<= rException;
-        throw aWExc;
-    }
-}
 
 
-uno::Any lcl_GetStyleProperty(
-    const SfxItemPropertySimpleEntry& rEntry,
-    const SfxItemPropertySet& rPropSet,
-    SwStyleBase_Impl& rBase,
-    SfxStyleSheetBase* pBase,
-    SfxStyleFamily eFamily,
-    SwDoc *pDoc)
-throw(uno::RuntimeException)
-{
-    uno::Any aRet;
-
-    if(FN_UNO_IS_PHYSICAL == rEntry.nWID)
-    {
-        sal_Bool bPhys = pBase != 0;
-        if(pBase)
-        {
-            bPhys = ((SwDocStyleSheet*)pBase)->IsPhysical();
-            // The standard character format is not existing physically
-            if( bPhys && SFX_STYLE_FAMILY_CHAR == eFamily &&
-                ((SwDocStyleSheet*)pBase)->GetCharFmt() &&
-                ((SwDocStyleSheet*)pBase)->GetCharFmt()->IsDefault() )
-                bPhys = sal_False;
-        }
-        aRet.setValue(&bPhys, ::getBooleanCppuType());
-    }
-    else if(pBase)
-    {
-        if(!rBase.getNewBase().is())
-        {
-            rBase.setNewBase(new SwDocStyleSheet( *(SwDocStyleSheet*)pBase ));
-        }
-
-        //UUUU
-        const sal_uInt8 nMemberId(rEntry.nMemberId & (~SFX_METRIC_ITEM));
-
-        //UUUU adapted switch logic to a more readable state; removed goto's and made
-        // execution of standard setting of proerty in ItemSet dependent of this variable
-        bool bDone(false);
-
-        switch(rEntry.nWID)
-        {
-            case RES_PAPER_BIN:
-            {
-                SfxItemSet& rSet = rBase.GetItemSet();
-                rPropSet.getPropertyValue(rEntry, rSet, aRet);
-                sal_Int8 nBin = 0;
-                aRet >>= nBin;
-                if ( nBin == -1 )
-                    aRet <<= OUString ( RTL_CONSTASCII_USTRINGPARAM ( "[From printer settings]" ) );
-                else
-                {
-                    SfxPrinter *pPrinter = pDoc->getPrinter( false );
-                    OUString sTmp;
-                    if (pPrinter )
-                        sTmp = pPrinter->GetPaperBinName ( nBin );
-                    aRet <<= sTmp;
-                }
-
-                bDone = true;
-                break;
-            }
-            case  FN_UNO_NUM_RULES: //Sonderbehandlung fuer das SvxNumRuleItem:
-            {
-                const SwNumRule* pRule = rBase.getNewBase()->GetNumRule();
-                DBG_ASSERT(pRule, "Wo ist die NumRule?");
-                uno::Reference< container::XIndexReplace >  xRules = new SwXNumberingRules(*pRule);
-
-                aRet.setValue(&xRules, ::getCppuType((uno::Reference<container::XIndexReplace>*)0));
-                bDone = true;
-                break;
-            }
-            break;
-            //case FN_UNO_DEFAULT_OUTLINE_LEVEL:		//#outline level,removed by zahojianwei
-            //{
-            //    DBG_ASSERT( SFX_STYLE_FAMILY_PARA == eFamily, "only paras" );
-            //    sal_uInt8 nLevel = rBase.getNewBase()->GetCollection()->GetOutlineLevel();
-            //    if( nLevel != NO_NUMBERING )
-            //        aRet <<= static_cast<sal_Int8>( nLevel );
-            //    bDone = true;
-            //    break;
-            //}
-            case RES_PARATR_OUTLINELEVEL:				//add by zahojianwei
-            {
-                DBG_ASSERT( SFX_STYLE_FAMILY_PARA == eFamily, "only paras" );
-                int nLevel = rBase.getNewBase()->GetCollection()->GetAttrOutlineLevel();
-
-                aRet <<= static_cast<sal_Int16>( nLevel );
-                bDone = true;
-                break;
-            } //<-end,zhaojianwei
-            case FN_UNO_FOLLOW_STYLE:
-            {
-                String aString;
-
-                SwStyleNameMapper::FillProgName(rBase.getNewBase()->GetFollow(), aString, lcl_GetSwEnumFromSfxEnum ( eFamily ), sal_True);
-                aRet <<= OUString( aString );
-                bDone = true;
-                break;
-            }
-            case RES_PAGEDESC :
-            {
-                if( MID_PAGEDESC_PAGEDESCNAME == nMemberId)
-                {
-                    // Sonderbehandlung RES_PAGEDESC
-                    const SfxPoolItem* pItem;
-                    if(SFX_ITEM_SET == rBase.GetItemSet().GetItemState( RES_PAGEDESC, sal_True, &pItem ) )
-                    {
-                        const SwPageDesc* pDesc = ((const SwFmtPageDesc*)pItem)->GetPageDesc();
-                        if(pDesc)
-                        {
-                            String aString;
-                            SwStyleNameMapper::FillProgName(pDesc->GetName(), aString,  nsSwGetPoolIdFromName::GET_POOLID_PAGEDESC, sal_True );
-                            aRet <<= OUString( aString );
-                        }
-                    }
-
-                    bDone = true;
-                }
-
-                break;
-            }
-            case FN_UNO_IS_AUTO_UPDATE:
-            {
-                sal_Bool bAuto = sal_False;
-                if(SFX_STYLE_FAMILY_PARA == eFamily)
-                    bAuto = rBase.getNewBase()->GetCollection()->IsAutoUpdateFmt();
-                else if(SFX_STYLE_FAMILY_FRAME == eFamily)
-                    bAuto = rBase.getNewBase()->GetFrmFmt()->IsAutoUpdateFmt();
-                aRet.setValue(&bAuto, ::getBooleanCppuType());
-
-                bDone = true;
-                break;
-            }
-            case FN_UNO_DISPLAY_NAME:
-            {
-                OUString sName(rBase.getNewBase()->GetDisplayName());
-                aRet <<= sName;
-
-                bDone = true;
-                break;
-            }
-            case FN_UNO_PARA_STYLE_CONDITIONS:
-            {
-                DBG_ASSERT(COND_COMMAND_COUNT == 28,
-                        "invalid size of comman count?");
-                //SfxItemSet& rStyleSet = rBase.GetItemSet();
-                uno::Sequence< beans::NamedValue > aSeq(COND_COMMAND_COUNT);
-                beans::NamedValue *pSeq = aSeq.getArray();
-
-                SwFmt *pFmt = ((SwDocStyleSheet*)pBase)->GetCollection();
-                const CommandStruct *pCmds = SwCondCollItem::GetCmds();
-                for (sal_uInt16 n = 0;  n < COND_COMMAND_COUNT;  ++n)
-                {
-                    String aStyleName;
-
-                    const SwCollCondition* pCond = 0;
-                    if( pFmt && RES_CONDTXTFMTCOLL == pFmt->Which() &&
-                        0 != ( pCond = ((SwConditionTxtFmtColl*)pFmt)->
-                        HasCondition( SwCollCondition( 0, pCmds[n].nCnd, pCmds[n].nSubCond ) ) )
-                        && pCond->GetTxtFmtColl() )
-                    {
-                        // get programmatic style name from UI style name
-                        aStyleName = pCond->GetTxtFmtColl()->GetName();
-                        SwStyleNameMapper::FillProgName(aStyleName, aStyleName, lcl_GetSwEnumFromSfxEnum ( eFamily ), sal_True);
-                    }
-
-                    pSeq[n].Name  = GetCommandContextByIndex(n);
-                    pSeq[n].Value <<= rtl::OUString( aStyleName );
-                }
-                aRet <<= aSeq;
-
-                bDone = true;
-                break;
-            }
-            case FN_UNO_CATEGORY:
-            {
-                sal_uInt16 nPoolId = rBase.getNewBase()->GetCollection()->GetPoolFmtId();
-                short nRet = -1;
-
-                switch ( COLL_GET_RANGE_BITS & nPoolId )
-                {
-                    case COLL_TEXT_BITS:
-                        nRet = style::ParagraphStyleCategory::TEXT;
-                        break;
-                    case COLL_DOC_BITS:
-                        nRet = style::ParagraphStyleCategory::CHAPTER;
-                        break;
-                    case COLL_LISTS_BITS:
-                        nRet = style::ParagraphStyleCategory::LIST;
-                        break;
-                    case COLL_REGISTER_BITS:
-                        nRet = style::ParagraphStyleCategory::INDEX;
-                        break;
-                    case COLL_EXTRA_BITS:
-                        nRet = style::ParagraphStyleCategory::EXTRA;
-                        break;
-                    case COLL_HTML_BITS:
-                        nRet = style::ParagraphStyleCategory::HTML;
-                        break;
-                }
-
-                aRet <<= nRet;
-                bDone = true;
-                break;
-            }
-            case SID_SWREGISTER_COLLECTION:
-            {
-                const SwPageDesc *pPageDesc = rBase.getNewBase()->GetPageDesc();
-                const SwTxtFmtColl* pCol = 0;
-                String aString;
-                if( pPageDesc )
-                    pCol = pPageDesc->GetRegisterFmtColl();
-                if( pCol )
-                    SwStyleNameMapper::FillProgName(
-                                pCol->GetName(), aString, nsSwGetPoolIdFromName::GET_POOLID_TXTCOLL, sal_True );
-
-                aRet <<= OUString ( aString );
-                bDone = true;
-                break;
-            }
-            case RES_BACKGROUND:
-            {
-                //UUUU
-                const SfxItemSet& rSet = rBase.GetItemSet();
-                const SvxBrushItem aOriginalBrushItem(getSvxBrushItemFromSourceSet(rSet, RES_BACKGROUND));
-
-                if(!aOriginalBrushItem.QueryValue(aRet, nMemberId))
-                {
-                    OSL_ENSURE(false, "Error getting attribute from RES_BACKGROUND (!)");
-                }
-
-                bDone = true;
-                break;
-            }
-            case OWN_ATTR_FILLBMP_MODE:
-            {
-                //UUUU
-                const SfxItemSet& rSet = rBase.GetItemSet();
-                const XFillBmpStretchItem* pStretchItem = dynamic_cast< const XFillBmpStretchItem* >(&rSet.Get(XATTR_FILLBMP_STRETCH));
-                const XFillBmpTileItem* pTileItem = dynamic_cast< const XFillBmpTileItem* >(&rSet.Get(XATTR_FILLBMP_TILE));
-
-                if( pTileItem && pTileItem->GetValue() )
-                {
-                    aRet <<= drawing::BitmapMode_REPEAT;
-                }
-                else if( pStretchItem && pStretchItem->GetValue() )
-                {
-                    aRet <<= drawing::BitmapMode_STRETCH;
-                }
-                else
-                {
-                    aRet <<= drawing::BitmapMode_NO_REPEAT;
-                }
-
-                bDone = true;
-                break;
-            }
-            default:
-            {
-                // nothing to do as default
-                break;
-            }
-        }
-
-        if(!bDone)
-        {
-            SfxItemSet& rSet = rBase.GetItemSet();
-            rPropSet.getPropertyValue(rEntry, rSet, aRet);
-
-            //UUUU
-            if(rEntry.pType && *(rEntry.pType) == ::getCppuType((const sal_Int16*)0) && *(rEntry.pType) != aRet.getValueType())
-            {
-                // since the sfx uint16 item now exports a sal_Int32, we may have to fix this here
-                sal_Int32 nValue = 0;
-                aRet >>= nValue;
-                aRet <<= (sal_Int16)nValue;
-            }
-
-            //UUUU check for needed metric translation
-            if(rEntry.nMemberId & SFX_METRIC_ITEM)
-            {
-                bool bDoIt(true);
-
-                if(XATTR_FILLBMP_SIZEX == rEntry.nWID || XATTR_FILLBMP_SIZEY == rEntry.nWID)
-                {
-                    // exception: If these ItemTypes are used, do not convert when these are negative
-                    // since this means they are intended as percent values
-                    sal_Int32 nValue = 0;
-
-                    if(aRet >>= nValue)
-                    {
-                        bDoIt = nValue > 0;
-                    }
-                }
-
-                if(bDoIt && pDoc)
-                {
-                    const SfxItemPool& rPool = pDoc->GetAttrPool();
-                    const SfxMapUnit eMapUnit(rPool.GetMetric(rEntry.nWID));
-
-                    if(eMapUnit != SFX_MAPUNIT_100TH_MM)
-                    {
-                        SvxUnoConvertToMM(eMapUnit, aRet);
-                    }
-                }
-            }
-        }
-    }
-    else
-    {
-        throw uno::RuntimeException();
-    }
-
-    return aRet;
-}
 /* -----------------------------19.04.01 09:26--------------------------------
 
- ---------------------------------------------------------------------------*/
-uno::Sequence< uno::Any > SAL_CALL SwXStyle::GetPropertyValues_Impl(
     const uno::Sequence< OUString > & rPropertyNames )
 throw( beans::UnknownPropertyException, lang::WrappedTargetException, uno::RuntimeException )
 {
@@ -2799,22 +1531,6 @@ throw( beans::UnknownPropertyException, lang::WrappedTargetException, uno::Runti
     switch(eFamily)
     {
         case SFX_STYLE_FAMILY_PARA  : nPropSetId = bIsConditional ? PROPERTY_MAP_CONDITIONAL_PARA_STYLE : PROPERTY_MAP_PARA_STYLE; break;
-        case SFX_STYLE_FAMILY_FRAME : nPropSetId = PROPERTY_MAP_FRAME_STYLE ;break;
-        case SFX_STYLE_FAMILY_PAGE  : nPropSetId = PROPERTY_MAP_PAGE_STYLE  ;break;
-        case SFX_STYLE_FAMILY_PSEUDO: nPropSetId = PROPERTY_MAP_NUM_STYLE   ;break;
-        default: ;
-    }
-
-    const SfxItemPropertySet* pPropSet = aSwMapProvider.GetPropertySet(nPropSetId);
-    const SfxItemPropertyMap *pMap = pPropSet->getPropertyMap();
-    const OUString* pNames = rPropertyNames.getConstArray();
-    uno::Sequence< uno::Any > aRet(rPropertyNames.getLength());
-    uno::Any* pRet = aRet.getArray();
-    SwStyleBase_Impl aBase(*m_pDoc, sStyleName, &GetDoc()->GetDfltTxtFmtColl()->GetAttrSet()); //UUUU add pDfltTxtFmtColl as parent
-    SfxStyleSheetBase* pBase = 0;
-
-    for(sal_Int32 nProp = 0; nProp < rPropertyNames.getLength(); nProp++)
-    {
         const SfxItemPropertySimpleEntry* pEntry = pMap->getByName( pNames[nProp]);
         if(!pEntry ||
            (!bIsConditional && pNames[nProp].equalsAsciiL(SW_PROP_NAME(UNO_NAME_PARA_STYLE_CONDITIONS))))
@@ -2839,44 +1555,6 @@ throw( beans::UnknownPropertyException, lang::WrappedTargetException, uno::Runti
             if( !pAny )
             {
                 sal_Bool bExcept = sal_False;
-                switch( eFamily )
-                {
-                    case SFX_STYLE_FAMILY_PSEUDO:
-                        bExcept = sal_True;
-                    break;
-                    case SFX_STYLE_FAMILY_PARA:
-                    case SFX_STYLE_FAMILY_PAGE:
-                        pPropImpl->GetProperty ( pNames[nProp], mxStyleData, pRet[ nProp ] );
-                    break;
-                    case SFX_STYLE_FAMILY_CHAR:
-                    case SFX_STYLE_FAMILY_FRAME :
-                    {
-                        if (pEntry->nWID >= POOLATTR_BEGIN && pEntry->nWID < RES_UNKNOWNATR_END )
-                        {
-                            SwFmt * pFmt;
-                            if ( eFamily == SFX_STYLE_FAMILY_CHAR )
-                                pFmt = m_pDoc->GetDfltCharFmt();
-                            else
-                                pFmt = m_pDoc->GetDfltFrmFmt();
-                            const SwAttrPool * pPool = pFmt->GetAttrSet().GetPool();
-                            const SfxPoolItem & rItem = pPool->GetDefaultItem ( pEntry->nWID );
-                            rItem.QueryValue ( pRet[nProp], pEntry->nMemberId );
-                        }
-                        else
-                            bExcept = sal_True;
-                    }
-                    break;
-
-					default:
-						;
-                }
-                if (bExcept )
-                {
-                    uno::RuntimeException aExcept;
-                    aExcept.Message = OUString ( RTL_CONSTASCII_USTRINGPARAM ( "No default value for: " ) ) + pNames[nProp];
-                    throw aExcept;
-                }
-            }
             else
                 pRet [ nProp ] = *pAny;
         }
@@ -2911,31 +1589,10 @@ throw(uno::RuntimeException)
 
     return aValues;
 }
-/*-- 18.04.01 13:07:29---------------------------------------------------
-  -----------------------------------------------------------------------*/
-void SwXStyle::addPropertiesChangeListener(
-    const uno::Sequence< OUString >& /*aPropertyNames*/,
-    const uno::Reference< beans::XPropertiesChangeListener >& /*xListener*/ )
-throw(uno::RuntimeException)
-{
-}
 /*-- 18.04.01 13:07:30---------------------------------------------------
 
-  -----------------------------------------------------------------------*/
-void SwXStyle::removePropertiesChangeListener(
-    const uno::Reference< beans::XPropertiesChangeListener >& /*xListener*/ )
-throw(uno::RuntimeException)
-{
-}
 /*-- 18.04.01 13:07:30---------------------------------------------------
 
-  -----------------------------------------------------------------------*/
-void SwXStyle::firePropertiesChangeEvent(
-    const uno::Sequence< OUString >& /*aPropertyNames*/,
-    const uno::Reference< beans::XPropertiesChangeListener >& /*xListener*/ )
-throw(uno::RuntimeException)
-{
-}
 /*-- 17.12.98 08:26:53---------------------------------------------------
 
   -----------------------------------------------------------------------*/
@@ -2974,14 +1631,6 @@ throw( beans::UnknownPropertyException, lang::WrappedTargetException, uno::Runti
 }
 /*-- 17.12.98 08:26:54---------------------------------------------------
 
-  -----------------------------------------------------------------------*/
-void SwXStyle::removePropertyChangeListener(
-    const OUString& /*rPropertyName*/,
-    const uno::Reference< beans::XPropertyChangeListener > & /*xListener*/)
-throw( beans::UnknownPropertyException, lang::WrappedTargetException, uno::RuntimeException )
-{
-    DBG_WARNING("not implemented");
-}
 /*-- 17.12.98 08:26:54---------------------------------------------------
 
   -----------------------------------------------------------------------*/
@@ -2994,14 +1643,6 @@ throw( beans::UnknownPropertyException, lang::WrappedTargetException, uno::Runti
 }
 /*-- 17.12.98 08:26:54---------------------------------------------------
 
-  -----------------------------------------------------------------------*/
-void SwXStyle::removeVetoableChangeListener(
-    const OUString& /*rPropertyName*/,
-    const uno::Reference< beans::XVetoableChangeListener > & /*xListener*/)
-throw( beans::UnknownPropertyException, lang::WrappedTargetException, uno::RuntimeException )
-{
-    DBG_WARNING("not implemented");
-}
 
 /*-- 08.03.99 10:50:26---------------------------------------------------
 
@@ -3044,18 +1685,6 @@ throw( beans::UnknownPropertyException, uno::RuntimeException )
             switch(eFamily)
             {
                 case SFX_STYLE_FAMILY_PARA  : nPropSetId = bIsConditional ? PROPERTY_MAP_CONDITIONAL_PARA_STYLE : PROPERTY_MAP_PARA_STYLE; break;
-                case SFX_STYLE_FAMILY_FRAME : nPropSetId = PROPERTY_MAP_FRAME_STYLE ;break;
-                case SFX_STYLE_FAMILY_PAGE  : nPropSetId = PROPERTY_MAP_PAGE_STYLE;   break;
-                case SFX_STYLE_FAMILY_PSEUDO: nPropSetId = PROPERTY_MAP_NUM_STYLE   ;break;
-                default: ;
-            }
-
-            const SfxItemPropertySet* pPropSet = aSwMapProvider.GetPropertySet(nPropSetId);
-            const SfxItemPropertyMap *pMap = pPropSet->getPropertyMap();
-            const SfxItemSet& rSet = xStyle->GetItemSet();
-
-            for(sal_Int32 i = 0; i < rPropertyNames.getLength(); i++)
-            {
                 const String& rPropName = pNames[i];
                 const SfxItemPropertySimpleEntry* pEntry = pMap->getByName( rPropName);
                 bool bDone(false);
@@ -3558,14 +2187,6 @@ SwXPageStyle::SwXPageStyle(
     pDocShell(pDocSh)
 {
 }
-/* -----------------23.08.99 15:52-------------------
-
- --------------------------------------------------*/
-SwXPageStyle::SwXPageStyle(SwDocShell* pDocSh)
-:   SwXStyle(pDocSh->GetDoc(), SFX_STYLE_FAMILY_PAGE),
-    pDocShell(pDocSh)
-{
-}
 
 /*-- 17.12.98 08:43:35---------------------------------------------------
 
@@ -3701,14 +2322,6 @@ throw( beans::UnknownPropertyException, beans::PropertyVetoException, lang::Ille
                                 aTempSet.Put(SvxULSpaceItem(RES_UL_SPACE));
                                 aTempSet.Put(SfxBoolItem(SID_ATTR_PAGE_SHARED, sal_True));
                                 aTempSet.Put(SfxBoolItem(SID_ATTR_PAGE_DYNAMIC, sal_True));
-
-                                SvxSetItem aNewSetItem(bFooter ? SID_ATTR_PAGE_FOOTERSET : SID_ATTR_PAGE_HEADERSET, aTempSet);
-                                aBaseImpl.GetItemSet().Put(aNewSetItem);
-                            }
-                        }
-                    }
-                    else
-                    {
                         switch(pEntry->nWID)
                         {
                             case SID_ATTR_PAGE_DYNAMIC:
@@ -3874,30 +2487,6 @@ throw(beans::PropertyVetoException, lang::IllegalArgumentException, lang::Wrappe
 }
 /* -----------------------------04.11.03 13:50--------------------------------
 
- ---------------------------------------------------------------------------*/
-static uno::Reference<text::XText> lcl_makeHeaderFooter(
-    const sal_uInt16 nRes,
-    const bool bHeader,
-    SwFrmFmt const*const pFrmFmt)
-{
-    if (!pFrmFmt) { return 0; }
-
-    const SfxItemSet& rSet = pFrmFmt->GetAttrSet();
-    const SfxPoolItem* pItem;
-    if (SFX_ITEM_SET == rSet.GetItemState(nRes, sal_True, &pItem))
-    {
-        SwFrmFmt *const pHeadFootFmt = (bHeader)
-            ? static_cast<SwFmtHeader*>(const_cast<SfxPoolItem*>(pItem))->
-                    GetHeaderFmt()
-            : static_cast<SwFmtFooter*>(const_cast<SfxPoolItem*>(pItem))->
-                    GetFooterFmt();
-        if (pHeadFootFmt)
-        {
-            return SwXHeadFootText::CreateXHeadFootText(*pHeadFootFmt, bHeader);
-        }
-    }
-    return 0;
-}
 
 uno::Sequence< uno::Any > SAL_CALL SwXPageStyle::GetPropertyValues_Impl(
 const uno::Sequence< OUString >& rPropertyNames )
@@ -4989,18 +3578,6 @@ throw( beans::UnknownPropertyException, lang::WrappedTargetException, uno::Runti
                 }
             }
         }
-
-        // add value
-        pValues[i] = aTarget;
-    }
-
-    return aRet;
-}
-
-uno::Sequence< uno::Any > SwXAutoStyle::getPropertyValues (
-    const uno::Sequence< ::rtl::OUString >& rPropertyNames )
-throw (uno::RuntimeException)
-{
     vos::OGuard aGuard(Application::GetSolarMutex());
     uno::Sequence< uno::Any > aValues;
 
@@ -5143,16 +3720,6 @@ throw (beans::UnknownPropertyException, uno::RuntimeException)
 
         if(!bDone)
         {
-            pStates[i] = pPropSet->getPropertyState(*pEntry, *mpSet );
-        }
-    }
-
-    return aRet;
-}
-
-void SwXAutoStyle::setAllPropertiesToDefault(  )
-throw (uno::RuntimeException)
-{
 }
 
 void SwXAutoStyle::setPropertiesToDefault(

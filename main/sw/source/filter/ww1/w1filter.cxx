@@ -89,105 +89,7 @@ using namespace nsSwDocInfoSubType;
 // wie zB GetFont() auf SvxFontItem.
 //
 
-/////////////////////////////////////////////////////////////// Manager
-Ww1Shell& operator <<(Ww1Shell& rOut, Ww1Manager& This)
-{
-	// verhindern, das bei rekusivem aufruf dies mehrfach passiert:
-	if (!This.Pushed())
-	{
-		{ // der wird nur temporaer gebraucht:
-			This.SetInStyle( sal_True );
-			Ww1StyleSheet(This.aFib).Out(rOut, This);
-			This.SetInStyle( sal_False );
-		}
-		{ // dieser auch:
-			Ww1Assoc(This.aFib).Out(rOut);
-		}
-		  // dieser nicht, der ist bereits member:
-		This.aDop.Out(rOut);
-		  // Jetzt entscheiden, wie Seitenvorlagen erzeugt werden
-		if (This.GetSep().Count() <= 1)
-			rOut.SetUseStdPageDesc();
-	}
-	// und jetzt das eigentliche dok:
-	sal_Unicode cUnknown = ' ';
-	while (*This.pSeek < This.pDoc->Count())
-	{
-	// ausgabe des ProgressState nur, wenn im haupttext, da sonst
-	// nicht bestimmt werden kann, wie weit wir sind:
-		if (!This.Pushed())
-			::SetProgressState(This.Where() * 100 / This.pDoc->Count(),
-			 rOut.GetDoc().GetDocShell());
-	// hier werden abwechselnd die attribute und die zeichen in die
-	// shell gepumpt.  die positionen werden durch das lesen der
-	// zeichen aus dem manager hoch- gezaehlt.  erst alle attribute:
-		This.Out(rOut, cUnknown);
-	// das textdocument pDoc ist ein Ww1PlainText, dessen Out()
-	// methode solange ausgibt, bis entweder ein sonderzeichen
-	// auftaucht oder die anzahl der auszugebenden zeichen erreicht
-	// ist:
-		cUnknown = This.pDoc->Out(rOut, *This.pSeek);
-	}
-	This.SetStopAll(sal_True);
-	This.OutStop(rOut, cUnknown);	// Damit die Attribute am Ende geschlossen
-	This.SetStopAll(sal_False);			// werden
-	return rOut;
-}
 
-void Ww1Manager::OutStop(Ww1Shell& rOut, sal_Unicode cUnknown)
-{
-						// Bookmarks brauchen nicht beendet werden ???
-	if (pFld)
-		pFld->Stop(rOut, *this, cUnknown);
-	if (!Pushed())
-		aFtn.Stop(rOut, *this, cUnknown);
-	if (1)
-		aChp.Stop(rOut, *this, cUnknown);
-	if (1)
-		aPap.Stop(rOut, *this, cUnknown);
-	if (!Pushed())
-		aSep.Stop(rOut, *this, cUnknown);
-}
-
-void Ww1Manager::OutStart( Ww1Shell& rOut )
-{
-// alle attribute, die's brauchen beginnen
-	if (!Pushed())
-		aSep.Start(rOut, *this);
-	if (1)
-		aPap.Start(rOut, *this);
-	if (1)
-		aChp.Start(rOut, *this);
-	if (!Pushed())
-		aFtn.Start(rOut, *this);
-	if (pFld)
-		pFld->Start(rOut, *this);
-	if (!Pushed())
-		aBooks.Start(rOut, *this);
-// bestimmen, wo das naechste Ereigniss ist:
-	sal_uLong ulEnd = pDoc->Count(); // spaetestens am textende
-	if (!Pushed())
-		if (ulEnd > aSep.Where()) // naechster Sep vorher?
-			ulEnd = aSep.Where();
-	if (1)
-		if (ulEnd > aPap.Where()) // naechster Pap vorher?
-			ulEnd = aPap.Where();
-	if (1)
-		if (ulEnd > aChp.Where()) // naechster Chp vorher?
-			ulEnd = aChp.Where();
-	if (!Pushed())
-		if (ulEnd > aFtn.Where()) // naechster Ftn vorher?
-			ulEnd = aFtn.Where();
-	if (pFld)
-		if (ulEnd > pFld->Where()) // naechster Fld vorher?
-			ulEnd = pFld->Where();
-	if (!Pushed())
-		if (ulEnd > aBooks.Where()) // naechster Bookmark vorher?
-			ulEnd = aBooks.Where();
-	*pSeek = Where(); // momentane position
-	if (*pSeek < ulEnd) // sind wir bereits weiter?
-		*pSeek = ulEnd;
-}
 
 void Ww1Manager::Out(Ww1Shell& rOut, sal_Unicode cUnknown)
 {
@@ -1761,14 +1663,6 @@ void Ww1StyleSheet::Out(Ww1Shell& rOut, Ww1Manager& rMan)
 	}
 }
 
-////////////////////////////////////////////////////////////// Picture
-static sal_uLong GuessPicSize(W1_PIC* pPic)
-{
-	sal_uInt16 maxx = pPic->mfp.xExtGet();
-	sal_uInt16 padx = ((maxx + 7) / 8) * 8;
-	sal_uInt16 maxy = pPic->mfp.yExtGet();
-	return 120L + (sal_uLong)padx * maxy;
-}
 
 //
 // folgende methode schreibt eine windows-.BMP-datei aus einem
@@ -1814,48 +1708,6 @@ void Ww1Picture::WriteBmp(SvStream& rOut)
 #endif
 
 	DBG_ASSERT(16*3+padx*maxy/2==nSize, "Ww1Picture");
-
-	SVBT32 tmpLong;
-	SVBT16 tmpShort;
-	SVBT8 tmpByte;
-#define wLong(n) \
-	UInt32ToSVBT32(n, tmpLong); \
-	if ((rOut.Write(tmpLong, sizeof(SVBT32))) != sizeof(SVBT32)) goto error;
-#define wShort(n) \
-	ShortToSVBT16(n, tmpShort); \
-	if ((rOut.Write(tmpShort, sizeof(SVBT16))) != sizeof(SVBT16)) goto error;
-#define wByte(n) \
-	ByteToSVBT8(n, tmpByte); \
-	if ((rOut.Write(tmpByte, sizeof(SVBT8))) != sizeof(SVBT8)) goto error;
-	wByte('B'); wByte('M');
-	wLong(54 + 4 * 16 + padx * maxy);
-	wLong(0);
-	wLong(54 + 4 * 16);
-	wLong(40);
-	wLong(maxx);
-	wLong(maxy);
-	wShort(1);
-	wShort(8);
-	wLong(0);
-	wLong(0);
-	wLong(0);
-	wLong(0);
-	wLong(16);
-	wLong(16);
-	sal_uInt16 i;
-	for (i=0;nSize>0&&i<16;i++)
-	{
-		wByte(*p);
-		p++;
-		nSize -= sizeof(sal_uInt8);
-		wByte(*p);
-		p++;
-		nSize -= sizeof(sal_uInt8);
-		wByte(*p);
-		p++;
-		nSize -= sizeof(sal_uInt8);
-		wByte(0);
-	}
 	DBG_ASSERT(padx*maxy/2==nSize, "Ww1Picture");
 	sal_uInt16 j;
 #if 1
@@ -1870,9 +1722,6 @@ void Ww1Picture::WriteBmp(SvStream& rOut)
 				*q++ = *p&0xf;
 				p++;
 				nSize -= sizeof(sal_uInt8);
-			}
-			for (;i<padx;i+=2)
-			{
 				*q++ = 0;
 				p++;
 				nSize -= sizeof(sal_uInt8);

@@ -129,37 +129,6 @@ void SwHyphWrapper::SpellEnd()
 	SvxSpellWrapper::SpellEnd();
 }
 
-IMPL_LINK( SwHyphWrapper, SpellError, LanguageType *, pLang )
-{
-	if (pLang &&  *pLang != nLangError )
-	{
-		nLangError = *pLang;
-		bShowError = sal_True;
-	}
-	return 0;
-}
-
-
-// -----------------------------------------------------------------------
-sal_Bool SwHyphWrapper::SpellMore()
-{
-    PSH->Push();
-    bInfoBox = sal_True;
-    PSH->Combine();
-	return sal_False;
-}
-
-// -----------------------------------------------------------------------
-
-void SwHyphWrapper::InsertHyphen( const sal_uInt16 nPos )
-{
-	if( nPos)
-		PSH->InsertSoftHyph( nPos + 1);	// does nPos == 1 really mean
-										// insert hyphen after first char?
-										// (instead of nPos == 0)
-	else
-		PSH->HyphIgnore();
-}
 
 // -----------------------------------------------------------------------
 SwHyphWrapper::~SwHyphWrapper()

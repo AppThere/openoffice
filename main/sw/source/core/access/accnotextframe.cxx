@@ -52,53 +52,6 @@ using namespace ::com::sun::star::accessibility;
 using ::rtl::OUString;
 using utl::AccessibleRelationSetHelper;
 
-const SwNoTxtNode *SwAccessibleNoTextFrame::GetNoTxtNode() const
-{
-	const SwNoTxtNode *pNd  = 0;
-	const SwFlyFrm *pFlyFrm = static_cast< const SwFlyFrm *>( GetFrm() );
-	if( pFlyFrm->Lower() && pFlyFrm->Lower()->IsNoTxtFrm() )
-	{
-		const SwCntntFrm *pCntFrm =
-			static_cast<const SwCntntFrm *>( pFlyFrm->Lower() );
-		const SwCntntNode* pSwCntntNode = pCntFrm->GetNode();
-		if(pSwCntntNode != NULL)
-		{
-			pNd = pSwCntntNode->GetNoTxtNode();
-		}
-	}
-
-	return pNd;
-}
-
-SwAccessibleNoTextFrame::SwAccessibleNoTextFrame(
-        SwAccessibleMap* pInitMap,
-        sal_Int16 nInitRole,
-        const SwFlyFrm* pFlyFrm  ) :
-    SwAccessibleFrameBase( pInitMap, nInitRole, pFlyFrm ),
-    aDepend( this, const_cast < SwNoTxtNode * >( GetNoTxtNode() ) ),
-    msTitle(),
-    msDesc()
-{
-    const SwNoTxtNode* pNd = GetNoTxtNode();
-    // --> OD 2009-07-14 #i73249#
-    // consider new attributes Title and Description
-    if( pNd )
-    {
-        msTitle = pNd->GetTitle();
-
-        msDesc = pNd->GetDescription();
-        if ( msDesc.getLength() == 0 &&
-             msTitle != GetName() )
-        {
-            msDesc = msTitle;
-        }
-    }
-    // <--
-}
-
-SwAccessibleNoTextFrame::~SwAccessibleNoTextFrame()
-{
-}
 
 void SwAccessibleNoTextFrame::Modify( const SfxPoolItem* pOld, const SfxPoolItem *pNew)
 {

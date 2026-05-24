@@ -407,179 +407,6 @@ sal_uInt32 SwXMLExport::exportDoc( enum XMLTokenEnum eClass )
 	return nRet;
 }
 
-XMLTextParagraphExport* SwXMLExport::CreateTextParagraphExport()
-{
-	return new SwXMLTextParagraphExport( *this, *GetAutoStylePool().get() );
-}
-
-XMLShapeExport* SwXMLExport::CreateShapeExport()
-{
-	XMLShapeExport* pShapeExport = new XMLShapeExport( *this, XMLTextParagraphExport::CreateShapeExtPropMapper( *this ) );
-	Reference < XDrawPageSupplier > xDPS( GetModel(), UNO_QUERY );
-	if( xDPS.is() )
-	{
-	 	Reference < XShapes > xShapes( xDPS->getDrawPage(), UNO_QUERY );
-		pShapeExport->seekShapes( xShapes );
-	}
-
-	return pShapeExport;
-}
-
-__EXPORT SwXMLExport::~SwXMLExport()
-{
-	_FinitItemExport();
-}
-
-
-void SwXMLExport::_ExportFontDecls()
-{
-	GetFontAutoStylePool();	// make sure the pool is created
-	SvXMLExport::_ExportFontDecls();
-}
-
-#define NUM_EXPORTED_VIEW_SETTINGS 11
-void SwXMLExport::GetViewSettings(Sequence<PropertyValue>& aProps)
-{
-	Reference< XMultiServiceFactory > xServiceFactory =
-			comphelper::getProcessServiceFactory();
-	ASSERT( xServiceFactory.is(),
-			"XMLReader::Read: got no service manager" );
-	if( !xServiceFactory.is() )
-		return;
-
-	aProps.realloc( NUM_EXPORTED_VIEW_SETTINGS );
-	 // Currently exporting 9 properties
-    PropertyValue *pValue = aProps.getArray();
-    sal_Int32 nIndex = 0;
-
-    Reference < XIndexContainer > xBox (xServiceFactory->createInstance
-            (OUString( RTL_CONSTASCII_USTRINGPARAM ("com.sun.star.document.IndexedPropertyValues") ) ), UNO_QUERY);
-    if (xBox.is() )
-	{
-		pValue[nIndex].Name = OUString( RTL_CONSTASCII_USTRINGPARAM ( "Views") );
-		pValue[nIndex++].Value <<= Reference < XIndexAccess > ( xBox, UNO_QUERY );
-	}
-
-	Reference < XText > xText;
-	SwXText *pText = 0;
-
-	if( GetModel().is() )
-    {
-		Reference < XTextDocument > xTextDoc( GetModel(), UNO_QUERY );
-		xText = xTextDoc->getText();
-		Reference<XUnoTunnel> xTextTunnel( xText, UNO_QUERY);
-		ASSERT( xTextTunnel.is(), "missing XUnoTunnel for Cursor" );
-		if( xTextTunnel.is() )
-		{
-			pText = reinterpret_cast< SwXText * >(
-					sal::static_int_cast< sal_IntPtr >( xTextTunnel->getSomething( SwXText::getUnoTunnelId()) ));
-			ASSERT( pText, "SwXText missing" );
-		}
-	}
-
-	if( !pText )
-    {
-        aProps.realloc(nIndex);
-		return;
-    }
-
-	SwDoc *pDoc = pText->GetDoc();
-	const Rectangle rRect =
-        pDoc->GetDocShell()->GetVisArea( ASPECT_CONTENT );
-    sal_Bool bTwip = pDoc->GetDocShell()->GetMapUnit ( ) == MAP_TWIP;
-
-	ASSERT ( bTwip, "Map unit for visible area is not in TWIPS!" );
-
-    pValue[nIndex].Name = OUString( RTL_CONSTASCII_USTRINGPARAM ( "ViewAreaTop") );
-    pValue[nIndex++].Value <<= bTwip ? TWIP_TO_MM100 ( rRect.Top() ) : rRect.Top();
-
-    pValue[nIndex].Name = OUString( RTL_CONSTASCII_USTRINGPARAM ( "ViewAreaLeft") );
-    pValue[nIndex++].Value <<= bTwip ? TWIP_TO_MM100 ( rRect.Left() ) : rRect.Left();
-
-    pValue[nIndex].Name = OUString( RTL_CONSTASCII_USTRINGPARAM ( "ViewAreaWidth") );
-    pValue[nIndex++].Value <<= bTwip ? TWIP_TO_MM100 ( rRect.GetWidth() ) : rRect.GetWidth();
-
-    pValue[nIndex].Name = OUString( RTL_CONSTASCII_USTRINGPARAM ( "ViewAreaHeight") );
-    pValue[nIndex++].Value <<= bTwip ? TWIP_TO_MM100 ( rRect.GetHeight() ) : rRect.GetHeight();
-
-    // "show redline mode" cannot simply be read from the document
-    // since it gets changed during execution. If it's in the info
-    // XPropertySet, we take it from there.
-    sal_Bool bShowRedlineChanges = bSavedShowChanges;
-    Reference<XPropertySet> xInfoSet( getExportInfo() );
-    if ( xInfoSet.is() )
-    {
-        OUString sShowChanges( RTL_CONSTASCII_USTRINGPARAM( "ShowChanges" ));
-        if( xInfoSet->getPropertySetInfo()->hasPropertyByName( sShowChanges ) )
-        {
-            bShowRedlineChanges = *(sal_Bool*) xInfoSet->
-                                   getPropertyValue( sShowChanges ).getValue();
-        }
-    }
-
-    pValue[nIndex].Name = OUString( RTL_CONSTASCII_USTRINGPARAM ( "ShowRedlineChanges") );
-    pValue[nIndex++].Value.setValue( &bShowRedlineChanges, ::getBooleanCppuType() );
-
-    sal_Bool bInBrowse =  pDoc->get(IDocumentSettingAccess::BROWSE_MODE);
-    pValue[nIndex].Name = OUString( RTL_CONSTASCII_USTRINGPARAM ( "InBrowseMode") );
-    pValue[nIndex++].Value.setValue( &bInBrowse, ::getBooleanCppuType() );
-
-	if ( nIndex < NUM_EXPORTED_VIEW_SETTINGS )
-        aProps.realloc(nIndex);
-}
-#undef NUM_EXPORTED_VIEW_SETTINGS
-
-void SwXMLExport::GetConfigurationSettings( Sequence < PropertyValue >& rProps)
-{
-    Reference< XMultiServiceFactory > xFac( GetModel(), UNO_QUERY );
-    if( xFac.is() )
-    {
-        Reference< XPropertySet > xProps( xFac->createInstance( OUString( RTL_CONSTASCII_USTRINGPARAM( "com.sun.star.document.Settings" ) ) ), UNO_QUERY );
-        if( xProps.is() )
-        {
-            // property CurrentDatabaseDataSource needs to be exported before CurrentDatabaseCommand and CurrentDatabaseCommandType
-            // in order to assure that AOO/OOo versions (before AOO 4.0.1) are able to apply the current database settings correct
-            // Thus, put CurrentDatabaseDataSource as the first one into the Sequence
-//            SvXMLUnitConverter::convertPropertySet( rProps, xProps );
-            uno::Reference< beans::XPropertySetInfo > xPropertySetInfo = xProps->getPropertySetInfo();
-            if (xPropertySetInfo.is())
-            {
-                uno::Sequence< beans::Property > aProps = xPropertySetInfo->getProperties();
-                const sal_Int32 nCount(aProps.getLength());
-                if (nCount)
-                {
-                    rProps.realloc(nCount);
-                    beans::PropertyValue* pProps = rProps.getArray();
-
-                    static ::rtl::OUString csCurrentDatabaseSource = ::rtl::OUString::createFromAscii("CurrentDatabaseDataSource");
-                    const sal_Bool bHasCurrentDatabaseSource = xPropertySetInfo->hasPropertyByName( csCurrentDatabaseSource );
-                    if ( bHasCurrentDatabaseSource )
-                    {
-                        beans::Property aProp = xPropertySetInfo->getPropertyByName( csCurrentDatabaseSource );
-                        pProps->Name = aProp.Name;
-                        pProps->Value = xProps->getPropertyValue(aProp.Name);
-                        ++pProps;
-                    }
-
-                    for (sal_Int32 i = 0; i < nCount; i++ )
-                    {
-                        if ( bHasCurrentDatabaseSource
-                             && aProps[i].Name.compareTo( csCurrentDatabaseSource ) == 0 )
-                        {
-                            // nothing to do - already added as first item - see above
-                        }
-                        else
-                        {
-                            pProps->Name = aProps[i].Name;
-                            pProps->Value = xProps->getPropertyValue(aProps[i].Name);
-                            ++pProps;
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
 
 sal_Int32 SwXMLExport::GetDocumentSpecificSettings( ::std::list< SettingsGroup >& _out_rSettings )
 {
@@ -708,12 +535,6 @@ Sequence< OUString > SAL_CALL SwXMLExportOOO_getSupportedServiceNames()
 	return aSeq;
 }
 
-Reference< XInterface > SAL_CALL SwXMLExportOOO_createInstance(
-		const Reference< XMultiServiceFactory > & rSMgr)
-	throw( Exception )
-{
-	return (cppu::OWeakObject*)new SwXMLExport( rSMgr, EXPORT_ALL);
-}
 
 OUString SAL_CALL SwXMLExportStylesOOO_getImplementationName() throw()
 {
@@ -729,37 +550,16 @@ Sequence< OUString > SAL_CALL SwXMLExportStylesOOO_getSupportedServiceNames()
 	return aSeq;
 }
 
-Reference< XInterface > SAL_CALL SwXMLExportStylesOOO_createInstance(
-		const Reference< XMultiServiceFactory > & rSMgr)
-	throw( Exception )
-{
-	return (cppu::OWeakObject*)new SwXMLExport( rSMgr,
-		EXPORT_STYLES | EXPORT_MASTERSTYLES | EXPORT_AUTOSTYLES |
-		EXPORT_FONTDECLS );
-}
 
 OUString SAL_CALL SwXMLExportContentOOO_getImplementationName() throw()
 {
 	return OUString( RTL_CONSTASCII_USTRINGPARAM(
 		"com.sun.star.comp.Writer.XMLContentExporter" ) );
-}
-
-Sequence< OUString > SAL_CALL SwXMLExportContentOOO_getSupportedServiceNames()
-	throw()
-{
 	const OUString aServiceName(SwXMLExportContentOOO_getImplementationName());
 	const Sequence< OUString > aSeq( &aServiceName, 1 );
 	return aSeq;
 }
 
-Reference< XInterface > SAL_CALL SwXMLExportContentOOO_createInstance(
-		const Reference< XMultiServiceFactory > & rSMgr)
-	throw( Exception )
-{
-	return (cppu::OWeakObject*)new SwXMLExport(rSMgr,
-		EXPORT_AUTOSTYLES | EXPORT_CONTENT | EXPORT_SCRIPTS |
-		EXPORT_FONTDECLS );
-}
 
 OUString SAL_CALL SwXMLExportMetaOOO_getImplementationName() throw()
 {
@@ -771,19 +571,6 @@ Sequence< OUString > SAL_CALL SwXMLExportMetaOOO_getSupportedServiceNames()
 	throw()
 {
 	const OUString aServiceName(SwXMLExportMetaOOO_getImplementationName());
-	const Sequence< OUString > aSeq( &aServiceName, 1 );
-	return aSeq;
-}
-
-Reference< XInterface > SAL_CALL SwXMLExportMetaOOO_createInstance(
-		const Reference< XMultiServiceFactory > & rSMgr)
-	throw( Exception )
-{
-	return (cppu::OWeakObject*)new SwXMLExport( rSMgr, EXPORT_META);
-}
-
-OUString SAL_CALL SwXMLExportSettingsOOO_getImplementationName() throw()
-{
 	return OUString( RTL_CONSTASCII_USTRINGPARAM(
 		"com.sun.star.comp.Writer.XMLSettingsExporter" ) );
 }
@@ -796,34 +583,15 @@ Sequence< OUString > SAL_CALL SwXMLExportSettingsOOO_getSupportedServiceNames()
 	return aSeq;
 }
 
-Reference< XInterface > SAL_CALL SwXMLExportSettingsOOO_createInstance(
-		const Reference< XMultiServiceFactory > & rSMgr)
-	throw( Exception )
-{
-	return (cppu::OWeakObject*)new SwXMLExport( rSMgr, EXPORT_SETTINGS);
-}
 
 // OASIS
 OUString SAL_CALL SwXMLExport_getImplementationName() throw()
-{
-	return OUString( RTL_CONSTASCII_USTRINGPARAM(
-		"com.sun.star.comp.Writer.XMLOasisExporter" ) );
-}
-
-Sequence< OUString > SAL_CALL SwXMLExport_getSupportedServiceNames()
-	throw()
 {
 	const OUString aServiceName(SwXMLExport_getImplementationName());
 	const Sequence< OUString > aSeq( &aServiceName, 1 );
 	return aSeq;
 }
 
-Reference< XInterface > SAL_CALL SwXMLExport_createInstance(
-		const Reference< XMultiServiceFactory > & rSMgr)
-	throw( Exception )
-{
-	return (cppu::OWeakObject*)new SwXMLExport( rSMgr, EXPORT_ALL|EXPORT_OASIS);
-}
 
 OUString SAL_CALL SwXMLExportStyles_getImplementationName() throw()
 {
@@ -835,25 +603,6 @@ Sequence< OUString > SAL_CALL SwXMLExportStyles_getSupportedServiceNames()
 	throw()
 {
 	const OUString aServiceName(SwXMLExportStyles_getImplementationName());
-	const Sequence< OUString > aSeq( &aServiceName, 1 );
-	return aSeq;
-}
-
-Reference< XInterface > SAL_CALL SwXMLExportStyles_createInstance(
-		const Reference< XMultiServiceFactory > & rSMgr)
-	throw( Exception )
-{
-	// #110680#
-	//return (cppu::OWeakObject*)new SwXMLExport(
-	//	EXPORT_STYLES | EXPORT_MASTERSTYLES | EXPORT_AUTOSTYLES |
-	//	EXPORT_FONTDECLS );
-	return (cppu::OWeakObject*)new SwXMLExport( rSMgr,
-		EXPORT_STYLES | EXPORT_MASTERSTYLES | EXPORT_AUTOSTYLES |
-		EXPORT_FONTDECLS|EXPORT_OASIS );
-}
-
-OUString SAL_CALL SwXMLExportContent_getImplementationName() throw()
-{
 	return OUString( RTL_CONSTASCII_USTRINGPARAM(
 		"com.sun.star.comp.Writer.XMLOasisContentExporter" ) );
 }
@@ -866,25 +615,7 @@ Sequence< OUString > SAL_CALL SwXMLExportContent_getSupportedServiceNames()
 	return aSeq;
 }
 
-Reference< XInterface > SAL_CALL SwXMLExportContent_createInstance(
-		const Reference< XMultiServiceFactory > & rSMgr)
-	throw( Exception )
-{
-	// #110680#
-	//return (cppu::OWeakObject*)new SwXMLExport(
-	//	EXPORT_AUTOSTYLES | EXPORT_CONTENT | EXPORT_SCRIPTS |
-	//	EXPORT_FONTDECLS );
-	return (cppu::OWeakObject*)new SwXMLExport(
-		rSMgr,
-		EXPORT_AUTOSTYLES | EXPORT_CONTENT | EXPORT_SCRIPTS |
-		EXPORT_FONTDECLS|EXPORT_OASIS );
-}
 
-OUString SAL_CALL SwXMLExportMeta_getImplementationName() throw()
-{
-	return OUString( RTL_CONSTASCII_USTRINGPARAM(
-		"com.sun.star.comp.Writer.XMLOasisMetaExporter" ) );
-}
 
 Sequence< OUString > SAL_CALL SwXMLExportMeta_getSupportedServiceNames()
 	throw()
@@ -894,12 +625,6 @@ Sequence< OUString > SAL_CALL SwXMLExportMeta_getSupportedServiceNames()
 	return aSeq;
 }
 
-Reference< XInterface > SAL_CALL SwXMLExportMeta_createInstance(
-		const Reference< XMultiServiceFactory > & rSMgr)
-	throw( Exception )
-{
-	return (cppu::OWeakObject*)new SwXMLExport(rSMgr, EXPORT_META|EXPORT_OASIS);
-}
 
 OUString SAL_CALL SwXMLExportSettings_getImplementationName() throw()
 {
@@ -907,20 +632,7 @@ OUString SAL_CALL SwXMLExportSettings_getImplementationName() throw()
 		"com.sun.star.comp.Writer.XMLOasisSettingsExporter" ) );
 }
 
-Sequence< OUString > SAL_CALL SwXMLExportSettings_getSupportedServiceNames()
-	throw()
-{
-	const OUString aServiceName(SwXMLExportSettings_getImplementationName());
-	const Sequence< OUString > aSeq( &aServiceName, 1 );
-	return aSeq;
-}
 
-Reference< XInterface > SAL_CALL SwXMLExportSettings_createInstance(
-		const Reference< XMultiServiceFactory > & rSMgr)
-	throw( Exception )
-{
-	return (cppu::OWeakObject*)new SwXMLExport(rSMgr, EXPORT_SETTINGS|EXPORT_OASIS);
-}
 
 const Sequence< sal_Int8 > & SwXMLExport::getUnoTunnelId() throw()
 {
@@ -936,24 +648,12 @@ sal_Int64 SAL_CALL SwXMLExport::getSomething( const Sequence< sal_Int8 >& rId )
 										rId.getConstArray(), 16 ) )
     {
 		return sal::static_int_cast< sal_Int64 >( reinterpret_cast< sal_IntPtr >(this) );
-    }
-	return SvXMLExport::getSomething( rId );
-}
-
-
-// XServiceInfo
-// override empty method from parent class
-OUString SAL_CALL SwXMLExport::getImplementationName()
-    throw(RuntimeException)
-{
     switch( getExportFlags() )
     {
         case EXPORT_ALL:
             return SwXMLExport_getImplementationName();
         case (EXPORT_STYLES|EXPORT_MASTERSTYLES|EXPORT_AUTOSTYLES|EXPORT_FONTDECLS):
             return SwXMLExportStyles_getImplementationName();
-        case (EXPORT_AUTOSTYLES|EXPORT_CONTENT|EXPORT_SCRIPTS|EXPORT_FONTDECLS):
-            return SwXMLExportContent_getImplementationName();
         case EXPORT_META:
             return SwXMLExportMeta_getImplementationName();
         case EXPORT_SETTINGS:
@@ -963,64 +663,12 @@ OUString SAL_CALL SwXMLExport::getImplementationName()
             return OUString( RTL_CONSTASCII_USTRINGPARAM(
                 "com.sun.star.comp.Writer.SwXMLExport" ) );
     }
-}
-
-
-#ifdef XML_CORE_API
-void SwXMLExport::ExportCurPaM( sal_Bool bExportWholePaM )
-{
 	sal_Bool bFirstNode = sal_True;
 	sal_Bool bExportWholeNode = bExportWholePaM;
 
 	SwXMLNumRuleInfo aPrevNumInfo;
 	SwXMLNumRuleInfo aNextNumInfo;
 
-	while( pCurPaM->GetPoint()->nNode.GetIndex() <
-								pCurPaM->GetMark()->nNode.GetIndex() ||
-		   ( pCurPaM->GetPoint()->nNode.GetIndex() ==
-								pCurPaM->GetMark()->nNode.GetIndex() &&
-			 pCurPaM->GetPoint()->nContent.GetIndex() <=
-								pCurPaM->GetMark()->nContent.GetIndex() ) )
-	{
-		SwNode *pNd = pCurPaM->GetNode();
-
-		aNextNumInfo.Set( *pNd );
-		ExportListChange( aPrevNumInfo, aNextNumInfo );
-
-		ASSERT( !(pNd->IsGrfNode() || pNd->IsOLENode()),
-				"SwXMLExport::exportCurPaM: grf or OLE node unexpected" );
-		if( pNd->IsTxtNode() )
-		{
-			SwTxtNode* pTxtNd = pNd->GetTxtNode();
-
-			if( !bFirstNode )
-				pCurPaM->GetPoint()->nContent.Assign( pTxtNd, 0 );
-
-			ExportTxtNode( *pTxtNd, 0, STRING_LEN, bExportWholeNode );
-		}
-		else if( pNd->IsTableNode() )
-		{
-			ExportTable( *pNd->GetTableNode() );
-		}
-		else if( pNd->IsSectionNode() )
-		{
-			ExportSection( *pNd->GetSectionNode() );
-		}
-		else if( pNd == &pDoc->GetNodes().GetEndOfContent() )
-			break;
-
-		pCurPaM->GetPoint()->nNode++; 	// next node
-
-		sal_uInt32 nPos = pCurPaM->GetPoint()->nNode.GetIndex();
-
-		// if not everything should be exported, the WriteAll flag must be
-		// set for all but the first and last node anyway.
-		bExportWholeNode = bExportWholePaM ||
-						   nPos != pCurPaM->GetMark()->nNode.GetIndex();
-		bFirstNode = sal_False;
-
-		aPrevNumInfo = aNextNumInfo;
-	}
 	aNextNumInfo.Reset();
 	ExportListChange( aPrevNumInfo, aNextNumInfo );
 }

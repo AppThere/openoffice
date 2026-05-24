@@ -106,34 +106,3 @@ IMPL_LINK(SwRenameXNamedDlg, OkHdl, OKButton*, EMPTYARG)
 	EndDialog(RET_OK);
 	return 0;
 }
-/* -----------------09.06.99 15:48-------------------
- *
- * --------------------------------------------------*/
-IMPL_LINK(SwRenameXNamedDlg, ModifyHdl, NoSpaceEdit*, pEdit)
-{
-	String sTmp(pEdit->GetText());
-
-	// prevent from pasting illegal characters
-	sal_uInt16 nLen = sTmp.Len();
-	String sMsg;
-	for(sal_uInt16 i = 0; i < pEdit->GetForbiddenChars().Len(); i++)
-	{
-		sal_uInt16 nTmpLen = sTmp.Len();
-		sTmp.EraseAllChars(pEdit->GetForbiddenChars().GetChar(i));
-		if(sTmp.Len() != nTmpLen)
-			sMsg += pEdit->GetForbiddenChars().GetChar(i);
-	}
-	if(sTmp.Len() != nLen)
-	{
-		pEdit->SetText(sTmp);
-		String sWarning(sRemoveWarning);
-		sWarning += sMsg;
-		InfoBox(this, sWarning).Execute();
-	}
-
-	aOk.Enable(sTmp.Len() && !xNameAccess->hasByName(sTmp)
-	&& (!xSecondAccess.is() || !xSecondAccess->hasByName(sTmp))
-	&& (!xThirdAccess.is() || !xThirdAccess->hasByName(sTmp))
-	);
-	return 0;
-}

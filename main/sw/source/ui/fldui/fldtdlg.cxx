@@ -200,92 +200,6 @@ void SwFldDlg::Initialize(SfxChildWinInfo *pInfo)
 	Beschreibung:
  --------------------------------------------------------------------*/
 
-SfxItemSet* SwFldDlg::CreateInputItemSet( sal_uInt16 nID  )
-{
-	if ( nID == TP_FLD_DOKINF )
-	{
-		SwDocShell* pDocSh = (SwDocShell*)SfxObjectShell::Current();
-		SfxItemSet* pISet = new SfxItemSet( pDocSh->GetPool(), SID_DOCINFO, SID_DOCINFO );
-        using namespace ::com::sun::star;
-        uno::Reference<document::XDocumentPropertiesSupplier> xDPS(
-            pDocSh->GetModel(), uno::UNO_QUERY_THROW);
-        uno::Reference<document::XDocumentProperties> xDocProps
-            = xDPS->getDocumentProperties();
-        uno::Reference< beans::XPropertySet > xUDProps(
-            xDocProps->getUserDefinedProperties(),
-            uno::UNO_QUERY_THROW);
-        pISet->Put( SfxUnoAnyItem( SID_DOCINFO, uno::makeAny(xUDProps) ) );
-		return pISet;
-	}
-	else
-		return 0;
-}
-
-/*--------------------------------------------------------------------
-	 Beschreibung: Einfuegen von neuen Feldern anstossen
- --------------------------------------------------------------------*/
-
-IMPL_LINK( SwFldDlg, OKHdl, Button *, EMPTYARG )
-{
-	if (GetOKButton().IsEnabled())
-	{
-		SfxTabPage*	pPage = GetTabPage(GetCurPageId());
-		pPage->FillItemSet(*(SfxItemSet*)0);
-
-		GetOKButton().GrabFocus();	// Wegen InputField-Dlg
-	}
-
-	return 0;
-}
-
-/*--------------------------------------------------------------------
-	Beschreibung: Nach Dok-Wechsel Dialog neu initialisieren
- --------------------------------------------------------------------*/
-
-void SwFldDlg::ReInitDlg()
-{
-	SwDocShell* pDocSh = (SwDocShell*)SfxObjectShell::Current();
-	sal_Bool bNewMode = (::GetHtmlMode(pDocSh) & HTMLMODE_ON) != 0;
-
-    if (bNewMode != m_bHtmlMode)
-	{
-		SfxViewFrame::Current()->GetDispatcher()->
-			Execute(FN_INSERT_FIELD, SFX_CALLMODE_ASYNCHRON|SFX_CALLMODE_RECORD);
-		Close();
-	}
-
-	SwView* pActiveView = ::GetActiveView();
-	if(!pActiveView)
-		return;
-	const SwWrtShell& rSh = pActiveView->GetWrtShell();
-	GetOKButton().Enable( !rSh.IsReadOnlyAvailable() ||
-						  !rSh.HasReadonlySel() );
-
-	ReInitTabPage(TP_FLD_DOK);
-	ReInitTabPage(TP_FLD_VAR);
-	ReInitTabPage(TP_FLD_DOKINF);
-
-    if (!m_bHtmlMode)
-	{
-		ReInitTabPage(TP_FLD_REF);
-		ReInitTabPage(TP_FLD_FUNC);
-		ReInitTabPage(TP_FLD_DB);
-	}
-
-    m_pChildWin->SetOldDocShell(pDocSh);
-}
-
-/*--------------------------------------------------------------------
-	Beschreibung: Nach Dok-Wechsel TabPage neu initialisieren
- --------------------------------------------------------------------*/
-
-void SwFldDlg::ReInitTabPage( sal_uInt16 nPageId, sal_Bool bOnlyActivate )
-{
-	SwFldPage* pPage = (SwFldPage* )GetTabPage(nPageId);
-
-	if ( pPage )
-		pPage->EditNewField( bOnlyActivate );	// TabPage neu initialisieren
-}
 
 /*--------------------------------------------------------------------
 	Beschreibung: Nach Aktivierung einige TabPages neu initialisieren
@@ -298,16 +212,6 @@ void SwFldDlg::Activate()
 	{
 		sal_Bool bHtmlMode = (::GetHtmlMode((SwDocShell*)SfxObjectShell::Current()) & HTMLMODE_ON) != 0;
 		const SwWrtShell& rSh = pView->GetWrtShell();
-		GetOKButton().Enable( !rSh.IsReadOnlyAvailable() ||
-						  	!rSh.HasReadonlySel() );
-
-		ReInitTabPage( TP_FLD_VAR, sal_True );
-
-		if( !bHtmlMode )
-		{
-			ReInitTabPage( TP_FLD_REF, sal_True );
-			ReInitTabPage( TP_FLD_FUNC, sal_True );
-		}
 	}
 }
 

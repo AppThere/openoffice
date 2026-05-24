@@ -594,272 +594,9 @@ sal_Bool SwCrsrShell::GotoNxtPrvTOXMark( sal_Bool bNext )
 	 Beschreibung: Traveling zwischen Markierungen
  --------------------------------------------------------------------*/
 
-const SwTOXMark& SwCrsrShell::GotoTOXMark( const SwTOXMark& rStart,
-											SwTOXSearch eDir )
-{
-	SET_CURR_SHELL( this );
-	SwCallLink aLk( *this );        // Crsr-Moves ueberwachen, evt. Link callen
-	SwCrsrSaveState aSaveState( *pCurCrsr );
-
-	const SwTOXMark& rNewMark = GetDoc()->GotoTOXMark( rStart, eDir,
-													IsReadOnlyAvailable() );
-	// Position setzen
-	SwPosition& rPos = *GetCrsr()->GetPoint();
-	rPos.nNode = rNewMark.GetTxtTOXMark()->GetTxtNode();
-	rPos.nContent.Assign( rPos.nNode.GetNode().GetCntntNode(),
-						 *rNewMark.GetTxtTOXMark()->GetStart() );
-
-	if( !pCurCrsr->IsSelOvr() )
-		UpdateCrsr( SwCrsrShell::SCROLLWIN | SwCrsrShell::CHKRANGE |
-					SwCrsrShell::READONLY );
-
-	return rNewMark;
-}
-
-// springe zum naechsten / vorherigen FeldTypen
-
-void lcl_MakeFldLst(
-    _SetGetExpFlds& rLst,
-    const SwFieldType& rFldType,
-    const bool bInReadOnly,
-    const bool bChkInpFlag = false )
-{
-    // es muss immer der 1. Frame gesucht werden
-    Point aPt;
-    SwTxtFld* pTxtFld = NULL;
-    SwIterator<SwFmtFld,SwFieldType> aIter(rFldType);
-    for( SwFmtFld* pFmtFld = aIter.First(); pFmtFld; pFmtFld = aIter.Next() )
-    {
-        pTxtFld = pFmtFld->GetTxtFld();
-        if ( pTxtFld != NULL
-             && ( !bChkInpFlag
-                  || ((SwSetExpField*)pTxtFld->GetFmtFld().GetField())->GetInputFlag() ) )
-        {
-            const SwTxtNode& rTxtNode = pTxtFld->GetTxtNode();
-            const SwCntntFrm* pCFrm =
-                rTxtNode.getLayoutFrm( rTxtNode.GetDoc()->GetCurrentLayout(), &aPt, 0, sal_False );
-            if ( pCFrm != NULL
-                 && ( bInReadOnly || !pCFrm->IsProtected() ) )
-            {
-                _SetGetExpFld* pNew = new _SetGetExpFld( SwNodeIndex( rTxtNode ), pTxtFld );
-                pNew->SetBodyPos( *pCFrm );
-                rLst.Insert( pNew );
-            }
-        }
-    }
-}
 
 
-sal_Bool SwCrsrShell::MoveFldType(
-    const SwFieldType* pFldType,
-    const bool bNext,
-    const sal_uInt16 nResType,
-    const bool bAddSetExpressionFldsToInputFlds )
-{
-    // sortierte Liste aller Felder
-    _SetGetExpFlds aSrtLst( 64 );
 
-    if ( pFldType )
-    {
-        if( RES_INPUTFLD != pFldType->Which() && !pFldType->GetDepends() )
-        {
-            return sal_False;
-        }
-
-        // Modify-Object gefunden, trage alle Felder ins Array ein
-        ::lcl_MakeFldLst( aSrtLst, *pFldType, ( IsReadOnlyAvailable() ? true : false ) );
-
-        if( RES_INPUTFLD == pFldType->Which() && bAddSetExpressionFldsToInputFlds )
-        {
-            // es gibt noch versteckte InputFelder in den SetExp. Feldern
-            const SwFldTypes& rFldTypes = *pDoc->GetFldTypes();
-            const sal_uInt16 nSize = rFldTypes.Count();
-            for( sal_uInt16 i=0; i < nSize; ++i )
-            {
-                pFldType = rFldTypes[ i ];
-                if ( RES_SETEXPFLD == pFldType->Which() )
-                {
-                    ::lcl_MakeFldLst( aSrtLst, *pFldType, ( IsReadOnlyAvailable() ? true : false ), true );
-                }
-            }
-        }
-    }
-    else
-    {
-        const SwFldTypes& rFldTypes = *pDoc->GetFldTypes();
-        const sal_uInt16 nSize = rFldTypes.Count();
-        for( sal_uInt16 i=0; i < nSize; ++i )
-        {
-            pFldType = rFldTypes[ i ];
-            if( nResType == pFldType->Which() )
-            {
-                ::lcl_MakeFldLst( aSrtLst, *pFldType, ( IsReadOnlyAvailable() ? true : false ) );
-            }
-        }
-    }
-
-	// keine Felder gefunden?
-	if( !aSrtLst.Count() )
-		return sal_False;
-
-	sal_uInt16 nPos;
-	SwCursor* pCrsr = getShellCrsr( true );
-	{
-		// JP 19.08.98: es muss immer ueber das Feld gesucht werden, damit
-		//				auch immer das richtige gefunden wird, wenn welche in
-		//				Rahmen stehen, die in einem Absatz verankert sind,
-		//				in dem ein Feld steht - siehe auch Bug 55247
-		const SwPosition& rPos = *pCrsr->GetPoint();
-
-		SwTxtNode* pTNd = rPos.nNode.GetNode().GetTxtNode();
-		ASSERT( pTNd, "Wo ist mein CntntNode?" );
-
-        SwTxtFld * pTxtFld = pTNd->GetFldTxtAttrAt( rPos.nContent.GetIndex(), true );
-        const bool bDelFld = ( pTxtFld == NULL );
-        if( bDelFld )
-        {
-            // create dummy for the search
-            SwFmtFld* pFmtFld = new SwFmtFld( SwDateTimeField(
-                (SwDateTimeFieldType*)pDoc->GetSysFldType( RES_DATETIMEFLD ) ) );
-
-            pTxtFld = new SwTxtFld( *pFmtFld, rPos.nContent.GetIndex(), pDoc->IsClipBoard() );
-            pTxtFld->ChgTxtNode( pTNd );
-        }
-
-        SwIndex aSearchIdx( rPos.nContent );
-        if ( !bDelFld && pTxtFld->HasContent() )
-        {
-            aSearchIdx = *(pTxtFld->GetStart());
-        }
-        _SetGetExpFld aSrch( rPos.nNode, pTxtFld, &aSearchIdx );
-        if( rPos.nNode.GetIndex() < pDoc->GetNodes().GetEndOfExtras().GetIndex() )
-        {
-            // auch beim Einsammeln wird nur der erste Frame benutzt!
-            Point aPt;
-            aSrch.SetBodyPos( *pTNd->getLayoutFrm( GetLayout(), &aPt, &rPos, sal_False ) );
-        }
-
-        sal_Bool bFound = aSrtLst.Seek_Entry( &aSrch, &nPos );
-        if( bDelFld )
-        {
-            delete (SwFmtFld*)&pTxtFld->GetAttr();
-            delete pTxtFld;
-        }
-
-        if( bFound )		// stehe auf einem ?
-        {
-            if( bNext )
-            {
-                if( ++nPos >= aSrtLst.Count() )
-                    return sal_False;					// schon am Ende
-            }
-            else if( !nPos-- )
-                return sal_False;	  	// weiter nach vorne geht nicht
-        }
-        else if( bNext ? nPos >= aSrtLst.Count() : !nPos--)
-        {
-            return sal_False;
-        }
-    }
-    const _SetGetExpFld& rFnd = **( aSrtLst.GetData() + nPos );
-
-
-	SET_CURR_SHELL( this );
-	SwCallLink aLk( *this );        // Crsr-Moves ueberwachen, evt. Link callen
-	SwCrsrSaveState aSaveState( *pCrsr );
-
-	rFnd.GetPosOfContent( *pCrsr->GetPoint() );
-    sal_Bool bRet = !pCurCrsr->IsSelOvr( nsSwCursorSelOverFlags::SELOVER_CHECKNODESSECTION |
-                                     nsSwCursorSelOverFlags::SELOVER_TOGGLE );
-	if( bRet )
-		UpdateCrsr(SwCrsrShell::SCROLLWIN|SwCrsrShell::CHKRANGE|SwCrsrShell::READONLY);
-	return bRet;
-}
-
-
-sal_Bool SwCrsrShell::GotoFld( const SwFmtFld& rFld )
-{
-	sal_Bool bRet = sal_False;
-	if( rFld.GetTxtFld() )
-	{
-		SET_CURR_SHELL( this );
-		SwCallLink aLk( *this );        // Crsr-Moves ueberwachen, evt. Link callen
-
-		SwCursor* pCrsr = getShellCrsr( true );
-		SwCrsrSaveState aSaveState( *pCrsr );
-
-		SwTxtNode* pTNd = (SwTxtNode*)rFld.GetTxtFld()->GetpTxtNode();
-		pCrsr->GetPoint()->nNode = *pTNd;
-		pCrsr->GetPoint()->nContent.Assign( pTNd, *rFld.GetTxtFld()->GetStart() );
-
-		bRet = !pCrsr->IsSelOvr();
-		if( bRet )
-			UpdateCrsr(SwCrsrShell::SCROLLWIN|SwCrsrShell::CHKRANGE|SwCrsrShell::READONLY);
-	}
-	return bRet;
-}
-
-
-SwTxtFld * SwCrsrShell::GetTxtFldAtPos(
-    const SwPosition* pPos,
-    const bool bIncludeInputFldAtStart ) const
-{
-    SwTxtFld* pTxtFld = NULL;
-
-    SwTxtNode * const pNode = pPos->nNode.GetNode().GetTxtNode();
-    if ( pNode != NULL )
-    {
-        pTxtFld = pNode->GetFldTxtAttrAt( pPos->nContent.GetIndex(), bIncludeInputFldAtStart );
-    }
-
-    return pTxtFld;
-}
-
-
-SwField* SwCrsrShell::GetFieldAtCrsr(
-    const SwPaM* pCrsr,
-    const bool bIncludeInputFldAtStart ) const
-{
-    SwField* pFieldAtCrsr = NULL;
-
-    SwTxtFld* pTxtFld = GetTxtFldAtPos( pCrsr->Start(), bIncludeInputFldAtStart );
-    if ( pTxtFld != NULL
-        && pCrsr->Start()->nNode == pCrsr->End()->nNode )
-    {
-        const xub_StrLen nTxtFldLength =
-            pTxtFld->End() != NULL
-            ? *(pTxtFld->End()) - *(pTxtFld->GetStart())
-            : 1;
-        if ( ( pCrsr->End()->nContent.GetIndex() - pCrsr->Start()->nContent.GetIndex() ) <= nTxtFldLength )
-        {
-            pFieldAtCrsr = (SwField*)pTxtFld->GetFmtFld().GetField();
-        }
-    }
-
-    return pFieldAtCrsr;
-}
-
-
-SwField* SwCrsrShell::GetCurFld( const bool bIncludeInputFldAtStart ) const
-{
-    SwPaM* pCrsr = GetCrsr();
-    if ( pCrsr->GetNext() != pCrsr )
-    {
-        // multi selection not handled.
-        return NULL;
-    }
-
-    SwField* pCurFld = GetFieldAtCrsr( pCrsr, bIncludeInputFldAtStart );
-    if ( pCurFld != NULL
-         && RES_TABLEFLD == pCurFld->GetTyp()->Which() )
-    {
-        // TabellenFormel ? wandel internen in externen Namen um
-        const SwTableNode* pTblNd = IsCrsrInTbl();
-        ((SwTblField*)pCurFld)->PtrToBoxNm( pTblNd ? &pTblNd->GetTable() : 0 );
-    }
-
-    return pCurFld;
-}
 
 
 bool SwCrsrShell::CrsrInsideInputFld() const
@@ -885,17 +622,6 @@ bool SwCrsrShell::PosInsideInputFld( const SwPosition& rPos ) const
     return dynamic_cast<const SwTxtInputFld*>(GetTxtFldAtPos( &rPos, false )) != NULL;
 }
 
-
-bool SwCrsrShell::DocPtInsideInputFld( const Point& rDocPt ) const
-{
-    SwPosition aPos( *(GetCrsr()->Start()) );
-    Point aDocPt( rDocPt );
-    if ( GetLayout()->GetCrsrOfst( &aPos, aDocPt ) )
-    {
-        return PosInsideInputFld( aPos );
-    }
-    return false;
-}
 
 
 xub_StrLen SwCrsrShell::StartOfInputFldAtPos( const SwPosition& rPos ) const
@@ -925,23 +651,6 @@ xub_StrLen SwCrsrShell::EndOfInputFldAtPos( const SwPosition& rPos ) const
 void SwCrsrShell::GotoOutline( sal_uInt16 nIdx )
 {
 	SwCursor* pCrsr = getShellCrsr( true );
-
-	SET_CURR_SHELL( this );
-	SwCallLink aLk( *this );        // Crsr-Moves ueberwachen, evt. Link callen
-	SwCrsrSaveState aSaveState( *pCrsr );
-
-	const SwNodes& rNds = GetDoc()->GetNodes();
-	SwTxtNode* pTxtNd = (SwTxtNode*)rNds.GetOutLineNds()[ nIdx ]->GetTxtNode();
-	pCrsr->GetPoint()->nNode = *pTxtNd;
-	pCrsr->GetPoint()->nContent.Assign( pTxtNd, 0 );
-
-	if( !pCrsr->IsSelOvr() )
-		UpdateCrsr(SwCrsrShell::SCROLLWIN|SwCrsrShell::CHKRANGE|SwCrsrShell::READONLY);
-}
-
-
-sal_Bool SwCrsrShell::GotoOutline( const String& rName )
-{
 	SwCursor* pCrsr = getShellCrsr( true );
 
 	SET_CURR_SHELL( this );
@@ -1043,92 +752,6 @@ sal_uInt16 SwCrsrShell::GetOutlinePos( sal_uInt8 nLevel )
 	return USHRT_MAX;		// davor keiner mehr also Ende
 }
 
-
-sal_Bool SwCrsrShell::MakeOutlineSel( sal_uInt16 nSttPos, sal_uInt16 nEndPos,
-									sal_Bool bWithChilds )
-{
-	const SwNodes& rNds = GetDoc()->GetNodes();
-	const SwOutlineNodes& rOutlNds = rNds.GetOutLineNds();
-	if( !rOutlNds.Count() )		// wie jetzt ???
-		return sal_False;
-
-	SET_CURR_SHELL( this );
-	SwCallLink aLk( *this );        // Crsr-Moves ueberwachen, evt. Link callen
-
-	if( nSttPos > nEndPos )			// sollte jemand das vertauscht haben?
-	{
-		ASSERT( sal_False, "Start > End Position in the array" );
-		sal_uInt16 nTmp = nSttPos;
-		nSttPos = nEndPos;
-		nEndPos = nTmp;
-	}
-
-	SwNode* pSttNd = rOutlNds[ nSttPos ];
-	SwNode* pEndNd = rOutlNds[ nEndPos ];
-
-	if( bWithChilds )
-	{
-		//sal_uInt8 nLevel = pEndNd->GetTxtNode()->GetTxtColl()->GetOutlineLevel();//#outline level,zhaojianwei
-        const int nLevel = pEndNd->GetTxtNode()->GetAttrOutlineLevel()-1;//<-end.zhaojianwei
-		for( ++nEndPos; nEndPos < rOutlNds.Count(); ++nEndPos )
-		{
-			pEndNd = rOutlNds[ nEndPos ];
-			//sal_uInt8 nNxtLevel = pEndNd->GetTxtNode()->GetTxtColl()->GetOutlineLevel();//#outline level,zhaojianwei
-            const int nNxtLevel = pEndNd->GetTxtNode()->GetAttrOutlineLevel()-1;//<-end,zhaojianwei
-			if( nNxtLevel <= nLevel )
-				break;			// EndPos steht jetzt auf dem naechsten
-		}
-	}
-	// ohne Childs, dann aber zumindest auf den naechsten
-	else if( ++nEndPos < rOutlNds.Count() )
-		pEndNd = rOutlNds[ nEndPos ];
-
-	if( nEndPos == rOutlNds.Count() )		// kein Ende gefunden
-		pEndNd = &rNds.GetEndOfContent();
-
-	KillPams();
-
-	SwCrsrSaveState aSaveState( *pCurCrsr );
-
-	// Jetzt das Ende ans Ende vom voherigen ContentNode setzen
-	pCurCrsr->GetPoint()->nNode = *pSttNd;
-	pCurCrsr->GetPoint()->nContent.Assign( pSttNd->GetCntntNode(), 0 );
-	pCurCrsr->SetMark();
-	pCurCrsr->GetPoint()->nNode = *pEndNd;
-	pCurCrsr->Move( fnMoveBackward, fnGoNode );		// ans Ende vom Vorgaenger
-
-	// und schon ist alles selektiert
-	sal_Bool bRet = !pCurCrsr->IsSelOvr();
-	if( bRet )
-		UpdateCrsr(SwCrsrShell::SCROLLWIN|SwCrsrShell::CHKRANGE|SwCrsrShell::READONLY);
-	return bRet;
-}
-
-
-// springe zu dieser Refmark
-sal_Bool SwCrsrShell::GotoRefMark( const String& rRefMark, sal_uInt16 nSubType,
-									sal_uInt16 nSeqNo )
-{
-	SET_CURR_SHELL( this );
-	SwCallLink aLk( *this );        // Crsr-Moves ueberwachen, evt. Link callen
-	SwCrsrSaveState aSaveState( *pCurCrsr );
-
-	sal_uInt16 nPos;
-	SwTxtNode* pTxtNd = SwGetRefFieldType::FindAnchor( GetDoc(), rRefMark,
-													nSubType, nSeqNo, &nPos );
-	if( pTxtNd && pTxtNd->GetNodes().IsDocNodes() )
-	{
-		pCurCrsr->GetPoint()->nNode = *pTxtNd;
-		pCurCrsr->GetPoint()->nContent.Assign( pTxtNd, nPos );
-
-		if( !pCurCrsr->IsSelOvr() )
-		{
-			UpdateCrsr(SwCrsrShell::SCROLLWIN|SwCrsrShell::CHKRANGE|SwCrsrShell::READONLY);
-			return sal_True;
-		}
-	}
-	return sal_False;
-}
 
 sal_Bool SwCrsrShell::IsPageAtPos( const Point &rPt ) const
 {
@@ -1662,27 +1285,6 @@ sal_Bool SwCrsrShell::GetContentAtPos( const Point& rPt,
     return bRet;
 }
 
-const SwPostItField* SwCrsrShell::GetPostItFieldAtCursor() const
-{
-    const SwPostItField* pPostItFld = 0;
-
-    if ( !IsTableMode() )
-    {
-        const SwPosition* pCursorPos = _GetCrsr()->GetPoint();
-        const SwTxtNode* pTxtNd = pCursorPos->nNode.GetNode().GetTxtNode();
-        if ( pTxtNd )
-        {
-            SwTxtAttr* pTxtAttr = pTxtNd->GetFldTxtAttrAt( pCursorPos->nContent.GetIndex() );
-            const SwField* pFld = pTxtAttr != NULL ? pTxtAttr->GetFmtFld().GetField() : 0;
-            if ( pFld && pFld->Which()== RES_POSTITFLD )
-            {
-                pPostItFld = static_cast<const SwPostItField*>(pFld);
-            }
-        }
-    }
-
-    return pPostItFld;
-}
 
 // befindet sich der Node in einem geschuetzten Bereich?
 sal_Bool SwContentAtPos::IsInProtectSect() const
@@ -1768,18 +1370,6 @@ sal_Bool SwCrsrShell::SelectTxt( const xub_StrLen nStart,
 
     if( !pCurCrsr->IsSelOvr() )
     {
-        UpdateCrsr();
-        bRet = sal_True;
-    }
-
-    return bRet;
-}
-
-
-sal_Bool SwCrsrShell::SelectTxtAttr( sal_uInt16 nWhich,
-                                     sal_Bool bExpand,
-                                     const SwTxtAttr* pTxtAttr )
-{
     SET_CURR_SHELL( this );
     sal_Bool bRet = sal_False;
 
@@ -1828,10 +1418,6 @@ sal_Bool SwCrsrShell::GotoINetAttr( const SwTxtINetFmt& rAttr )
 }
 
 
-const SwFmtINetFmt* SwCrsrShell::FindINetAttr( const String& rName ) const
-{
-	return pDoc->FindINetAttr( rName );
-}
 
 sal_Bool SwCrsrShell::GetShadowCrsrPos( const Point& rPt, SwFillMode eFillMode,
                                 SwRect& rRect, sal_Int16& rOrient )
@@ -1937,45 +1523,10 @@ sal_Bool SwCrsrShell::SetShadowCrsrPos( const Point& rPt, SwFillMode eFillMode )
 			case FILL_INDENT:
 				if( 0 != (pCNd = aPos.nNode.GetNode().GetCntntNode() ))
 				{
-					SfxItemSet aSet( GetDoc()->GetAttrPool(),
-									RES_LR_SPACE, RES_LR_SPACE,
-									RES_PARATR_ADJUST, RES_PARATR_ADJUST,
-									0 );
-					SvxLRSpaceItem aLR( (SvxLRSpaceItem&)
-										pCNd->GetAttr( RES_LR_SPACE ) );
-					aLR.SetTxtLeft( aFPos.nTabCnt );
-					aLR.SetTxtFirstLineOfst( 0 );
-					aSet.Put( aLR );
-
-					const SvxAdjustItem& rAdj = (SvxAdjustItem&)pCNd->
-										GetAttr( RES_PARATR_ADJUST );
-					if( SVX_ADJUST_LEFT != rAdj.GetAdjust() )
-                        aSet.Put( SvxAdjustItem( SVX_ADJUST_LEFT, RES_PARATR_ADJUST ) );
-
-                    GetDoc()->InsertItemSet( *pCurCrsr, aSet, 0 );
-                }
-				else {
 					ASSERT( sal_False, "where is my CntntNode?" );
                 }
 				break;
 
-			case FILL_TAB:
-			case FILL_SPACE:
-				{
-					String sInsert;
-					if( aFPos.nTabCnt )
-						sInsert.Fill( aFPos.nTabCnt, '\t' );
-					if( aFPos.nSpaceCnt )
-					{
-						String sSpace;
-						sSpace.Fill( aFPos.nSpaceCnt );
-						sInsert += sSpace;
-					}
-					if( sInsert.Len() )
-                    {
-                        GetDoc()->InsertString( *pCurCrsr, sInsert );
-                    }
-				}
 				// kein break - Ausrichtung muss noch gesetzt werden
 			case FILL_MARGIN:
                 if( text::HoriOrientation::NONE != aFPos.eOrient )
@@ -2110,116 +1661,6 @@ const SwRedline* SwCrsrShell::_GotoRedline( sal_uInt16 nArrPos, sal_Bool bSelect
 	return pFnd;
 }
 
-const SwRedline* SwCrsrShell::GotoRedline( sal_uInt16 nArrPos, sal_Bool bSelect )
-{
-	const SwRedline* pFnd = 0;
-	if( !IsTableMode() )
-	{
-		SET_CURR_SHELL( this );
-
-		const SwRedlineTbl& rTbl = GetDoc()->GetRedlineTbl();
-		const SwRedline* pTmp = rTbl[ nArrPos ];
-		sal_uInt16 nSeqNo = pTmp->GetSeqNo();
-		if( nSeqNo && bSelect )
-		{
-			sal_Bool bCheck = sal_False;
-			int nLoopCnt = 2;
-			sal_uInt16 nArrSavPos = nArrPos;
-
-			do {
-				pTmp = _GotoRedline( nArrPos, sal_True );
-
-				if( !pFnd )
-					pFnd = pTmp;
-
-				if( pTmp && bCheck )
-				{
-					// checke auf Ueberlappungen. Das kann durch
-					// FmtColl-Redlines kommen, die auf den gesamten Absatz
-					// aus gedehnt werden.
-
-                    SwPaM* pCur = pCurCrsr;
-                    SwPaM* pNextPam = (SwPaM*)pCur->GetNext();
-					SwPosition* pCStt = pCur->Start(), *pCEnd = pCur->End();
-                    while( pCur != pNextPam )
-					{
-                        const SwPosition *pNStt = pNextPam->Start(),
-                                         *pNEnd = pNextPam->End();
-
-						sal_Bool bDel = sal_True;
-						switch( ::ComparePosition( *pCStt, *pCEnd,
-												   *pNStt, *pNEnd ))
-						{
-						case POS_INSIDE:	// Pos1 liegt vollstaendig in Pos2
-							if( !pCur->HasMark() )
-							{
-								pCur->SetMark();
-								*pCur->GetMark() = *pNStt;
-							}
-							else
-								*pCStt = *pNStt;
-							*pCEnd = *pNEnd;
-							break;
-
-						case POS_OUTSIDE:	// Pos2 liegt vollstaendig in Pos1
-						case POS_EQUAL:		// Pos1 ist genauso gross wie Pos2
-							break;
-
-						case POS_OVERLAP_BEFORE:		// Pos1 ueberlappt Pos2 am Anfang
-							if( !pCur->HasMark() )
-								pCur->SetMark();
-							*pCEnd = *pNEnd;
-							break;
-						case POS_OVERLAP_BEHIND: 		// Pos1 ueberlappt Pos2 am Ende
-							if( !pCur->HasMark() )
-							{
-								pCur->SetMark();
-								*pCur->GetMark() = *pNStt;
-							}
-							else
-								*pCStt = *pNStt;
-							break;
-
-						default:
-							bDel = sal_False;
-						}
-
-						if( bDel )
-						{
-							// den brauchen wir nicht mehr
-                            SwPaM* pPrevPam = (SwPaM*)pNextPam->GetPrev();
-                            delete pNextPam;
-                            pNextPam = pPrevPam;
-						}
-                        pNextPam = (SwPaM*)pNextPam->GetNext();
-					}
-				}
-
-				sal_uInt16 nFndPos = 2 == nLoopCnt
-									? rTbl.FindNextOfSeqNo( nArrPos )
-									: rTbl.FindPrevOfSeqNo( nArrPos );
-				if( USHRT_MAX != nFndPos ||
-					( 0 != ( --nLoopCnt ) && USHRT_MAX != (
-							nFndPos = rTbl.FindPrevOfSeqNo( nArrSavPos ))) )
-				{
-					if( pTmp )
-					{
-						// neuen Cursor erzeugen
-						CreateCrsr();
-						bCheck = sal_True;
-					}
-					nArrPos = nFndPos;
-				}
-				else
-					nLoopCnt = 0;
-
-			} while( nLoopCnt );
-		}
-		else
-			pFnd = _GotoRedline( nArrPos, bSelect );
-	}
-	return pFnd;
-}
 
 
 sal_Bool SwCrsrShell::SelectNxtPrvHyperlink( sal_Bool bNext )
@@ -2236,12 +1677,6 @@ sal_Bool SwCrsrShell::SelectNxtPrvHyperlink( sal_Bool bNext )
 	{
 		const SwCntntNode* pCNd = aCurPos.GetNodeFromCntnt()->GetCntntNode();
 		SwCntntFrm* pFrm;
-		if( pCNd && 0 != ( pFrm = pCNd->getLayoutFrm( GetLayout(), &aPt )) )
-			aCurPos.SetBodyPos( *pFrm );
-	}
-
-	// check first all the hyperlink fields
-	{
 		const SwTxtNode* pTxtNd;
 		const SwCharFmts* pFmts = GetDoc()->GetCharFmts();
 		for( sal_uInt16 n = pFmts->Count(); 1 < n; )
@@ -2329,13 +1764,6 @@ sal_Bool SwCrsrShell::SelectNxtPrvHyperlink( sal_Bool bNext )
 		}
 		// find a draw object ?
 		else if( RES_DRAWFRMFMT == pFndFmt->Which() )
-		{
-			const SdrObject* pSObj = pFndFmt->FindSdrObject();
-			((SwFEShell*)this)->SelectObj( pSObj->GetCurrentBoundRect().Center() );
-			MakeSelVisible();
-			bRet = sal_True;
-		}
-		else		// then is it a fly
 		{
 			SwFlyFrm* pFly = pFndFmt->GetFrm(&aPt, sal_False );
 			if( pFly )

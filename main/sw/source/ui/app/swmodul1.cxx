@@ -74,66 +74,7 @@ using namespace ::com::sun::star::lang;
 
 /*-----------------08/28/97 08:41pm-----------------
 
---------------------------------------------------*/
-void lcl_SetUIPrefs(const SwViewOption* pPref, SwView* pView, ViewShell* pSh )
-{
-	// in FrameSets kann die tatsaechliche Sichtbarkeit von der Einstellung der ViewOptions abweichen
-	sal_Bool bVScrollChanged = pPref->IsViewVScrollBar() != pSh->GetViewOptions()->IsViewVScrollBar();
-	sal_Bool bHScrollChanged = pPref->IsViewHScrollBar() != pSh->GetViewOptions()->IsViewHScrollBar();
-	sal_Bool bVAlignChanged = pPref->IsVRulerRight() != pSh->GetViewOptions()->IsVRulerRight();
 
-	pSh->SetUIOptions(*pPref);
-	const SwViewOption* pNewPref = pSh->GetViewOptions();
-
-	// Scrollbar on / off
-	if(bVScrollChanged)
-	{
-		pView->ShowVScrollbar(pNewPref->IsViewVScrollBar());
-	}
-	if(bHScrollChanged)
-	{
-		pView->ShowHScrollbar( pNewPref->IsViewHScrollBar() || pNewPref->getBrowseMode() );
-	}
-	// if only the position of the vertical ruler has been changed initiate an update
-	if(bVAlignChanged && !bHScrollChanged && !bVScrollChanged)
-		pView->InvalidateBorder();
-
-	// Ruler on / off
-	if(pNewPref->IsViewVRuler())
-		pView->CreateVRuler();
-	else
-		pView->KillVRuler();
-
-	// TabWindow an/aus
-	if(pNewPref->IsViewHRuler())
-		pView->CreateTab();
-	else
-		pView->KillTab();
-
-	pView->GetPostItMgr()->PrepareView(true);
-}
-
-/*--------------------------------------------------------------------
-	Beschreibung:	Aktuelle SwWrtShell
- --------------------------------------------------------------------*/
-
-SwWrtShell*	GetActiveWrtShell()
-{
-	SwView *pActive = ::GetActiveView();
-	if( pActive )
-		return &pActive->GetWrtShell();
-	return 0;
-}
-
-/*--------------------------------------------------------------------
-	Beschreibung: 	Pointer auf die aktuelle Sicht
- --------------------------------------------------------------------*/
-
-SwView* GetActiveView()
-{
-	SfxViewShell* pView = SfxViewShell::Current();
-	return PTR_CAST( SwView, pView );
-}
 /*--------------------------------------------------------------------
 	Beschreibung:	Ueber Views iterieren - static
  --------------------------------------------------------------------*/
@@ -146,13 +87,6 @@ SwView* SwModule::GetFirstView()
 	return pView;
 }
 
-SwView* SwModule::GetNextView(SwView* pView)
-{
-	DBG_ASSERT(PTR_CAST(SwView, pView),"keine SwView uebergeben");
-	const TypeId aTypeId = TYPE(SwView);
-    SwView* pNView = (SwView*)SfxViewShell::GetNext(*pView, &aTypeId, sal_True);
-	return pNView;
-}
 
 /*------------------------------------------------------------------------
  Beschreibung:	Neuer Master fuer die Einstellungen wird gesetzt;
@@ -191,28 +125,6 @@ void SwModule::ApplyUsrPref(const SwViewOption &rUsrPref, SwView* pActView,
 
 	if(!bViewOnly)
 	{
-		pPref->SetUsrPref( rUsrPref );
-		pPref->SetModified();
-	}
-
-    if( !pCurrView )
-		return;
-
-	// Weitergabe an die CORE
-    sal_Bool bReadonly;
-    const SwDocShell* pDocSh = pCurrView->GetDocShell();
-    if (pDocSh)
-        bReadonly = pDocSh->IsReadOnly();
-    else //Use existing option if DocShell missing
-        bReadonly = pSh->GetViewOptions()->IsReadonly();
-	SwViewOption* pViewOpt;
-	if(!bViewOnly)
-		pViewOpt = new SwViewOption( *pPref );
-	else
-		pViewOpt = new SwViewOption( rUsrPref );
-	pViewOpt->SetReadonly( bReadonly );
-	if( !(*pSh->GetViewOptions() == *pViewOpt) )
-	{
 		//Ist evtl. nur eine ViewShell
 		pSh->StartAction();
 		pSh->ApplyViewOptions( *pViewOpt );
@@ -224,17 +136,6 @@ void SwModule::ApplyUsrPref(const SwViewOption &rUsrPref, SwView* pActView,
 
     lcl_SetUIPrefs(pViewOpt, pCurrView, pSh);
 
-    // zum Schluss wird das Idle-Flag wieder gesetzt
-	// #42510#
-	pPref->SetIdle(sal_True);
-
-    delete pViewOpt;
-}
-/* -----------------------------28.09.00 12:36--------------------------------
-
- ---------------------------------------------------------------------------*/
-void SwModule::ApplyUserMetric( FieldUnit eMetric, sal_Bool bWeb )
-{
 		SwMasterUsrPref* pPref;
 		if(bWeb)
 		{
@@ -309,42 +210,14 @@ void SwModule::ApplyRulerMetric( FieldUnit eMetric, sal_Bool bHorizontal, sal_Bo
 
 --------------------------------------------------*/
 
-SwNavigationConfig*  SwModule::GetNavigationConfig()
-{
-	if(!pNavigationConfig)
-	{
-		pNavigationConfig = new SwNavigationConfig;
-	}
-	return pNavigationConfig;
-}
 
 /*-----------------05.02.97 08.03-------------------
 
 --------------------------------------------------*/
 
-SwPrintOptions* 	SwModule::GetPrtOptions(sal_Bool bWeb)
-{
-	if(bWeb && !pWebPrtOpt)
-	{
-		pWebPrtOpt = new SwPrintOptions(sal_True);
-	}
-	else if(!bWeb && !pPrtOpt)
-	{
-		pPrtOpt = new SwPrintOptions(sal_False);
-	}
-
-	return bWeb ? pWebPrtOpt : pPrtOpt;
-}
 
 /*-----------------26.06.97 07.52-------------------
 
---------------------------------------------------*/
-SwChapterNumRules*	SwModule::GetChapterNumRules()
-{
-	if(!pChapterNumRules)
-		pChapterNumRules = new SwChapterNumRules;
-	return pChapterNumRules;
-}
 
 /*--------------------------------------------------------------------
 	Beschreibung:
@@ -382,118 +255,19 @@ void SwModule::ShowDBObj(SwView& rView, const SwDBData& rData, sal_Bool /*bOnlyI
 
 sal_uInt16 SwModule::GetRedlineAuthor()
 {
-	if (!bAuthorInitialised)
-	{
-		const SvtUserOptions& rOpt = GetUserOptions();
-		if( !(sActAuthor = rOpt.GetFullName()).Len() )
-			if( !(sActAuthor = rOpt.GetID()).Len() )
-				sActAuthor = String( SW_RES( STR_REDLINE_UNKNOWN_AUTHOR ));
-		bAuthorInitialised = sal_True;
-	}
 	return InsertRedlineAuthor( sActAuthor );
 }
 
-/*--------------------------------------------------------------------
-	Beschreibung:
- --------------------------------------------------------------------*/
-
-const String& SwModule::GetRedlineAuthor(sal_uInt16 nPos)
-{
-	DBG_ASSERT(nPos<pAuthorNames->Count(), "author not found!"); // #i45342# RTF doc with no author table caused reader to crash
-	while (!(nPos<pAuthorNames->Count()))
-	{
-		InsertRedlineAuthor(String(RTL_CONSTASCII_USTRINGPARAM("nn")));
-	};
-	return *pAuthorNames->GetObject(nPos);
-}
 
 /*--------------------------------------------------------------------
 	Beschreibung:
  --------------------------------------------------------------------*/
 
-sal_uInt16 SwModule::InsertRedlineAuthor(const String& rAuthor)
-{
-	sal_uInt16 nPos = 0;
-
-	while (nPos < pAuthorNames->Count() && *pAuthorNames->GetObject(nPos) != rAuthor)
-		nPos++;
-
-	if (nPos == pAuthorNames->Count())
-		pAuthorNames->Insert(new String(rAuthor), nPos);
-
-	return nPos;
-}
 
 /*--------------------------------------------------------------------
 	Beschreibung:
  --------------------------------------------------------------------*/
 
-void lcl_FillAuthorAttr( sal_uInt16 nAuthor, SfxItemSet &rSet,
-						const AuthorCharAttr &rAttr )
-{
-	Color aCol( rAttr.nColor );
-
-	if( COL_TRANSPARENT == rAttr.nColor )
-	{
-		static const ColorData aColArr[] = {
-		 COL_AUTHOR1_DARK,		COL_AUTHOR2_DARK,	COL_AUTHOR3_DARK,
-		 COL_AUTHOR4_DARK,		COL_AUTHOR5_DARK,	COL_AUTHOR6_DARK,
-		 COL_AUTHOR7_DARK,		COL_AUTHOR8_DARK,	COL_AUTHOR9_DARK };
-
-		aCol.SetColor( aColArr[ nAuthor % (sizeof( aColArr ) /
-										   sizeof( aColArr[0] )) ] );
-	}
-
-	sal_Bool bBackGr = COL_NONE == rAttr.nColor;
-
-	switch (rAttr.nItemId)
-	{
-	case SID_ATTR_CHAR_WEIGHT:
-		{
-			SvxWeightItem aW( (FontWeight)rAttr.nAttr, RES_CHRATR_WEIGHT );
-			rSet.Put( aW );
-			aW.SetWhich( RES_CHRATR_CJK_WEIGHT );
-			rSet.Put( aW );
-			aW.SetWhich( RES_CHRATR_CTL_WEIGHT );
-			rSet.Put( aW );
-		}
-		break;
-
-	case SID_ATTR_CHAR_POSTURE:
-		{
-			SvxPostureItem aP( (FontItalic)rAttr.nAttr, RES_CHRATR_POSTURE );
-			rSet.Put( aP );
-			aP.SetWhich( RES_CHRATR_CJK_POSTURE );
-			rSet.Put( aP );
-			aP.SetWhich( RES_CHRATR_CTL_POSTURE );
-			rSet.Put( aP );
-		}
-		break;
-
-	case SID_ATTR_CHAR_UNDERLINE:
-		rSet.Put( SvxUnderlineItem( (FontUnderline)rAttr.nAttr,
-									RES_CHRATR_UNDERLINE));
-		break;
-
-	case SID_ATTR_CHAR_STRIKEOUT:
-		rSet.Put(SvxCrossedOutItem( (FontStrikeout)rAttr.nAttr,
-									RES_CHRATR_CROSSEDOUT));
-		break;
-
-	case SID_ATTR_CHAR_CASEMAP:
-		rSet.Put( SvxCaseMapItem( (SvxCaseMap)rAttr.nAttr,
-									RES_CHRATR_CASEMAP));
-		break;
-
-	case SID_ATTR_BRUSH:
-		rSet.Put( SvxBrushItem( aCol, RES_CHRATR_BACKGROUND ));
-		bBackGr = sal_True;
-		break;
-	}
-
-	if( !bBackGr )
-		rSet.Put( SvxColorItem( aCol, RES_CHRATR_COLOR ) );
-}
 
 /*--------------------------------------------------------------------
 	Beschreibung:
@@ -513,23 +287,11 @@ void SwModule::GetDeletedAuthorAttr(sal_uInt16 nAuthor, SfxItemSet &rSet)
 	lcl_FillAuthorAttr(nAuthor, rSet, pModuleConfig->GetDeletedAuthorAttr());
 }
 
-/*--------------------------------------------------------------------
-	Beschreibung: Fuer zukuenftige Erweiterung:
- --------------------------------------------------------------------*/
-
-void SwModule::GetFormatAuthorAttr( sal_uInt16 nAuthor, SfxItemSet &rSet )
-{
-	lcl_FillAuthorAttr( nAuthor, rSet, pModuleConfig->GetFormatAuthorAttr() );
-}
 
 /*--------------------------------------------------------------------
 	Beschreibung:
  --------------------------------------------------------------------*/
 
-sal_uInt16 SwModule::GetRedlineMarkPos()
-{
-	return pModuleConfig->GetMarkAlignMode();
-}
 
 /*--------------------------------------------------------------------
 	Beschreibung:
@@ -549,15 +311,6 @@ sal_Bool SwModule::IsInsTblChangeNumFormat(sal_Bool bHTML) const
 	Beschreibung:
  --------------------------------------------------------------------*/
 
-sal_Bool SwModule::IsInsTblAlignNum(sal_Bool bHTML) const
-{
-	return pModuleConfig->IsInsTblAlignNum(bHTML);
-}
-
-/*--------------------------------------------------------------------
-	Beschreibung:
- --------------------------------------------------------------------*/
-
 const Color &SwModule::GetRedlineMarkColor()
 {
 	return pModuleConfig->GetMarkAlignColor();
@@ -565,17 +318,7 @@ const Color &SwModule::GetRedlineMarkColor()
 
 /*-----------------03.03.98 16:47-------------------
 
---------------------------------------------------*/
-const SwViewOption*	SwModule::GetViewOption(sal_Bool bWeb)
-{
-	return GetUsrPref( bWeb );
-}
 
-// returne den definierten DocStat - WordDelimiter
-const String& SwModule::GetDocStatWordDelim() const
-{
-	return pModuleConfig->GetWordDelimiter();
-}
 /* ---------------------------------------------------------------------------
 
  ---------------------------------------------------------------------------*/
@@ -609,13 +352,6 @@ sal_uInt16 SwModule::GetLinkUpdMode( sal_Bool ) const
 }
 /* ---------------------------------------------------------------------------
 
- ---------------------------------------------------------------------------*/
-SwFldUpdateFlags SwModule::GetFldUpdateFlags( sal_Bool ) const
-{
-	if(!pUsrPref)
-		GetUsrPref(sal_False);
-	return pUsrPref->GetFldUpdateFlags();
-}
 /* -----------------------------28.09.00 14:18--------------------------------
 
  ---------------------------------------------------------------------------*/
@@ -650,14 +386,6 @@ void SwModule::CheckSpellChanges( sal_Bool bOnlineSpelling,
 			 pDocSh = (SwDocShell*)SfxObjectShell::GetNext( *pDocSh, &aType ) )
 		{
 			SwDoc* pTmp = pDocSh->GetDoc();
-			if ( pTmp->GetCurrentViewShell() )	// swmod 071108//swmod 071225
-			{
-				pTmp->SpellItAgainSam( bInvalid, bOnlyWrong, bSmartTags );
-				ViewShell* pViewShell = 0;
-				pTmp->GetEditShell( &pViewShell );
-				if ( bSmartTags && pViewShell && pViewShell->GetWin() )
-					pViewShell->GetWin()->Invalidate();
-			}
 		}
 //		pSpell->SetSpellWrongAgain( sal_False );
 //		pSpell->SetSpellAllAgain( sal_False );

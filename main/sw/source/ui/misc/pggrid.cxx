@@ -190,82 +190,6 @@ SwTextGridPage::~SwTextGridPage()
 }
 /*-- 06.02.2002 15:25:40---------------------------------------------------
 
-  -----------------------------------------------------------------------*/
-SfxTabPage *SwTextGridPage::Create(Window *pParent, const SfxItemSet &rSet)
-{
-    return new SwTextGridPage(pParent, rSet);
-}
-/*-- 06.02.2002 15:25:40---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-sal_Bool    SwTextGridPage::FillItemSet(SfxItemSet &rSet)
-{
-    sal_Bool bRet = sal_False;
-    if(aNoGridRB.GetSavedValue() != aNoGridRB.IsChecked()||
-        aLinesGridRB.GetSavedValue() != aLinesGridRB.IsChecked()||
-        aLinesPerPageNF.GetSavedValue().ToInt32()
-           != aLinesPerPageNF.GetValue()||
-        aTextSizeMF.GetSavedValue().ToInt32() != aTextSizeMF.GetValue()||
-        aCharsPerLineNF.GetSavedValue().ToInt32()
-           != aCharsPerLineNF.GetValue()||
-        aSnapToCharsCB.GetSavedValue() != aSnapToCharsCB.IsChecked() ||
-        aRubySizeMF.GetSavedValue().ToInt32() != aRubySizeMF.GetValue()||
-        aCharWidthMF.GetSavedValue().ToInt32() != aCharWidthMF.GetValue()||
-        aRubyBelowCB.GetSavedValue() != aRubyBelowCB.IsChecked()||
-        aDisplayCB.GetSavedValue() != aDisplayCB.IsChecked()||
-        aPrintCB.GetSavedValue() != aPrintCB.IsChecked()||
-        aColorLB.GetSavedValue() != aColorLB.GetSelectEntryPos())
-    {
-        PutGridItem(rSet);
-        bRet = sal_True;
-    }
-
-    return bRet;
-}
-/*-- 06.02.2002 15:25:40---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-void    SwTextGridPage::Reset(const SfxItemSet &rSet)
-{
-    if(SFX_ITEM_AVAILABLE <= rSet.GetItemState(RES_TEXTGRID, sal_True))
-    {
-        const SwTextGridItem& rGridItem = (const SwTextGridItem&)rSet.Get(RES_TEXTGRID);
-        RadioButton* pButton = 0;
-        switch(rGridItem.GetGridType())
-        {
-            case GRID_NONE :        pButton = &aNoGridRB;    break;
-            case GRID_LINES_ONLY  : pButton = &aLinesGridRB; break;
-            default:                pButton = &aCharsGridRB;
-        }
-        pButton->Check();
-        aDisplayCB.Check(rGridItem.IsDisplayGrid());
-        GridTypeHdl(pButton);
-        aSnapToCharsCB.Check(rGridItem.IsSnapToChars());
-        aLinesPerPageNF.SetValue(rGridItem.GetLines());
-        m_nRubyUserValue = rGridItem.GetBaseHeight();
-        m_bRubyUserValue = sal_True;
-        aTextSizeMF.SetValue(aTextSizeMF.Normalize(m_nRubyUserValue), FUNIT_TWIP);
-        aRubySizeMF.SetValue(aRubySizeMF.Normalize(rGridItem.GetRubyHeight()), FUNIT_TWIP);
-        aCharWidthMF.SetValue(aCharWidthMF.Normalize(rGridItem.GetBaseWidth()), FUNIT_TWIP);
-        aRubyBelowCB.Check(rGridItem.IsRubyTextBelow());
-        aPrintCB.Check(rGridItem.IsPrintGrid());
-        aColorLB.SelectEntry(rGridItem.GetColor());
-    }
-    UpdatePageSize(rSet);
-
-    aNoGridRB.SaveValue();
-    aLinesGridRB.SaveValue();
-    aSnapToCharsCB.SaveValue();
-    aLinesPerPageNF.SaveValue();
-    aTextSizeMF.SaveValue();
-    aCharsPerLineNF.SaveValue();
-    aRubySizeMF.SaveValue();
-    aCharWidthMF.SaveValue();
-    aRubyBelowCB.SaveValue();
-    aDisplayCB.SaveValue();
-    aPrintCB.SaveValue();
-    aColorLB.SaveValue();
-}
 /*-- 06.02.2002 15:25:41---------------------------------------------------
 
   -----------------------------------------------------------------------*/
@@ -502,15 +426,3 @@ IMPL_LINK(SwTextGridPage, DisplayGridHdl, CheckBox*, EMPTYARG)
 }
 /* -----------------------------08.02.2002 11:54------------------------------
 
- ---------------------------------------------------------------------------*/
-IMPL_LINK(SwTextGridPage, GridModifyHdl, void*, EMPTYARG)
-{
-    const SfxItemSet& rOldSet = GetItemSet();
-    SfxItemSet aSet(rOldSet);
-    const SfxItemSet* pExSet = GetTabDialog()->GetExampleSet();
-    if(pExSet)
-        aSet.Put(*pExSet);
-    PutGridItem(aSet);
-    aExampleWN.UpdateExample(aSet);
-    return 0;
-}

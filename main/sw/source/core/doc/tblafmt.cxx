@@ -99,95 +99,6 @@ SV_IMPL_PTRARR( _SwTableAutoFmtTbl, SwTableAutoFmt* )
 
 //	Struct mit Versionsnummern der Items
 
-struct SwAfVersions
-{
-public:
-	sal_uInt16 nFontVersion;
-	sal_uInt16 nFontHeightVersion;
-	sal_uInt16 nWeightVersion;
-	sal_uInt16 nPostureVersion;
-	sal_uInt16 nUnderlineVersion;
-	sal_uInt16 nOverlineVersion;
-	sal_uInt16 nCrossedOutVersion;
-	sal_uInt16 nContourVersion;
-	sal_uInt16 nShadowedVersion;
-	sal_uInt16 nColorVersion;
-	sal_uInt16 nBoxVersion;
-	sal_uInt16 nLineVersion;
-	sal_uInt16 nBrushVersion;
-
-	sal_uInt16 nAdjustVersion;
-
-	sal_uInt16 nHorJustifyVersion;
-	sal_uInt16 nVerJustifyVersion;
-	sal_uInt16 nOrientationVersion;
-	sal_uInt16 nMarginVersion;
-	sal_uInt16 nBoolVersion;
-	sal_uInt16 nInt32Version;
-	sal_uInt16 nRotateModeVersion;
-
-	sal_uInt16 nNumFmtVersion;
-
-	SwAfVersions();
-	void Load( SvStream& rStream, sal_uInt16 nVer );
-};
-
-SwAfVersions::SwAfVersions() :
-	nFontVersion(0),
-	nFontHeightVersion(0),
-	nWeightVersion(0),
-	nPostureVersion(0),
-	nUnderlineVersion(0),
-	nOverlineVersion(0),
-	nCrossedOutVersion(0),
-	nContourVersion(0),
-	nShadowedVersion(0),
-	nColorVersion(0),
-	nBoxVersion(0),
-	nLineVersion(0),
-	nBrushVersion(0),
-	nAdjustVersion(0),
-	nHorJustifyVersion(0),
-	nVerJustifyVersion(0),
-	nOrientationVersion(0),
-	nMarginVersion(0),
-	nBoolVersion(0),
-	nInt32Version(0),
-	nRotateModeVersion(0),
-	nNumFmtVersion(0)
-{
-}
-
-void SwAfVersions::Load( SvStream& rStream, sal_uInt16 nVer )
-{
-	rStream >> nFontVersion;
-	rStream >> nFontHeightVersion;
-	rStream >> nWeightVersion;
-	rStream >> nPostureVersion;
-	rStream >> nUnderlineVersion;
-	if ( nVer >= AUTOFORMAT_ID_300OVRLN )
-		rStream >> nOverlineVersion;
-	rStream >> nCrossedOutVersion;
-	rStream >> nContourVersion;
-	rStream >> nShadowedVersion;
-	rStream >> nColorVersion;
-	rStream >> nBoxVersion;
-	if ( nVer >= AUTOFORMAT_ID_680DR14 )
-		rStream >> nLineVersion;
-	rStream >> nBrushVersion;
-	rStream >> nAdjustVersion;
-	rStream >> nHorJustifyVersion;
-	rStream >> nVerJustifyVersion;
-	rStream >> nOrientationVersion;
-	rStream >> nMarginVersion;
-	rStream >> nBoolVersion;
-	if ( nVer >= AUTOFORMAT_ID_504 )
-	{
-		rStream >> nInt32Version;
-		rStream >> nRotateModeVersion;
-	}
-	rStream >> nNumFmtVersion;
-}
 
 //	---------------------------------------------------------------------------
 
@@ -543,31 +454,6 @@ SwTableAutoFmt::SwTableAutoFmt( const SwTableAutoFmt& rNew )
 	*this = rNew;
 }
 
-SwTableAutoFmt& SwTableAutoFmt::operator=( const SwTableAutoFmt& rNew )
-{
-	for( sal_uInt8 n = 0; n < 16; ++n )
-	{
-		if( aBoxAutoFmt[ n ] )
-			delete aBoxAutoFmt[ n ];
-
-		SwBoxAutoFmt* pFmt = rNew.aBoxAutoFmt[ n ];
-		if( pFmt )		// ist gesetzt -> kopieren
-			aBoxAutoFmt[ n ] = new SwBoxAutoFmt( *pFmt );
-		else			// sonst default
-			aBoxAutoFmt[ n ] = 0;
-	}
-
-	aName = rNew.aName;
-	nStrResId = rNew.nStrResId;
-	bInclFont = rNew.bInclFont;
-	bInclJustify = rNew.bInclJustify;
-	bInclFrame = rNew.bInclFrame;
-	bInclBackground = rNew.bInclBackground;
-	bInclValueFormat = rNew.bInclValueFormat;
-	bInclWidthHeight = rNew.bInclWidthHeight;
-
-	return *this;
-}
 
 
 SwTableAutoFmt::~SwTableAutoFmt()
@@ -600,83 +486,6 @@ const SwBoxAutoFmt& SwTableAutoFmt::GetBoxFmt( sal_uInt8 nPos ) const
 		return *pFmt;
 	else			// sonst den default returnen
 	{
-		// falls noch nicht vorhanden:
-		if( !pDfltBoxAutoFmt )
-			pDfltBoxAutoFmt = new SwBoxAutoFmt;
-		return *pDfltBoxAutoFmt;
-	}
-}
-
-
-
-SwBoxAutoFmt& SwTableAutoFmt::UpdateFromSet( sal_uInt8 nPos,
-											const SfxItemSet& rSet,
-											UpdateFlags eFlags,
-											SvNumberFormatter* pNFmtr )
-{
-	ASSERT( nPos < 16, "falscher Bereich" );
-
-	SwBoxAutoFmt* pFmt = aBoxAutoFmt[ nPos ];
-	if( !pFmt )		// ist gesetzt -> kopieren
-	{
-		pFmt = new SwBoxAutoFmt;
-		aBoxAutoFmt[ nPos ] = pFmt;
-	}
-
-	if( UPDATE_CHAR & eFlags )
-	{
-		pFmt->SetFont( (SvxFontItem&)rSet.Get( RES_CHRATR_FONT ) );
-		pFmt->SetHeight( (SvxFontHeightItem&)rSet.Get( RES_CHRATR_FONTSIZE ) );
-		pFmt->SetWeight( (SvxWeightItem&)rSet.Get( RES_CHRATR_WEIGHT ) );
-		pFmt->SetPosture( (SvxPostureItem&)rSet.Get( RES_CHRATR_POSTURE ) );
-        pFmt->SetCJKFont( (SvxFontItem&)rSet.Get( RES_CHRATR_CJK_FONT ) );
-        pFmt->SetCJKHeight( (SvxFontHeightItem&)rSet.Get( RES_CHRATR_CJK_FONTSIZE ) );
-        pFmt->SetCJKWeight( (SvxWeightItem&)rSet.Get( RES_CHRATR_CJK_WEIGHT ) );
-        pFmt->SetCJKPosture( (SvxPostureItem&)rSet.Get( RES_CHRATR_CJK_POSTURE ) );
-        pFmt->SetCTLFont( (SvxFontItem&)rSet.Get( RES_CHRATR_CTL_FONT ) );
-        pFmt->SetCTLHeight( (SvxFontHeightItem&)rSet.Get( RES_CHRATR_CTL_FONTSIZE ) );
-        pFmt->SetCTLWeight( (SvxWeightItem&)rSet.Get( RES_CHRATR_CTL_WEIGHT ) );
-        pFmt->SetCTLPosture( (SvxPostureItem&)rSet.Get( RES_CHRATR_CTL_POSTURE ) );
-		pFmt->SetUnderline( (SvxUnderlineItem&)rSet.Get( RES_CHRATR_UNDERLINE ) );
-		pFmt->SetOverline( (SvxOverlineItem&)rSet.Get( RES_CHRATR_OVERLINE ) );
-		pFmt->SetCrossedOut( (SvxCrossedOutItem&)rSet.Get( RES_CHRATR_CROSSEDOUT ) );
-		pFmt->SetContour( (SvxContourItem&)rSet.Get( RES_CHRATR_CONTOUR ) );
-		pFmt->SetShadowed( (SvxShadowedItem&)rSet.Get( RES_CHRATR_SHADOWED ) );
-		pFmt->SetColor( (SvxColorItem&)rSet.Get( RES_CHRATR_COLOR ) );
-		pFmt->SetAdjust( (SvxAdjustItem&)rSet.Get( RES_PARATR_ADJUST ) );
-	}
-	if( UPDATE_BOX & eFlags )
-	{
-		pFmt->SetBox( (SvxBoxItem&)rSet.Get( RES_BOX ) );
-// FIXME - add attribute IDs for the diagonal line items
-//        pFmt->SetTLBR( (SvxLineItem&)rSet.Get( RES_... ) );
-//        pFmt->SetBLTR( (SvxLineItem&)rSet.Get( RES_... ) );
-		pFmt->SetBackground( (SvxBrushItem&)rSet.Get( RES_BACKGROUND ) );
-
-		const SwTblBoxNumFormat* pNumFmtItem;
-		const SvNumberformat* pNumFormat = 0;
-		if( SFX_ITEM_SET == rSet.GetItemState( RES_BOXATR_FORMAT, sal_True,
-			(const SfxPoolItem**)&pNumFmtItem ) && pNFmtr &&
-			0 != (pNumFormat = pNFmtr->GetEntry( pNumFmtItem->GetValue() )) )
-			pFmt->SetValueFormat( ((SvNumberformat*)pNumFormat)->GetFormatstring(),
-									pNumFormat->GetLanguage(),
-									static_cast<LanguageType>(::GetAppLanguage()));
-		else
-		{
-			// defaulten
-			pFmt->SetValueFormat( aEmptyStr, LANGUAGE_SYSTEM,
-								  static_cast<LanguageType>(::GetAppLanguage() ));
-		}
-	}
-	// den Rest koennen wir nicht, Calc spezifisch
-
-	return *pFmt;
-}
-
-
-void SwTableAutoFmt::UpdateToSet( sal_uInt8 nPos, SfxItemSet& rSet,
-				UpdateFlags eFlags, SvNumberFormatter* pNFmtr ) const
-{
 	const SwBoxAutoFmt& rChg = GetBoxFmt( nPos );
 
 	if( UPDATE_CHAR & eFlags )
@@ -702,15 +511,6 @@ void SwTableAutoFmt::UpdateToSet( sal_uInt8 nPos, SfxItemSet& rSet,
                 rSet.Put( rChg.GetWeight(), RES_CHRATR_CJK_WEIGHT );
                 rSet.Put( rChg.GetPosture(), RES_CHRATR_CJK_POSTURE );
             }
-            // #103065# do not insert empty CTL font
-            const SvxFontItem& rCTLFont = rChg.GetCTLFont();
-            if( rCTLFont.GetStyleName().Len() )
-            {
-                rSet.Put( rChg.GetCTLFont() );
-                rSet.Put( rChg.GetCTLHeight() );
-                rSet.Put( rChg.GetCTLWeight() );
-                rSet.Put( rChg.GetCTLPosture() );
-            }
             else
             {
                 rSet.Put( rChg.GetHeight(), RES_CHRATR_CTL_FONTSIZE );
@@ -728,35 +528,6 @@ void SwTableAutoFmt::UpdateToSet( sal_uInt8 nPos, SfxItemSet& rSet,
 			rSet.Put( rChg.GetAdjust() );
 	}
 
-	if( UPDATE_BOX & eFlags )
-	{
-		if( IsFrame() )
-        {
-			rSet.Put( rChg.GetBox() );
-// FIXME - uncomment the lines to put the diagonal line items
-//            rSet.Put( rChg.GetTLBR() );
-//            rSet.Put( rChg.GetBLTR() );
-        }
-		if( IsBackground() )
-			rSet.Put( rChg.GetBackground() );
-
-		if( IsValueFormat() && pNFmtr )
-		{
-			String sFmt; LanguageType eLng, eSys;
-			rChg.GetValueFormat( sFmt, eLng, eSys );
-			if( sFmt.Len() )
-			{
-                short nType;
-                sal_Bool bNew;
-                xub_StrLen nCheckPos;
-                sal_uInt32 nKey = pNFmtr->GetIndexPuttingAndConverting( sFmt, eLng,
-                        eSys, nType, bNew, nCheckPos);
-				rSet.Put( SwTblBoxNumFormat( nKey ));
-			}
-			else
-				rSet.ClearItem( RES_BOXATR_FORMAT );
-		}
-	}
 
 	// den Rest koennen wir nicht, Calc spezifisch
 }
@@ -797,18 +568,6 @@ sal_Bool SwTableAutoFmt::Load( SvStream& rStream, const SwAfVersions& rVersions 
 
 		bRet = 0 == rStream.GetError();
 
-		for( sal_uInt8 i = 0; i < 16; ++i )
-		{
-			SwBoxAutoFmt* pFmt = new SwBoxAutoFmt;
-			bRet = pFmt->Load( rStream, rVersions, nVal );
-			if( bRet )
-				aBoxAutoFmt[ i ] = pFmt;
-			else
-			{
-				delete pFmt;
-				break;
-			}
-		}
 	}
 	return bRet;
 }

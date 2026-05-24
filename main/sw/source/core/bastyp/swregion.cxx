@@ -186,19 +186,6 @@ void SwRegionRects::Invert()
 	else if( nDel )
 		Remove( nCpy, nDel );
 }
-/*************************************************************************
-|*
-|*	SwRegionRects::Compress()
-|*
-|*	Beschreibung		Zusammenfassen von benachbarten Rechtecken.
-|*	Ersterstellung		MA 16. Apr. 93
-|*	Letzte Aenderung	MA 21. Apr. 93
-|*
-|*************************************************************************/
-inline SwTwips CalcArea( const SwRect &rRect )
-{
-	return rRect.Width() * rRect.Height();
-}
 
 
 void SwRegionRects::Compress( sal_Bool bFuzzy )
@@ -207,20 +194,6 @@ void SwRegionRects::Compress( sal_Bool bFuzzy )
 	{
 		for ( int j = i+1; j < Count(); ++j )
 		{
-			//Wenn zwei Rechtecke ineinanderliegen, so ist eins davon
-			//uberfluessig.
-			if ( (*(pData + i)).IsInside( *(pData + j) ) )
-			{
-				Remove( static_cast<sal_uInt16>(j), 1 );
-				--j;
-			}
-			else if ( (*(pData + j)).IsInside( *(pData + i) ) )
-			{
-				*(pData + i) = *(pData + j);
-				Remove( static_cast<sal_uInt16>(j), 1 );
-				i = -1;
-				break;
-			}
 			else
 			{
 				//Wenn zwei Rechtecke dieselbe Flaeche haben wie deren

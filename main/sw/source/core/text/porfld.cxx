@@ -57,29 +57,6 @@ using namespace ::com::sun::star;
  *                      class SwFldPortion
  *************************************************************************/
 
-SwLinePortion *SwFldPortion::Compress()
-{ return (GetLen() || aExpand.Len() || SwLinePortion::Compress()) ? this : 0; }
-
-SwFldPortion *SwFldPortion::Clone( const XubString &rExpand ) const
-{
-    SwFont *pNewFnt;
-    if( 0 != ( pNewFnt = pFnt ) )
-    {
-        pNewFnt = new SwFont( *pFnt );
-    }
-    SwFldPortion* pClone = new SwFldPortion( rExpand, pNewFnt, bPlaceHolder );
-    pClone->SetNextOffset( nNextOffset );
-    pClone->m_bNoLength = this->m_bNoLength;
-    return pClone;
-}
-
-void SwFldPortion::TakeNextOffset( const SwFldPortion* pFld )
-{
-	ASSERT( pFld, "TakeNextOffset: Missing Source" );
-	nNextOffset = pFld->GetNextOffset();
-	aExpand.Erase( 0, nNextOffset );
-	bFollow = sal_True;
-}
 
 SwFldPortion::SwFldPortion( const XubString &rExpand, SwFont *pFont, sal_Bool bPlaceHold )
     : aExpand(rExpand), pFnt(pFont), nNextOffset(0), nNextScriptChg(STRING_LEN), nViewWidth(0),
@@ -148,46 +125,7 @@ KSHORT SwFldPortion::GetViewWidth( const SwTxtSizeInfo &rInf ) const
  *	 Hilfsklasse SwFldSlot
  **************************************************************************/
 
-class SwFldSlot
-{
-	const XubString *pOldTxt;
-	XubString aTxt;
-	xub_StrLen nIdx;
-	xub_StrLen nLen;
-	sal_Bool bOn;
-    SwTxtFormatInfo *pInf;
-public:
-    SwFldSlot( const SwTxtFormatInfo* pNew, const SwFldPortion *pPor );
-	~SwFldSlot();
-};
 
-SwFldSlot::SwFldSlot( const SwTxtFormatInfo* pNew, const SwFldPortion *pPor )
-{
-	bOn = pPor->GetExpTxt( *pNew, aTxt );
-
-	// Der Text wird ausgetauscht...
-	if( bOn )
-	{
-        pInf = (SwTxtFormatInfo*)pNew;
-		nIdx = pInf->GetIdx();
-		nLen = pInf->GetLen();
-		pOldTxt = &(pInf->GetTxt());
-		pInf->SetLen( aTxt.Len() );
-		if( pPor->IsFollow() )
-        {
-            pInf->SetFakeLineStart( nIdx > pInf->GetLineStart() );
-            pInf->SetIdx( 0 );
-        }
-		else
-		{
-			XubString aTmp( aTxt );
-			aTxt = *pOldTxt;
-			aTxt.Erase( nIdx, 1 );
-			aTxt.Insert( aTmp, nIdx );
-		}
-		pInf->SetTxt( aTxt );
-	}
-}
 
 SwFldSlot::~SwFldSlot()
 {
@@ -202,97 +140,6 @@ SwFldSlot::~SwFldSlot()
 
 void SwFldPortion::CheckScript( const SwTxtSizeInfo &rInf )
 {
-	String aTxt;
-    if( GetExpTxt( rInf, aTxt ) && aTxt.Len() && pBreakIt->GetBreakIter().is() )
-	{
-		sal_uInt8 nActual = pFnt ? pFnt->GetActual() : rInf.GetFont()->GetActual();
-		sal_uInt16 nScript;
-		{
-			nScript = pBreakIt->GetBreakIter()->getScriptType( aTxt, 0 );
-			xub_StrLen nChg = 0;
-            if( i18n::ScriptType::WEAK == nScript )
-			{
-				nChg =(xub_StrLen)pBreakIt->GetBreakIter()->endOfScript(aTxt,0,nScript);
-				if( nChg < aTxt.Len() )
-					nScript = pBreakIt->GetBreakIter()->getScriptType( aTxt, nChg );
-			}
-
-            //
-            // nNextScriptChg will be evaluated during SwFldPortion::Format()
-            //
-            if ( nChg < aTxt.Len() )
-                nNextScriptChg = (xub_StrLen)pBreakIt->GetBreakIter()->endOfScript( aTxt, nChg, nScript );
-            else
-                nNextScriptChg = aTxt.Len();
-
-        }
-		sal_uInt8 nTmp;
-		switch ( nScript ) {
-			case i18n::ScriptType::LATIN : nTmp = SW_LATIN; break;
-			case i18n::ScriptType::ASIAN : nTmp = SW_CJK; break;
-			case i18n::ScriptType::COMPLEX : nTmp = SW_CTL; break;
-			default: nTmp = nActual;
-		}
-
-        // #i16354# Change script type for RTL text to CTL.
-        const SwScriptInfo& rSI = rInf.GetParaPortion()->GetScriptInfo();
-        // --> OD 2009-01-29 #i98418#
-//        const sal_uInt8 nFldDir = IsNumberPortion() ?
-        const sal_uInt8 nFldDir = ( IsNumberPortion() || IsFtnNumPortion() ) ?
-                             rSI.GetDefaultDir() :
-                             rSI.DirType( IsFollow() ? rInf.GetIdx() - 1 : rInf.GetIdx() );
-        // <--
-        if ( UBIDI_RTL == nFldDir )
-        {
-            UErrorCode nError = U_ZERO_ERROR;
-            UBiDi* pBidi = ubidi_openSized( aTxt.Len(), 0, &nError );
-            ubidi_setPara( pBidi, reinterpret_cast<const UChar *>(aTxt.GetBuffer()), aTxt.Len(), nFldDir, NULL, &nError );
-            int32_t nEnd;
-            UBiDiLevel nCurrDir;
-            ubidi_getLogicalRun( pBidi, 0, &nEnd, &nCurrDir );
-            ubidi_close( pBidi );
-            const xub_StrLen nNextDirChg = (xub_StrLen)nEnd;
-            nNextScriptChg = Min( nNextScriptChg, nNextDirChg );
-
-            // #i89825# change the script type also to CTL
-            // if there is no strong LTR char in the LTR run (numbers)
-            if ( nCurrDir != UBIDI_RTL )
-            {
-                nCurrDir = UBIDI_RTL;
-                for ( xub_StrLen nCharIdx = 0; nCharIdx < nEnd; ++nCharIdx )
-                {
-                    UCharDirection nCharDir = u_charDirection ( aTxt.GetChar ( nCharIdx ));
-                    if ( nCharDir == U_LEFT_TO_RIGHT ||
-                         nCharDir == U_LEFT_TO_RIGHT_EMBEDDING ||
-                         nCharDir == U_LEFT_TO_RIGHT_OVERRIDE )
-                    {
-                        nCurrDir = UBIDI_LTR;
-                        break;
-                    }
-                }
-            }
-
-            if ( nCurrDir == UBIDI_RTL )
-                nTmp = SW_CTL;
-        }
-
-        // --> OD 2009-01-29 #i98418#
-        // keep determined script type for footnote portions as preferred script type.
-        // For footnote portions a font can not be created directly - see footnote
-        // portion format method.
-//         if( !IsFtnPortion() && nTmp != nActual )
-        if ( IsFtnPortion() )
-        {
-            dynamic_cast<SwFtnPortion*>(this)->SetPreferredScriptType( nTmp );
-        }
-        else if ( nTmp != nActual )
-        {
-    	    if( !pFnt )
-                pFnt = new SwFont( *rInf.GetFont() );
-            pFnt->SetActual( nTmp );
-        }
-        // <--
-    }
 }
 
 sal_Bool SwFldPortion::Format( SwTxtFormatInfo &rInf )
@@ -478,12 +325,6 @@ void SwFldPortion::HandlePortion( SwPortionHandler& rPH ) const
  *                virtual SwFldPortion::GetTxtSize()
  *************************************************************************/
 
-SwPosSize SwFldPortion::GetTxtSize( const SwTxtSizeInfo &rInf ) const
-{
-	SwFontSave aSave( rInf, pFnt );
-	SwPosSize aSize( SwExpandPortion::GetTxtSize( rInf ) );
-	return aSize;
-}
 
 /*************************************************************************
  *                      class SwHiddenPortion
@@ -497,19 +338,6 @@ SwFldPortion *SwHiddenPortion::Clone(const XubString &rExpand ) const
 	return new SwHiddenPortion( rExpand, pNewFnt );
 }
 
-/*************************************************************************
- *               virtual SwHiddenPortion::Paint()
- *************************************************************************/
-
-void SwHiddenPortion::Paint( const SwTxtPaintInfo &rInf ) const
-{
-	if( Width() )
-	{
-		SwFontSave aSave( rInf, pFnt );
-		rInf.DrawViewOpt( *this, POR_HIDDEN );
-		SwExpandPortion::Paint( rInf );
-	}
-}
 
 /*************************************************************************
  *              virtual SwHiddenPortion::GetExpTxt()
@@ -550,97 +378,7 @@ xub_StrLen SwNumberPortion::GetCrsrOfst( const MSHORT ) const
 	return 0;
 }
 
-SwFldPortion *SwNumberPortion::Clone( const XubString &rExpand ) const
-{
-	SwFont *pNewFnt;
-	if( 0 != ( pNewFnt = pFnt ) )
-		pNewFnt = new SwFont( *pFnt );
-    // --> OD 2008-01-23 #newlistlevelattrs#
-	return new SwNumberPortion( rExpand, pNewFnt, IsLeft(), IsCenter(),
-                                nMinDist, mbLabelAlignmentPosAndSpaceModeActive );
-    // <--
-}
 
-/*************************************************************************
- *                 virtual SwNumberPortion::Format()
- *************************************************************************/
-
-// 5010: Wir sind in der Lage, mehrzeilige NumFelder anzulegen!
-// 3689: Fies ist, wenn man in der Dialogbox soviel Davor-Text
-// eingibt, bis die Zeile ueberlaeuft.
-// Man muss die Fly-Ausweichmanoever beachten!
-
-sal_Bool SwNumberPortion::Format( SwTxtFormatInfo &rInf )
-{
-	SetHide( sal_False );
-	const sal_Bool bFull = SwFldPortion::Format( rInf );
-	SetLen( 0 );
-    // a numbering portion can be contained in a rotated portion!!!
-    nFixWidth = rInf.IsMulti() ? Height() : Width();
-	rInf.SetNumDone( !rInf.GetRest() );
-	if( rInf.IsNumDone() )
-	{
-//        SetAscent( rInf.GetAscent() );
-        ASSERT( Height() && nAscent, "NumberPortions without Height | Ascent" );
-
-        long nDiff( 0 );
-        // --> OD 2008-01-23 #newlistlevelattrs#
-        if ( !mbLabelAlignmentPosAndSpaceModeActive )
-        {
-            if ( !rInf.GetTxtFrm()->GetTxtNode()->getIDocumentSettingAccess()->get(IDocumentSettingAccess::IGNORE_FIRST_LINE_INDENT_IN_NUMBERING) &&
-                 // --> FME 2004-08-13 #i32902#
-                 !IsFtnNumPortion() )
-                 // <--
-            {
-                nDiff = rInf.Left()
-                    + rInf.GetTxtFrm()->GetTxtNode()->
-                    GetSwAttrSet().GetLRSpace().GetTxtFirstLineOfst()
-                    - rInf.First()
-                    + rInf.ForcedLeftMargin();
-            }
-            else
-            {
-                nDiff = rInf.Left() - rInf.First() + rInf.ForcedLeftMargin();
-            }
-        }
-        // <--
-        // Ein Vorschlag von Juergen und Volkmar:
-        // Der Textteil hinter der Numerierung sollte immer
-        // mindestens beim linken Rand beginnen.
-        if( nDiff < 0 )
-            nDiff = 0;
-        else if ( nDiff > rInf.X() )
-            nDiff -= rInf.X();
-        else
-            nDiff = 0;
-
-		if( nDiff < nFixWidth + nMinDist )
-			nDiff = nFixWidth + nMinDist;
-		// 2739: Numerierung weicht Fly aus, kein nDiff in der zweiten Runde
-		// fieser Sonderfall: FlyFrm liegt in dem Bereich,
-		// den wir uns gerade unter den Nagel reissen wollen.
-		// Die NumberPortion wird als verborgen markiert.
-        const sal_Bool bFly = rInf.GetFly() ||
-            ( rInf.GetLast() && rInf.GetLast()->IsFlyPortion() );
-        if( nDiff > rInf.Width() )
-		{
-			nDiff = rInf.Width();
-            if ( bFly )
-                SetHide( sal_True );
-		}
-
-        // A numbering portion can be inside a SwRotatedPortion. Then the
-        // Height has to be changed
-        if ( rInf.IsMulti() )
-        {
-            if ( Height() < nDiff )
-                Height( KSHORT( nDiff ) );
-        }
-        else if( Width() < nDiff )
-            Width( KSHORT(nDiff) );
-	}
-	return bFull;
-}
 
 void SwNumberPortion::FormatEOL( SwTxtFormatInfo& )
 {
@@ -656,128 +394,6 @@ void SwNumberPortion::FormatEOL( SwTxtFormatInfo& )
 //    SetHide( sal_True );
 }
 
-/*************************************************************************
- *               virtual SwNumberPortion::Paint()
- *************************************************************************/
-
-void SwNumberPortion::Paint( const SwTxtPaintInfo &rInf ) const
-{
-/*	Eine verborgene NumberPortion wird nicht angezeigt, es sei denn, es gibt
- * 	Textportions in dieser Zeile oder es gibt ueberhaupt nur eine einzige Zeile.
- */
-
-	if ( IsHide() && rInf.GetParaPortion() && rInf.GetParaPortion()->GetNext() )
-	{
-		SwLinePortion *pTmp = GetPortion();
-		while ( pTmp && !pTmp->InTxtGrp() )
-			pTmp = pTmp->GetPortion();
-		if ( !pTmp )
-			return;
-	}
-
-    // calculate the width of the number portion, including follows
-    const KSHORT nOldWidth = Width();
-    sal_uInt16 nSumWidth = 0;
-    sal_uInt16 nOffset = 0;
-
-    const SwLinePortion* pTmp = this;
-    while ( pTmp && pTmp->InNumberGrp() )
-    {
-        nSumWidth = nSumWidth + pTmp->Width();
-        if ( ((SwNumberPortion*)pTmp)->HasFollow() )
-            pTmp = pTmp->GetPortion();
-        else
-        {
-            nOffset = pTmp->Width() - ((SwNumberPortion*)pTmp)->nFixWidth;
-            break;
-        }
-    }
-
-    // The master portion takes care for painting the background of the
-    // follow field portions
-    if ( ! IsFollow() )
-    {
-        SwLinePortion *pThis = (SwLinePortion*)this;
-        pThis->Width( nSumWidth );
-        rInf.DrawViewOpt( *this, POR_NUMBER );
-        pThis->Width( nOldWidth );
-    }
-
-	if( aExpand.Len() )
-	{
-		const SwFont *pTmpFnt = rInf.GetFont();
-		sal_Bool bPaintSpace = ( UNDERLINE_NONE != pTmpFnt->GetUnderline() ||
-							     UNDERLINE_NONE != pTmpFnt->GetOverline()  ||
-							     STRIKEOUT_NONE != pTmpFnt->GetStrikeout() ) &&
-							     !pTmpFnt->IsWordLineMode();
-		if( bPaintSpace && pFnt )
-			bPaintSpace = ( UNDERLINE_NONE != pFnt->GetUnderline() ||
-							UNDERLINE_NONE != pFnt->GetOverline()  ||
-							STRIKEOUT_NONE != pFnt->GetStrikeout() ) &&
-							!pFnt->IsWordLineMode();
-
-		SwFontSave aSave( rInf, pFnt );
-
-        if( nFixWidth == Width() && ! HasFollow() )
-			SwExpandPortion::Paint( rInf );
-		else
-		{
-			// logisches const: Width wird wieder zurueckgesetzt
-			SwLinePortion *pThis = (SwLinePortion*)this;
-			bPaintSpace = bPaintSpace && nFixWidth < nOldWidth;
-			KSHORT nSpaceOffs = nFixWidth;
-			pThis->Width( nFixWidth );
-
-			if( ( IsLeft() && ! rInf.GetTxtFrm()->IsRightToLeft() ) ||
-                ( ! IsLeft() && ! IsCenter() && rInf.GetTxtFrm()->IsRightToLeft() ) )
-				SwExpandPortion::Paint( rInf );
-			else
-			{
-				SwTxtPaintInfo aInf( rInf );
-				if( nOffset < nMinDist )
-					nOffset = 0;
-				else
-				{
-					if( IsCenter() )
-					{
-                        /* #110778# a / 2 * 2 == a is not a tautology */
-                        KSHORT nTmpOffset = nOffset;
-						nOffset /= 2;
-						if( nOffset < nMinDist )
-							nOffset = nTmpOffset - nMinDist;
-					}
-					else
-						nOffset = nOffset - nMinDist;
-				}
-				aInf.X( aInf.X() + nOffset );
-				SwExpandPortion::Paint( aInf );
-				if( bPaintSpace )
-					nSpaceOffs = nSpaceOffs + nOffset;
-			}
-			if( bPaintSpace && nOldWidth > nSpaceOffs )
-			{
-				SwTxtPaintInfo aInf( rInf );
-static sal_Char __READONLY_DATA sDoubleSpace[] = "  ";
-				aInf.X( aInf.X() + nSpaceOffs );
-
-                // --> FME 2005-08-12 #i53199# Adjust position of underline:
-                if ( rInf.GetUnderFnt() )
-                {
-                    const Point aNewPos( aInf.GetPos().X(), rInf.GetUnderFnt()->GetPos().Y() );
-                    rInf.GetUnderFnt()->SetPos( aNewPos );
-                }
-                // <--
-
-				pThis->Width( nOldWidth - nSpaceOffs + 12 );
-				{
-                    SwTxtSlot aDiffTxt( &aInf, this, true, false, sDoubleSpace );
-					aInf.DrawText( *this, aInf.GetLen(), sal_True );
-				}
-			}
-			pThis->Width( nOldWidth );
-		}
-	}
-}
 
 
 /*************************************************************************

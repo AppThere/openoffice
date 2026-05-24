@@ -150,125 +150,7 @@ const SvXMLTokenMap& SwXMLImport::GetTableElemTokenMap()
 	return *pTableElemTokenMap;
 }
 
-const SvXMLTokenMap& SwXMLImport::GetTableCellAttrTokenMap()
-{
-	if( !pTableCellAttrTokenMap )
-		pTableCellAttrTokenMap = new SvXMLTokenMap( aTableCellAttrTokenMap );
 
-	return *pTableCellAttrTokenMap;
-}
-
-// ---------------------------------------------------------------------
-
-class SwXMLTableCell_Impl
-{
-	OUString aStyleName;
-
-    OUString mXmlId;
-
-	OUString sFormula;	// cell formula; valid if length > 0
-	double dValue;		// formula value
-
-	SvXMLImportContextRef	xSubTable;
-
-	const SwStartNode *pStartNode;
-	sal_uInt32 nRowSpan;
-	sal_uInt32 nColSpan;
-
-	sal_Bool bProtected : 1;
-	sal_Bool bHasValue;	// determines whether dValue attribute is valid
-    sal_Bool mbCovered;
-    sal_Bool mbTextValue;
-
-public:
-
-	SwXMLTableCell_Impl( sal_uInt32 nRSpan=1UL, sal_uInt32 nCSpan=1UL ) :
-		pStartNode( 0 ),
-		nRowSpan( nRSpan ),
-		nColSpan( nCSpan ),
-        bProtected( sal_False ),
-        mbCovered( sal_False )
-		{}
-
-    inline void Set( const OUString& rStyleName,
-					  sal_uInt32 nRSpan, sal_uInt32 nCSpan,
-					 const SwStartNode *pStNd, SwXMLTableContext *pTable,
-					 sal_Bool bProtect = sal_False,
-					 const OUString* pFormula = NULL,
-					 sal_Bool bHasValue = sal_False,
-                     sal_Bool mbCovered = sal_False,
-					 double dVal = 0.0,
-					 sal_Bool mbTextValue = sal_False,
-                     OUString const& i_rXmlId = OUString());
-
-	sal_Bool IsUsed() const { return pStartNode!=0 ||
-									 xSubTable.Is() || bProtected;}
-
-	sal_uInt32 GetRowSpan() const { return nRowSpan; }
-	void SetRowSpan( sal_uInt32 nSet ) { nRowSpan = nSet; }
-	sal_uInt32 GetColSpan() const { return nColSpan; }
-	const OUString& GetStyleName() const { return aStyleName; }
-	const OUString& GetFormula() const { return sFormula; }
-	double GetValue() const { return dValue; }
-	sal_Bool HasValue() const { return bHasValue; }
-	sal_Bool IsProtected() const { return bProtected; }
-	sal_Bool IsCovered() const { return mbCovered; }
-	sal_Bool HasTextValue() const { return mbTextValue; }
-	const OUString& GetXmlId() const { return mXmlId; }
-
-	const SwStartNode *GetStartNode() const { return pStartNode; }
-	inline void SetStartNode( const SwStartNode *pSttNd );
-
-	inline SwXMLTableContext *GetSubTable() const;
-
-	inline void Dispose();
-};
-
-inline void SwXMLTableCell_Impl::Set( const OUString& rStyleName,
-									  sal_uInt32 nRSpan, sal_uInt32 nCSpan,
-									  const SwStartNode *pStNd,
-									  SwXMLTableContext *pTable,
-									  sal_Bool bProtect,
-									  const OUString* pFormula,
-									  sal_Bool bHasVal,
-                                      sal_Bool bCov,
-									  double dVal,
-									  sal_Bool bTextVal,
-                                      OUString const& i_rXmlId )
-{
-	aStyleName = rStyleName;
-	nRowSpan = nRSpan;
-	nColSpan = nCSpan;
-	pStartNode = pStNd;
-	xSubTable = pTable;
-	dValue = dVal;
-	bHasValue = bHasVal;
-	mbCovered = bCov;
-	mbTextValue = bTextVal;
-	bProtected = bProtect;
-
-	if (!mbCovered) // ensure uniqueness
-	{
-		mXmlId = i_rXmlId;
-	}
-
-	// set formula, if valid
-	if (pFormula != NULL)
-	{
-		sFormula = *pFormula;
-	}
-}
-
-inline void SwXMLTableCell_Impl::SetStartNode( const SwStartNode *pSttNd )
-{
-	pStartNode = pSttNd;
-	xSubTable = 0;
-}
-
-inline SwXMLTableContext *SwXMLTableCell_Impl::GetSubTable() const
-{
-	return (SwXMLTableContext *)&xSubTable;
-}
 
 inline void SwXMLTableCell_Impl::Dispose()
 {
@@ -282,43 +164,7 @@ typedef SwXMLTableCell_Impl* SwXMLTableCellPtr;
 SV_DECL_PTRARR_DEL(SwXMLTableCells_Impl,SwXMLTableCellPtr,5,5)
 SV_IMPL_PTRARR(SwXMLTableCells_Impl,SwXMLTableCellPtr)
 
-class SwXMLTableRow_Impl
-{
-	OUString aStyleName;
-	OUString aDfltCellStyleName;
-	OUString mXmlId;
 
-	SwXMLTableCells_Impl aCells;
-
-	sal_Bool bSplitable;
-
-public:
-
-	SwXMLTableRow_Impl( const OUString& rStyleName, sal_uInt32 nCells,
-					 	const OUString *pDfltCellStyleName = 0,
-						const OUString& i_rXmlId = OUString() );
-	~SwXMLTableRow_Impl() {}
-
-	inline SwXMLTableCell_Impl *GetCell( sal_uInt32 nCol ) const;
-
-	inline void Set( const OUString& rStyleName,
-					 const OUString& rDfltCellStyleName,
-					 const OUString& i_rXmlId );
-
-	void Expand( sal_uInt32 nCells, sal_Bool bOneCell );
-
-	void SetSplitable( sal_Bool bSet ) { bSplitable = bSet; }
-	sal_Bool IsSplitable() const { return bSplitable; }
-
-	const OUString& GetStyleName() const { return aStyleName; }
-	const OUString& GetDefaultCellStyleName() const { return aDfltCellStyleName; }
-	const OUString& GetXmlId() const { return mXmlId; }
-
-	void Dispose();
-};
-
-SwXMLTableRow_Impl::SwXMLTableRow_Impl( const OUString& rStyleName,
-										sal_uInt32 nCells,
 										const OUString *pDfltCellStyleName,
                                         const OUString& i_rXmlId ) :
     aStyleName( rStyleName ),
@@ -329,26 +175,6 @@ SwXMLTableRow_Impl::SwXMLTableRow_Impl( const OUString& rStyleName,
 		aDfltCellStyleName = *pDfltCellStyleName;
 	ASSERT( nCells <= USHRT_MAX,
 			"SwXMLTableRow_Impl::SwXMLTableRow_Impl: too many cells" );
-	if( nCells > USHRT_MAX )
-		nCells = USHRT_MAX;
-
-	for( sal_uInt16 i=0U; i<nCells; i++ )
-	{
-		aCells.Insert( new SwXMLTableCell_Impl, aCells.Count() );
-	}
-}
-
-inline SwXMLTableCell_Impl *SwXMLTableRow_Impl::GetCell( sal_uInt32 nCol ) const
-{
-	ASSERT( nCol < USHRT_MAX,
-			"SwXMLTableRow_Impl::GetCell: column number is to big" );
-    // --> OD 2009-03-19 #i95726# - some fault tolerance
-//    return aCells[(sal_uInt16)nCol];
-    ASSERT( nCol < aCells.Count(),
-            "SwXMLTableRow_Impl::GetCell: column number is out of bound" );
-    return nCol < aCells.Count() ? aCells[(sal_uInt16)nCol] : 0;
-    // <--
-}
 
 void SwXMLTableRow_Impl::Expand( sal_uInt32 nCells, sal_Bool bOneCell )
 {
@@ -368,12 +194,6 @@ void SwXMLTableRow_Impl::Expand( sal_uInt32 nCells, sal_Bool bOneCell )
 
 	ASSERT( nCells<=aCells.Count(),
 			"SwXMLTableRow_Impl::Expand: wrong number of cells" );
-}
-
-inline void SwXMLTableRow_Impl::Set( const OUString& rStyleName,
-                                     const OUString& rDfltCellStyleName,
-                                     const OUString& i_rXmlId )
-{
 	aStyleName = rStyleName;
 	aDfltCellStyleName = rDfltCellStyleName;
 	mXmlId = i_rXmlId;
@@ -387,51 +207,6 @@ void SwXMLTableRow_Impl::Dispose()
 
 // ---------------------------------------------------------------------
 
-class SwXMLTableCellContext_Impl : public SvXMLImportContext
-{
-	OUString aStyleName;
-	OUString sFormula;
-	OUString sSaveParaDefault;
-	OUString mXmlId;
-
-	SvXMLImportContextRef	xMyTable;
-
-	double fValue;
-	sal_Bool bHasValue;
-	sal_Bool bHasTextValue;
-	sal_Bool bProtect;
-
-	sal_uInt32 					nRowSpan;
-	sal_uInt32 					nColSpan;
-	sal_uInt32 					nColRepeat;
-
-	sal_Bool					bHasTextContent : 1;
-	sal_Bool					bHasTableContent : 1;
-
-	SwXMLTableContext *GetTable() { return (SwXMLTableContext *)&xMyTable; }
-
-	sal_Bool HasContent() const { return bHasTextContent || bHasTableContent; }
-	inline void _InsertContent();
-	inline void InsertContent();
-	inline void InsertContentIfNotThere();
-	inline void InsertContent( SwXMLTableContext *pTable );
-
-public:
-
-	SwXMLTableCellContext_Impl(
-			SwXMLImport& rImport, sal_uInt16 nPrfx, const OUString& rLName,
-			const Reference< xml::sax::XAttributeList > & xAttrList,
-			SwXMLTableContext *pTable );
-
-	virtual ~SwXMLTableCellContext_Impl();
-
-	virtual SvXMLImportContext *CreateChildContext(
-			sal_uInt16 nPrefix, const OUString& rLocalName,
-			const Reference< xml::sax::XAttributeList > & xAttrList );
-	virtual void EndElement();
-
-	SwXMLImport& GetSwImport() { return (SwXMLImport&)GetImport(); }
-};
 
 SwXMLTableCellContext_Impl::SwXMLTableCellContext_Impl(
 		SwXMLImport& rImport, sal_uInt16 nPrfx, const OUString& rLName,
@@ -461,96 +236,6 @@ SwXMLTableCellContext_Impl::SwXMLTableCellContext_Impl(
 			GetImport().GetNamespaceMap().GetKeyByAttrName( rAttrName,
 															&aLocalName );
 		const OUString& rValue = xAttrList->getValueByIndex( i );
-		const SvXMLTokenMap& rTokenMap =
-			GetSwImport().GetTableCellAttrTokenMap();
-		switch( rTokenMap.Get( nPrefix, aLocalName ) )
-		{
-		case XML_TOK_TABLE_XMLID:
-			mXmlId = rValue;
-			break;
-		case XML_TOK_TABLE_STYLE_NAME:
-			aStyleName = rValue;
-			GetImport().GetTextImport()->SetCellParaStyleDefault(rValue);
-			break;
-		case XML_TOK_TABLE_NUM_COLS_SPANNED:
-			nColSpan = (sal_uInt32)rValue.toInt32();
-			if( nColSpan < 1UL )
-				nColSpan = 1UL;
-			break;
-		case XML_TOK_TABLE_NUM_ROWS_SPANNED:
-			nRowSpan = (sal_uInt32)rValue.toInt32();
-			if( nRowSpan < 1UL )
-				nRowSpan = 1UL;
-			break;
-		case XML_TOK_TABLE_NUM_COLS_REPEATED:
-			nColRepeat = (sal_uInt32)rValue.toInt32();
-			if( nColRepeat < 1UL )
-				nColRepeat = 1UL;
-			break;
-		case XML_TOK_TABLE_FORMULA:
-			{
-				OUString sTmp;
-				sal_uInt16 nPrefix2 = GetImport().GetNamespaceMap().
-						_GetKeyByAttrName( rValue, &sTmp, sal_False );
-				sFormula = XML_NAMESPACE_OOOW == nPrefix2 ? sTmp : rValue;
-			}
-			break;
-		case XML_TOK_TABLE_VALUE:
-			{
-				double fTmp;
-				if (SvXMLUnitConverter::convertDouble(fTmp, rValue))
-				{
-					fValue = fTmp;
-					bHasValue = sal_True;
-				}
-			}
-			break;
-		case XML_TOK_TABLE_TIME_VALUE:
-			{
-				double fTmp;
-				if (SvXMLUnitConverter::convertTime(fTmp, rValue))
-				{
-					fValue = fTmp;
-					bHasValue = sal_True;
-				}
-			}
-			break;
-		case XML_TOK_TABLE_DATE_VALUE:
-			{
-				double fTmp;
-				if (GetImport().GetMM100UnitConverter().convertDateTime(fTmp,
-																	  rValue))
-				{
-					fValue = fTmp;
-					bHasValue = sal_True;
-				}
-			}
-			break;
-		case XML_TOK_TABLE_BOOLEAN_VALUE:
-			{
-				sal_Bool bTmp;
-				if (SvXMLUnitConverter::convertBool(bTmp, rValue))
-				{
-					fValue = (bTmp ? 1.0 : 0.0);
-					bHasValue = sal_True;
-				}
-			}
-			break;
-		case XML_TOK_TABLE_PROTECTED:
-			{
-				sal_Bool bTmp;
-				if (SvXMLUnitConverter::convertBool(bTmp, rValue))
-				{
-					bProtect = bTmp;
-				}
-			}
-			break;
-		case XML_TOK_TABLE_STRING_VALUE:
-			{
-				bHasTextValue = sal_True;
-			}
-			break;
-		}
 	}
 }
 
@@ -607,12 +292,6 @@ SvXMLImportContext *SwXMLTableCellContext_Impl::CreateChildContext(
 			sal_uInt16 nPrefix2 =
 				GetImport().GetNamespaceMap().GetKeyByAttrName( rAttrName,
 																&aLocalName );
-			if( XML_NAMESPACE_TABLE == nPrefix2 &&
-			 	IsXMLToken( aLocalName, XML_IS_SUB_TABLE ) &&
-			 	IsXMLToken( xAttrList->getValueByIndex( i ), XML_TRUE ) )
-            {
-				bSubTable = sal_True;
-            }
             else if ( (XML_NAMESPACE_XML == nPrefix2) &&
                      IsXMLToken( aLocalName, XML_ID ) )
             {
@@ -630,14 +309,6 @@ SvXMLImportContext *SwXMLTableCellContext_Impl::CreateChildContext(
 				new SwXMLTableContext( GetSwImport(), nPrefix, rLocalName,
 									   xAttrList, GetTable(), sXmlId );
 			pContext = pTblContext;
-			if( GetTable()->IsValid() )
-				InsertContent( pTblContext );
-
-			GetTable()->SetHasSubTables( sal_True );
-		}
-	}
-	else
-	{
 		if( GetTable()->IsValid() )
 			InsertContentIfNotThere();
 		pContext = GetImport().GetTextImport()->CreateTextChildContext(
@@ -651,85 +322,9 @@ SvXMLImportContext *SwXMLTableCellContext_Impl::CreateChildContext(
 	return pContext;
 }
 
-void SwXMLTableCellContext_Impl::EndElement()
-{
-	if( GetTable()->IsValid() )
-	{
-        if( bHasTextContent )
-		{
-			GetImport().GetTextImport()->DeleteParagraph();
-			if( nColRepeat > 1 && nColSpan == 1 )
-			{
-				// The original text is invalid after deleting the last
-				// paragraph
-				Reference < XTextCursor > xSrcTxtCursor =
-					GetImport().GetTextImport()->GetText()->createTextCursor();
-				xSrcTxtCursor->gotoEnd( sal_True );
-
-				// Until we have an API for copying we have to use the core.
-				Reference<XUnoTunnel> xSrcCrsrTunnel( xSrcTxtCursor, UNO_QUERY);
-				ASSERT( xSrcCrsrTunnel.is(), "missing XUnoTunnel for Cursor" );
-				OTextCursorHelper *pSrcTxtCrsr = reinterpret_cast< OTextCursorHelper * >(
-						sal::static_int_cast< sal_IntPtr >( xSrcCrsrTunnel->getSomething( OTextCursorHelper::getUnoTunnelId() )));
-				ASSERT( pSrcTxtCrsr, "SwXTextCursor missing" );
-				SwDoc *pDoc = pSrcTxtCrsr->GetDoc();
-				const SwPaM *pSrcPaM = pSrcTxtCrsr->GetPaM();
-
-				while( nColRepeat > 1 && GetTable()->IsInsertCellPossible() )
-				{
-					_InsertContent();
-
-					Reference<XUnoTunnel> xDstCrsrTunnel(
-						GetImport().GetTextImport()->GetCursor(), UNO_QUERY);
-					ASSERT( xDstCrsrTunnel.is(),
-							"missing XUnoTunnel for Cursor" );
-					OTextCursorHelper *pDstTxtCrsr = reinterpret_cast< OTextCursorHelper * >(
-							sal::static_int_cast< sal_IntPtr >( xDstCrsrTunnel->getSomething( OTextCursorHelper::getUnoTunnelId() )) );
-					ASSERT( pDstTxtCrsr, "SwXTextCursor missing" );
-					SwPaM aSrcPaM( *pSrcPaM->GetPoint(),
-								   *pSrcPaM->GetMark() );
-					SwPosition aDstPos( *pDstTxtCrsr->GetPaM()->GetPoint() );
-                    pDoc->CopyRange( aSrcPaM, aDstPos, false );
-
-					nColRepeat--;
-				}
-			}
-		}
-		else if( !bHasTableContent )
-		{
-			InsertContent();
-			if( nColRepeat > 1 && nColSpan == 1 )
-			{
-				while( nColRepeat > 1 && GetTable()->IsInsertCellPossible() )
-				{
-					_InsertContent();
-					nColRepeat--;
-				}
-			}
-		}
-	}
-	GetImport().GetTextImport()->SetCellParaStyleDefault(sSaveParaDefault);
-}
 
 // ---------------------------------------------------------------------
 
-class SwXMLTableColContext_Impl : public SvXMLImportContext
-{
-	SvXMLImportContextRef	xMyTable;
-
-	SwXMLTableContext *GetTable() { return (SwXMLTableContext *)&xMyTable; }
-
-public:
-
-	SwXMLTableColContext_Impl(
-			SwXMLImport& rImport, sal_uInt16 nPrfx, const OUString& rLName,
-			const Reference< xml::sax::XAttributeList > & xAttrList,
-			SwXMLTableContext *pTable );
-
-	virtual ~SwXMLTableColContext_Impl();
-
-	SwXMLImport& GetSwImport() { return (SwXMLImport&)GetImport(); }
-};
 
 SwXMLTableColContext_Impl::SwXMLTableColContext_Impl(
 		SwXMLImport& rImport, sal_uInt16 nPrfx, const OUString& rLName,
@@ -800,30 +395,6 @@ SwXMLTableColContext_Impl::~SwXMLTableColContext_Impl()
 
 // ---------------------------------------------------------------------
 
-class SwXMLTableColsContext_Impl : public SvXMLImportContext
-{
-	SvXMLImportContextRef	xMyTable;
-	sal_Bool bHeader;
-
-	SwXMLTableContext *GetTable() { return (SwXMLTableContext *)&xMyTable; }
-
-public:
-
-	SwXMLTableColsContext_Impl(
-			SwXMLImport& rImport, sal_uInt16 nPrfx,
-			const OUString& rLName,
-			const Reference< xml::sax::XAttributeList > & xAttrList,
-			SwXMLTableContext *pTable,
-			sal_Bool bHead );
-
-	virtual ~SwXMLTableColsContext_Impl();
-
-	virtual SvXMLImportContext *CreateChildContext(
-			sal_uInt16 nPrefix, const OUString& rLocalName,
-			const Reference< xml::sax::XAttributeList > & xAttrList );
-
-	SwXMLImport& GetSwImport() { return (SwXMLImport&)GetImport(); }
-};
 
 SwXMLTableColsContext_Impl::SwXMLTableColsContext_Impl(
 		SwXMLImport& rImport, sal_uInt16 nPrfx, const OUString& rLName,
@@ -852,101 +423,6 @@ SvXMLImportContext *SwXMLTableColsContext_Impl::CreateChildContext(
 		pContext = new SwXMLTableColContext_Impl( GetSwImport(), nPrefix,
 												  rLocalName, xAttrList,
 												  GetTable() );
-
-	if( !pContext )
-		pContext = new SvXMLImportContext( GetImport(), nPrefix, rLocalName );
-
-	return pContext;
-}
-
-// ---------------------------------------------------------------------
-
-class SwXMLTableRowContext_Impl : public SvXMLImportContext
-{
-	SvXMLImportContextRef	xMyTable;
-
-	sal_uInt32 					nRowRepeat;
-
-	SwXMLTableContext *GetTable() { return (SwXMLTableContext *)&xMyTable; }
-
-public:
-
-	SwXMLTableRowContext_Impl(
-			SwXMLImport& rImport, sal_uInt16 nPrfx, const OUString& rLName,
-			const Reference< xml::sax::XAttributeList > & xAttrList,
-			SwXMLTableContext *pTable, sal_Bool bInHead=sal_False );
-
-	virtual ~SwXMLTableRowContext_Impl();
-
-	virtual SvXMLImportContext *CreateChildContext( sal_uInt16 nPrefix,
-			const OUString& rLocalName,
-			const Reference< xml::sax::XAttributeList > & xAttrList );
-
-	virtual void EndElement();
-
-	SwXMLImport& GetSwImport() { return (SwXMLImport&)GetImport(); }
-};
-
-SwXMLTableRowContext_Impl::SwXMLTableRowContext_Impl( SwXMLImport& rImport,
-		sal_uInt16 nPrfx,
-		const OUString& rLName,
-		const Reference< xml::sax::XAttributeList > & xAttrList,
-		SwXMLTableContext *pTable,
-		sal_Bool bInHead ) :
-	SvXMLImportContext( rImport, nPrfx, rLName ),
-	xMyTable( pTable ),
-	nRowRepeat( 1 )
-{
-	OUString aStyleName, aDfltCellStyleName;
-	OUString sXmlId;
-
-	sal_Int16 nAttrCount = xAttrList.is() ? xAttrList->getLength() : 0;
-	for( sal_Int16 i=0; i < nAttrCount; i++ )
-	{
-		const OUString& rAttrName = xAttrList->getNameByIndex( i );
-
-		OUString aLocalName;
-		sal_uInt16 nPrefix =
-			GetImport().GetNamespaceMap().GetKeyByAttrName( rAttrName,
-															&aLocalName );
-		const OUString& rValue = xAttrList->getValueByIndex( i );
-		if( XML_NAMESPACE_TABLE == nPrefix )
-		{
-			if( IsXMLToken( aLocalName, XML_STYLE_NAME ) )
-			{
-				aStyleName = rValue;
-			}
-			else if( IsXMLToken( aLocalName, XML_NUMBER_ROWS_REPEATED ) )
-			{
-				nRowRepeat = (sal_uInt32)rValue.toInt32();
-				if( nRowRepeat < 1UL )
-					nRowRepeat = 1UL;
-			}
-			else if( IsXMLToken( aLocalName, XML_DEFAULT_CELL_STYLE_NAME ) )
-			{
-				aDfltCellStyleName = rValue;
-			}
-		}
-        else if ( (XML_NAMESPACE_XML == nPrefix) &&
-                 IsXMLToken( aLocalName, XML_ID ) )
-        {
-            sXmlId = rValue;
-        }
-	}
-	if( GetTable()->IsValid() )
-		GetTable()->InsertRow( aStyleName, aDfltCellStyleName, bInHead,
-                               sXmlId );
-}
-
-void SwXMLTableRowContext_Impl::EndElement()
-{
-	if( GetTable()->IsValid() )
-	{
-		GetTable()->FinishRow();
-
-		if( nRowRepeat > 1UL )
-			GetTable()->InsertRepRows( nRowRepeat );
-	}
 }
 
 SwXMLTableRowContext_Impl::~SwXMLTableRowContext_Impl()
@@ -963,72 +439,6 @@ SvXMLImportContext *SwXMLTableRowContext_Impl::CreateChildContext(
 	{
 		if( IsXMLToken( rLocalName, XML_TABLE_CELL ) )
 		{
-			if( !GetTable()->IsValid() || GetTable()->IsInsertCellPossible() )
-				pContext = new SwXMLTableCellContext_Impl( GetSwImport(),
-														   nPrefix,
-														   rLocalName,
-														   xAttrList,
-														   GetTable() );
-		}
-		else if( IsXMLToken( rLocalName, XML_COVERED_TABLE_CELL ) )
-			pContext = new SvXMLImportContext( GetImport(), nPrefix,
-											   rLocalName );
-	}
-
-	if( !pContext )
-		pContext = new SvXMLImportContext( GetImport(), nPrefix, rLocalName );
-
-	return pContext;
-}
-
-// ---------------------------------------------------------------------
-
-class SwXMLTableRowsContext_Impl : public SvXMLImportContext
-{
-	SvXMLImportContextRef	xMyTable;
-
-	sal_Bool bHeader;
-
-	SwXMLTableContext *GetTable() { return (SwXMLTableContext *)&xMyTable; }
-
-public:
-
-	SwXMLTableRowsContext_Impl( SwXMLImport& rImport, sal_uInt16 nPrfx,
-			const OUString& rLName,
-			const Reference< xml::sax::XAttributeList > & xAttrList,
-			SwXMLTableContext *pTable,
-			sal_Bool bHead );
-
-	virtual ~SwXMLTableRowsContext_Impl();
-
-	virtual SvXMLImportContext *CreateChildContext( sal_uInt16 nPrefix,
-			const OUString& rLocalName,
-			const Reference< xml::sax::XAttributeList > & xAttrList );
-
-	SwXMLImport& GetSwImport() { return (SwXMLImport&)GetImport(); }
-};
-
-SwXMLTableRowsContext_Impl::SwXMLTableRowsContext_Impl( SwXMLImport& rImport,
-		sal_uInt16 nPrfx,
-		const OUString& rLName,
-		const Reference< xml::sax::XAttributeList > &,
-		SwXMLTableContext *pTable,
-		sal_Bool bHead ) :
-	SvXMLImportContext( rImport, nPrfx, rLName ),
-	xMyTable( pTable ),
-	bHeader( bHead )
-{
-}
-
-SwXMLTableRowsContext_Impl::~SwXMLTableRowsContext_Impl()
-{
-}
-
-SvXMLImportContext *SwXMLTableRowsContext_Impl::CreateChildContext(
-		sal_uInt16 nPrefix,
-		const OUString& rLocalName,
-		const Reference< xml::sax::XAttributeList > & xAttrList )
-{
 	SvXMLImportContext *pContext = 0;
 
 	if( XML_NAMESPACE_TABLE == nPrefix &&
@@ -1047,49 +457,8 @@ SvXMLImportContext *SwXMLTableRowsContext_Impl::CreateChildContext(
 
 // ---------------------------------------------------------------------
 
-class SwXMLDDETableContext_Impl : public SvXMLImportContext
-{
-	OUString sConnectionName;
-	OUString sDDEApplication;
-	OUString sDDEItem;
-	OUString sDDETopic;
-	sal_Bool bIsAutomaticUpdate;
-
-public:
-
-	TYPEINFO();
-
-	SwXMLDDETableContext_Impl(
-		SwXMLImport& rImport, sal_uInt16 nPrfx, const OUString& rLName);
-
-	~SwXMLDDETableContext_Impl();
-
-	virtual void StartElement(
-		const Reference<xml::sax::XAttributeList> & xAttrList);
-
-	OUString& GetConnectionName()	{ return sConnectionName; }
-	OUString& GetDDEApplication()	{ return sDDEApplication; }
-	OUString& GetDDEItem() 			{ return sDDEItem; }
-	OUString& GetDDETopic()			{ return sDDETopic; }
-	sal_Bool GetIsAutomaticUpdate()	{ return bIsAutomaticUpdate; }
-};
 
 TYPEINIT1( SwXMLDDETableContext_Impl, SvXMLImportContext );
-
-SwXMLDDETableContext_Impl::SwXMLDDETableContext_Impl(
-	SwXMLImport& rImport, sal_uInt16 nPrfx, const OUString& rLName) :
-		SvXMLImportContext(rImport, nPrfx, rLName),
-		sConnectionName(),
-		sDDEApplication(),
-		sDDEItem(),
-		sDDETopic(),
-		bIsAutomaticUpdate(sal_False)
-{
-}
-
-SwXMLDDETableContext_Impl::~SwXMLDDETableContext_Impl()
-{
-}
 
 void SwXMLDDETableContext_Impl::StartElement(
 	const Reference<xml::sax::XAttributeList> & xAttrList)
@@ -1098,41 +467,6 @@ void SwXMLDDETableContext_Impl::StartElement(
 	for( sal_Int16 i = 0; i < nAttrCount; i++ )
 	{
 		const OUString& rAttrName = xAttrList->getNameByIndex( i );
-
-		OUString aLocalName;
-		sal_uInt16 nPrefix =
-			GetImport().GetNamespaceMap().GetKeyByAttrName( rAttrName,
-															&aLocalName );
-		const OUString& rValue = xAttrList->getValueByIndex( i );
-
-		if (XML_NAMESPACE_OFFICE == nPrefix)
-		{
-			if ( IsXMLToken( aLocalName, XML_DDE_APPLICATION ) )
-			{
-				sDDEApplication = rValue;
-			}
-			else if ( IsXMLToken( aLocalName, XML_DDE_TOPIC ) )
-			{
-				sDDETopic = rValue;
-			}
-			else if ( IsXMLToken( aLocalName, XML_DDE_ITEM ) )
-			{
-				sDDEItem = rValue;
-			}
-			else if ( IsXMLToken( aLocalName, XML_NAME ) )
-			{
-				sConnectionName = rValue;
-			}
-			else if ( IsXMLToken( aLocalName, XML_AUTOMATIC_UPDATE ) )
-			{
-				sal_Bool bTmp;
-				if (SvXMLUnitConverter::convertBool(bTmp, rValue))
-				{
-					bIsAutomaticUpdate = bTmp;
-				}
-			}
-			// else: unknown attribute
-		}
 		// else: unknown attribute namespace
 	}
 }
@@ -1171,100 +505,11 @@ String lcl_GenerateFldTypeName(OUString sPrefix, SwTableNode* pTableNode)
 	return sName;
 }
 
-// set table properties
-SwDDEFieldType* lcl_GetDDEFieldType(SwXMLDDETableContext_Impl* pContext,
-									SwTableNode* pTableNode)
-{
-	// make command string
-	String sCommand(pContext->GetDDEApplication());
-	sCommand += sfx2::cTokenSeperator;
-	sCommand += String(pContext->GetDDEItem());
-	sCommand += sfx2::cTokenSeperator;
-	sCommand += String(pContext->GetDDETopic());
-
-	sal_uInt16 nType = static_cast< sal_uInt16 >(pContext->GetIsAutomaticUpdate() ? sfx2::LINKUPDATE_ALWAYS
-                                                        : sfx2::LINKUPDATE_ONCALL);
-
-	String sName(pContext->GetConnectionName());
-
-	// field type to be returned
-	SwDDEFieldType* pType = NULL;
-
-	// valid name?
-	if (sName.Len() == 0)
-	{
-		sName = lcl_GenerateFldTypeName(pContext->GetDDEApplication(),
-										pTableNode);
-	}
-	else
-	{
-		// check for existing DDE field type with the same name
-		SwDDEFieldType* pOldType = (SwDDEFieldType*)pTableNode->GetDoc()->GetFldType(RES_DDEFLD, sName, false);
-		if (NULL != pOldType)
-		{
-			// same values -> return old type
-			if ( (pOldType->GetCmd() == sCommand) &&
-				 (pOldType->GetType() == nType) )
-			{
-				// same name, same values -> return old type!
-				pType = pOldType;
-			}
-			else
-			{
-				// same name, different values -> think of new name
-				sName = lcl_GenerateFldTypeName(pContext->GetDDEApplication(),
-												pTableNode);
-			}
-		}
-		// no old type -> create new one
-	}
-
-	// create new field type (unless we already have one)
-	if (NULL == pType)
-	{
-		// create new field type and return
-		SwDDEFieldType aDDEFieldType(sName, sCommand, nType);
-		pType = (SwDDEFieldType*)pTableNode->
-			GetDoc()->InsertFldType(aDDEFieldType);
-	}
-
-	DBG_ASSERT(NULL != pType, "We really want a SwDDEFieldType here!");
-	return pType;
-}
 
 
 // ---------------------------------------------------------------------
 
-class TableBoxIndex
-{
-public:
-    OUString msName;
-    sal_Int32 mnWidth;
-    sal_Bool mbProtected;
 
-    TableBoxIndex( const OUString& rName, sal_Int32 nWidth,
-                   sal_Bool bProtected ) :
-        msName( rName ),
-        mnWidth( nWidth ),
-        mbProtected( bProtected )
-    { }
-
-    bool operator== ( const TableBoxIndex& rArg ) const
-    {
-        return (rArg.mnWidth == mnWidth) &&
-            (rArg.mbProtected == mbProtected) &&
-            (rArg.msName == msName);
-    }
-};
-
-class TableBoxIndexHasher
-{
-public:
-    size_t operator() (const TableBoxIndex& rArg) const
-    {
-        return rArg.msName.hashCode() + rArg.mnWidth + rArg.mbProtected;
-    }
-};
 
 
 
@@ -1273,182 +518,9 @@ typedef SwXMLTableRow_Impl* SwXMLTableRowPtr;
 SV_DECL_PTRARR_DEL(SwXMLTableRows_Impl,SwXMLTableRowPtr,5,5)
 SV_IMPL_PTRARR(SwXMLTableRows_Impl,SwXMLTableRowPtr)
 
-SwXMLTableCell_Impl *SwXMLTableContext::GetCell( sal_uInt32 nRow,
-												 sal_uInt32 nCol ) const
-{
-	return (*pRows)[(sal_uInt16)nRow]->GetCell( (sal_uInt16)nCol );
-}
 
 TYPEINIT1( SwXMLTableContext, XMLTextTableContext );
 
-SwXMLTableContext::SwXMLTableContext( SwXMLImport& rImport,
-		sal_uInt16 nPrfx,
-		const OUString& rLName,
-		const Reference< xml::sax::XAttributeList > & xAttrList ) :
-	XMLTextTableContext( rImport, nPrfx, rLName ),
-	pColumnDefaultCellStyleNames( 0 ),
-	pRows( new SwXMLTableRows_Impl ),
-	pTableNode( 0 ),
-	pBox1( 0 ),
-	pSttNd1( 0 ),
-	pBoxFmt( 0 ),
-	pLineFmt( 0 ),
-	pSharedBoxFormats(NULL),
-	pDDESource(NULL),
-	bFirstSection( sal_True ),
-	bRelWidth( sal_True ),
-	bHasSubTables( sal_False ),
-	nHeaderRows( 0 ),
-	nCurRow( 0UL ),
-	nCurCol( 0UL ),
-	nWidth( 0UL )
-{
-	OUString aName;
-	OUString sXmlId;
-
-	// this method will modify the document directly -> lock SolarMutex
-	vos::OGuard aGuard(Application::GetSolarMutex());
-
-	sal_Int16 nAttrCount = xAttrList.is() ? xAttrList->getLength() : 0;
-	for( sal_Int16 i=0; i < nAttrCount; i++ )
-	{
-		const OUString& rAttrName = xAttrList->getNameByIndex( i );
-
-		OUString aLocalName;
-		sal_uInt16 nPrefix =
-			GetImport().GetNamespaceMap().GetKeyByAttrName( rAttrName,
-															&aLocalName );
-		const OUString& rValue = xAttrList->getValueByIndex( i );
-		if( XML_NAMESPACE_TABLE == nPrefix )
-		{
-			if( IsXMLToken( aLocalName, XML_STYLE_NAME ) )
-				aStyleName = rValue;
-			else if( IsXMLToken( aLocalName, XML_NAME ) )
-				aName = rValue;
-			else if( IsXMLToken( aLocalName, XML_DEFAULT_CELL_STYLE_NAME ) )
-				aDfltCellStyleName = rValue;
-		}
-        else if ( (XML_NAMESPACE_XML == nPrefix) &&
-                 IsXMLToken( aLocalName, XML_ID ) )
-        {
-            sXmlId = rValue;
-        }
-	}
-
-	SwDoc *pDoc = SwImport::GetDocFromXMLImport( GetSwImport() );
-
-	String sTblName;
-	if( aName.getLength() )
-	{
-		const SwTableFmt *pTblFmt = pDoc->FindTblFmtByName( aName );
-		if( !pTblFmt )
-			sTblName = aName;
-	}
-	if( !sTblName.Len() )
-	{
-		sTblName = pDoc->GetUniqueTblName();
-		GetImport().GetTextImport()
-			->GetRenameMap().Add( XML_TEXT_RENAME_TYPE_TABLE, aName, sTblName );
-	}
-
-	Reference< XTextTable > xTable;
-	const SwXTextTable *pXTable = 0;
-	Reference<XMultiServiceFactory> xFactory( GetImport().GetModel(),
-											  UNO_QUERY );
-	ASSERT( xFactory.is(), "factory missing" );
-	if( xFactory.is() )
-	{
-		OUString sService(
-				RTL_CONSTASCII_USTRINGPARAM( "com.sun.star.text.TextTable" ) );
-		Reference<XInterface> xIfc = xFactory->createInstance( sService );
-		ASSERT( xIfc.is(), "Couldn't create a table" );
-
-		if( xIfc.is() )
-			xTable = Reference< XTextTable > ( xIfc, UNO_QUERY );
-	}
-
-	if( xTable.is() )
-	{
-		xTable->initialize( 1, 1 );
-
-		try
-		{
-			xTextContent = Reference< XTextContent >( xTable, UNO_QUERY );
-			GetImport().GetTextImport()->InsertTextContent( xTextContent );
-		}
-		catch( IllegalArgumentException& )
-		{
-			xTable = 0;
-		}
-	}
-
-	if( xTable.is() )
-	{
-//FIXME
-		// xml:id for RDF metadata
-		GetImport().SetXmlId(xTable, sXmlId);
-
-		Reference<XUnoTunnel> xTableTunnel( xTable, UNO_QUERY);
-		if( xTableTunnel.is() )
-		{
-			pXTable = reinterpret_cast< SwXTextTable * >(
-					sal::static_int_cast< sal_IntPtr >( xTableTunnel->getSomething( SwXTextTable::getUnoTunnelId() )));
-			ASSERT( pXTable, "SwXTextTable missing" );
-		}
-
-		Reference < XCellRange > xCellRange( xTable, UNO_QUERY );
-		Reference < XCell > xCell = xCellRange->getCellByPosition( 0, 0 );
-		Reference < XText> xText( xCell, UNO_QUERY );
-		xOldCursor = GetImport().GetTextImport()->GetCursor();
-		GetImport().GetTextImport()->SetCursor( xText->createTextCursor() );
-
-		// take care of open redlines for tables
-		GetImport().GetTextImport()->RedlineAdjustStartNodeCursor(sal_True);
-	}
-	if( pXTable )
-	{
-		SwFrmFmt *pTblFrmFmt = pXTable->GetFrmFmt();
-		ASSERT( pTblFrmFmt, "table format missing" );
-		SwTable *pTbl = SwTable::FindTable( pTblFrmFmt );
-		ASSERT( pTbl, "table missing" );
-		pTableNode = pTbl->GetTableNode();
-		ASSERT( pTableNode, "table node missing" );
-
-		pTblFrmFmt->SetName( sTblName );
-
-		SwTableLine *pLine1 = pTableNode->GetTable().GetTabLines()[0U];
-		pBox1 = pLine1->GetTabBoxes()[0U];
-		pSttNd1 = pBox1->GetSttNd();
-	}
-}
-
-SwXMLTableContext::SwXMLTableContext( SwXMLImport& rImport,
-		sal_uInt16 nPrfx,
-		const OUString& rLName,
-		const Reference< xml::sax::XAttributeList > &,
-		SwXMLTableContext *pTable,
-		OUString const & i_rXmlId ) :
-	XMLTextTableContext( rImport, nPrfx, rLName ),
-	mXmlId( i_rXmlId ),
-	pColumnDefaultCellStyleNames( 0 ),
-	pRows( new SwXMLTableRows_Impl ),
-	pTableNode( pTable->pTableNode ),
-	pBox1( 0 ),
-	pSttNd1( 0 ),
-	pBoxFmt( 0 ),
-	pLineFmt( 0 ),
-	pSharedBoxFormats(NULL),
-	xParentTable( pTable ),
-	pDDESource(NULL),
-	bFirstSection( sal_False ),
-	bRelWidth( sal_True ),
-	bHasSubTables( sal_False ),
-	nHeaderRows( 0 ),
-	nCurRow( 0UL ),
-	nCurCol( 0UL ),
-	nWidth( 0UL )
-{
-}
 
 SwXMLTableContext::~SwXMLTableContext()
 {
@@ -1460,64 +532,6 @@ SwXMLTableContext::~SwXMLTableContext()
 	GetImport().GetTextImport()->RedlineAdjustStartNodeCursor(sal_False);
 }
 
-SvXMLImportContext *SwXMLTableContext::CreateChildContext( sal_uInt16 nPrefix,
-		const OUString& rLocalName,
-		const Reference< xml::sax::XAttributeList > & xAttrList )
-{
-	SvXMLImportContext *pContext = 0;
-
-	const SvXMLTokenMap& rTokenMap = GetSwImport().GetTableElemTokenMap();
-	sal_Bool bHeader = sal_False;
-	switch( rTokenMap.Get( nPrefix, rLocalName ) )
-	{
-	case XML_TOK_TABLE_HEADER_COLS:
-		bHeader = sal_True;
-	case XML_TOK_TABLE_COLS:
-		if( IsValid() )
-			pContext = new SwXMLTableColsContext_Impl( GetSwImport(), nPrefix,
-													   rLocalName, xAttrList,
-													   this, bHeader );
-		break;
-	case XML_TOK_TABLE_COL:
-		if( IsValid() && IsInsertColPossible() )
-			pContext = new SwXMLTableColContext_Impl( GetSwImport(), nPrefix,
-													  rLocalName, xAttrList,
-													  this );
-		break;
-	case XML_TOK_TABLE_HEADER_ROWS:
-		bHeader = sal_True;
-	case XML_TOK_TABLE_ROWS:
-		pContext = new SwXMLTableRowsContext_Impl( GetSwImport(), nPrefix,
-												   rLocalName, xAttrList,
-												   this, bHeader );
-		break;
-	case XML_TOK_TABLE_ROW:
-		if( IsInsertRowPossible() )
-			pContext = new SwXMLTableRowContext_Impl( GetSwImport(), nPrefix,
-													  rLocalName, xAttrList,
-													  this );
-		break;
-	case XML_TOK_OFFICE_DDE_SOURCE:
-		// save context for later processing (discard old context, if approp.)
-		if( IsValid() )
-		{
-			if (pDDESource != NULL)
-			{
-				pDDESource->ReleaseRef();
-			}
-			pDDESource = new SwXMLDDETableContext_Impl( GetSwImport(), nPrefix,
-														rLocalName );
-			pDDESource->AddRef();
-			pContext = pDDESource;
-		}
-		break;
-	}
-
-	if( !pContext )
-		pContext = new SvXMLImportContext( GetImport(), nPrefix, rLocalName );
-
-	return pContext;
-}
 
 void SwXMLTableContext::InsertColumn( sal_Int32 nWidth2, sal_Bool bRelWidth2,
 									  const OUString *pDfltCellStyleName )
@@ -1533,46 +547,8 @@ void SwXMLTableContext::InsertColumn( sal_Int32 nWidth2, sal_Bool bRelWidth2,
 		nWidth2 = USHRT_MAX;
 	aColumnWidths.Insert( (sal_uInt16)nWidth2, aColumnWidths.Count() );
 	aColumnRelWidths.push_back( bRelWidth2 );
-	if( (pDfltCellStyleName && pDfltCellStyleName->getLength() > 0) ||
 		pColumnDefaultCellStyleNames )
 	{
-		if( !pColumnDefaultCellStyleNames )
-		{
-			pColumnDefaultCellStyleNames = new SvStringsDtor;
-			size_t nCount = aColumnRelWidths.size() - 1;
-			while( nCount-- )
-				pColumnDefaultCellStyleNames->Insert( new String,
-					pColumnDefaultCellStyleNames->Count() );
-		}
-
-		pColumnDefaultCellStyleNames->Insert(
-			pDfltCellStyleName ? new String( *pDfltCellStyleName ) : new String,
-			pColumnDefaultCellStyleNames->Count() );
-	}
-}
-
-sal_Int32 SwXMLTableContext::GetColumnWidth( sal_uInt32 nCol,
-											 sal_uInt32 nColSpan ) const
-{
-	sal_uInt32 nLast = nCol+nColSpan;
-	if( nLast > aColumnWidths.Count() )
-		nLast = aColumnWidths.Count();
-
-	sal_Int32 nWidth2 = 0L;
-	for( sal_uInt16 i=(sal_uInt16)nCol; i < nLast; i++ )
-		nWidth2 += aColumnWidths[i];
-
-	return nWidth2;
-}
-
-OUString SwXMLTableContext::GetColumnDefaultCellStyleName( sal_uInt32 nCol ) const
-{
-	OUString sRet;
-	if( pColumnDefaultCellStyleNames )
-		sRet =  *(*pColumnDefaultCellStyleNames)[(sal_uInt16)nCol];
-
-	return sRet;
-}
 
 void SwXMLTableContext::InsertCell( const OUString& rStyleName,
 									sal_uInt32 nRowSpan, sal_uInt32 nColSpan,
@@ -1601,14 +577,6 @@ void SwXMLTableContext::InsertCell( const OUString& rStyleName,
 
 	sal_uInt32 i, j;
 
-	// Until it is possible to add columns here, fix the column span.
-	sal_uInt32 nColsReq = nCurCol + nColSpan;
-	if( nColsReq > GetColumnCount() )
-	{
-		nColSpan = GetColumnCount() - nCurCol;
-		nColsReq = GetColumnCount();
-	}
-
 	// Check whether there are cells from a previous line already that reach
 	// into the current row.
 	if( nCurRow > 0UL && nColSpan > 1UL )
@@ -1623,14 +591,6 @@ void SwXMLTableContext::InsertCell( const OUString& rStyleName,
 				// If this cell is used, the column span is truncated
 				nColSpan = i - nCurCol;
 				nColsReq = i;
-				break;
-			}
-		}
-	}
-
-	sal_uInt32 nRowsReq = nCurRow + nRowSpan;
-	if( nRowsReq > USHRT_MAX )
-	{
 		nRowSpan = USHRT_MAX - nCurRow;
 		nRowsReq = USHRT_MAX;
 	}
@@ -1639,11 +599,6 @@ void SwXMLTableContext::InsertCell( const OUString& rStyleName,
 	// This should never happen, since we require column definitions!
 	if ( nColsReq > GetColumnCount() )
 	{
-        for( i=GetColumnCount(); i<nColsReq; i++ )
-        {
-            aColumnWidths.Insert( MINLAY, aColumnWidths.Count() );
-            aColumnRelWidths.push_back( sal_True );
-        }
         // adjust columns in *all* rows, if columns must be inserted
         for( i=0; i<pRows->Count(); i++ )
             (*pRows)[(sal_uInt16)i]->Expand( nColsReq, i<nCurRow );
@@ -1658,42 +613,12 @@ void SwXMLTableContext::InsertCell( const OUString& rStyleName,
 						   pRows->Count() );
 	}
 
-	OUString sStyleName( rStyleName );
-	if( !sStyleName.getLength() )
-	{
-		sStyleName = ((*pRows)[(sal_uInt16)nCurRow])->GetDefaultCellStyleName();
-		if( !sStyleName.getLength() && HasColumnDefaultCellStyleNames() )
-		{
-			sStyleName = GetColumnDefaultCellStyleName( nCurCol );
-			if( !sStyleName.getLength() )
-				sStyleName = aDfltCellStyleName;
-		}
-	}
-
 	// Fill the cells
 	for( i=nColSpan; i>0UL; i-- )
 	{
 		for( j=nRowSpan; j>0UL; j-- )
 		{
 			const bool bCovered = i != nColSpan || j != nRowSpan;
-			GetCell( nRowsReq-j, nColsReq-i )
-				->Set( sStyleName, j, i, pStartNode,
-                       pTable, bProtect, pFormula, bHasValue, bCovered, fValue,
-                       bTextValue, i_rXmlId );
-        }
-    }
-
-	// Set current col to the next (free) column
-	nCurCol = nColsReq;
-	while( nCurCol<GetColumnCount() && GetCell(nCurRow,nCurCol)->IsUsed() )
-		nCurCol++;
-}
-
-void SwXMLTableContext::InsertRow( const OUString& rStyleName,
-								   const OUString& rDfltCellStyleName,
-								   sal_Bool bInHead,
-                                   const OUString & i_rXmlId )
-{
 	ASSERT( nCurRow < USHRT_MAX,
 			"SwXMLTableContext::InsertRow: no space left" );
 	if( nCurRow >= USHRT_MAX )
@@ -1718,19 +643,11 @@ void SwXMLTableContext::InsertRow( const OUString& rStyleName,
 					   pRows->Count() );
 	}
 
-	// We start at the first column ...
 	nCurCol=0UL;
 
 	// ... but this cell may be occupied already.
 	while( nCurCol<GetColumnCount() && GetCell(nCurRow,nCurCol)->IsUsed() )
 		nCurCol++;
-
-	if( bInHead  &&  nHeaderRows == nCurRow )
-		nHeaderRows++;
-}
-
-void SwXMLTableContext::InsertRepRows( sal_uInt32 nCount )
-{
 	const SwXMLTableRow_Impl *pSrcRow = (*pRows)[(sal_uInt16)nCurRow-1];
 	while( nCount > 1 && IsInsertRowPossible() )
 	{
@@ -1740,25 +657,6 @@ void SwXMLTableContext::InsertRepRows( sal_uInt32 nCount )
 		{
 			if( !GetCell(nCurRow,nCurCol)->IsUsed() )
 			{
-				const SwXMLTableCell_Impl *pSrcCell =
-					GetCell( nCurRow-1, nCurCol );
-				InsertCell( pSrcCell->GetStyleName(), 1U,
-							pSrcCell->GetColSpan(),
-							InsertTableSection(),
-                            OUString(),
-                            0, pSrcCell->IsProtected(),
-							&pSrcCell->GetFormula(),
-							pSrcCell->HasValue(), pSrcCell->GetValue(),
-							pSrcCell->HasTextValue() );
-			}
-		}
-		FinishRow();
-		nCount--;
-	}
-}
-
-void SwXMLTableContext::FinishRow()
-{
 	// Insert an empty cell at the end of the line if the row is not complete
 	if( nCurCol < GetColumnCount() )
 	{
@@ -1826,18 +724,6 @@ const SwStartNode *SwXMLTableContext::GetPrevStartNode( sal_uInt32 nRow,
 void SwXMLTableContext::FixRowSpan( sal_uInt32 nRow, sal_uInt32 nCol,
 									sal_uInt32 nColSpan )
 {
-	sal_uInt32 nLastCol = nCol + nColSpan;
-	for( sal_uInt16 i = (sal_uInt16)nCol; i < nLastCol; i++ )
-	{
-		sal_uInt32 j = nRow;
-		sal_uInt32 nRowSpan = 1UL;
-		SwXMLTableCell_Impl *pCell = GetCell( j, i );
-		while( pCell && pCell->GetRowSpan() > 1UL )
-		{
-			pCell->SetRowSpan( nRowSpan++ );
-			pCell = j > 0UL ? GetCell( --j, i ) : 0;
-		}
-	}
 }
 
 void SwXMLTableContext::ReplaceWithEmptyCell( sal_uInt32 nRow, sal_uInt32 nCol, bool bRows )
@@ -1852,15 +738,6 @@ void SwXMLTableContext::ReplaceWithEmptyCell( sal_uInt32 nRow, sal_uInt32 nCol, 
     for( sal_uInt32 i=nRow; i<nLastRow; i++ )
     {
         SwXMLTableRow_Impl *pRow = (*pRows)[(sal_uInt16)i];
-        for( sal_uInt32 j=nCol; j<nLastCol; j++ )
-            pRow->GetCell( j )->SetStartNode( pSttNd );
-    }
-
-}
-
-SwTableBox *SwXMLTableContext::NewTableBox( const SwStartNode *pStNd,
-									 		SwTableLine *pUpper )
-{
 	// The topmost table is the only table that maintains the two members
 	// pBox1 and bFirstSection.
 	if( xParentTable.Is() )
@@ -1872,80 +749,6 @@ SwTableBox *SwXMLTableContext::NewTableBox( const SwStartNode *pStNd,
 	if( pBox1 &&
 		pBox1->GetSttNd() == pStNd )
 	{
-		// wenn der StartNode dem StartNode der initial angelegten Box
-		// entspricht nehmen wir diese Box
-		pBox = pBox1;
-		pBox->SetUpper( pUpper );
-		pBox1 = 0;
-	}
-	else
-		pBox = new SwTableBox( pBoxFmt, *pStNd, pUpper );
-
-	return pBox;
-}
-
-SwTableBoxFmt* SwXMLTableContext::GetSharedBoxFormat(
-    SwTableBox* pBox,
-    const OUString& rStyleName,
-    sal_Int32 nColumnWidth,
-    sal_Bool bProtected,
-    sal_Bool bMayShare,
-    sal_Bool& bNew,
-    sal_Bool* pModifyLocked )
-{
-    if ( pSharedBoxFormats == NULL )
-        pSharedBoxFormats = new map_BoxFmt();
-
-    SwTableBoxFmt* pBoxFmt2;
-
-    TableBoxIndex aKey( rStyleName, nColumnWidth, bProtected );
-    map_BoxFmt::iterator aIter = pSharedBoxFormats->find( aKey );
-    if ( aIter == pSharedBoxFormats->end() )
-    {
-        // unknown format so far -> construct a new one
-
-        // get the old format, and reset all attributes
-        // (but preserve FillOrder)
-        pBoxFmt2 = (SwTableBoxFmt*)pBox->ClaimFrmFmt();
-        SwFmtFillOrder aFillOrder( pBoxFmt2->GetFillOrder() );
-        // --> OD 2007-01-25 #i73790# - method renamed
-        pBoxFmt2->ResetAllFmtAttr();
-        // <--
-        pBoxFmt2->SetFmtAttr( aFillOrder );
-        bNew = sal_True; // it's a new format now
-
-        // share this format, if allowed
-        if ( bMayShare )
-            (*pSharedBoxFormats)[ aKey ] = pBoxFmt2;
-    }
-    else
-    {
-        // set the shared format
-        pBoxFmt2 = aIter->second;
-        pBox->ChgFrmFmt( pBoxFmt2 );
-        bNew = sal_False; // copied from an existing format
-
-        // claim it, if we are not allowed to share
-        if ( !bMayShare )
-            pBoxFmt2 = (SwTableBoxFmt*)pBox->ClaimFrmFmt();
-    }
-
-    // lock format (if so desired)
-    if ( pModifyLocked != NULL )
-    {
-        (*pModifyLocked) = pBoxFmt2->IsModifyLocked();
-        pBoxFmt2->LockModify();
-    }
-
-    return pBoxFmt2;
-}
-
-SwTableBox *SwXMLTableContext::MakeTableBox( SwTableLine *pUpper,
-                                             sal_uInt32 nTopRow,
-                                             sal_uInt32 nLeftCol,
-                                             sal_uInt32 nBottomRow,
-                                             sal_uInt32 nRightCol )
-{
 //FIXME: here would be a great place to handle XmlId for cell
     SwTableBox *pBox = new SwTableBox( pBoxFmt, 0, pUpper );
 
@@ -1970,29 +773,6 @@ SwTableBox *SwXMLTableContext::MakeTableBox( SwTableLine *pUpper,
         sal_uInt32 nStartRow = nTopRow;
         sal_uInt32 i;
 
-        for( i = nTopRow; i < nBottomRow; i++ )
-        {
-            // Could the table be split behind the current row?
-            sal_Bool bSplit = sal_True;
-            SwXMLTableRow_Impl *pRow = (*pRows)[(sal_uInt16)i];
-            for( sal_uInt32 j=nLeftCol; j<nRightCol; j++ )
-            {
-                bSplit = ( 1UL == pRow->GetCell(j)->GetRowSpan() );
-                if( !bSplit )
-                    break;
-            }
-            if( bSplit && (nStartRow>nTopRow || i+1UL<nBottomRow) )
-            {
-                SwTableLine *pLine =
-                    MakeTableLine( pBox, nStartRow, nLeftCol, i+1UL,
-                                   nRightCol );
-
-                rLines.C40_INSERT( SwTableLine, pLine, rLines.Count() );
-
-                nStartRow = i+1UL;
-                bSplitted = sal_True;
-            }
-        }
         if( !bSplitted )
         {
             // No splitting was possible. That for, we have to force it.
@@ -2040,371 +820,7 @@ SwTableBox *SwXMLTableContext::MakeTableBox( SwTableLine *pUpper,
 	return pBox;
 }
 
-SwTableBox *SwXMLTableContext::MakeTableBox(
-		SwTableLine *pUpper, const SwXMLTableCell_Impl *pCell,
-		sal_uInt32 /*nTopRow*/, sal_uInt32 nLeftCol, sal_uInt32 /*nBottomRow*/,
-		sal_uInt32 nRightCol )
-{
-//FIXME: here would be a great place to handle XmlId for cell
-	SwTableBox *pBox;
-	sal_uInt32 nColSpan = nRightCol - nLeftCol;
-	sal_Int32 nColWidth = GetColumnWidth( nLeftCol, nColSpan );
 
-	if( pCell->GetStartNode() )
-	{
-		pBox = NewTableBox( pCell->GetStartNode(), pUpper );
-	}
-	else
-	{
-		// und die ist eine Tabelle: dann bauen wir eine neue
-		// Box und fuegen die Zeilen der Tabelle in die Zeilen
-		// der Box ein
-		pBox = new SwTableBox( pBoxFmt, 0, pUpper );
-		pCell->GetSubTable()->MakeTable( pBox, nColWidth );
-	}
-
-	// Share formats!
-	OUString sStyleName = pCell->GetStyleName();
-	sal_Bool bModifyLocked;
-	sal_Bool bNew;
-	SwTableBoxFmt *pBoxFmt2 = GetSharedBoxFormat(
-        pBox, sStyleName, nColWidth, pCell->IsProtected(),
-        pCell->GetStartNode() && pCell->GetFormula().getLength() == 0 &&
-            ! pCell->HasValue(),
-        bNew, &bModifyLocked );
-
-    // if a new format was created, then we need to set the style
-    if ( bNew )
-    {
-        // set style
-        const SfxItemSet *pAutoItemSet = 0;
-        if( pCell->GetStartNode() && !sStyleName.isEmpty() &&
-            GetSwImport().FindAutomaticStyle(
-                XML_STYLE_FAMILY_TABLE_CELL, sStyleName, &pAutoItemSet ) )
-        {
-            if( pAutoItemSet )
-                pBoxFmt2->SetFmtAttr( *pAutoItemSet );
-        }
-    }
-
-	if( pCell->GetStartNode() )
-	{
-
-        // #104801# try to rescue broken documents with a certain pattern
-        // if: 1) the cell has a default number format (number 0)
-        //     2) the call has no formula
-        //     3) the value is 0.0
-        //     4) the text doesn't look anything like 0.0
-        //        [read: length > 10, or length smaller 10 and no 0 in it]
-        // then make it a text cell!
-        bool bSuppressNumericContent = false;
-        if( pCell->HasValue() && (pCell->GetValue() == 0.0) &&
-            (pCell->GetFormula().getLength() == 0) &&
-            (sStyleName.getLength() != 0) )
-        {
-            // default num format?
-			const SfxPoolItem* pItem = NULL;
-            if( pBoxFmt2->GetItemState( RES_BOXATR_FORMAT, sal_False, &pItem )
-                            == SFX_ITEM_SET )
-            {
-                const SwTblBoxNumFormat* pNumFormat =
-                    static_cast<const SwTblBoxNumFormat*>( pItem );
-                if( ( pNumFormat != NULL ) && ( pNumFormat->GetValue() == 0 ) )
-                {
-                    // only one text node?
-                    SwNodeIndex aNodeIndex( *(pCell->GetStartNode()), 1 );
-                    if( ( aNodeIndex.GetNode().EndOfSectionIndex() -
-                          aNodeIndex.GetNode().StartOfSectionIndex() ) == 2 )
-                    {
-                        SwTxtNode* pTxtNode= aNodeIndex.GetNode().GetTxtNode();
-                        if( pTxtNode != NULL )
-                        {
-                            // check text: does it look like some form of 0.0?
-                            const String& rText = pTxtNode->GetTxt();
-                            if( ( rText.Len() > 10 ) ||
-                                ( rText.Search( '0' ) == STRING_NOTFOUND ) )
-                            {
-                                bSuppressNumericContent = true;
-                            }
-                        }
-                    }
-					else
-						bSuppressNumericContent = true; // several nodes
-                }
-            }
-        }
-
-        if( bSuppressNumericContent )
-        {
-            // suppress numeric content? Then reset number format!
-            pBoxFmt2->ResetFmtAttr( RES_BOXATR_FORMULA );
-            pBoxFmt2->ResetFmtAttr( RES_BOXATR_FORMAT );
-            pBoxFmt2->ResetFmtAttr( RES_BOXATR_VALUE );
-        }
-        else
-        {
-            // the normal case: set formula and value (if available)
-
-            const OUString& rFormula = pCell->GetFormula();
-            if (rFormula.getLength() > 0)
-            {
-                // formula cell: insert formula if valid
-                SwTblBoxFormula aFormulaItem( rFormula );
-                pBoxFmt2->SetFmtAttr( aFormulaItem );
-            }
-			else if( !pCell->HasValue() && pCell->HasTextValue() )
-			{
-				// Check for another inconsistency:
-				// No value but a non-textual format, i.e. a number format
-				// Solution: the number format will be removed,
-				// the cell gets the default text format.
-				const SfxPoolItem* pItem = NULL;
-				if( pBoxFmt->GetItemState( RES_BOXATR_FORMAT, sal_False, &pItem )
-					== SFX_ITEM_SET )
-				{
-					const SwDoc* pDoc = pBoxFmt->GetDoc();
-					const SvNumberFormatter* pNumberFormatter = pDoc ?
-						pDoc->GetNumberFormatter() : 0;
-					const SwTblBoxNumFormat* pNumFormat =
-						static_cast<const SwTblBoxNumFormat*>( pItem );
-					if( pNumFormat != NULL && pNumberFormatter &&
-						!pNumberFormatter->GetEntry( pNumFormat->GetValue() )->IsTextFormat() )
-                        pBoxFmt->ResetFmtAttr( RES_BOXATR_FORMAT );
-				}
-			}
-            // always insert value, even if default
-            if( pCell->HasValue() )
-            {
-                SwTblBoxValue aValueItem( pCell->GetValue() );
-                pBoxFmt2->SetFmtAttr( aValueItem );
-            }
-        }
-
-		// update cell content depend on the default language
-		pBox->ActualiseValueBox();
-	}
-
-	// table cell protection
-	if( pCell->IsProtected() )
-	{
-		SvxProtectItem aProtectItem( RES_PROTECT );
-		aProtectItem.SetCntntProtect( sal_True );
-		pBoxFmt2->SetFmtAttr( aProtectItem );
-	}
-
-	// restore old modify-lock state
-	if (! bModifyLocked)
-		pBoxFmt2->UnlockModify();
-
-	pBoxFmt2->SetFmtAttr( SwFmtFrmSize( ATT_VAR_SIZE, nColWidth ) );
-
-	return pBox;
-}
-
-SwTableLine *SwXMLTableContext::MakeTableLine( SwTableBox *pUpper,
-                                               sal_uInt32 nTopRow,
-                                               sal_uInt32 nLeftCol,
-                                               sal_uInt32 nBottomRow,
-                                               sal_uInt32 nRightCol )
-{
-//FIXME: here would be a great place to handle XmlId for row
-	SwTableLine *pLine;
-	if( !pUpper && 0UL==nTopRow )
-	{
-		pLine = pTableNode->GetTable().GetTabLines()[0U];
-	}
-	else
-	{
-		pLine = new SwTableLine( pLineFmt, 0, pUpper );
-	}
-
-	// TODO: Share formats!
-	SwFrmFmt *pFrmFmt = pLine->ClaimFrmFmt();
-	SwFmtFillOrder aFillOrder( pFrmFmt->GetFillOrder() );
-	// --> OD 2007-01-25 #i73790# - method renamed
-	pFrmFmt->ResetAllFmtAttr();
-	// <--
-	pFrmFmt->SetFmtAttr( aFillOrder );
-
-	const SfxItemSet *pAutoItemSet = 0;
-	const OUString& rStyleName = (*pRows)[(sal_uInt16)nTopRow]->GetStyleName();
-	if( 1UL == (nBottomRow - nTopRow) &&
-		rStyleName.getLength() &&
-		GetSwImport().FindAutomaticStyle(
-			XML_STYLE_FAMILY_TABLE_ROW, rStyleName, &pAutoItemSet ) )
-	{
-		if( pAutoItemSet )
-			pFrmFmt->SetFmtAttr( *pAutoItemSet );
-	}
-
-	SwTableBoxes& rBoxes = pLine->GetTabBoxes();
-
-	sal_uInt32 nStartCol = nLeftCol;
-	while( nStartCol < nRightCol )
-	{
-        for( sal_uInt32 nRow=nTopRow; nRow<nBottomRow; nRow++ )
-            (*pRows)[(sal_uInt16)nRow]->SetSplitable( sal_True );
-
-        sal_uInt32 nCol = nStartCol;
-		sal_uInt32 nSplitCol = nRightCol;
-		sal_Bool bSplitted = sal_False;
-		while( !bSplitted )
-		{
-			ASSERT( nCol < nRightCol, "Zu weit gelaufen" );
-
-            // Kann hinter der aktuellen HTML-Tabellen-Spalte gesplittet
-            // werden? Wenn ja, könnte der enstehende Bereich auch noch
-            // in Zeilen zerlegt werden, wenn man die nächste Spalte
-            // hinzunimmt?
-            sal_Bool bSplit = sal_True;
-            sal_Bool bHoriSplitMayContinue = sal_False;
-            sal_Bool bHoriSplitPossible = sal_False;
-
-            if ( bHasSubTables )
-            {
-                // Convert row spans if the table has subtables:
-                for( sal_uInt32 nRow=nTopRow; nRow<nBottomRow; nRow++ )
-                {
-                    SwXMLTableCell_Impl *pCell = GetCell(nRow,nCol);
-                    // Could the table fragment be splitted horizontally behind
-                    // the current line?
-                    sal_Bool bHoriSplit = (*pRows)[(sal_uInt16)nRow]->IsSplitable() &&
-                                      nRow+1UL < nBottomRow &&
-                                      1UL == pCell->GetRowSpan();
-                    (*pRows)[(sal_uInt16)nRow]->SetSplitable( bHoriSplit );
-
-                    // Could the table fragment be split vertically behind the
-                    // current column up to the current line?
-                    bSplit &= ( 1UL == pCell->GetColSpan() );
-                    if( bSplit )
-                    {
-                        bHoriSplitPossible |= bHoriSplit;
-
-                        // Could the current table fragment be split
-                        // horizontally behind the next column, too?
-                        bHoriSplit &= (nCol+1UL < nRightCol &&
-                                       1UL == GetCell(nRow,nCol+1UL)->GetRowSpan());
-                        bHoriSplitMayContinue |= bHoriSplit;
-                    }
-                }
-            }
-            else
-            {
-                // No subtables: We use the new table model.
-                SwXMLTableCell_Impl *pCell = GetCell(nTopRow,nCol);
-
-                // --> OD 2009-03-19 #i95726# - some fault tolerance
-                if ( pCell == 0 )
-                {
-                    ASSERT( false, "table seems to be corrupt." );
-                    break;
-                }
-                // <--
-
-                // Could the table fragment be split vertically behind the
-                // current column up to the current line?
-                bSplit = 1UL == pCell->GetColSpan();
-            }
-
-#ifdef DBG_UTIL
-            if( nCol == nRightCol-1UL )
-            {
-                ASSERT( bSplit, "Split-Flag falsch" );
-                if ( bHasSubTables )
-                {
-                    ASSERT( !bHoriSplitMayContinue,
-                            "HoriSplitMayContinue-Flag falsch" );
-                    SwXMLTableCell_Impl *pTmpCell = GetCell( nTopRow, nStartCol );
-                    ASSERT( pTmpCell->GetRowSpan() != (nBottomRow-nTopRow) ||
-                            !bHoriSplitPossible, "HoriSplitPossible-Flag falsch" );
-                }
-            }
-#endif
-
-            ASSERT( !bHasSubTables || !bHoriSplitMayContinue || bHoriSplitPossible,
-                    "bHoriSplitMayContinue, aber nicht bHoriSplitPossible" );
-
-			if( bSplit )
-			{
-				SwTableBox* pBox = 0;
-				SwXMLTableCell_Impl *pCell = GetCell( nTopRow, nStartCol );
-                // --> OD 2009-03-19 #i95726# - some fault tolerance
-                if( ( !bHasSubTables || ( pCell->GetRowSpan() == (nBottomRow-nTopRow) ) ) &&
-                    pCell->GetColSpan() == (nCol+1UL-nStartCol) &&
-                    ( pCell->GetStartNode() || pCell->GetSubTable() ) )
-                // <--
-				{
-                    // insert new empty cell for covered cells:
-                    long nBoxRowSpan = 1;
-                    if ( !bHasSubTables )
-                    {
-                        nBoxRowSpan = pCell->GetRowSpan();
-                        if ( pCell->IsCovered() )
-                        {
-                            nBoxRowSpan = -1 * nBoxRowSpan;
-                            ReplaceWithEmptyCell( nTopRow, nStartCol, false );
-                        }
-                    }
-
-                    // The remaining box neither contains lines nor rows (i.e.
-					// is a content box
-					nSplitCol = nCol + 1UL;
-
-					pBox = MakeTableBox( pLine, pCell,
-                                         nTopRow, nStartCol,
-                                         nBottomRow, nSplitCol );
-
-                    if ( 1 != nBoxRowSpan )
-                        pBox->setRowSpan( nBoxRowSpan );
-
-                    bSplitted = sal_True;
-				}
-                else if( bHasSubTables && bHoriSplitPossible && bHoriSplitMayContinue )
-                {
-                    // The table fragment could be split behind the current
-                    // column, and the remaining fragment could be divided
-                    // into lines. Anyway, it could be that this applies to
-                    // the next column, too. That for, we check the next
-                    // column but remember the current one as a good place to
-                    // split.
-                    nSplitCol = nCol + 1UL;
-                }
-                else if ( bHasSubTables )
-                {
-                    // If the table resulting table fragment could be divided
-                    // into lines if splitting behind the current column, but
-                    // this doesn't apply for the next column, we split behind
-                    // the current column. This applies for the last column,
-                    // too.
-                    // If the resulting box cannot be split into rows,
-                    // the split at the last split position we remembered.
-                    if( bHoriSplitPossible || nSplitCol > nCol+1 )
-                    {
-                        ASSERT( !bHoriSplitMayContinue,
-                                "bHoriSplitMayContinue==sal_True" );
-                        ASSERT( bHoriSplitPossible || nSplitCol == nRightCol,
-                                "bHoriSplitPossible-Flag sollte gesetzt sein" );
-
-                        nSplitCol = nCol + 1UL;
-                    }
-
-                    pBox = MakeTableBox( pLine, nTopRow, nStartCol,
-                                         nBottomRow, nSplitCol );
-                    bSplitted = sal_True;
-                }
-
-                ASSERT( bHasSubTables || pBox, "Colspan trouble" )
-
-                if( pBox )
-					rBoxes.C40_INSERT( SwTableBox, pBox, rBoxes.Count() );
-			}
-			nCol++;
-		}
-		nStartCol = nSplitCol;
-	}
-
-	return pLine;
-}
 
 void SwXMLTableContext::_MakeTable( SwTableBox *pBox )
 {
@@ -2460,58 +876,6 @@ void SwXMLTableContext::_MakeTable( SwTableBox *pBox )
 				nMinAbsColWidth = nColWidth;
 		}
 	}
-	sal_uInt32 nAbsCols = nCols - nRelCols;
-
-	if( bRelWidth )
-	{
-		// If there a columns that have an absolute width, we have to
-		// calculate a relative one for them.
-		if( nAbsCols > 0UL )
-		{
-			// All column that have absolute widths get relative widths;
-			// these widths relate to each over like the original absolute
-			// widths. The smallest column gets a width that hat the same
-			// value as the smallest column that has an relative width
-			// already.
-			if( 0L == nMinRelColWidth )
-                nMinRelColWidth = nMinAbsColWidth;
-
-			for( i=0UL; nAbsCols > 0UL && i < nCols; i++ )
-			{
-				if( !aColumnRelWidths[(sal_uInt16)i] )
-				{
-					sal_Int32 nRelCol = (aColumnWidths[(sal_uInt16)i] * nMinRelColWidth) /
-								   nMinAbsColWidth;
-					aColumnWidths.Replace( (sal_uInt16)nRelCol, (sal_uInt16)i );
-					nRelWidth += nRelCol;
-					nAbsCols--;
-				}
-			}
-		}
-
-		if( !nWidth )
-		{
-			// This happens only for percentage values for the table itself.
-			// In this case, the columns get the correct width even if the
-			// the sum of the relative width is smaller than the available
-			// width in TWIP. Therefore, we can use the relative width.
-			//
-			nWidth = nRelWidth > USHRT_MAX ? USHRT_MAX : nRelWidth;
-		}
-		if( nRelWidth != nWidth && nRelWidth && nCols )
-		{
-			double n = (double)nWidth / (double)nRelWidth;
-			nRelWidth = 0L;
-			for( i=0U; i < nCols-1UL; i++ )
-			{
-				sal_Int32 nW = (sal_Int32)(aColumnWidths[(sal_uInt16)i] * n);
-				aColumnWidths.Replace( (sal_uInt16)nW, (sal_uInt16)i );
-				nRelWidth += nW;
-			}
-			aColumnWidths.Replace( (sal_uInt16)(nWidth-nRelWidth),
-								   (sal_uInt16)nCols-1U );
-		}
-	}
 	else
 	{
 		// If there are columns that have relative widths, we have to
@@ -2523,76 +887,6 @@ void SwXMLTableContext::_MakeTable( SwTableBox *pBox )
 			sal_Int32 nAbsForRelWidth =
 					nWidth > nAbsWidth ? nWidth - nAbsWidth : (sal_Int32)0L;
 
-			// The relative width that has to be distributed in addition to
-			// equally widthed columns.
-			sal_Int32 nExtraRel = nRelWidth - (nRelCols * nMinRelColWidth);
-
-			// The absolute space that may be distributed in addition to
-			// minimum widthed columns.
-			sal_Int32 nMinAbs = nRelCols * MINLAY;
-			sal_Int32 nExtraAbs =
-					nAbsForRelWidth > nMinAbs ? nAbsForRelWidth - nMinAbs : (sal_Int32)0L;
-
-			sal_Bool bMin = sal_False;		// Do all columns get the mininum width?
-			sal_Bool bMinExtra = sal_False;	// Do all columns get the minimum width plus
-									// some extra space?
-
-			if( nAbsForRelWidth <= nMinAbs )
-			{
-				// If there is not enough space left for all columns to
-				// get the minimum width, they get the minimum width, anyway.
-				nAbsForRelWidth = nMinAbs;
-				bMin = sal_True;
-			}
-			else if( nAbsForRelWidth <= (nRelWidth * MINLAY) /
-					                    nMinRelColWidth )
-			{
-				// If there is enough space for all columns to get the
-				// minimum width, but not to get a width that takes the
-				// relative width into account, each column gets the minimum
-				// width plus some extra space that is based on the additional
-				// space that is available.
-				bMinExtra = sal_True;
-			}
-			// Otherwise, if there is enough space for every column, every
-			// column gets this space.
-
-			for( i=0UL; nRelCols > 0UL && i < nCols; i++ )
-			{
-				if( aColumnRelWidths[(sal_uInt16)i] )
-				{
-					sal_Int32 nAbsCol;
-					if( 1UL == nRelCols )
-					{
-						// The last column that has a relative width gets
-						// all absolute space that is left.
-						nAbsCol = nAbsForRelWidth;
-					}
-					else
-					{
-						if( bMin )
-						{
-							nAbsCol = MINLAY;
-						}
-						else if( bMinExtra )
-						{
-							sal_Int32 nExtraRelCol =
-								aColumnWidths[(sal_uInt16)i] - nMinRelColWidth;
-							nAbsCol = MINLAY + (nExtraRelCol * nExtraAbs) /
-												nExtraRel;
-						}
-						else
-						{
-							nAbsCol = (aColumnWidths[(sal_uInt16)i] * nAbsForRelWidth) /
-									  nRelWidth;
-						}
-					}
-					aColumnWidths.Replace( (sal_uInt16)nAbsCol, (sal_uInt16)i );
-					nAbsForRelWidth -= nAbsCol;
-					nAbsWidth += nAbsCol;
-					nRelCols--;
-				}
-			}
 		}
 
         if( nCols && nAbsWidth )
@@ -2668,187 +962,6 @@ void SwXMLTableContext::_MakeTable( SwTableBox *pBox )
     }
 }
 
-void SwXMLTableContext::MakeTable()
-{
-    // this method will modify the document directly -> lock SolarMutex
-    // This will call all other MakeTable*(..) methods, so
-    // those don't need to be locked separately.
-    vos::OGuard aGuard(Application::GetSolarMutex());
-
-    // #i97274# handle invalid tables
-    if (!pRows || !pRows->Count() || !GetColumnCount())
-    {
-        ASSERT(false, "invalid table: no cells; deleting...");
-        pTableNode->GetDoc()->DeleteSection( pTableNode );
-        pTableNode = 0;
-        pBox1 = 0;
-        pSttNd1 = 0;
-        return;
-    }
-
-	SwXMLImport& rSwImport = GetSwImport();
-
-	SwFrmFmt *pFrmFmt = pTableNode->GetTable().GetFrmFmt();
-
-	sal_Int16 eHoriOrient = text::HoriOrientation::FULL;
-	sal_Bool bSetHoriOrient = sal_False;
-
-	sal_uInt16 nPrcWidth = 0U;
-
-	pTableNode->GetTable().SetRowsToRepeat( nHeaderRows );
-	pTableNode->GetTable().SetTableModel( !bHasSubTables );
-
-	const SfxItemSet *pAutoItemSet = 0;
-	if( aStyleName.getLength() &&
-		rSwImport.FindAutomaticStyle(
-			XML_STYLE_FAMILY_TABLE_TABLE, aStyleName, &pAutoItemSet ) &&
-	 	pAutoItemSet )
-	{
-		const SfxPoolItem *pItem;
-		const SvxLRSpaceItem *pLRSpace = 0;
-		if( SFX_ITEM_SET == pAutoItemSet->GetItemState( RES_LR_SPACE, sal_False,
-														&pItem ) )
-			pLRSpace = (const SvxLRSpaceItem *)pItem;
-
-		if( SFX_ITEM_SET == pAutoItemSet->GetItemState( RES_HORI_ORIENT, sal_False,
-														&pItem ) )
-		{
-			eHoriOrient = ((const SwFmtHoriOrient *)pItem)->GetHoriOrient();
-			switch( eHoriOrient )
-			{
-			case text::HoriOrientation::FULL:
-				if( pLRSpace )
-				{
-                    eHoriOrient = text::HoriOrientation::NONE;
-					bSetHoriOrient = sal_True;
-				}
-				break;
-			case text::HoriOrientation::LEFT:
-				if( pLRSpace )
-				{
-                    eHoriOrient = text::HoriOrientation::LEFT_AND_WIDTH;
-					bSetHoriOrient = sal_True;
-				}
-				break;
-			default:
-				;
-			}
-		}
-		else
-		{
-			bSetHoriOrient = sal_True;
-		}
-
-		const SwFmtFrmSize *pSize = 0;
-		if( SFX_ITEM_SET == pAutoItemSet->GetItemState( RES_FRM_SIZE, sal_False,
-														&pItem ) )
-			pSize = (const SwFmtFrmSize *)pItem;
-
-		switch( eHoriOrient )
-		{
-		case text::HoriOrientation::FULL:
-		case text::HoriOrientation::NONE:
-			// #78246#: For text::HoriOrientation::NONE we would prefer to use the sum
-			// of the relative column widths as reference width.
-			// Unfortunately this works only if this sum interpreted as
-			// twip value is larger than the space that is available.
-			// We don't know that space, so we have to use USHRT_MAX, too.
-			// Even if a size is specified, it will be ignored!
-			nWidth = USHRT_MAX;
-			break;
-		default:
-			if( pSize )
-			{
-				if( pSize->GetWidthPercent() )
-				{
-					// The width will be set in _MakeTable
-					nPrcWidth = pSize->GetWidthPercent();
-				}
-				else
-				{
-					nWidth = pSize->GetWidth();
-					if( nWidth < (sal_Int32)GetColumnCount() * MINLAY )
-					{
-						nWidth = GetColumnCount() * MINLAY;
-					}
-					else if( nWidth > USHRT_MAX )
-					{
-						nWidth = USHRT_MAX;
-					}
-					bRelWidth = sal_False;
-				}
-			}
-			else
-			{
-                eHoriOrient = text::HoriOrientation::LEFT_AND_WIDTH == eHoriOrient
-                                    ? text::HoriOrientation::NONE : text::HoriOrientation::FULL;
-				bSetHoriOrient = sal_True;
-				nWidth = USHRT_MAX;
-			}
-			break;
-		}
-
-		pFrmFmt->SetFmtAttr( *pAutoItemSet );
-	}
-	else
-	{
-		bSetHoriOrient = sal_True;
-		nWidth = USHRT_MAX;
-	}
-
-	SwTableLine *pLine1 = pTableNode->GetTable().GetTabLines()[0U];
-	DBG_ASSERT( pBox1 == pLine1->GetTabBoxes()[0U],
-				"Why is box 1 change?" );
-	pBox1->pSttNd = pSttNd1;
-	pLine1->GetTabBoxes().Remove(0U);
-
-	pLineFmt = (SwTableLineFmt*)pLine1->GetFrmFmt();
-	pBoxFmt = (SwTableBoxFmt*)pBox1->GetFrmFmt();
-
-	_MakeTable( 0 );
-
-	if( bSetHoriOrient )
-		pFrmFmt->SetFmtAttr( SwFmtHoriOrient( 0, eHoriOrient ) );
-
-	// This must be after the call to _MakeTable, because nWidth might be
-	// changed there.
-	pFrmFmt->LockModify();
-	SwFmtFrmSize aSize( ATT_VAR_SIZE, nWidth );
-	aSize.SetWidthPercent( (sal_Int8)nPrcWidth );
-	pFrmFmt->SetFmtAttr( aSize );
-	pFrmFmt->UnlockModify();
-
-
-	for( sal_uInt16 i=0; i<pRows->Count(); i++ )
-		(*pRows)[i]->Dispose();
-
-	// now that table is complete, change into DDE table (if appropriate)
-	if (NULL != pDDESource)
-	{
-		// change existing table into DDE table:
-		// 1) Get DDE field type (get data from dde-source context),
-		SwDDEFieldType* pFldType = lcl_GetDDEFieldType( pDDESource,
-														pTableNode );
-
-		// 2) release the DDE source context,
-		pDDESource->ReleaseRef();
-
-		// 3) create new DDE table, and
-		SwDDETable* pDDETable = new SwDDETable( pTableNode->GetTable(),
-												pFldType, sal_False );
-
-		// 4) set new (DDE)table at node.
-		pTableNode->SetNewTable(pDDETable, sal_False);
-	}
-
-	// ??? this is always false: root frame is only created in ViewShell::Init
-	if( pTableNode->GetDoc()->GetCurrentViewShell() )	//swmod 071108//swmod 071225
-	{
-		pTableNode->DelFrms();
-		SwNodeIndex aIdx( *pTableNode->EndOfSectionNode(), 1 );
-		pTableNode->MakeFrms( &aIdx );
-	}
-}
 
 void SwXMLTableContext::MakeTable( SwTableBox *pBox, sal_Int32 nW )
 {
@@ -2864,73 +977,6 @@ void SwXMLTableContext::MakeTable( SwTableBox *pBox, sal_Int32 nW )
 		(*pRows)[i]->Dispose();
 }
 
-const SwStartNode *SwXMLTableContext::InsertTableSection(
-											const SwStartNode *pPrevSttNd )
-{
-	// The topmost table is the only table that maintains the two members
-	// pBox1 and bFirstSection.
-	if( xParentTable.Is() )
-		return ((SwXMLTableContext *)&xParentTable)->InsertTableSection( pPrevSttNd );
-
-	const SwStartNode *pStNd;
-	Reference<XUnoTunnel> xCrsrTunnel( GetImport().GetTextImport()->GetCursor(),
-									   UNO_QUERY);
-	ASSERT( xCrsrTunnel.is(), "missing XUnoTunnel for Cursor" );
-	OTextCursorHelper *pTxtCrsr = reinterpret_cast< OTextCursorHelper * >(
-			sal::static_int_cast< sal_IntPtr >( xCrsrTunnel->getSomething( OTextCursorHelper::getUnoTunnelId() )));
-	ASSERT( pTxtCrsr, "SwXTextCursor missing" );
-
-	if( bFirstSection )
-	{
-		// The Cursor already is in the first section
-		pStNd = pTxtCrsr->GetPaM()->GetNode()->FindTableBoxStartNode();
-		bFirstSection = sal_False;
-		OUString sStyleName( RTL_CONSTASCII_USTRINGPARAM("Standard") );
-		GetImport().GetTextImport()->SetStyleAndAttrs( GetImport(),
-			GetImport().GetTextImport()->GetCursor(), sStyleName, sal_True );
-	}
-	else
-	{
-		SwDoc* pDoc = SwImport::GetDocFromXMLImport( GetSwImport() );
-		const SwEndNode *pEndNd = pPrevSttNd ? pPrevSttNd->EndOfSectionNode()
-											 : pTableNode->EndOfSectionNode();
-        // --> OD 2007-07-02 #i78921# - make code robust
-#if OSL_DEBUG_LEVEL > 1
-        ASSERT( pDoc, "<SwXMLTableContext::InsertTableSection(..)> - no <pDoc> at <SwXTextCursor> instance - <SwXTextCurosr> doesn't seem to be registered at a <SwUnoCrsr> instance." );
-#endif
-        if ( !pDoc )
-        {
-            pDoc = const_cast<SwDoc*>(pEndNd->GetDoc());
-        }
-        // <--
-		sal_uInt32 nOffset = pPrevSttNd ? 1UL : 0UL;
-		SwNodeIndex aIdx( *pEndNd, nOffset );
-		SwTxtFmtColl *pColl =
-            pDoc->GetTxtCollFromPool( RES_POOLCOLL_STANDARD, false );
-		pStNd = pDoc->GetNodes().MakeTextSection( aIdx, SwTableBoxStartNode,
-												 pColl );
-		// --> FLR 2005-08-30 #125369#
-		// Consider the case that a table is defined without a row.
-		if( !pPrevSttNd && pBox1 != NULL )
-		// <--
-		{
-			pBox1->pSttNd = pStNd;
-			SwCntntNode *pCNd = pDoc->GetNodes()[ pStNd->GetIndex() + 1 ]
-															->GetCntntNode();
-			SwPosition aPos( *pCNd );
-			aPos.nContent.Assign( pCNd, 0U );
-
-			const uno::Reference< text::XTextRange > xTextRange =
-				SwXTextRange::CreateXTextRange( *pDoc, aPos, 0 );
-			Reference < XText > xText = xTextRange->getText();
-			Reference < XTextCursor > xTextCursor =
-				xText->createTextCursorByRange( xTextRange );
-			GetImport().GetTextImport()->SetCursor( xTextCursor );
-		}
-	}
-
-	return pStNd;
-}
 
 void SwXMLTableContext::EndElement()
 {

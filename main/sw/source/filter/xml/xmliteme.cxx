@@ -59,57 +59,6 @@ extern SvXMLItemMapEntry aXMLTableRowItemMap[];
 extern SvXMLItemMapEntry aXMLTableCellItemMap[];
 
 
-class SwXMLTableItemMapper_Impl: public SvXMLExportItemMapper
-{
-	SwXMLBrushItemExport aBrushItemExport;
-
-protected:
-
-	sal_uInt32 nAbsWidth;
-
-	void AddAttribute( sal_uInt16 nPrefix, enum XMLTokenEnum eLName,
-					   const OUString& rValue,
-					   const SvXMLNamespaceMap& rNamespaceMap,
-					   SvXMLAttributeList& rAttrList ) const;
-
-public:
-
-	SwXMLTableItemMapper_Impl(
-			SvXMLItemMapEntriesRef rMapEntries,
-			SwXMLExport& rExp );
-
-	virtual ~SwXMLTableItemMapper_Impl();
-
-	virtual void handleSpecialItem( SvXMLAttributeList& rAttrList,
-									const SvXMLItemMapEntry& rEntry,
-									const SfxPoolItem& rItem,
-									const SvXMLUnitConverter& rUnitConverter,
-									const SvXMLNamespaceMap& rNamespaceMap,
-									const SfxItemSet *pSet = NULL ) const;
-
-	virtual void handleElementItem(
-            SvXMLExport& rExport,
-			const SvXMLItemMapEntry& rEntry,
-			const SfxPoolItem& rItem,
-			const SvXMLUnitConverter& rUnitConverter,
-			const SfxItemSet& rSet,
-			sal_uInt16 nFlags ) const;
-
-	inline void SetAbsWidth( sal_uInt32 nAbs );
-};
-
-SwXMLTableItemMapper_Impl::SwXMLTableItemMapper_Impl(
-		SvXMLItemMapEntriesRef rMapEntries,
-		SwXMLExport& rExp ) :
-	SvXMLExportItemMapper( rMapEntries ),
-	aBrushItemExport( rExp ),
-	nAbsWidth( USHRT_MAX )
-{
-}
-
-SwXMLTableItemMapper_Impl::~SwXMLTableItemMapper_Impl()
-{
-}
 
 void SwXMLTableItemMapper_Impl::AddAttribute( sal_uInt16 nPrefix,
 		enum XMLTokenEnum eLName,

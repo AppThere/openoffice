@@ -262,14 +262,3 @@ IMPL_LINK(SwConvertTableDlg, CheckBoxHdl, CheckBox*, EMPTYARG)
 	return 0;
 }
 
-IMPL_LINK(SwConvertTableDlg, ReapeatHeaderCheckBoxHdl, void*, EMPTYARG)
-{
-	sal_Bool bEnable = aHeaderCB.IsChecked() && aRepeatHeaderCB.IsChecked();
-	aRepeatHeaderBeforeFT.Enable(bEnable);
-	aRepeatHeaderAfterFT.Enable(bEnable);
-	aRepeatHeaderNF.Enable(bEnable);
-
-	return 0;
-}
-
-/* vim: set noet sw=4 ts=4: */

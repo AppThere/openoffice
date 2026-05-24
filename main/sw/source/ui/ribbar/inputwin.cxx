@@ -500,52 +500,6 @@ void SwInputWindow::SetFormula( const String& rFormula, sal_Bool bDelFlag )
 	bDelSel = bDelFlag;
 }
 
-IMPL_LINK( SwInputWindow, ModifyHdl, InputEdit*, EMPTYARG )
-{
-    if (bIsTable && m_bResetUndo)
-	{
-		pWrtShell->StartAllAction();
-		DelBoxCntnt();
-		String sNew;
-        sNew += CH_LRE;
-        sNew += aEdit.GetText();
-        sNew += CH_PDF;
-        pWrtShell->SwEditShell::Insert2( sNew );
-		pWrtShell->EndAllAction();
-		sOldFml = sNew;
-	}
-	return 0;
-}
-
-
-void SwInputWindow::DelBoxCntnt()
-{
-	if( bIsTable )
-	{
-		pWrtShell->StartAllAction();
-		pWrtShell->ClearMark();
-		pWrtShell->Pop( sal_False );
-		pWrtShell->Push();
-		pWrtShell->MoveSection( fnSectionCurr, fnSectionStart );
-		pWrtShell->SetMark();
-		pWrtShell->MoveSection( fnSectionCurr, fnSectionEnd );
-		pWrtShell->SwEditShell::Delete();
-		pWrtShell->EndAllAction();
-	}
-}
-
-//==================================================================
-
-void __EXPORT InputEdit::KeyInput(const KeyEvent& rEvent)
-{
-	const KeyCode aCode = rEvent.GetKeyCode();
-	if(aCode == KEY_RETURN || aCode == KEY_F2 )
-		((SwInputWindow*)GetParent())->ApplyFormula();
-	else if(aCode == KEY_ESCAPE )
-		((SwInputWindow*)GetParent())->CancelFormula();
-	else
-		Edit::KeyInput(rEvent);
-}
 
 //==================================================================
 
@@ -663,17 +617,7 @@ SwInputChild::SwInputChild(Window* _pParent,
 }
 
 
-__EXPORT SwInputChild::~SwInputChild()
-{
-	if(pDispatch)
-		pDispatch->Lock(sal_False);
-}
 
 
-SfxChildWinInfo __EXPORT SwInputChild::GetInfo() const
-{
-	SfxChildWinInfo aInfo = SfxChildWindow::GetInfo();	   \
-	return aInfo;
-}
 
 /* vim: set noet sw=4 ts=4: */

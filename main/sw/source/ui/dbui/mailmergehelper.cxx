@@ -65,193 +65,10 @@ namespace SwMailMergeHelper
 
 /*-- 14.06.2004 12:29:19---------------------------------------------------
 
-  -----------------------------------------------------------------------*/
-String  CallSaveAsDialog(String& rFilter)
-{
-    ErrCode nRet;
-    String sFactory(String::CreateFromAscii(SwDocShell::Factory().GetShortName()));
-    ::sfx2::FileDialogHelper aDialog( ui::dialogs::TemplateDescription::FILESAVE_AUTOEXTENSION,
-                0,
-                sFactory );
 
-    String sRet;
-    nRet = aDialog.Execute();
-    if(ERRCODE_NONE == nRet)
-    {
-        uno::Reference < ui::dialogs::XFilePicker > xFP = aDialog.GetFilePicker();
-        sRet = xFP->getFiles().getConstArray()[0];
-        rFilter = aDialog.GetRealFilter();
-    }
-    return sRet;
-}
-/*-- 20.08.2004 09:39:18---------------------------------------------------
-    simple address check: check for '@'
-                            for at least one '.' after the '@'
-                            and for at least to characters before and after the dot
-  -----------------------------------------------------------------------*/
-bool CheckMailAddress( const ::rtl::OUString& rMailAddress )
-{
-    String sAddress(rMailAddress);
-    if(!(sAddress.GetTokenCount('@') == 2))
-        return false;
-    sAddress = sAddress.GetToken(1, '@');
-    if(sAddress.GetTokenCount('.') < 2)
-        return false;
-    if(sAddress.GetToken( 0, '.').Len() < 2 || sAddress.GetToken( 1, '.').Len() < 2)
-        return false;
-    return true;
-}
-
-/*-- 28.12.2004 10:16:02---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-uno::Reference< mail::XSmtpService > ConnectToSmtpServer(
-        SwMailMergeConfigItem& rConfigItem,
-        uno::Reference< mail::XMailService >&  rxInMailService,
-        const String& rInMailServerPassword,
-        const String& rOutMailServerPassword,
-        Window* pDialogParentWindow )
-{
-    uno::Reference< mail::XSmtpService > xSmtpServer;
-    uno::Reference< lang::XMultiServiceFactory> rMgr = ::comphelper::getProcessServiceFactory();
-    if (rMgr.is())
-        try
-        {
-            uno::Reference< mail::XMailServiceProvider > xMailServiceProvider =
-                    mail::MailServiceProvider::create(getCurrentCmpCtx(rMgr));
-            xSmtpServer = uno::Reference< mail::XSmtpService > (
-                            xMailServiceProvider->create(
-                            mail::MailServiceType_SMTP
-                            ), uno::UNO_QUERY);
-
-            uno::Reference< mail::XConnectionListener> xConnectionListener(new SwConnectionListener());
-
-            if(rConfigItem.IsAuthentication() && rConfigItem.IsSMTPAfterPOP())
-            {
-                uno::Reference< mail::XMailService > xInMailService =
-                        xMailServiceProvider->create(
-                        rConfigItem.IsInServerPOP() ?
-                            mail::MailServiceType_POP3 : mail::MailServiceType_IMAP);
-                //authenticate at the POP or IMAP server first
-                String sPasswd = rConfigItem.GetInServerPassword();
-		if(rInMailServerPassword.Len())
-			sPasswd = rInMailServerPassword;
-		uno::Reference<mail::XAuthenticator> xAuthenticator =
-                    new SwAuthenticator(
-                        rConfigItem.GetInServerUserName(),
-                        sPasswd,
-                        pDialogParentWindow);
-
-                xInMailService->addConnectionListener(xConnectionListener);
-                //check connection
-                uno::Reference< uno::XCurrentContext> xConnectionContext =
-                        new SwConnectionContext(
-                            rConfigItem.GetInServerName(),
-                            rConfigItem.GetInServerPort(),
-                            ::rtl::OUString::createFromAscii( "Insecure" ));
-                xInMailService->connect(xConnectionContext, xAuthenticator);
-                rxInMailService = xInMailService;
-            }
-            uno::Reference< mail::XAuthenticator> xAuthenticator;
-            if(rConfigItem.IsAuthentication() &&
-                    !rConfigItem.IsSMTPAfterPOP() &&
-                    rConfigItem.GetMailUserName().getLength())
-            {
-                String sPasswd = rConfigItem.GetMailPassword();
-                if(rOutMailServerPassword.Len())
-                    sPasswd = rOutMailServerPassword;
-                xAuthenticator =
-                    new SwAuthenticator(rConfigItem.GetMailUserName(),
-                            sPasswd,
-                            pDialogParentWindow);
-            }
-            else
-                xAuthenticator =  new SwAuthenticator();
-            //just to check if the server exists
-            xSmtpServer->getSupportedConnectionTypes();
-            //check connection
-
-            uno::Reference< uno::XCurrentContext> xConnectionContext =
-                    new SwConnectionContext(
-                        rConfigItem.GetMailServer(),
-                        rConfigItem.GetMailPort(),
-                        ::rtl::OUString::createFromAscii( rConfigItem.IsSecureConnection() ? "Ssl" : "Insecure"));
-            xSmtpServer->connect(xConnectionContext, xAuthenticator);
-            rxInMailService = uno::Reference< mail::XMailService >( xSmtpServer, uno::UNO_QUERY );
-        }
-        catch(uno::Exception& )
-        {
-            DBG_ERROR("exception caught");
-        }
-    return xSmtpServer;
-}
-
-
-} //namespace
-
-/*-- 06.04.2004 10:31:27---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-SwBoldFixedInfo::SwBoldFixedInfo(Window* pParent, const ResId& rResId) :
-    FixedInfo(pParent, rResId)
-{
-    Font aFont = GetFont();
-    aFont.SetWeight( WEIGHT_BOLD );
-    SetFont( aFont );
-}
-/*-- 06.04.2004 10:31:27---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-SwBoldFixedInfo::~SwBoldFixedInfo()
-{
-}
-struct  SwAddressPreview_Impl
-{
-    ::std::vector< ::rtl::OUString >    aAdresses;
-    sal_uInt16                          nRows;
-    sal_uInt16                          nColumns;
-    sal_uInt16                          nSelectedAddress;
-    bool                                bEnableScrollBar;
-
-    SwAddressPreview_Impl() :
-        nRows(1),
-        nColumns(1),
-        nSelectedAddress(0),
-        bEnableScrollBar(false)
-    {
-    }
-};
-/*-- 27.04.2004 14:01:22---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-SwAddressPreview::SwAddressPreview(Window* pParent, const ResId rResId) :
-    Window( pParent, rResId ),
-    aVScrollBar(this, WB_VSCROLL),
-    pImpl(new SwAddressPreview_Impl())
-{
-    aVScrollBar.SetScrollHdl(LINK(this, SwAddressPreview, ScrollHdl));
-    Size aSize(GetOutputSizePixel());
-    Size aScrollSize(aVScrollBar.GetSizePixel());
-    aScrollSize.Height() = aSize.Height();
-    aVScrollBar.SetSizePixel(aScrollSize);
-    Point aSrollPos(aSize.Width() - aScrollSize.Width(), 0);
-    aVScrollBar.SetPosPixel(aSrollPos);
-    Show();
-}
-/*-- 27.04.2004 14:01:22---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-SwAddressPreview::~SwAddressPreview()
-{
 }
 /*-- 25.06.2004 11:50:55---------------------------------------------------
 
-  -----------------------------------------------------------------------*/
-IMPL_LINK(SwAddressPreview, ScrollHdl, ScrollBar*, EMPTYARG)
-{
-    Invalidate();
-    return 0;
-}
 /*-- 27.04.2004 14:01:22---------------------------------------------------
 
   -----------------------------------------------------------------------*/
@@ -262,14 +79,6 @@ void SwAddressPreview::AddAddress(const ::rtl::OUString& rAddress)
 }
 /*-- 27.04.2004 14:01:23---------------------------------------------------
 
-  -----------------------------------------------------------------------*/
-void SwAddressPreview::SetAddress(const ::rtl::OUString& rAddress)
-{
-    pImpl->aAdresses.clear();
-    pImpl->aAdresses.push_back(rAddress);
-    aVScrollBar.Show(sal_False);
-    Invalidate();
-}
 /*-- 27.04.2004 14:01:23---------------------------------------------------
 
   -----------------------------------------------------------------------*/
@@ -277,19 +86,6 @@ sal_uInt16   SwAddressPreview::GetSelectedAddress()const
 {
     DBG_ASSERT(pImpl->nSelectedAddress < pImpl->aAdresses.size(), "selection invalid");
     return pImpl->nSelectedAddress;
-}
-/*-- 25.06.2004 10:32:48---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-void SwAddressPreview::SelectAddress(sal_uInt16 nSelect)
-{
-    DBG_ASSERT(pImpl->nSelectedAddress < pImpl->aAdresses.size(), "selection invalid");
-    pImpl->nSelectedAddress = nSelect;
-    // now make it visible..
-    sal_uInt16 nSelectRow = nSelect / pImpl->nColumns;
-    sal_uInt16 nStartRow = (sal_uInt16)aVScrollBar.GetThumbPos();
-    if( (nSelectRow < nStartRow) || (nSelectRow >= (nStartRow + pImpl->nRows) ))
-        aVScrollBar.SetThumbPos( nSelectRow );
 }
 /*-- 25.06.2004 11:00:40---------------------------------------------------
 
@@ -344,18 +140,6 @@ void SwAddressPreview::UpdateScrollBar()
     {
         aVScrollBar.SetVisibleSize(pImpl->nRows);
         sal_uInt16 nResultingRows = (sal_uInt16)(pImpl->aAdresses.size() + pImpl->nColumns - 1) / pImpl->nColumns;
-        ++nResultingRows;
-        aVScrollBar.Show(pImpl->bEnableScrollBar && nResultingRows > pImpl->nRows);
-        aVScrollBar.SetRange(Range(0, nResultingRows));
-        if(aVScrollBar.GetThumbPos() > nResultingRows)
-            aVScrollBar.SetThumbPos(nResultingRows);
-    }
-}
-/*-- 27.04.2004 14:01:23---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-void SwAddressPreview::Paint(const Rectangle&)
-{
     const StyleSettings& rSettings = GetSettings().GetStyleSettings();
     SetFillColor(rSettings.GetWindowColor());
     SetLineColor( Color(COL_TRANSPARENT) );
@@ -386,44 +170,12 @@ void SwAddressPreview::Paint(const Rectangle&)
             if(nAddress >= nNumAddresses)
                 break;
             Point aPos(nCol * aPartSize.Width(), (nRow) * aPartSize.Height());
-			aPos.Move(1,1);
-			bool bIsSelected = nAddress == pImpl->nSelectedAddress;
-			if((pImpl->nColumns * pImpl->nRows) == 1)
-				bIsSelected = false;
-			::rtl::OUString adr(pImpl->aAdresses[nAddress]);
-            DrawText_Impl(adr,aPos,aPartSize,bIsSelected);
-            ++nAddress;
-        }
-    }
-    SetClipRegion();
-}
-
-/*-- 07.06.2004 15:44:15---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-void  SwAddressPreview::MouseButtonDown( const MouseEvent& rMEvt )
-{
     Window::MouseButtonDown(rMEvt);
     if(rMEvt.IsLeft() && ( pImpl->nRows || pImpl->nColumns))
     {
         //determine the selected address
         const Point& rMousePos = rMEvt.GetPosPixel();
-        Size aSize(GetOutputSizePixel());
-        Size aPartSize( aSize.Width()/pImpl->nColumns, aSize.Height()/pImpl->nRows );
-        sal_uInt32 nRow = rMousePos.Y() / aPartSize.Height() ;
-        if(aVScrollBar.IsVisible())
-        {
-            nRow += (sal_uInt16)aVScrollBar.GetThumbPos();
-        }
         sal_uInt32 nCol = rMousePos.X() / aPartSize.Width();
-        sal_uInt32 nSelect = nRow * pImpl->nColumns + nCol;
-
-        if( nSelect < pImpl->aAdresses.size() &&
-                pImpl->nSelectedAddress != (sal_uInt16)nSelect)
-        {
-            pImpl->nSelectedAddress = (sal_uInt16)nSelect;
-            m_aSelectHdl.Call(this);
-        }
         Invalidate();
     }
 }
@@ -450,17 +202,6 @@ void  SwAddressPreview::KeyInput( const KeyEvent& rKEvt )
             case KEY_LEFT:
                 if(nSelectedColumn)
                     --nSelectedColumn;
-            break;
-            case KEY_RIGHT:
-                if(nSelectedColumn < sal_uInt32(pImpl->nColumns - 1) &&
-                       pImpl->aAdresses.size() - 1 > pImpl->nSelectedAddress )
-                    ++nSelectedColumn;
-            break;
-        }
-        sal_uInt32 nSelect = nSelectedRow * pImpl->nColumns + nSelectedColumn;
-        if( nSelect < pImpl->aAdresses.size() &&
-                pImpl->nSelectedAddress != (sal_uInt16)nSelect)
-        {
             pImpl->nSelectedAddress = (sal_uInt16)nSelect;
             m_aSelectHdl.Call(this);
             Invalidate();
@@ -607,57 +348,6 @@ String SwAddressPreview::FillData(
 
 /*-- 11.05.2004 15:42:08---------------------------------------------------
 
-  -----------------------------------------------------------------------*/
-SwMergeAddressItem   SwAddressIterator::Next()
-{
-    //currently the string may either start with a '<' then it's a column
-    //otherwise it's simple text maybe containing a return
-    SwMergeAddressItem   aRet;
-    if(sAddress.Len())
-    {
-        if(sAddress.GetChar(0) == '<')
-        {
-            aRet.bIsColumn = true;
-            xub_StrLen nClose = sAddress.Search('>');
-            DBG_ASSERT(nClose != STRING_NOTFOUND, "closing '>' not found");
-            if( nClose != STRING_NOTFOUND )
-            {
-                aRet.sText = sAddress.Copy(1, nClose - 1);
-                sAddress.Erase(0, nClose + 1);
-            }
-            else
-            {
-                aRet.sText = sAddress.Copy(1, 1);
-                sAddress.Erase(0, 1);
-            }
-        }
-        else
-        {
-            xub_StrLen nOpen = sAddress.Search('<');
-            xub_StrLen nReturn = sAddress.Search('\n');
-            if(nReturn == 0)
-            {
-                aRet.bIsReturn = true;
-                aRet.sText = '\n';
-                sAddress.Erase(0, 1);
-            }
-            else if(STRING_NOTFOUND == nOpen && STRING_NOTFOUND == nReturn)
-            {
-                nOpen = sAddress.Len();
-                aRet.sText = sAddress;
-                sAddress.Erase();
-            }
-            else
-            {
-                xub_StrLen nTarget = ::std::min(nOpen, nReturn);
-                aRet.sText = sAddress.Copy(0, nTarget);
-                sAddress.Erase(0, nTarget);
-            }
-        }
-    }
-    return aRet;
-
-}
 /*-- 21.05.2004 10:36:20---------------------------------------------------
 
   -----------------------------------------------------------------------*/
@@ -798,21 +488,6 @@ uno::Any SwMailTransferable::getTransferData( const datatransfer::DataFlavor& /*
     uno::Any aRet;
     if( m_bIsBody )
         aRet <<= ::rtl::OUString(m_sBody);
-    else
-    {
-        Sequence<sal_Int8> aData;
-        SfxMedium aMedium( m_aURL, STREAM_STD_READ, sal_False );
-        SvStream* pStream = aMedium.GetInStream();
-        if ( aMedium.GetErrorCode() == ERRCODE_NONE && pStream)
-        {
-            pStream->Seek(STREAM_SEEK_TO_END);
-            aData.realloc(pStream->Tell());
-            pStream->Seek(0);
-            sal_Int8 * pData = aData.getArray();
-            pStream->Read( pData, aData.getLength() );
-        }
-        aRet <<= aData;
-    }
     return aRet;
 }
 /*-- 13.07.2004 09:07:08---------------------------------------------------
@@ -874,15 +549,6 @@ uno::Any SwMailTransferable::getPropertyValue( const ::rtl::OUString& rPropertyN
   -----------------------------------------------------------------------*/
 void SwMailTransferable::addPropertyChangeListener(
     const ::rtl::OUString&, const uno::Reference< beans::XPropertyChangeListener >&  )
-    throw(beans::UnknownPropertyException, lang::WrappedTargetException, uno::RuntimeException)
-{
-}
-/*-- 28.04.2004 09:52:05---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-void SwMailTransferable::removePropertyChangeListener(
-    const ::rtl::OUString&,
-    const uno::Reference< beans::XPropertyChangeListener >& )
     throw(beans::UnknownPropertyException, lang::WrappedTargetException, uno::RuntimeException)
 {
 }

@@ -232,29 +232,3 @@ bool SwEditShell::Repeat(sal_uInt16 const nCount)
 }
 
 
-void lcl_SelectSdrMarkList( SwEditShell* pShell,
-                            const SdrMarkList* pSdrMarkList )
-{
-    ASSERT( pShell != NULL, "need shell!" );
-    ASSERT( pSdrMarkList != NULL, "need mark list" );
-
-    if( pShell->ISA( SwFEShell ) )
-    {
-        SwFEShell* pFEShell = static_cast<SwFEShell*>( pShell );
-        bool bFirst = true;
-        for( sal_uInt16 i = 0; i < pSdrMarkList->GetMarkCount(); ++i )
-        {
-            SdrObject *pObj = pSdrMarkList->GetMark( i )->GetMarkedSdrObj();
-            if( pObj )
-            {
-                pFEShell->SelectObj( Point(), bFirst ? 0 : SW_ADD_SELECT, pObj );
-                bFirst = false;
-            }
-        }
-
-        // the old implementation would always unselect
-        // objects, even if no new ones were selected. If this
-        // is a problem, we need to re-work this a little.
-        ASSERT( pSdrMarkList->GetMarkCount() != 0, "empty mark list" );
-    }
-}

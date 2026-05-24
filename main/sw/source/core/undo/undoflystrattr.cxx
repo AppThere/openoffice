@@ -85,11 +85,3 @@ void SwUndoFlyStrAttr::RedoImpl(::sw::UndoRedoContext &)
     }
 }
 
-SwRewriter SwUndoFlyStrAttr::GetRewriter() const
-{
-    SwRewriter aResult;
-
-    aResult.AddRule( UNDO_ARG1, mrFlyFrmFmt.GetName() );
-
-    return aResult;
-}

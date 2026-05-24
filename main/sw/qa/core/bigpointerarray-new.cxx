@@ -61,34 +61,6 @@ void BigPtrArray::ForEach(FnForEach fn, void* pArgs)
         fn(*iter, pArgs);
 }
 
-ElementPtr BigPtrArray::operator[](sal_uLong pos) const
-{
-    DBG_ASSERT(pos < container_.size(), "BigPtrArray::operator[] precondition violation");
-    return container_[pos];
-}
-
-void BigPtrArray::Insert(const ElementPtr& rElem, sal_uLong pos)
-{
-    DBG_ASSERT(pos <= container_.size(), "BigPtrArray::Insert precondition violation");
-
-    rElem->pBigPtrArray_ = this;
-    rElem->pos_ = pos;
-
-    if (pos == container_.size())
-        container_.push_back(rElem);
-    else
-    {
-        container_.insert(container_.begin() + pos, rElem);
-        FixElementIndizes(container_.begin(), container_.end());
-    }
-}
-
-void BigPtrArray::Remove( sal_uLong pos, sal_uLong n )
-{
-    DBG_ASSERT((pos < container_.size()) && ((container_.begin() + pos + n) < container_.end()), "BigPtrArray.Remove precondition violation")
-    container_.erase(container_.begin() + pos, container_.begin() + pos + n);
-    FixElementIndizes(container_.begin(), container_.end());
-}
 
 void BigPtrArray::Replace(sal_uLong pos, const ElementPtr& rElem)
 {

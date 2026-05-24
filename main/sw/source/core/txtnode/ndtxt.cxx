@@ -98,163 +98,6 @@
 using namespace ::com::sun::star;
 
 
-SV_DECL_PTRARR( TmpHints, SwTxtAttr*, 0, 4 )
-
-TYPEINIT1( SwTxtNode, SwCntntNode )
-
-SV_DECL_PTRARR(SwpHts,SwTxtAttr*,1,1)
-
-// Leider ist das SwpHints nicht ganz wasserdicht:
-// Jeder darf an den Hints rumfummeln, ohne die Sortierreihenfolge
-// und Verkettung sicherstellen zu muessen.
-#ifdef DBG_UTIL
-#define CHECK_SWPHINTS(pNd)  { if( pNd->GetpSwpHints() && \
-                                   !pNd->GetDoc()->IsInReading() ) \
-								  pNd->GetpSwpHints()->Check(); }
-#else
-#define CHECK_SWPHINTS(pNd)
-#endif
-
-SwTxtNode *SwNodes::MakeTxtNode( const SwNodeIndex & rWhere,
-								 SwTxtFmtColl *pColl,
-								 SwAttrSet* pAutoAttr )
-{
-	ASSERT( pColl, "Collectionpointer ist 0." );
-
-	SwTxtNode *pNode = new SwTxtNode( rWhere, pColl, pAutoAttr );
-
-	SwNodeIndex aIdx( *pNode );
-
-    // --> OD 2005-11-03 #125329#
-    // call method <UpdateOutlineNode(..)> only for the document nodes array
-    if ( IsDocNodes() )
-        UpdateOutlineNode(*pNode);
-
-	//Wenn es noch kein Layout gibt oder in einer versteckten Section
-	// stehen, brauchen wir uns um das MakeFrms nicht bemuehen.
-	const SwSectionNode* pSectNd;
-	if( !GetDoc()->GetCurrentViewShell() ||	//swmod 071108//swmod 071225
-		( 0 != (pSectNd = pNode->FindSectionNode()) &&
-			pSectNd->GetSection().IsHiddenFlag() ))
-		return pNode;
-
-	SwNodeIndex aTmp( rWhere );
-	do {
-		// max. 2 Durchlaeufe:
-		// 1. den Nachfolger nehmen
-		// 2. den Vorgaenger
-
-        SwNode * pNd = & aTmp.GetNode();
-        switch (pNd->GetNodeType())
-		{
-		case ND_TABLENODE:
-			((SwTableNode*)pNd)->MakeFrms( aIdx );
-			return pNode;
-
-		case ND_SECTIONNODE:
-			if( ((SwSectionNode*)pNd)->GetSection().IsHidden() ||
-				((SwSectionNode*)pNd)->IsCntntHidden() )
-			{
-				SwNodeIndex aTmpIdx( *pNode );
-				pNd = FindPrvNxtFrmNode( aTmpIdx, pNode );
-				if( !pNd )
-					return pNode;
-				aTmp = *pNd;
-				break;
-			}
-			((SwSectionNode*)pNd)->MakeFrms( aIdx );
-			return pNode;
-
-		case ND_TEXTNODE:
-		case ND_GRFNODE:
-		case ND_OLENODE:
-			((SwCntntNode*)pNd)->MakeFrms( *pNode );
-			return pNode;
-
-		case ND_ENDNODE:
-            if( pNd->StartOfSectionNode()->IsSectionNode() &&
-				aTmp.GetIndex() < rWhere.GetIndex() )
-			{
-                if( pNd->StartOfSectionNode()->GetSectionNode()->GetSection().IsHiddenFlag())
-				{
-					if( !GoPrevSection( &aTmp, sal_True, sal_False ) ||
-						aTmp.GetNode().FindTableNode() !=
-							pNode->FindTableNode() )
-						return pNode;		// schade, das wars
-				}
-				else
-                    aTmp = *pNd->StartOfSectionNode();
-				break;
-			}
-            else if( pNd->StartOfSectionNode()->IsTableNode() &&
-					aTmp.GetIndex() < rWhere.GetIndex() )
-			{
-				// wir stehen hinter einem TabellenNode
-                aTmp = *pNd->StartOfSectionNode();
-				break;
-			}
-			// kein break !!!
-		default:
-			if( rWhere == aTmp )
-				aTmp -= 2;
-			else
-				return pNode;
-			break;
-		}
-	} while( sal_True );
-}
-
-// --------------------
-// SwTxtNode
-// --------------------
-
-SwTxtNode::SwTxtNode( const SwNodeIndex &rWhere, SwTxtFmtColl *pTxtColl, const SfxItemSet* pAutoAttr )
-:   SwCntntNode( rWhere, ND_TEXTNODE, pTxtColl ),
-    m_pSwpHints( 0 ),
-    mpNodeNum( 0 ),
-    m_Text(),
-    m_pParaIdleData_Impl(0),
-    m_bContainsHiddenChars(false),
-    m_bHiddenCharsHidePara(false),
-    m_bRecalcHiddenCharFlags(false),
-    m_bLastOutlineState( false ),
-    m_bNotifiable( false ),
-    mbEmptyListStyleSetDueToSetOutlineLevelAttr( false ),
-    mbInSetOrResetAttr( false ),
-    mpList( 0 ),
-    m_pNumStringCache(),
-    m_wXParagraph(),
-    maFillAttributes()
-{
-    InitSwParaStatistics( true );
-
-	// soll eine Harte-Attributierung gesetzt werden?
-    if( pAutoAttr )
-        SetAttr( *pAutoAttr );
-
-    // --> OD 2008-03-13 #refactorlists# - no longed needed
-//    SyncNumberAndNumRule();
-    if ( !IsInList() && GetNumRule() && GetListId().Len() > 0 )
-    {
-        // --> OD 2009-08-27 #i101516#
-        // apply paragraph style's assigned outline style list level as
-        // list level of the paragraph, if it has none set already.
-        if ( !HasAttrListLevel() &&
-             pTxtColl && pTxtColl->IsAssignedToListLevelOfOutlineStyle() )
-        {
-            SetAttrListLevel( pTxtColl->GetAssignedOutlineStyleLevel() );
-        }
-        // <--
-        AddToList();
-    }
-    // <--
-    GetNodes().UpdateOutlineNode(*this);
-
-    m_bNotifiable = true;
-
-    m_bContainsHiddenChars = m_bHiddenCharsHidePara = false;
-    m_bRecalcHiddenCharFlags = true;
-}
 
 SwTxtNode::~SwTxtNode()
 {
@@ -281,11 +124,6 @@ SwTxtNode::~SwTxtNode()
     InitSwParaStatistics( false );
 }
 
-SwCntntFrm *SwTxtNode::MakeFrm( SwFrm* pSib )
-{
-    SwCntntFrm *pFrm = new SwTxtFrm( this, pSib );
-    return pFrm;
-}
 
 xub_StrLen SwTxtNode::Len() const
 {
@@ -298,80 +136,6 @@ xub_StrLen SwTxtNode::Len() const
  *  ftnfrms.
  * --------------------------------------------------------------------------*/
 
-void lcl_ChangeFtnRef( SwTxtNode &rNode )
-{
-	SwpHints *pSwpHints = rNode.GetpSwpHints();
-	if( pSwpHints && rNode.GetDoc()->GetCurrentViewShell() )	//swmod 071108//swmod 071225
-	{
-		SwTxtAttr* pHt;
-		SwCntntFrm* pFrm = NULL;
-        // OD 07.11.2002 #104840# - local variable to remember first footnote
-        // of node <rNode> in order to invalidate position of its first content.
-        // Thus, in its <MakeAll()> it will checked its position relative to its reference.
-        SwFtnFrm* pFirstFtnOfNode = 0;
-		for( sal_uInt16 j = pSwpHints->Count(); j; )
-        {
-            pHt = pSwpHints->GetTextHint(--j);
-            if (RES_TXTATR_FTN == pHt->Which())
-            {
-				if( !pFrm )
-				{
-					pFrm = SwIterator<SwCntntFrm,SwTxtNode>::FirstElement( rNode );
-					if( !pFrm )
-						return;
-				}
-				SwTxtFtn *pAttr = (SwTxtFtn*)pHt;
-				ASSERT( pAttr->GetStartNode(), "FtnAtr ohne StartNode." );
-				SwNodeIndex aIdx( *pAttr->GetStartNode(), 1 );
-				SwCntntNode *pNd = aIdx.GetNode().GetCntntNode();
-				if ( !pNd )
-					pNd = pFrm->GetAttrSet()->GetDoc()->
-			  			  GetNodes().GoNextSection( &aIdx, sal_True, sal_False );
-				if ( !pNd )
-					continue;
-
-            	SwIterator<SwCntntFrm,SwCntntNode> aIter( *pNd );
-				SwCntntFrm* pCntnt = aIter.First();
-				if( pCntnt )
-				{
-					ASSERT( pCntnt->getRootFrm() == pFrm->getRootFrm(),
-							"lcl_ChangeFtnRef: Layout double?" );
-					SwFtnFrm *pFtn = pCntnt->FindFtnFrm();
-					if( pFtn && pFtn->GetAttr() == pAttr )
-					{
-						while( pFtn->GetMaster() )
-							pFtn = pFtn->GetMaster();
-                        // OD 07.11.2002 #104840# - remember footnote frame
-                        pFirstFtnOfNode = pFtn;
-                        while ( pFtn )
-						{
-							pFtn->SetRef( pFrm );
-							pFtn = pFtn->GetFollow();
-							((SwTxtFrm*)pFrm)->SetFtn( sal_True );
-						}
-					}
-#ifdef DBG_UTIL
-					while( 0 != (pCntnt = aIter.Next()) )
-					{
-						SwFtnFrm *pDbgFtn = pCntnt->FindFtnFrm();
-						ASSERT( !pDbgFtn || pDbgFtn->GetRef() == pFrm,
-								"lcl_ChangeFtnRef: Who's that guy?" );
-					}
-#endif
-				}
-			}
-        } // end of for-loop on <SwpHints>
-        // OD 08.11.2002 #104840# - invalidate
-        if ( pFirstFtnOfNode )
-        {
-            SwCntntFrm* pCntnt = pFirstFtnOfNode->ContainsCntnt();
-            if ( pCntnt )
-            {
-                pCntnt->_InvalidatePos();
-            }
-        }
-	}
-}
 
 SwCntntNode *SwTxtNode::SplitCntntNode( const SwPosition &rPos )
 {
@@ -465,32 +229,6 @@ SwCntntNode *SwTxtNode::SplitCntntNode( const SwPosition &rPos )
             {
                 pNode->m_pSwpHints->SetInSplitNode(false);
             }
-
-			// alle zeichengebundenen Rahmen, die im neuen Absatz laden
-			// muessen aus den alten Frame entfernt werden:
-			// JP 01.10.96: alle leeren und nicht zu expandierenden
-			//				Attribute loeschen
-            if ( HasHints() )
-			{
-                for ( sal_uInt16 j = m_pSwpHints->Count(); j; )
-                {
-                    SwTxtAttr* const pHt = m_pSwpHints->GetTextHint( --j );
-                    if ( RES_TXTATR_FLYCNT == pHt ->Which() )
-                    {
-                        pHt->GetFlyCnt().GetFrmFmt()->DelFrms();
-                    }
-                    else if ( pHt->DontExpand() )
-                    {
-                        const xub_StrLen* const pEnd = pHt->GetEnd();
-                        if (pEnd && *pHt->GetStart() == *pEnd )
-                        {
-                            // delete it!
-                            m_pSwpHints->DeleteAtPos( j );
-                            DestroyAttr( pHt );
-                        }
-                    }
-                }
-			}
 
 		}
 
@@ -1217,21 +955,6 @@ sal_Bool SwTxtNode::DontExpandFmt( const SwIndex& rIdx, bool bFlag,
 	return bRet;
 }
 
-static bool lcl_GetTxtAttrDefault(xub_StrLen const nIndex,
-    xub_StrLen const nHintStart, xub_StrLen const nHintEnd)
-{
-    return ((nHintStart <= nIndex) && (nIndex <  nHintEnd));
-}
-static bool lcl_GetTxtAttrExpand(xub_StrLen const nIndex,
-    xub_StrLen const nHintStart, xub_StrLen const nHintEnd)
-{
-    return ((nHintStart <  nIndex) && (nIndex <= nHintEnd));
-}
-static bool lcl_GetTxtAttrParent(xub_StrLen const nIndex,
-    xub_StrLen const nHintStart, xub_StrLen const nHintEnd)
-{
-    return ((nHintStart <  nIndex) && (nIndex <  nHintEnd));
-}
 
 static void
 lcl_GetTxtAttrs(
@@ -1250,22 +973,6 @@ lcl_GetTxtAttrs(
         case SwTxtNode::DEFAULT:   pMatchFunc = &lcl_GetTxtAttrDefault; break;
         case SwTxtNode::EXPAND:    pMatchFunc = &lcl_GetTxtAttrExpand;  break;
         case SwTxtNode::PARENT:    pMatchFunc = &lcl_GetTxtAttrParent;  break;
-        default: OSL_ASSERT(false);
-    }
-
-    for( sal_uInt16 i = 0; i < nSize; ++i )
-    {
-        SwTxtAttr *const pHint = pSwpHints->GetTextHint(i);
-        xub_StrLen const nHintStart( *(pHint->GetStart()) );
-        if (nIndex < nHintStart)
-        {
-            return; // hints are sorted by start, so we are done...
-        }
-
-        if (pHint->Which() != nWhich)
-        {
-            continue;
-        }
 
         xub_StrLen const*const pEndIdx = pHint->GetEnd();
         ASSERT(pEndIdx || pHint->HasDummyChar(), "hint with no end and no dummy char?");
@@ -1324,42 +1031,7 @@ SwTxtNode::GetTxtAttrAt(xub_StrLen const nIndex, RES_TXTATR const nWhich,
     return pRet;
 }
 
-const SwTxtInputFld* SwTxtNode::GetOverlappingInputFld( const SwTxtAttr& rTxtAttr ) const
-{
-    const SwTxtInputFld* pTxtInputFld = NULL;
 
-    pTxtInputFld = dynamic_cast<const SwTxtInputFld*>(GetTxtAttrAt( *(rTxtAttr.GetStart()), RES_TXTATR_INPUTFIELD, PARENT ));
-
-    if ( pTxtInputFld == NULL && rTxtAttr.End() != NULL )
-    {
-        pTxtInputFld = dynamic_cast<const SwTxtInputFld*>(GetTxtAttrAt( *(rTxtAttr.End()), RES_TXTATR_INPUTFIELD, PARENT ));
-    }
-
-    return pTxtInputFld;
-}
-
-SwTxtFld* SwTxtNode::GetFldTxtAttrAt(
-    const xub_StrLen nIndex,
-    const bool bIncludeInputFldAtStart ) const
-{
-    SwTxtFld* pTxtFld = NULL;
-
-    pTxtFld = dynamic_cast<SwTxtFld*>(GetTxtAttrForCharAt( nIndex, RES_TXTATR_FIELD ));
-    if ( pTxtFld == NULL )
-    {
-        pTxtFld = dynamic_cast<SwTxtFld*>(GetTxtAttrForCharAt( nIndex, RES_TXTATR_ANNOTATION ));
-    }
-    if ( pTxtFld == NULL )
-    {
-        pTxtFld =
-            dynamic_cast<SwTxtFld*>( GetTxtAttrAt(
-                nIndex,
-                RES_TXTATR_INPUTFIELD,
-                bIncludeInputFldAtStart ? DEFAULT : PARENT ));
-    }
-
-    return pTxtFld;
-}
 
 
 /*************************************************************************
@@ -1382,131 +1054,6 @@ SwCharFmt* lcl_FindCharFmt( const SwCharFmts* pCharFmts, const XubString& rName 
 	return NULL;
 }
 
-void lcl_CopyHint(
-    const sal_uInt16 nWhich,
-    const SwTxtAttr * const pHt,
-    SwTxtAttr *const pNewHt,
-    SwDoc *const pOtherDoc,
-    SwTxtNode *const pDest )
-{
-    ASSERT( nWhich == pHt->Which(), "Falsche Hint-Id" );
-    switch( nWhich )
-    {
-    // copy nodesarray section with footnote content
-    case RES_TXTATR_FTN :
-            ASSERT(pDest, "lcl_CopyHint: no destination text node?");
-            static_cast<const SwTxtFtn*>(pHt)->CopyFtn( *static_cast<SwTxtFtn*>(pNewHt), *pDest);
-            break;
-
-    // Beim Kopieren von Feldern in andere Dokumente
-    // muessen die Felder bei ihren neuen Feldtypen angemeldet werden.
-
-    // TabellenFormel muessen relativ kopiert werden.
-    case RES_TXTATR_FIELD :
-        {
-            if( pOtherDoc != NULL )
-            {
-                static_cast<const SwTxtFld*>(pHt)->CopyTxtFld( static_cast<SwTxtFld*>(pNewHt) );
-            }
-
-            // Tabellenformel ??
-            const SwFmtFld& rFld = pHt->GetFmtFld();
-            if( RES_TABLEFLD == rFld.GetField()->GetTyp()->Which()
-                && static_cast<const SwTblField*>(rFld.GetField())->IsIntrnlName())
-            {
-                // wandel die interne in eine externe Formel um
-                const SwTableNode* const pDstTblNd =
-                    static_cast<const SwTxtFld*>(pHt)->GetTxtNode().FindTableNode();
-                if( pDstTblNd )
-                {
-                    SwTblField* const pTblFld =
-                        const_cast<SwTblField*>(static_cast<const SwTblField*>(
-                            pNewHt->GetFmtFld().GetField()));
-                    pTblFld->PtrToBoxNm( &pDstTblNd->GetTable() );
-                }
-            }
-        }
-        break;
-
-    case RES_TXTATR_INPUTFIELD :
-    case RES_TXTATR_ANNOTATION :
-        if( pOtherDoc != NULL )
-        {
-            static_cast<const SwTxtFld*>(pHt)->CopyTxtFld( static_cast<SwTxtFld*>(pNewHt) );
-        }
-        break;
-
-    case RES_TXTATR_TOXMARK :
-        if( pOtherDoc && pDest && pDest->GetpSwpHints()
-            && USHRT_MAX != pDest->GetpSwpHints()->GetPos( pNewHt ) )
-        {
-            // Beim Kopieren von TOXMarks(Client) in andere Dokumente
-            // muss der Verzeichnis (Modify) ausgetauscht werden
-            static_cast<SwTxtTOXMark*>(pNewHt)->CopyTOXMark( pOtherDoc );
-        }
-        break;
-
-    case RES_TXTATR_CHARFMT :
-        // Wenn wir es mit einer Zeichenvorlage zu tun haben,
-        // muessen wir natuerlich auch die Formate kopieren.
-        if( pDest && pDest->GetpSwpHints()
-            && USHRT_MAX != pDest->GetpSwpHints()->GetPos( pNewHt ) )
-        {
-            SwCharFmt* pFmt =
-                static_cast<SwCharFmt*>(pHt->GetCharFmt().GetCharFmt());
-
-            if( pFmt && pOtherDoc )
-            {
-                pFmt = pOtherDoc->CopyCharFmt( *pFmt );
-            }
-            const_cast<SwFmtCharFmt&>( static_cast<const SwFmtCharFmt&>(
-                pNewHt->GetCharFmt() ) ).SetCharFmt( pFmt );
-        }
-        break;
-    case RES_TXTATR_INETFMT :
-        {
-            // Wenn wir es mit benutzerdefinierten INet-Zeichenvorlagen
-            // zu tun haben, muessen wir natuerlich auch die Formate kopieren.
-            if( pOtherDoc && pDest && pDest->GetpSwpHints()
-                && USHRT_MAX != pDest->GetpSwpHints()->GetPos( pNewHt ) )
-            {
-                const SwDoc* const pDoc = static_cast<const SwTxtINetFmt*>(pHt)
-                    ->GetTxtNode().GetDoc();
-                if ( pDoc )
-                {
-                    const SwCharFmts* pCharFmts = pDoc->GetCharFmts();
-                    const SwFmtINetFmt& rFmt = pHt->GetINetFmt();
-                    SwCharFmt* pFmt;
-                    pFmt = lcl_FindCharFmt( pCharFmts, rFmt.GetINetFmt() );
-                    if( pFmt )
-                        pOtherDoc->CopyCharFmt( *pFmt );
-                    pFmt = lcl_FindCharFmt( pCharFmts, rFmt.GetVisitedFmt() );
-                    if( pFmt )
-                        pOtherDoc->CopyCharFmt( *pFmt );
-                }
-            }
-            //JP 24.04.98: Bug 49753 - ein TextNode muss am Attribut
-            //				gesetzt sein, damit die Vorlagen erzeugt
-            //				werden koenne
-            SwTxtINetFmt* const pINetHt = static_cast<SwTxtINetFmt*>(pNewHt);
-            if ( !pINetHt->GetpTxtNode() )
-            {
-                pINetHt->ChgTxtNode( pDest );
-            }
-
-            //JP 22.10.97: Bug 44875 - Verbindung zum Format herstellen
-            pINetHt->GetCharFmt();
-            break;
-        }
-    case RES_TXTATR_META:
-    case RES_TXTATR_METAFIELD:
-        OSL_ENSURE( pNewHt, "copying Meta should not fail!" );
-        OSL_ENSURE( pDest
-                    && (CH_TXTATR_INWORD == pDest->GetTxt().GetChar(*pNewHt->GetStart())),
-            "missing CH_TXTATR?");
-        break;
-    }
-}
 
 /*************************************************************************
 |*	SwTxtNode::CopyAttr()
@@ -1517,79 +1064,7 @@ void lcl_CopyHint(
 |*					gesetzt werden sollen.
 *************************************************************************/
 
-void SwTxtNode::CopyAttr( SwTxtNode *pDest, const xub_StrLen nTxtStartIdx,
-                          const xub_StrLen nOldPos )
-{
-    if ( HasHints() )    // keine Attribute, keine Kekse
-    {
-        SwDoc* const pOtherDoc = (pDest->GetDoc() != GetDoc()) ?
-                pDest->GetDoc() : 0;
 
-        for ( sal_uInt16 i = 0; i < m_pSwpHints->Count(); i++ )
-        {
-            SwTxtAttr *const pHt = m_pSwpHints->GetTextHint(i);
-            xub_StrLen const nAttrStartIdx = *pHt->GetStart();
-            if ( nTxtStartIdx < nAttrStartIdx )
-                break; // ueber das Textende, da nLen == 0
-
-            const xub_StrLen *const pEndIdx = pHt->GetEnd();
-            if ( pEndIdx && !pHt->HasDummyChar() )
-            {
-                if ( ( *pEndIdx > nTxtStartIdx
-                       || ( *pEndIdx == nTxtStartIdx
-                            && nAttrStartIdx == nTxtStartIdx ) ) )
-                {
-                    sal_uInt16 const nWhich = pHt->Which();
-                    if ( RES_TXTATR_REFMARK != nWhich )
-                    {
-                        // attribute in the area => copy
-                        SwTxtAttr *const pNewHt =
-                            pDest->InsertItem( pHt->GetAttr(), nOldPos, nOldPos, nsSetAttrMode::SETATTR_IS_COPY);
-                        if ( pNewHt )
-                        {
-                            lcl_CopyHint( nWhich, pHt, pNewHt,
-                                pOtherDoc, pDest );
-                        }
-                    }
-                    else if( !pOtherDoc
-                             ? GetDoc()->IsCopyIsMove()
-                             : 0 == pOtherDoc->GetRefMark( pHt->GetRefMark().GetRefName() ) )
-                    {
-                        pDest->InsertItem(
-                            pHt->GetAttr(), nOldPos, nOldPos, nsSetAttrMode::SETATTR_IS_COPY);
-                    }
-                }
-            }
-        }
-    }
-
-    if( this != pDest )
-    {
-        // Frames benachrichtigen, sonst verschwinden die Ftn-Nummern
-        SwUpdateAttr aHint(
-            nOldPos,
-            nOldPos,
-            0);
-
-        pDest->ModifyNotification( 0, &aHint );
-    }
-}
-
-/*************************************************************************
-|*	SwTxtNode::Copy()
-|*	Beschreibung		kopiert Zeichen und Attibute in pDest,
-|*						wird angehaengt
-*************************************************************************/
-
-// introduction of new optional parameter to control, if all attributes have to be copied.
-void SwTxtNode::CopyText( SwTxtNode *const pDest,
-                      const SwIndex &rStart,
-                      const xub_StrLen nLen,
-                      const bool bForceCopyOfAllAttrs )
-{
-    SwIndex aIdx( pDest, pDest->m_Text.Len() );
-    CopyText( pDest, aIdx, rStart, nLen, bForceCopyOfAllAttrs );
-}
 
 // introduction of new optional parameter to control, if all attributes have to be copied.
 void SwTxtNode::CopyText( SwTxtNode *const pDest,
@@ -1663,28 +1138,6 @@ void SwTxtNode::CopyText( SwTxtNode *const pDest,
     // harte Absatz umspannende Attribute kopieren
     if( HasSwAttrSet() )
     {
-        // alle, oder nur die CharAttribute ?
-        if ( !bForceCopyOfAllAttrs
-             && ( nDestStart
-                  || pDest->HasSwAttrSet()
-                  || nLen != pDest->GetTxt().Len() ) )
-        {
-            SfxItemSet aCharSet( pDest->GetDoc()->GetAttrPool(),
-                RES_CHRATR_BEGIN, RES_CHRATR_END-1,
-                RES_TXTATR_INETFMT, RES_TXTATR_INETFMT,
-                RES_TXTATR_CHARFMT, RES_TXTATR_CHARFMT,
-                RES_UNKNOWNATR_BEGIN, RES_UNKNOWNATR_END-1,
-                0 );
-            aCharSet.Put( *GetpSwAttrSet() );
-            if( aCharSet.Count() )
-            {
-                pDest->SetAttr( aCharSet, nDestStart, nDestStart + nLen );
-            }
-        }
-        else
-        {
-            GetpSwAttrSet()->CopyToModify( *pDest );
-        }
     }
 
     bool const bUndoNodes = !pOtherDoc
@@ -1771,9 +1224,6 @@ void SwTxtNode::CopyText( SwTxtNode *const pDest,
             {
                 continue;
             }
-        }
-        else
-        {
             // start is in the selection
             nAttrStt = nDestStart + ( nAttrStartIdx - nTxtStartIdx );
             if( pEndIdx )
@@ -1785,13 +1235,6 @@ void SwTxtNode::CopyText( SwTxtNode *const pDest,
             else
             {
                 nAttrEnd = nAttrStt;
-            }
-        }
-
-        SwTxtAttr * pNewHt = 0;
-
-        if( pDest == this )
-        {
             // copy the hint here, but insert it later
             pNewHt = MakeTxtAttr( *GetDoc(), pHt->GetAttr(),
                     nAttrStt, nAttrEnd, COPY, pDest );
@@ -1828,11 +1271,6 @@ void SwTxtNode::CopyText( SwTxtNode *const pDest,
     // nur falls im Array Attribute stehen (kann nur beim Kopieren
     // sich selbst passieren!!)
     for ( sal_uInt16 i = 0; i < aArr.Count(); ++i )
-    {
-        InsertHint( aArr[ i ], nsSetAttrMode::SETATTR_NOTXTATRCHR );
-    }
-
-    if( pDest->GetpSwpHints() )
     {
         for ( sal_uInt16 i = 0; i < aRefMrkArr.Count(); ++i )
         {
@@ -2542,12 +1980,6 @@ SwNumRule* SwTxtNode::_GetNumRule(sal_Bool bInParent) const
     return pRet;
 }
 
-SwNumRule* SwTxtNode::GetNumRule(sal_Bool bInParent) const
-{
-    SwNumRule * pRet = _GetNumRule(bInParent);
-
-    return pRet;
-}
 
 void SwTxtNode::NumRuleChgd()
 {
@@ -2607,192 +2039,12 @@ bool SwTxtNode::HasMarkedLabel() const
 // <--
 // <- #i27615#
 
-SwTxtNode* SwTxtNode::_MakeNewTxtNode( const SwNodeIndex& rPos, sal_Bool bNext,
-										sal_Bool bChgFollow )
-{
-	/* hartes PageBreak/PageDesc/ColumnBreak aus AUTO-Set ignorieren */
-	SwAttrSet* pNewAttrSet = 0;
-    // --> OD 2007-07-10 #i75353#
-    bool bClearHardSetNumRuleWhenFmtCollChanges( false );
-    // <--
-    if( HasSwAttrSet() )
-	{
-		pNewAttrSet = new SwAttrSet( *GetpSwAttrSet() );
-        const SfxItemSet* pTmpSet = GetpSwAttrSet();
 
-		if( bNext )		// der naechste erbt keine Breaks!
-			pTmpSet = pNewAttrSet;
-
-		// PageBreaks/PageDesc/ColBreak rausschmeissen.
-        sal_Bool bRemoveFromCache = sal_False;
-        std::vector<sal_uInt16> aClearWhichIds;
-        if ( bNext )
-            bRemoveFromCache = ( 0 != pNewAttrSet->ClearItem( RES_PAGEDESC ) );
-        else
-            aClearWhichIds.push_back( RES_PAGEDESC );
-
-		if( SFX_ITEM_SET == pTmpSet->GetItemState( RES_BREAK, sal_False ) )
-		{
-            if ( bNext )
-                pNewAttrSet->ClearItem( RES_BREAK );
-            else
-                aClearWhichIds.push_back( RES_BREAK );
-            bRemoveFromCache = sal_True;
-		}
-		if( SFX_ITEM_SET == pTmpSet->GetItemState( RES_KEEP, sal_False ) )
-		{
-            if ( bNext )
-                pNewAttrSet->ClearItem( RES_KEEP );
-            else
-                aClearWhichIds.push_back( RES_KEEP );
-            bRemoveFromCache = sal_True;
-		}
-		if( SFX_ITEM_SET == pTmpSet->GetItemState( RES_PARATR_SPLIT, sal_False ) )
-		{
-            if ( bNext )
-                pNewAttrSet->ClearItem( RES_PARATR_SPLIT );
-            else
-                aClearWhichIds.push_back( RES_PARATR_SPLIT );
-            bRemoveFromCache = sal_True;
-		}
-		if(SFX_ITEM_SET == pTmpSet->GetItemState(RES_PARATR_NUMRULE, sal_False))
-        {
-            SwNumRule * pRule = GetNumRule();
-
-            if (pRule && IsOutline())
-            {
-                if ( bNext )
-                    pNewAttrSet->ClearItem(RES_PARATR_NUMRULE);
-                else
-                {
-                    // --> OD 2007-07-10 #i75353#
-                    // No clear of hard set numbering rule at an outline paragraph at this point.
-                    // Only if the paragraph style changes - see below.
-//                    aClearWhichIds.push_back( RES_PARATR_NUMRULE );
-                    bClearHardSetNumRuleWhenFmtCollChanges = true;
-                    // <--
-                }
-                bRemoveFromCache = sal_True;
-            }
-        }
-
-        if ( 0 != aClearWhichIds.size() )
-            bRemoveFromCache = 0 != ClearItemsFromAttrSet( aClearWhichIds );
-
-		if( !bNext && bRemoveFromCache && IsInCache() )
-		{
-			SwFrm::GetCache().Delete( this );
-			SetInCache( sal_False );
-		}
-	}
-	SwNodes& rNds = GetNodes();
-
-	SwTxtFmtColl* pColl = GetTxtColl();
-
-	SwTxtNode *pNode = new SwTxtNode( rPos, pColl, pNewAttrSet );
-
-	if( pNewAttrSet )
-		delete pNewAttrSet;
-
-	const SwNumRule* pRule = GetNumRule();
-	if( pRule && pRule == pNode->GetNumRule() && rNds.IsDocNodes() ) // #115901#
-	{
-        // --> OD 2005-10-18 #i55459#
-        // - correction: parameter <bNext> has to be checked, as it was in the
-        //   previous implementation.
-        if ( !bNext && !IsCountedInList() )
-            SetCountedInList(true);
-        // <--
-	}
-
-	// jetzt kann es sein, das durch die Nummerierung dem neuen Node eine
-	// Vorlage aus dem Pool zugewiesen wurde. Dann darf diese nicht
-	// nochmal uebergeplaettet werden !!
-	if( pColl != pNode->GetTxtColl() ||
-		( bChgFollow && pColl != GetTxtColl() ))
-		return pNode;		// mehr duerfte nicht gemacht werden oder ????
-
-	pNode->_ChgTxtCollUpdateNum( 0, pColl ); // fuer Nummerierung/Gliederung
-	if( bNext || !bChgFollow )
-		return pNode;
-
-	SwTxtFmtColl *pNextColl = &pColl->GetNextTxtFmtColl();
-    // --> OD 2009-08-12 #i101870#
-    // perform action on different paragraph styles before applying the new paragraph style
-    if (pNextColl != pColl)
-    {
-        // --> OD 2007-07-10 #i75353#
-        if ( bClearHardSetNumRuleWhenFmtCollChanges )
-        {
-            std::vector<sal_uInt16> aClearWhichIds;
-            aClearWhichIds.push_back( RES_PARATR_NUMRULE );
-            if ( ClearItemsFromAttrSet( aClearWhichIds ) != 0 && IsInCache() )
-            {
-                SwFrm::GetCache().Delete( this );
-                SetInCache( sal_False );
-            }
-        }
-        // <--
-    }
-    // <--
-	ChgFmtColl( pNextColl );
-
-	return pNode;
-}
-
-SwCntntNode* SwTxtNode::AppendNode( const SwPosition & rPos )
-{
-    // Position hinter dem eingefuegt wird
-    SwNodeIndex aIdx( rPos.nNode, 1 );
-    SwTxtNode* pNew = _MakeNewTxtNode( aIdx, sal_True );
-
-    // reset list attributes at appended text node
-    pNew->ResetAttr( RES_PARATR_LIST_ISRESTART );
-    pNew->ResetAttr( RES_PARATR_LIST_RESTARTVALUE );
-    pNew->ResetAttr( RES_PARATR_LIST_ISCOUNTED );
-    if ( pNew->GetNumRule() == 0 )
-    {
-        pNew->ResetAttr( RES_PARATR_LIST_ID );
-        pNew->ResetAttr( RES_PARATR_LIST_LEVEL );
-    }
-
-    if ( !IsInList() && GetNumRule() && GetListId().Len() > 0 )
-    {
-        AddToList();
-    }
-
-    if( GetDepends() )
-        MakeFrms( *pNew );
-    return pNew;
-}
 
 /*************************************************************************
  *						SwTxtNode::GetTxtAttr
  *************************************************************************/
 
-SwTxtAttr * SwTxtNode::GetTxtAttrForCharAt(
-    const xub_StrLen nIndex,
-    const RES_TXTATR nWhich ) const
-{
-    if ( HasHints() )
-    {
-        for ( sal_uInt16 i = 0; i < m_pSwpHints->Count(); ++i )
-        {
-            SwTxtAttr * const pHint = m_pSwpHints->GetTextHint(i);
-            const xub_StrLen nStartPos = *pHint->GetStart();
-            if ( nIndex < nStartPos )
-            {
-                return 0;
-            }
-            if ( (nIndex == nStartPos) && pHint->HasDummyChar() )
-            {
-                return ( RES_TXTATR_END == nWhich || nWhich == pHint->Which() )
-                       ? pHint : 0;
-            }
-        }
-    }
-    return 0;
-}
 
 // -> #i29560#
 sal_Bool SwTxtNode::HasNumber() const
@@ -2921,11 +2173,6 @@ sal_Bool SwTxtNode::GetFirstLineOfsWithNum( short& rFLOffset ) const
             {
                 rFLOffset = pRule->Get( static_cast<sal_uInt16>(GetActualListLevel() )).GetFirstLineOffset();
 
-                if (!getIDocumentSettingAccess()->get(IDocumentSettingAccess::IGNORE_FIRST_LINE_INDENT_IN_NUMBERING))
-                {
-                    SvxLRSpaceItem aItem = GetSwAttrSet().GetLRSpace();
-                    rFLOffset = rFLOffset + aItem.GetTxtFirstLineOfst();
-                }
             }
             else if ( rFmt.GetPositionAndSpaceMode() == SvxNumberFormat::LABEL_ALIGNMENT )
             {
@@ -2952,49 +2199,6 @@ sal_Bool SwTxtNode::GetFirstLineOfsWithNum( short& rFLOffset ) const
     return bRet;
 }
 
-// --> OD 2010-01-05 #b6884103#
-SwTwips SwTxtNode::GetAdditionalIndentForStartingNewList() const
-{
-    SwTwips nAdditionalIndent = 0;
-
-    const SwNumRule* pRule = GetNum() ? GetNum()->GetNumRule() : 0L;
-    if ( pRule )
-    {
-        const SwNumFmt& rFmt = pRule->Get(static_cast<sal_uInt16>(GetActualListLevel()));
-        if ( rFmt.GetPositionAndSpaceMode() == SvxNumberFormat::LABEL_WIDTH_AND_POSITION )
-        {
-            nAdditionalIndent = GetSwAttrSet().GetLRSpace().GetLeft();
-
-            if (getIDocumentSettingAccess()->get(IDocumentSettingAccess::IGNORE_FIRST_LINE_INDENT_IN_NUMBERING))
-            {
-                nAdditionalIndent = nAdditionalIndent -
-                                    GetSwAttrSet().GetLRSpace().GetTxtFirstLineOfst();
-            }
-        }
-        else if ( rFmt.GetPositionAndSpaceMode() == SvxNumberFormat::LABEL_ALIGNMENT )
-        {
-            if ( AreListLevelIndentsApplicable() )
-            {
-                nAdditionalIndent = rFmt.GetIndentAt() + rFmt.GetFirstLineIndent();
-            }
-            else
-            {
-                nAdditionalIndent = GetSwAttrSet().GetLRSpace().GetLeft();
-                if (getIDocumentSettingAccess()->get(IDocumentSettingAccess::IGNORE_FIRST_LINE_INDENT_IN_NUMBERING))
-                {
-                    nAdditionalIndent = nAdditionalIndent -
-                                        GetSwAttrSet().GetLRSpace().GetTxtFirstLineOfst();
-                }
-            }
-        }
-    }
-    else
-    {
-        nAdditionalIndent = GetSwAttrSet().GetLRSpace().GetLeft();
-    }
-
-    return nAdditionalIndent;
-}
 // <--
 
 // --> OD 2008-12-02 #i96772#
@@ -3028,11 +2232,6 @@ long SwTxtNode::GetLeftMarginForTabCalculation() const
         const SwNumFmt& rFmt = pRule->Get(static_cast<sal_uInt16>(GetActualListLevel()));
         if ( rFmt.GetPositionAndSpaceMode() == SvxNumberFormat::LABEL_ALIGNMENT )
         {
-            if ( AreListLevelIndentsApplicable() )
-            {
-                nLeftMarginForTabCalc = rFmt.GetIndentAt();
-                bLeftMarginForTabCalcSetToListLevelIndent = true;
-            }
         }
     }
     if ( !bLeftMarginForTabCalcSetToListLevelIndent )
@@ -3161,156 +2360,6 @@ XubString SwTxtNode::GetExpandTxt( const xub_StrLen nIdx,
 
 	return aTxt;
 }
-// <--
-
-sal_Bool SwTxtNode::GetExpandTxt( SwTxtNode& rDestNd, const SwIndex* pDestIdx,
-                        xub_StrLen nIdx, xub_StrLen nLen, sal_Bool bWithNum,
-                        sal_Bool bWithFtn, sal_Bool bReplaceTabsWithSpaces ) const
-{
-	if( &rDestNd == this )
-		return sal_False;
-
-	SwIndex aDestIdx( &rDestNd, rDestNd.GetTxt().Len() );
-	if( pDestIdx )
-		aDestIdx = *pDestIdx;
-	xub_StrLen nDestStt = aDestIdx.GetIndex();
-
-	// Text einfuegen
-    String sTmpText = GetTxt();
-    if( bReplaceTabsWithSpaces )
-        sTmpText.SearchAndReplaceAll('\t', ' ');
-
-    // mask hidden characters
-    const xub_Unicode cChar = CH_TXTATR_BREAKWORD;
-    sal_uInt16 nHiddenChrs =
-        SwScriptInfo::MaskHiddenRanges( *this, sTmpText, 0, sTmpText.Len(), cChar );
-
-    sTmpText = sTmpText.Copy( nIdx, nLen );
-    // remove dummy characters of Input Fields
-    {
-        sTmpText.EraseAllChars( CH_TXT_ATR_INPUTFIELDSTART );
-        sTmpText.EraseAllChars( CH_TXT_ATR_INPUTFIELDEND );
-    }
-    rDestNd.InsertText( sTmpText, aDestIdx );
-    nLen = aDestIdx.GetIndex() - nDestStt;
-
-	// alle FontAttribute mit CHARSET Symbol in dem Bereich setzen
-    if ( HasHints() )
-    {
-		xub_StrLen nInsPos = nDestStt - nIdx;
-        for ( sal_uInt16 i = 0; i < m_pSwpHints->Count(); i++ )
-        {
-            const SwTxtAttr* pHt = (*m_pSwpHints)[i];
-            const xub_StrLen nAttrStartIdx = *pHt->GetStart();
-            const sal_uInt16 nWhich = pHt->Which();
-            if (nIdx + nLen <= nAttrStartIdx)
-				break;		// ueber das Textende
-
-			const xub_StrLen *pEndIdx = pHt->End();
-			if( pEndIdx && *pEndIdx > nIdx &&
-				( RES_CHRATR_FONT == nWhich ||
-                  RES_TXTATR_CHARFMT == nWhich ||
-                  RES_TXTATR_AUTOFMT == nWhich ))
-            {
-                const SvxFontItem* const pFont =
-                    static_cast<const SvxFontItem*>(
-                        CharFmt::GetItem( *pHt, RES_CHRATR_FONT ));
-                if ( pFont && RTL_TEXTENCODING_SYMBOL == pFont->GetCharSet() )
-                {
-                    // attribute in area => copy
-                    rDestNd.InsertItem( *const_cast<SvxFontItem*>(pFont),
-                            nInsPos + nAttrStartIdx, nInsPos + *pEndIdx );
-                }
-            }
-            else if ( pHt->HasDummyChar() && (nAttrStartIdx >= nIdx) )
-            {
-                aDestIdx = nInsPos + nAttrStartIdx;
-                switch( nWhich )
-                {
-                case RES_TXTATR_FIELD:
-                case RES_TXTATR_ANNOTATION:
-                    {
-                        XubString const aExpand(
-                            static_cast<SwTxtFld const*>(pHt)->GetFmtFld().GetField()->ExpandField(true) );
-                        if( aExpand.Len() )
-                        {
-                            aDestIdx++;		// dahinter einfuegen;
-                            rDestNd.InsertText( aExpand, aDestIdx );
-                            aDestIdx = nInsPos + nAttrStartIdx;
-                            nInsPos = nInsPos + aExpand.Len();
-                        }
-                        rDestNd.EraseText( aDestIdx, 1 );
-                        --nInsPos;
-                    }
-                    break;
-
-                case RES_TXTATR_FTN:
-                    {
-                        if ( bWithFtn )
-                        {
-                            const SwFmtFtn& rFtn = pHt->GetFtn();
-                            XubString sExpand;
-                            if( rFtn.GetNumStr().Len() )
-                                sExpand = rFtn.GetNumStr();
-                            else if( rFtn.IsEndNote() )
-                                sExpand = GetDoc()->GetEndNoteInfo().aFmt.
-                                GetNumStr( rFtn.GetNumber() );
-                            else
-                                sExpand = GetDoc()->GetFtnInfo().aFmt.
-                                GetNumStr( rFtn.GetNumber() );
-                            if( sExpand.Len() )
-                            {
-                                aDestIdx++;     // insert behind
-                                SvxEscapementItem aItem(
-                                    SVX_ESCAPEMENT_SUPERSCRIPT );
-                                rDestNd.InsertItem(
-                                    aItem,
-                                    aDestIdx.GetIndex(),
-                                    aDestIdx.GetIndex() );
-                                rDestNd.InsertText( sExpand, aDestIdx, IDocumentContentOperations::INS_EMPTYEXPAND);
-                                aDestIdx = nInsPos + nAttrStartIdx;
-                                nInsPos = nInsPos + sExpand.Len();
-                            }
-                        }
-                        rDestNd.EraseText( aDestIdx, 1 );
-                        --nInsPos;
-                    }
-                    break;
-
-                default:
-                    rDestNd.EraseText( aDestIdx, 1 );
-                    --nInsPos;
-                }
-            }
-        }
-    }
-
-    if( bWithNum )
-    {
-        aDestIdx = nDestStt;
-        rDestNd.InsertText( GetNumString(), aDestIdx );
-    }
-
-    if ( nHiddenChrs > 0 )
-    {
-        aDestIdx = 0;
-        while ( aDestIdx < rDestNd.GetTxt().Len() )
-        {
-            if ( cChar == rDestNd.GetTxt().GetChar( aDestIdx.GetIndex() ) )
-            {
-                xub_StrLen nIndex = aDestIdx.GetIndex();
-                while ( nIndex < rDestNd.GetTxt().Len() &&
-                        cChar == rDestNd.GetTxt().GetChar( ++nIndex ) )
-                    ;
-                rDestNd.EraseText( aDestIdx, nIndex - aDestIdx.GetIndex() );
-            }
-            else
-                ++aDestIdx;
-        }
-    }
-
-	return sal_True;
-}
 
 const ModelToViewHelper::ConversionMap*
         SwTxtNode::BuildConversionMap( rtl::OUString& rRetText ) const
@@ -3375,21 +2424,9 @@ XubString SwTxtNode::GetRedlineTxt( xub_StrLen nIdx, xub_StrLen nLen,
 						return aEmptyStr;
 					else if( pREnd->nNode == nNdIdx )
 					{
-						// von 0 bis nContent ist alles geloescht
-						aRedlArr.Insert( xub_StrLen(0), aRedlArr.Count() );
-						aRedlArr.Insert( pREnd->nContent.GetIndex(), aRedlArr.Count() );
-					}
-				}
-				else if( pRStt->nNode == nNdIdx )
-				{
 					aRedlArr.Insert( pRStt->nContent.GetIndex(), aRedlArr.Count() );
 					if( pREnd->nNode == nNdIdx )
 						aRedlArr.Insert( pREnd->nContent.GetIndex(), aRedlArr.Count() );
-					else
-					{
-						aRedlArr.Insert( GetTxt().Len(), aRedlArr.Count() );
-						break; 		// mehr kann nicht kommen
-					}
 				}
 				else
 					break; 		// mehr kann nicht kommen
@@ -3450,17 +2487,6 @@ void SwTxtNode::ReplaceText( const SwIndex& rStart, const xub_StrLen nDelLen,
                     "ReplaceText: ERROR: "
                     "deleting left-overlapped attribute with CH_TXTATR");
                 DeleteAttribute( pHint );
-                --nEndPos;
-                --nLen;
-            }
-        }
-    }
-
-	sal_Bool bOldExpFlg = IsIgnoreDontExpand();
-	SetIgnoreDontExpand( sal_True );
-
-	if( nLen && rText.Len() )
-	{
 		// dann das 1. Zeichen ersetzen den Rest loschen und einfuegen
 		// Dadurch wird die Attributierung des 1. Zeichen expandiert!
         m_Text.SetChar( nStartPos, rText.GetChar( 0 ) );
@@ -3583,12 +2609,6 @@ namespace {
                     {
                         sNumRule = pNumRuleAtTxtNode->GetName();
                     }
-                }
-                break;
-            }
-        }
-        if ( sNumRule != sOldNumRule )
-        {
             if ( bNumRuleSet )
             {
                 if ( sNumRule.Len() == 0 )
@@ -3612,19 +2632,6 @@ namespace {
                 else
                 {
                     rTxtNode.RemoveFromList();
-                    // If new list style is the outline style, apply outline
-                    // level as the list level.
-                    if ( sNumRule ==
-                            String::CreateFromAscii( SwNumRule::GetOutlineRuleName() ) )
-                    {
-                        ASSERT( rTxtNode.GetTxtColl()->IsAssignedToListLevelOfOutlineStyle(),
-                                "<HandleModifyAtTxtNode()> - text node with outline style, but its paragraph style is not assigned to outline style." );
-                        const int nNewListLevel = rTxtNode.GetTxtColl()->GetAssignedOutlineStyleLevel();
-                        if ( 0 <= nNewListLevel && nNewListLevel < MAXLEVEL )
-                        {
-                            rTxtNode.SetAttrListLevel( nNewListLevel );
-                        }
-                    }
                     rTxtNode.AddToList();
                 }
             }
@@ -3726,59 +2733,7 @@ void SwTxtNode::Modify( const SfxPoolItem* pOldValue, const SfxPoolItem* pNewVal
     }
 }
 
-SwFmtColl* SwTxtNode::ChgFmtColl( SwFmtColl *pNewColl )
-{
-    ASSERT( pNewColl,"ChgFmtColl: Collectionpointer ist 0." );
-    ASSERT( HAS_BASE( SwTxtFmtColl, pNewColl ),
-                "ChgFmtColl: ist kein Text-Collectionpointer." );
 
-    SwTxtFmtColl *pOldColl = GetTxtColl();
-    if( pNewColl != pOldColl )
-    {
-        SetCalcHiddenCharFlags();
-        SwCntntNode::ChgFmtColl( pNewColl );
-        // --> OD 2008-03-27 #refactorlists#
-//        NumRuleChgd();
-#if OSL_DEBUG_LEVEL > 1
-        ASSERT( !mbInSetOrResetAttr,
-                "DEBUG ASSERTION - <SwTxtNode::ChgFmtColl(..)> called during <Set/ResetAttr(..)>" )
-#endif
-        if ( !mbInSetOrResetAttr )
-        {
-            SwFmtChg aTmp1( pOldColl );
-            SwFmtChg aTmp2( pNewColl );
-            HandleModifyAtTxtNode( *this, &aTmp1, &aTmp2  );
-        }
-        // <--
-
-        //UUUU reset fill information on parent style change
-        if(maFillAttributes.get())
-        {
-            maFillAttributes.reset();
-        }
-    }
-
-    // nur wenn im normalen Nodes-Array
-    if( GetNodes().IsDocNodes() )
-    {
-        _ChgTxtCollUpdateNum( pOldColl, static_cast<SwTxtFmtColl *>(pNewColl) );
-    }
-
-    GetNodes().UpdateOutlineNode(*this);
-
-    return pOldColl;
-}
-
-SwNodeNum* SwTxtNode::CreateNum() const
-{
-    if ( !mpNodeNum )
-    {
-        // --> OD 2008-02-19 #refactorlists#
-        mpNodeNum = new SwNodeNum( const_cast<SwTxtNode*>(this) );
-        // <--
-    }
-    return mpNodeNum;
-}
 
 SwNumberTree::tNumberVector SwTxtNode::GetNumberVector() const
 {
@@ -3848,11 +2803,6 @@ bool SwTxtNode::IsEmptyListStyleDueToSetOutlineLevelAttr()
 
 void SwTxtNode::SetEmptyListStyleDueToSetOutlineLevelAttr()
 {
-    if ( !mbEmptyListStyleSetDueToSetOutlineLevelAttr )
-    {
-        SetAttr( SwNumRuleItem() );
-        mbEmptyListStyleSetDueToSetOutlineLevelAttr = true;
-    }
 }
 
 void SwTxtNode::ResetEmptyListStyleDueToResetOutlineLevelAttr()
@@ -4198,9 +3148,6 @@ String SwTxtNode::GetListId() const
 
     @author OD
 
-    @return boolean
-*/
-bool SwTxtNode::AreListLevelIndentsApplicable() const
 {
     bool bAreListLevelIndentsApplicable( true );
 
@@ -4243,32 +3190,6 @@ bool SwTxtNode::AreListLevelIndentsApplicable() const
                 // paragraph style with the list style found and until now no
                 // indent attributes are found in the paragraph style hierarchy.
                 bAreListLevelIndentsApplicable = true;
-                break;
-            }
-
-            pColl = dynamic_cast<const SwTxtFmtColl*>(pColl->DerivedFrom());
-            ASSERT( pColl,
-                    "<SwTxtNode::AreListLevelIndentsApplicable()> - something wrong in paragraph's style hierarchy. The applied list style is not found." );
-        }
-    }
-
-    return bAreListLevelIndentsApplicable;
-}
-
-/** Retrieves the list tab stop position, if the paragraph's list level defines
-    one and this list tab stop has to merged into the tap stops of the paragraph
-
-    OD 2008-01-17 #newlistlevelattrs#
-
-    @author OD
-
-    @param nListTabStopPosition
-    output parameter - containing the list tab stop position
-
-    @return boolean - indicating, if a list tab stop position is provided
-*/
-bool SwTxtNode::GetListTabStopPosition( long& nListTabStopPosition ) const
-{
     bool bListTanStopPositionProvided( false );
 
     const SwNumRule* pNumRule = GetNum() ? GetNum()->GetNumRule() : 0;
@@ -4375,52 +3296,6 @@ bool SwTxtNode::IsHidden() const
 
 // --> OD 2008-03-13 #refactorlists#
 namespace {
-    // Helper class for special handling of setting attributes at text node:
-    // In constructor an instance of the helper class recognize whose attributes
-    // are set and perform corresponding actions before the intrinsic set of
-    // attributes has been taken place.
-    // In the destructor - after the attributes have been set at the text
-    // node - corresponding actions are performed.
-    // The following is handled:
-    // (1) When the list style attribute - RES_PARATR_NUMRULE - is set,
-    //     (A) list style attribute is empty -> the text node is removed from
-    //         its list.
-    //     (B) list style attribute is not empty
-    //         (a) text node has no list style -> add text node to its list after
-    //             the attributes have been set.
-    //         (b) text node has list style -> change of list style is notified
-    //             after the attributes have been set.
-    // (2) When the list id attribute - RES_PARATR_LIST_ID - is set and changed,
-    //     the text node is removed from its current list before the attributes
-    //     are set and added to its new list after the attributes have been set.
-    // (3) Notify list tree, if list level - RES_PARATR_LIST_LEVEL - is set
-    //     and changed after the attributes have been set
-    // (4) Notify list tree, if list restart - RES_PARATR_LIST_ISRESTART - is set
-    //     and changed after the attributes have been set
-    // (5) Notify list tree, if list restart value - RES_PARATR_LIST_RESTARTVALUE -
-    //     is set and changed after the attributes have been set
-    // (6) Notify list tree, if count in list - RES_PARATR_LIST_ISCOUNTED - is set
-    //     and changed after the attributes have been set
-    // (7) Set or Reset emtpy list style due to changed outline level - RES_PARATR_OUTLINELEVEL.
-    class HandleSetAttrAtTxtNode
-    {
-        public:
-            HandleSetAttrAtTxtNode( SwTxtNode& rTxtNode,
-                                    const SfxPoolItem& pItem );
-            HandleSetAttrAtTxtNode( SwTxtNode& rTxtNode,
-                                    const SfxItemSet& rItemSet );
-            ~HandleSetAttrAtTxtNode();
-
-        private:
-            SwTxtNode& mrTxtNode;
-            bool mbAddTxtNodeToList;
-            bool mbUpdateListLevel;
-            bool mbUpdateListRestart;
-            bool mbUpdateListCount;
-            // --> OD 2008-11-19 #i70748#
-            bool mbOutlineLevelSet;
-            // <--
-    };
 
     HandleSetAttrAtTxtNode::HandleSetAttrAtTxtNode( SwTxtNode& rTxtNode,
                                                     const SfxPoolItem& pItem )
@@ -4696,13 +3571,6 @@ namespace {
                 }
             }
         }
-        // <--
-    }
-    // End of class <HandleSetAttrAtTxtNode>
-}
-
-sal_Bool SwTxtNode::SetAttr( const SfxPoolItem& pItem )
-{
     const bool bOldIsSetOrResetAttr( mbInSetOrResetAttr );
     mbInSetOrResetAttr = true;
 
@@ -4730,144 +3598,7 @@ sal_Bool SwTxtNode::SetAttr( const SfxItemSet& rSet )
 }
 
 namespace {
-    // Helper class for special handling of resetting attributes at text node:
-    // In constructor an instance of the helper class recognize whose attributes
-    // are reset and perform corresponding actions before the intrinsic reset of
-    // attributes has been taken place.
-    // In the destructor - after the attributes have been reset at the text
-    // node - corresponding actions are performed.
-    // The following is handled:
-    // (1) When the list style attribute - RES_PARATR_NUMRULE - is reset,
-    //     the text is removed from its list before the attributes have been reset.
-    // (2) When the list id attribute - RES_PARATR_LIST_ID - is reset,
-    //     the text is removed from its list before the attributes have been reset.
-    // (3) Notify list tree, if list level - RES_PARATR_LIST_LEVEL - is reset.
-    // (4) Notify list tree, if list restart - RES_PARATR_LIST_ISRESTART - is reset.
-    // (5) Notify list tree, if list restart value - RES_PARATR_LIST_RESTARTVALUE - is reset.
-    // (6) Notify list tree, if count in list - RES_PARATR_LIST_ISCOUNTED - is reset.
-    // (7) Reset empty list style, if outline level attribute - RES_PARATR_OUTLINELEVEL - is reset.
-    class HandleResetAttrAtTxtNode
-    {
-        public:
-            HandleResetAttrAtTxtNode( SwTxtNode& rTxtNode,
-                                      const sal_uInt16 nWhich1,
-                                      const sal_uInt16 nWhich2 );
-            HandleResetAttrAtTxtNode( SwTxtNode& rTxtNode,
-                                      const SvUShorts& rWhichArr );
-            HandleResetAttrAtTxtNode( SwTxtNode& rTxtNode );
 
-            ~HandleResetAttrAtTxtNode();
-
-        private:
-            SwTxtNode& mrTxtNode;
-            bool mbListStyleOrIdReset;
-            bool mbUpdateListLevel;
-            bool mbUpdateListRestart;
-            bool mbUpdateListCount;
-    };
-
-    HandleResetAttrAtTxtNode::HandleResetAttrAtTxtNode( SwTxtNode& rTxtNode,
-                                                        const sal_uInt16 nWhich1,
-                                                        const sal_uInt16 nWhich2 )
-        : mrTxtNode( rTxtNode ),
-          mbListStyleOrIdReset( false ),
-          mbUpdateListLevel( false ),
-          mbUpdateListRestart( false ),
-          mbUpdateListCount( false )
-    {
-        bool bRemoveFromList( false );
-        if ( nWhich2 != 0 && nWhich2 > nWhich1 )
-        {
-            // RES_PARATR_NUMRULE and RES_PARATR_LIST_ID
-            if ( nWhich1 <= RES_PARATR_NUMRULE && RES_PARATR_NUMRULE <= nWhich2 )
-            {
-                bRemoveFromList = mrTxtNode.GetNumRule() != 0;
-                mbListStyleOrIdReset = true;
-            }
-            else if ( nWhich1 <= RES_PARATR_LIST_ID && RES_PARATR_LIST_ID <= nWhich2 )
-            {
-                bRemoveFromList = mrTxtNode.GetpSwAttrSet() &&
-                    mrTxtNode.GetpSwAttrSet()->GetItemState( RES_PARATR_LIST_ID, sal_False ) == SFX_ITEM_SET;
-                // --> OD 2008-10-20 #i92898#
-                mbListStyleOrIdReset = true;
-                // <--
-            }
-
-            if ( !bRemoveFromList )
-            {
-                // RES_PARATR_LIST_LEVEL
-                mbUpdateListLevel = ( nWhich1 <= RES_PARATR_LIST_LEVEL &&
-                                      RES_PARATR_LIST_LEVEL <= nWhich2 &&
-                                      mrTxtNode.HasAttrListLevel() );
-
-                // RES_PARATR_LIST_ISRESTART and RES_PARATR_LIST_RESTARTVALUE
-                mbUpdateListRestart =
-                    ( nWhich1 <= RES_PARATR_LIST_ISRESTART && RES_PARATR_LIST_ISRESTART <= nWhich2 &&
-                      mrTxtNode.IsListRestart() ) ||
-                    ( nWhich1 <= RES_PARATR_LIST_RESTARTVALUE && RES_PARATR_LIST_RESTARTVALUE <= nWhich2 &&
-                      mrTxtNode.HasAttrListRestartValue() );
-
-                // RES_PARATR_LIST_ISCOUNTED
-                mbUpdateListCount =
-                    ( nWhich1 <= RES_PARATR_LIST_ISCOUNTED && RES_PARATR_LIST_ISCOUNTED <= nWhich2 &&
-                      !mrTxtNode.IsCountedInList() );
-            }
-
-            // --> OD 2008-11-19 #i70748#
-            // RES_PARATR_OUTLINELEVEL
-            if ( nWhich1 <= RES_PARATR_OUTLINELEVEL && RES_PARATR_OUTLINELEVEL <= nWhich2 )
-            {
-                mrTxtNode.ResetEmptyListStyleDueToResetOutlineLevelAttr();
-            }
-            // <--
-        }
-        else
-        {
-            // RES_PARATR_NUMRULE and RES_PARATR_LIST_ID
-            if ( nWhich1 == RES_PARATR_NUMRULE )
-            {
-                bRemoveFromList = mrTxtNode.GetNumRule() != 0;
-                mbListStyleOrIdReset = true;
-            }
-            else if ( nWhich1 == RES_PARATR_LIST_ID )
-            {
-                bRemoveFromList = mrTxtNode.GetpSwAttrSet() &&
-                    mrTxtNode.GetpSwAttrSet()->GetItemState( RES_PARATR_LIST_ID, sal_False ) == SFX_ITEM_SET;
-                // --> OD 2008-10-20 #i92898#
-                mbListStyleOrIdReset = true;
-                // <--
-            }
-            // --> OD 2008-11-19 #i70748#
-            // RES_PARATR_OUTLINELEVEL
-            else if ( nWhich1 == RES_PARATR_OUTLINELEVEL )
-            {
-                mrTxtNode.ResetEmptyListStyleDueToResetOutlineLevelAttr();
-            }
-            // <--
-
-            if ( !bRemoveFromList )
-            {
-                // RES_PARATR_LIST_LEVEL
-                mbUpdateListLevel = nWhich1 == RES_PARATR_LIST_LEVEL &&
-                                    mrTxtNode.HasAttrListLevel();
-
-                // RES_PARATR_LIST_ISRESTART and RES_PARATR_LIST_RESTARTVALUE
-                mbUpdateListRestart = ( nWhich1 == RES_PARATR_LIST_ISRESTART &&
-                                        mrTxtNode.IsListRestart() ) ||
-                                      ( nWhich1 == RES_PARATR_LIST_RESTARTVALUE &&
-                                        mrTxtNode.HasAttrListRestartValue() );
-
-                // RES_PARATR_LIST_ISCOUNTED
-                mbUpdateListCount = nWhich1 == RES_PARATR_LIST_ISCOUNTED &&
-                                    !mrTxtNode.IsCountedInList();
-            }
-        }
-
-        if ( bRemoveFromList && mrTxtNode.IsInList() )
-        {
-            mrTxtNode.RemoveFromList();
-        }
-    }
 
     HandleResetAttrAtTxtNode::HandleResetAttrAtTxtNode( SwTxtNode& rTxtNode,
                                                         const SvUShorts& rWhichArr )
@@ -4955,28 +3686,6 @@ namespace {
     {
         if ( mbListStyleOrIdReset && !mrTxtNode.IsInList() )
         {
-            // check, if in spite of the reset of the list style or the list id
-            // the paragraph still has to be added to a list.
-            if ( mrTxtNode.GetNumRule() &&
-                 mrTxtNode.GetListId().Len() > 0 )
-            {
-                // --> OD 2009-01-14 #i96062#
-                // If paragraph has no list level attribute set and list style
-                // is the outline style, apply outline level as the list level.
-                if ( !mrTxtNode.HasAttrListLevel() &&
-                     mrTxtNode.GetNumRule()->GetName() ==
-                        String::CreateFromAscii( SwNumRule::GetOutlineRuleName() ) &&
-                     mrTxtNode.GetTxtColl()->IsAssignedToListLevelOfOutlineStyle() )
-                {
-                    int nNewListLevel = mrTxtNode.GetTxtColl()->GetAssignedOutlineStyleLevel();
-                    if ( 0 <= nNewListLevel && nNewListLevel < MAXLEVEL )
-                    {
-                        mrTxtNode.SetAttrListLevel( nNewListLevel );
-                    }
-                }
-                // <--
-                mrTxtNode.AddToList();
-            }
             // --> OD 2008-11-19 #i70748#
             // --> OD 2010-05-12 #i105562#
             else if ( mrTxtNode.GetpSwAttrSet() &&

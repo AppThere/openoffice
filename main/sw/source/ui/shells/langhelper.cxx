@@ -61,186 +61,6 @@ using namespace ::com::sun::star;
 namespace SwLangHelper
 {
 
-	sal_uInt16 GetLanguageStatus( OutlinerView* pOLV, SfxItemSet& rSet )
-	{
-		ESelection aSelection = pOLV->GetSelection();
-		EditView& rEditView=pOLV->GetEditView();
-		EditEngine* pEditEngine=rEditView.GetEditEngine();
-
-		// the value of used script types
-		const sal_uInt16 nScriptType =pOLV->GetSelectedScriptType();
-		String aScriptTypesInUse( String::CreateFromInt32( nScriptType ) );//pEditEngine->GetScriptType(aSelection)
-
-		SvtLanguageTable aLangTable;
-
-		// get keyboard language
-		String aKeyboardLang;
-		LanguageType nLang = LANGUAGE_DONTKNOW;
-
-		Window* pWin = rEditView.GetWindow();
-		if(pWin)
-			nLang = pWin->GetInputLanguage();
-		if (nLang != LANGUAGE_DONTKNOW && nLang != LANGUAGE_SYSTEM)
-			aKeyboardLang = aLangTable.GetString( nLang );
-
-		// get the language that is in use
-		const String aMultipleLanguages = String::CreateFromAscii("*");
-		String aCurrentLang = aMultipleLanguages;
-		SfxItemSet aSet(pOLV->GetAttribs());
-		nLang = SwLangHelper::GetCurrentLanguage( aSet,nScriptType );
-		if (nLang != LANGUAGE_DONTKNOW)
-			aCurrentLang = aLangTable.GetString( nLang );
-
-		// build sequence for status value
-		uno::Sequence< ::rtl::OUString > aSeq( 4 );
-		aSeq[0] = aCurrentLang;
-		aSeq[1] = aScriptTypesInUse;
-		aSeq[2] = aKeyboardLang;
-		aSeq[3] = SwLangHelper::GetTextForLanguageGuessing( pEditEngine, aSelection );
-
-		// set sequence as status value
-		SfxStringListItem aItem( SID_LANGUAGE_STATUS );
-		aItem.SetStringList( aSeq );
-		rSet.Put( aItem, SID_LANGUAGE_STATUS );
-		return 0;
-	}
-
-	bool SetLanguageStatus( OutlinerView* pOLV, SfxRequest &rReq, SwView &rView, SwWrtShell &rSh )
-	{
-		bool bRestoreSelection = false;
-		SfxItemSet aEditAttr(pOLV->GetAttribs());
-		ESelection   aSelection  = pOLV->GetSelection();
-		EditView   & rEditView   = pOLV->GetEditView();
-		EditEngine * pEditEngine = rEditView.GetEditEngine();
-
-		// get the language
-		String aNewLangTxt;
-
-		SFX_REQUEST_ARG( rReq, pItem, SfxStringItem, SID_LANGUAGE_STATUS , sal_False );
-		if (pItem)
-			aNewLangTxt = pItem->GetValue();
-
-		//!! Remember the view frame right now...
-		//!! (call to GetView().GetViewFrame() will break if the
-		//!! SwTextShell got destroyed meanwhile.)
-		SfxViewFrame *pViewFrame = rView.GetViewFrame();
-
-		if (aNewLangTxt.EqualsAscii( "*" ))
-		{
-			// open the dialog "Tools/Options/Language Settings - Language"
-			SfxAbstractDialogFactory* pFact = SfxAbstractDialogFactory::Create();
-			if (pFact)
-			{
-				VclAbstractDialog* pDlg = pFact->CreateVclDialog( rView.GetWindow(), SID_LANGUAGE_OPTIONS );
-				pDlg->Execute();
-				delete pDlg;
-			}
-		}
-		else
-		{
-			// setting the new language...
-			if (aNewLangTxt.Len() > 0)
-			{
-				const String aSelectionLangPrefix( String::CreateFromAscii("Current_") );
-				const String aParagraphLangPrefix( String::CreateFromAscii("Paragraph_") );
-				const String aDocumentLangPrefix( String::CreateFromAscii("Default_") );
-				const String aStrNone( String::CreateFromAscii("LANGUAGE_NONE") );
-				const String aStrResetLangs( String::CreateFromAscii("RESET_LANGUAGES") );
-
-				xub_StrLen nPos = 0;
-				bool bForSelection = true;
-				bool bForParagraph = false;
-				if (STRING_NOTFOUND != (nPos = aNewLangTxt.Search( aSelectionLangPrefix, 0 )))
-				{
-					// ... for the current selection
-					aNewLangTxt = aNewLangTxt.Erase( nPos, aSelectionLangPrefix.Len() );
-					bForSelection = true;
-				}
-				else if (STRING_NOTFOUND != (nPos = aNewLangTxt.Search( aParagraphLangPrefix , 0 )))
-				{
-					// ... for the current paragraph language
-					aNewLangTxt = aNewLangTxt.Erase( nPos, aParagraphLangPrefix.Len() );
-					bForSelection = true;
-					bForParagraph = true;
-				}
-				else if (STRING_NOTFOUND != (nPos = aNewLangTxt.Search( aDocumentLangPrefix , 0 )))
-				{
-					// ... as default document language
-					aNewLangTxt = aNewLangTxt.Erase( nPos, aDocumentLangPrefix.Len() );
-					bForSelection = false;
-				}
-
-				if (bForParagraph)
-				{
-					bRestoreSelection = true;
-					SwLangHelper::SelectPara( rEditView, aSelection );
-					aSelection = pOLV->GetSelection();
-				}
-				if (!bForSelection) // document language to be changed...
-				{
-					rSh.StartAction();
-					rSh.LockView( sal_True );
-					rSh.Push();
-
-					// prepare to apply new language to all text in document
-					rSh.SelAll();
-					rSh.ExtendedSelectAll();
-				}
-
-				if (aNewLangTxt == aStrNone)
-					SwLangHelper::SetLanguage_None( rSh, pOLV, aSelection, bForSelection, aEditAttr );
-				else if (aNewLangTxt == aStrResetLangs)
-					SwLangHelper::ResetLanguages( rSh, pOLV, aSelection, bForSelection );
-				else
-					SwLangHelper::SetLanguage( rSh, pOLV, aSelection, aNewLangTxt, bForSelection, aEditAttr );
-
-				// ugly hack, as it seems that EditView/EditEngine does not update their spellchecking marks
-				// when setting a new language attribute
-				if (bForSelection)
-				{
-					const SwViewOption* pVOpt = rView.GetWrtShellPtr()->GetViewOptions();
-					sal_uLong nCntrl = pEditEngine->GetControlWord();
-					// turn off
-					if (!pVOpt->IsOnlineSpell())
-						nCntrl &= ~EE_CNTRL_ONLINESPELLING;
-					else
-						nCntrl &= ~EE_CNTRL_ONLINESPELLING;
-					pEditEngine->SetControlWord(nCntrl);
-
-					//turn back on
-					if (pVOpt->IsOnlineSpell())
-						nCntrl |= EE_CNTRL_ONLINESPELLING;
-					else
-						nCntrl &= ~EE_CNTRL_ONLINESPELLING;
-					pEditEngine->SetControlWord(nCntrl);
-
-					pEditEngine->CompleteOnlineSpelling();
-					rEditView.Invalidate();
-				}
-
-				if (!bForSelection)
-				{
-					// need to release view and restore selection...
-					rSh.Pop( sal_False );
-					rSh.LockView( sal_False );
-					rSh.EndAction();
-				}
-			}
-		}
-
-		// invalidate slot to get the new language displayed
-		pViewFrame->GetBindings().Invalidate( rReq.GetSlot() );
-
-		rReq.Done();
-		return bRestoreSelection;
-	}
-
-
-	void SetLanguage( SwWrtShell &rWrtSh, const String &rLangText, bool bIsForSelection, SfxItemSet &rCoreSet )
-	{
-		SetLanguage( rWrtSh, 0 , ESelection(), rLangText, bIsForSelection, rCoreSet );
-	}
-
 	void SetLanguage( SwWrtShell &rWrtSh, OutlinerView* pOLV, ESelection aSelection, const String &rLangText, bool bIsForSelection, SfxItemSet &rCoreSet )
 	{
 		const LanguageType nLang = SvtLanguageTable().GetType( rLangText );
@@ -276,12 +96,6 @@ namespace SwLangHelper
 						rCoreSet.Put( SvxLanguageItem( nLang, nLangWhichId ));
 						pEditEngine->QuickSetAttribs( rCoreSet, aSelection);
 					}
-					else
-					{
-						rWrtSh.GetCurAttr( rCoreSet );
-						rCoreSet.Put( SvxLanguageItem( nLang, nLangWhichId ));
-						rWrtSh.SetAttrSet( rCoreSet );
-					}
 				}
 				else // change language for all text
 				{
@@ -290,20 +104,6 @@ namespace SwLangHelper
 					{
 						 case EE_CHAR_LANGUAGE :      nLangWhichId = RES_CHRATR_LANGUAGE; break;
 						 case EE_CHAR_LANGUAGE_CJK :  nLangWhichId = RES_CHRATR_CJK_LANGUAGE; break;
-						 case EE_CHAR_LANGUAGE_CTL :  nLangWhichId = RES_CHRATR_CTL_LANGUAGE; break;
-					}
-					rWrtSh.SetDefault( SvxLanguageItem( nLang, nLangWhichId ) );
-
-					// #i102191: hard set respective language attribute in text document
-					// (for all text in the document - which should be selected by now...)
-					rWrtSh.SetAttrItem( SvxLanguageItem( nLang, nLangWhichId ) );
-				}
-			}
-		}
-	}
-
-	void SetLanguage_None( SwWrtShell &rWrtSh, bool bIsForSelection, SfxItemSet &rCoreSet )
-	{
 		SetLanguage_None( rWrtSh,0,ESelection(),bIsForSelection,rCoreSet );
 	}
 
@@ -557,49 +357,9 @@ namespace SwLangHelper
 		return aText;
 	}
 
-	String GetTextForLanguageGuessing( EditEngine* rEditEngine, ESelection aDocSelection )
-	{
-		// string for guessing language
-		String aText;
-
-		aText = rEditEngine->GetText(aDocSelection);
-		if (aText.Len() > 0)
-		{
-			xub_StrLen nStt = 0;
-			xub_StrLen nEnd = aDocSelection.nEndPos;
-			// at most 100 chars to the left...
-			nStt = nEnd > 100 ? nEnd - 100 : 0;
-			// ... and 100 to the right of the cursor position
-			nEnd = aText.Len() - nEnd > 100 ? nEnd + 100 : aText.Len();
-			aText = aText.Copy( nStt, nEnd - nStt );
-		}
-
-		return aText;
-	}
 
 
-	void SelectPara( EditView &rEditView, const ESelection &rCurSel )
-	{
-		ESelection aParaSel( rCurSel.nStartPara, 0, rCurSel.nStartPara, USHRT_MAX );
-		rEditView.SetSelection( aParaSel );
-	}
 
-	void SelectCurrentPara( SwWrtShell &rWrtSh )
-	{
-		// select current para
-		if (!rWrtSh.IsSttPara())
-			rWrtSh.MovePara( fnParaCurr, fnParaStart );
-		if (!rWrtSh.HasMark())
-			rWrtSh.SetMark();
-		rWrtSh.SwapPam();
-		if (!rWrtSh.IsEndPara())
-			rWrtSh.MovePara( fnParaCurr, fnParaEnd );
-	#if OSL_DEBUG_LEVEL > 1
-		String aSelTxt;
-		rWrtSh.GetSelectedText( aSelTxt );
-		(void) aSelTxt;
-	#endif
-	}
 }
 
 /* vim: set noet sw=4 ts=4: */

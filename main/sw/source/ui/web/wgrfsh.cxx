@@ -46,22 +46,3 @@
 #define SwWebGrfShell
 #include "swslots.hxx"
 
-SFX_IMPL_INTERFACE(SwWebGrfShell, SwGrfShell, SW_RES(STR_SHELLNAME_GRAPHIC))
-{
-	SFX_POPUPMENU_REGISTRATION(SW_RES(MN_GRF_POPUPMENU));
-	SFX_OBJECTBAR_REGISTRATION(SFX_OBJECTBAR_OBJECT, SW_RES(RID_WEBGRAPHIC_TOOLBOX));
-}
-
-TYPEINIT1(SwWebGrfShell,SwGrfShell)
-
-SwWebGrfShell::SwWebGrfShell(SwView &_rView) :
-    SwGrfShell(_rView)
-
-{
-	SetName(String::CreateFromAscii("Graphic"));
-	SetHelpId(SW_GRFSHELL);
-}
-
-SwWebGrfShell::~SwWebGrfShell()
-{
-}

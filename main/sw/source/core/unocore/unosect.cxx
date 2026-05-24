@@ -68,82 +68,9 @@ using namespace ::com::sun::star;
 using ::rtl::OUString;
 
 
-/******************************************************************
- *
- ******************************************************************/
-struct SwTextSectionProperties_Impl
+
+
 {
-    uno::Sequence<sal_Int8> m_Password;
-    ::rtl::OUString  m_sCondition;
-    ::rtl::OUString  m_sLinkFileName;
-    ::rtl::OUString  m_sSectionFilter;
-    ::rtl::OUString  m_sSectionRegion;
-
-    ::std::auto_ptr<SwFmtCol>               m_pColItem;
-    ::std::auto_ptr<SvxBrushItem>           m_pBrushItem;
-    ::std::auto_ptr<SwFmtFtnAtTxtEnd>       m_pFtnItem;
-    ::std::auto_ptr<SwFmtEndAtTxtEnd>       m_pEndItem;
-    ::std::auto_ptr<SvXMLAttrContainerItem> m_pXMLAttr;
-    ::std::auto_ptr<SwFmtNoBalancedColumns> m_pNoBalanceItem;
-    ::std::auto_ptr<SvxFrameDirectionItem>  m_pFrameDirItem;
-    ::std::auto_ptr<SvxLRSpaceItem>         m_pLRSpaceItem; // #109700#
-
-    bool m_bDDE;
-    bool m_bHidden;
-    bool m_bCondHidden;
-    bool m_bProtect;
-    // --> FME 2004-06-22 #114856# edit in readonly sections
-    bool m_bEditInReadonly;
-    // <--
-    bool m_bUpdateType;
-
-    SwTextSectionProperties_Impl()
-        : m_bDDE(false)
-        , m_bHidden(false)
-        , m_bCondHidden(false)
-        , m_bProtect(false)
-        // --> FME 2004-06-22 #114856# edit in readonly sections
-        , m_bEditInReadonly(false)
-        // <--
-        , m_bUpdateType(true)
-    {
-    }
-
-};
-
-
-class SwXTextSection::Impl
-    : public SwClient
-{
-
-public:
-
-    SwXTextSection &            m_rThis;
-    const SfxItemPropertySet &  m_rPropSet;
-    SwEventListenerContainer    m_ListenerContainer;
-    const bool                  m_bIndexHeader;
-    bool                        m_bIsDescriptor;
-    ::rtl::OUString             m_sName;
-    ::std::auto_ptr<SwTextSectionProperties_Impl> m_pProps;
-
-    Impl(   SwXTextSection & rThis,
-            SwSectionFmt *const pFmt, const bool bIndexHeader)
-        : SwClient(pFmt)
-        , m_rThis(rThis)
-        , m_rPropSet(*aSwMapProvider.GetPropertySet(PROPERTY_MAP_SECTION))
-        , m_ListenerContainer(static_cast< ::cppu::OWeakObject* >(&rThis))
-        , m_bIndexHeader(bIndexHeader)
-        // #i111177# unxsols4 (Sun C++ 5.9 SunOS_sparc) may generate wrong code
-        , m_bIsDescriptor((0 == pFmt) ? true : false)
-        , m_pProps((pFmt) ? 0 : new SwTextSectionProperties_Impl())
-    {
-    }
-
-    SwSectionFmt * GetSectionFmt() const
-    {
-        return static_cast<SwSectionFmt*>(const_cast<SwModify*>(
-                    GetRegisteredIn()));
-    }
 
     SwSectionFmt & GetSectionFmtOrThrow() const {
         SwSectionFmt *const pFmt( GetSectionFmt() );
@@ -151,71 +78,7 @@ public:
             throw uno::RuntimeException(OUString(RTL_CONSTASCII_USTRINGPARAM(
                     "SwXTextSection: disposed or invalid")), 0);
         }
-        return *pFmt;
-    }
-
-    void SAL_CALL SetPropertyValues_Impl(
-            const uno::Sequence< ::rtl::OUString >& rPropertyNames,
-            const uno::Sequence< uno::Any >& aValues)
-        throw (beans::UnknownPropertyException, beans::PropertyVetoException,
-                lang::IllegalArgumentException, lang::WrappedTargetException,
-                uno::RuntimeException);
-    uno::Sequence< uno::Any > SAL_CALL
-        GetPropertyValues_Impl(
-            const uno::Sequence< ::rtl::OUString >& rPropertyNames)
-        throw (beans::UnknownPropertyException, lang::WrappedTargetException,
-                uno::RuntimeException);
-protected:
-    // SwClient
-    virtual void Modify(const SfxPoolItem *pOld, const SfxPoolItem *pNew);
-
-};
-
-/*-- 10.12.98 14:42:52---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-void SwXTextSection::Impl::Modify( const SfxPoolItem *pOld, const SfxPoolItem *pNew)
-{
     ClientModify(this, pOld, pNew);
-    if (!GetRegisteredIn())
-    {
-        m_ListenerContainer.Disposing();
-    }
-}
-
-/*-- 20.12.2005 10:27:33---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-SwSectionFmt * SwXTextSection::GetFmt() const
-{
-    return m_pImpl->GetSectionFmt();
-}
-
-/*-- 20.12.2005 09:56:36---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-uno::Reference< text::XTextSection >
-SwXTextSection::CreateXTextSection(
-        SwSectionFmt *const pFmt, const bool bIndexHeader)
-{
-    // re-use existing SwXTextSection
-    // #i105557#: do not iterate over the registered clients: race condition
-    uno::Reference< text::XTextSection > xSection;
-    if (pFmt)
-    {
-        xSection.set(pFmt->GetXTextSection());
-    }
-    if ( !xSection.is() )
-    {
-        SwXTextSection *const pNew = new SwXTextSection(pFmt, bIndexHeader);
-        xSection.set(pNew);
-        if (pFmt)
-        {
-            pFmt->SetXTextSection(xSection);
-        }
-    }
-    return xSection;
-}
 
 /*-- 10.12.98 14:47:05---------------------------------------------------
 
@@ -223,13 +86,6 @@ SwXTextSection::CreateXTextSection(
 SwXTextSection::SwXTextSection(
         SwSectionFmt *const pFmt, const bool bIndexHeader)
     : m_pImpl( new SwXTextSection::Impl(*this, pFmt, bIndexHeader) )
-{
-}
-
-/*-- 10.12.98 14:47:07---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-SwXTextSection::~SwXTextSection()
 {
 }
 
@@ -243,13 +99,6 @@ const uno::Sequence< sal_Int8 > & SwXTextSection::getUnoTunnelId()
 }
 /* -----------------------------10.03.00 18:04--------------------------------
 
- ---------------------------------------------------------------------------*/
-sal_Int64 SAL_CALL
-SwXTextSection::getSomething(const uno::Sequence< sal_Int8 >& rId)
-throw (uno::RuntimeException)
-{
-    return ::sw::UnoTunnelImpl<SwXTextSection>(rId, this);
-}
 
 /*-- 10.12.98 14:47:08---------------------------------------------------
 
@@ -289,173 +138,6 @@ SwXTextSection::getChildSections() throw (uno::RuntimeException)
     return aSeq;
 }
 
-/* -----------------18.02.99 13:31-------------------
- *
- * --------------------------------------------------*/
-void SAL_CALL
-SwXTextSection::attach(const uno::Reference< text::XTextRange > & xTextRange)
-throw (lang::IllegalArgumentException, uno::RuntimeException)
-{
-    vos::OGuard g(Application::GetSolarMutex());
-
-    if (!m_pImpl->m_bIsDescriptor)
-    {
-        throw uno::RuntimeException();
-    }
-
-    uno::Reference<lang::XUnoTunnel> xRangeTunnel( xTextRange, uno::UNO_QUERY);
-    SwXTextRange* pRange = 0;
-    OTextCursorHelper* pCursor = 0;
-    if(xRangeTunnel.is())
-    {
-        pRange  = ::sw::UnoTunnelGetImplementation<SwXTextRange>(xRangeTunnel);
-        pCursor =
-            ::sw::UnoTunnelGetImplementation<OTextCursorHelper>(xRangeTunnel);
-    }
-
-    SwDoc *const pDoc =
-        (pRange) ? pRange->GetDoc() : ((pCursor) ? pCursor->GetDoc() : 0);
-    if (!pDoc)
-    {
-        throw lang::IllegalArgumentException();
-    }
-
-    SwUnoInternalPaM aPam(*pDoc);
-    //das muss jetzt sal_True liefern
-    ::sw::XTextRangeToSwPaM(aPam, xTextRange);
-    UnoActionContext aCont(pDoc);
-    pDoc->GetIDocumentUndoRedo().StartUndo( UNDO_INSSECTION, NULL );
-
-    if (!m_pImpl->m_sName.getLength())
-    {
-        m_pImpl->m_sName = C2U("TextSection");
-    }
-    SectionType eType = (m_pImpl->m_pProps->m_bDDE)
-        ? DDE_LINK_SECTION
-        : ((m_pImpl->m_pProps->m_sLinkFileName.getLength() ||
-            m_pImpl->m_pProps->m_sSectionRegion.getLength())
-                ?  FILE_LINK_SECTION : CONTENT_SECTION);
-    // index header section?
-    if (m_pImpl->m_bIndexHeader)
-    {
-        // caller wants an index header section, but will only
-        // give him one if a) we are inside an index, and b) said
-        // index doesn't yet have a header section.
-        const SwTOXBase* pBase = aPam.GetDoc()->GetCurTOX(*aPam.Start());
-
-        // are we inside an index?
-        if (pBase)
-        {
-            // get all child sections
-            SwSections aSectionsArr;
-            static_cast<const SwTOXBaseSection*>(pBase)->GetFmt()->
-                GetChildSections(aSectionsArr);
-
-            // and search for current header section
-            const sal_uInt16 nCount = aSectionsArr.Count();
-            sal_Bool bHeaderPresent = sal_False;
-            for(sal_uInt16 i = 0; i < nCount; i++)
-            {
-                bHeaderPresent |=
-                    (aSectionsArr[i]->GetType() == TOX_HEADER_SECTION);
-            }
-            if (! bHeaderPresent)
-            {
-                eType = TOX_HEADER_SECTION;
-            }
-        }
-    }
-
-    String tmp(m_pImpl->m_sName);
-    SwSectionData aSect(eType, pDoc->GetUniqueSectionName(&tmp));
-    aSect.SetCondition(m_pImpl->m_pProps->m_sCondition);
-    ::rtl::OUStringBuffer sLinkNameBuf(m_pImpl->m_pProps->m_sLinkFileName);
-    sLinkNameBuf.append(sfx2::cTokenSeperator);
-    sLinkNameBuf.append(m_pImpl->m_pProps->m_sSectionFilter);
-    sLinkNameBuf.append(sfx2::cTokenSeperator);
-    sLinkNameBuf.append(m_pImpl->m_pProps->m_sSectionRegion);
-    aSect.SetLinkFileName(sLinkNameBuf.makeStringAndClear());
-
-    aSect.SetHidden(m_pImpl->m_pProps->m_bHidden);
-    aSect.SetProtectFlag(m_pImpl->m_pProps->m_bProtect);
-    // --> FME 2004-06-22 #114856# edit in readonly sections
-    aSect.SetEditInReadonlyFlag(m_pImpl->m_pProps->m_bEditInReadonly);
-    // <--
-
-    SfxItemSet aSet(pDoc->GetAttrPool(),
-                RES_COL, RES_COL,
-                RES_BACKGROUND, RES_BACKGROUND,
-                RES_FTN_AT_TXTEND, RES_FRAMEDIR,
-                RES_LR_SPACE, RES_LR_SPACE, // #109700#
-                RES_UNKNOWNATR_CONTAINER,RES_UNKNOWNATR_CONTAINER,
-                0);
-    if (m_pImpl->m_pProps->m_pBrushItem.get())
-    {
-        aSet.Put(*m_pImpl->m_pProps->m_pBrushItem);
-    }
-    if (m_pImpl->m_pProps->m_pColItem.get())
-    {
-        aSet.Put(*m_pImpl->m_pProps->m_pColItem);
-    }
-    if (m_pImpl->m_pProps->m_pFtnItem.get())
-    {
-        aSet.Put(*m_pImpl->m_pProps->m_pFtnItem);
-    }
-    if (m_pImpl->m_pProps->m_pEndItem.get())
-    {
-        aSet.Put(*m_pImpl->m_pProps->m_pEndItem);
-    }
-    if (m_pImpl->m_pProps->m_pXMLAttr.get())
-    {
-        aSet.Put(*m_pImpl->m_pProps->m_pXMLAttr);
-    }
-    if (m_pImpl->m_pProps->m_pNoBalanceItem.get())
-    {
-        aSet.Put(*m_pImpl->m_pProps->m_pNoBalanceItem);
-    }
-    if (m_pImpl->m_pProps->m_pFrameDirItem.get())
-    {
-        aSet.Put(*m_pImpl->m_pProps->m_pFrameDirItem);
-    }
-    /* #109700# */
-    if (m_pImpl->m_pProps->m_pLRSpaceItem.get())
-    {
-        aSet.Put(*m_pImpl->m_pProps->m_pLRSpaceItem);
-    }
-    // section password
-    if (m_pImpl->m_pProps->m_Password.getLength() > 0)
-    {
-        aSect.SetPassword(m_pImpl->m_pProps->m_Password);
-    }
-
-    SwSection *const pRet =
-        pDoc->InsertSwSection( aPam, aSect, 0, aSet.Count() ? &aSet : 0 );
-    if( pRet )
-    {
-        pRet->GetFmt()->Add(m_pImpl.get());
-        pRet->GetFmt()->SetXObject(static_cast< ::cppu::OWeakObject*>(this));
-
-        // XML import must hide sections depending on their old condition status
-        if (m_pImpl->m_pProps->m_sCondition.getLength() != 0)
-            pRet->SetCondHidden(m_pImpl->m_pProps->m_bCondHidden);
-
-        // set update type if DDE link (and connect, if necessary)
-        if (m_pImpl->m_pProps->m_bDDE)
-        {
-            if (! pRet->IsConnected())
-                pRet->CreateLink(CREATE_CONNECT);
-
-            pRet->SetUpdateType( static_cast< sal_uInt16 >(
-                (m_pImpl->m_pProps->m_bUpdateType) ?
-                    sfx2::LINKUPDATE_ALWAYS : sfx2::LINKUPDATE_ONCALL) );
-        }
-    }
-
-    // end section undo here
-    pDoc->GetIDocumentUndoRedo().EndUndo( UNDO_INSSECTION, NULL );
-    m_pImpl->m_pProps.reset();
-    m_pImpl->m_bIsDescriptor = false;
-}
 
 /*-- 10.12.98 14:47:09---------------------------------------------------
 
@@ -561,40 +243,6 @@ lcl_UpdateLinkType(SwSection & rSection, bool const bLinkUpdateAlways = true)
     }
 }
 
-static void
-lcl_UpdateSection(SwSectionFmt *const pFmt,
-    ::std::auto_ptr<SwSectionData> const& pSectionData,
-    ::std::auto_ptr<SfxItemSet> const& pItemSet,
-    bool const bLinkModeChanged, bool const bLinkUpdateAlways = true)
-{
-    if (pFmt)
-    {
-        SwSection & rSection = *pFmt->GetSection();
-        SwDoc *const pDoc = pFmt->GetDoc();
-        SwSectionFmts const& rFmts = pDoc->GetSections();
-        UnoActionContext aContext(pDoc);
-        for (sal_uInt16 i = 0; i < rFmts.Count(); i++)
-        {
-            if (rFmts[i]->GetSection()->GetSectionName()
-                    == rSection.GetSectionName())
-            {
-                pDoc->UpdateSection(i, *pSectionData, pItemSet.get(),
-                        pDoc->IsInReading());
-                {
-                    // temporarily remove actions to allow cursor update
-                    UnoActionRemoveContext aRemoveContext( pDoc );
-                }
-
-                if (bLinkModeChanged)
-                {
-                    lcl_UpdateLinkType(rSection, bLinkUpdateAlways);
-                }
-                // section found and processed: break from loop
-                break;
-            }
-        }
-    }
-}
 
 void SwXTextSection::Impl::SetPropertyValues_Impl(
     const uno::Sequence< OUString >& rPropertyNames,
@@ -654,13 +302,6 @@ throw (beans::UnknownPropertyException, beans::PropertyVetoException,
                 else
                 {
                     pSectionData->SetCondition(uTmp);
-                }
-            }
-            break;
-            case WID_SECT_DDE_TYPE:
-            case WID_SECT_DDE_FILE:
-            case WID_SECT_DDE_ELEMENT:
-            {
                 OUString uTmp;
                 pValues[nProperty] >>= uTmp;
                 String sTmp(uTmp);
@@ -708,12 +349,6 @@ throw (beans::UnknownPropertyException, beans::PropertyVetoException,
                 else
                 {
                     bLinkModeChanged = sal_True;
-                    bLinkMode = bVal;
-                }
-            }
-            break;
-            case WID_SECT_LINK:
-            {
                 text::SectionFileLink aLink;
                 if (!(pValues[nProperty] >>= aLink))
                 {

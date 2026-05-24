@@ -71,9 +71,6 @@ class SwBoxSelection
 public:
     std::vector<const SwSelBoxes*> aBoxes;
     long mnMergeWidth;
-    SwBoxSelection() : mnMergeWidth(0) {}
-    bool isEmpty() const { return aBoxes.size() == 0; }
-    void insertBoxes( const SwSelBoxes* pNew ){ aBoxes.insert( aBoxes.end(), pNew ); }
 };
 
 /** NewMerge(..) removes the superfluous cells after cell merge
@@ -321,317 +318,8 @@ void lcl_ChangeRowSpan( const SwTable& rTable, const long nDiff,
     and prepares the selected cells for merging
 */
 
-SwBoxSelection* SwTable::CollectBoxSelection( const SwPaM& rPam ) const
-{
-    ASSERT( bNewModel, "Don't call me for old tables" );
-    if( !aLines.Count() )
-        return 0;
-    const SwNode* pStartNd = rPam.Start()->nNode.GetNode().FindTableBoxStartNode();
-    const SwNode* pEndNd = rPam.End()->nNode.GetNode().FindTableBoxStartNode();
-    if( !pStartNd || !pEndNd || pStartNd == pEndNd )
-        return 0;
 
-    sal_uInt16 nLines = aLines.Count();
-    sal_uInt16 nTop = 0, nBottom = 0;
-    long nMin = 0, nMax = 0;
-    int nFound = 0;
-    for( sal_uInt16 nRow = 0; nFound < 2 && nRow < nLines; ++nRow )
-    {
-        SwTableLine* pLine = aLines[nRow];
-        ASSERT( pLine, "Missing table line" );
-        sal_uInt16 nCols = pLine->GetTabBoxes().Count();
-        for( sal_uInt16 nCol = 0; nCol < nCols; ++nCol )
-        {
-            SwTableBox* pBox = pLine->GetTabBoxes()[nCol];
-            ASSERT( pBox, "Missing table box" );
-            if( nFound )
-            {
-                if( pBox->GetSttNd() == pEndNd )
-                {
-                    nBottom = nRow;
-                    lcl_CheckMinMax( nMin, nMax, *pLine, nCol, false );
-                    ++nFound;
-                    break;
-                }
-            }
-            else if( pBox->GetSttNd() == pStartNd )
-            {
-                nTop = nRow;
-                lcl_CheckMinMax( nMin, nMax, *pLine, nCol, true );
-                ++nFound;
-            }
-        }
-    }
-    if( nFound < 2 )
-        return 0;
 
-    bool bOkay = true;
-    long nMid = ( nMin + nMax ) / 2;
-
-    SwBoxSelection* pRet = new SwBoxSelection();
-    std::list< std::pair< SwTableBox*, long > > aNewWidthList;
-    sal_uInt16 nCheckBottom = nBottom;
-    long nLeftSpan = 0;
-    long nRightSpan = 0;
-    long nLeftSpanCnt = 0;
-    long nRightSpanCnt = 0;
-    for( sal_uInt16 nRow = nTop; nRow <= nBottom && bOkay; ++nRow )
-    {
-        SwTableLine* pLine = aLines[nRow];
-        ASSERT( pLine, "Missing table line" );
-        SwSelBoxes *pBoxes = new SwSelBoxes();
-        long nLeft = 0;
-        long nRight = 0;
-        long nRowSpan = 1;
-        sal_uInt16 nCount = pLine->GetTabBoxes().Count();
-        for( sal_uInt16 nCurrBox = 0; nCurrBox < nCount; ++nCurrBox )
-        {
-            SwTableBox* pBox = pLine->GetTabBoxes()[nCurrBox];
-            ASSERT( pBox, "Missing table box" );
-            nLeft = nRight;
-            nRight += pBox->GetFrmFmt()->GetFrmSize().GetWidth();
-            nRowSpan = pBox->getRowSpan();
-            if( nRight <= nMin )
-            {
-                if( nRight == nMin && nLeftSpanCnt )
-                    bOkay = false;
-                continue;
-            }
-            SwTableBox* pInnerBox = 0;
-            SwTableBox* pLeftBox = 0;
-            SwTableBox* pRightBox = 0;
-            long nDiff = 0;
-            long nDiff2 = 0;
-            if( nLeft < nMin )
-            {
-                if( nRight >= nMid || nRight + nLeft >= nMin + nMin )
-                {
-                    if( nCurrBox )
-                    {
-                        pBoxes->Insert( pBox );
-                        pInnerBox = pBox;
-                        pLeftBox = pLine->GetTabBoxes()[nCurrBox-1];
-                        nDiff = nMin - nLeft;
-                        if( nRight > nMax )
-                        {
-                            if( nCurrBox+1 < nCount )
-                            {
-                                pRightBox = pLine->GetTabBoxes()[nCurrBox+1];
-                                nDiff2 = nRight - nMax;
-                            }
-                            else
-                                bOkay = false;
-                        }
-                        else if( nRightSpanCnt && nRight == nMax )
-                            bOkay = false;
-                    }
-                    else
-                        bOkay = false;
-                }
-                else if( nCurrBox+1 < nCount )
-                {
-                    pLeftBox = pBox;
-                    pInnerBox = pLine->GetTabBoxes()[nCurrBox+1];
-                    nDiff = nMin - nRight;
-                }
-                else
-                    bOkay = false;
-            }
-            else if( nRight <= nMax )
-            {
-                pBoxes->Insert( pBox );
-                if( nRow == nTop && nRowSpan < 0 )
-                {
-                    bOkay = false;
-                    break;
-                }
-                if( nRowSpan > 1 && nRow + nRowSpan - 1 > nBottom )
-                    nBottom = nRow + (sal_uInt16)nRowSpan - 1;
-                if( nRowSpan < -1 && nRow - nRowSpan - 1 > nBottom )
-                    nBottom = (sal_uInt16)(nRow - nRowSpan - 1);
-                if( nRightSpanCnt && nRight == nMax )
-                    bOkay = false;
-            }
-            else if( nLeft < nMax )
-            {
-                if( nLeft <= nMid || nRight + nLeft <= nMax )
-                {
-                    if( nCurrBox+1 < nCount )
-                    {
-                        pBoxes->Insert( pBox );
-                        pInnerBox = pBox;
-                        pRightBox = pLine->GetTabBoxes()[nCurrBox+1];
-                        nDiff = nRight - nMax;
-                    }
-                    else
-                        bOkay = false;
-                }
-                else if( nCurrBox )
-                {
-                    pRightBox = pBox;
-                    pInnerBox = pLine->GetTabBoxes()[nCurrBox-1];
-                    nDiff = nLeft - nMax;
-                }
-                else
-                    bOkay = false;
-            }
-            else
-                break;
-            if( pInnerBox )
-            {
-                if( nRow == nBottom )
-                {
-                    long nTmpSpan = pInnerBox->getRowSpan();
-                    if( nTmpSpan > 1 )
-                        nBottom += (sal_uInt16)nTmpSpan - 1;
-                    else if( nTmpSpan < -1 )
-                        nBottom = (sal_uInt16)( nBottom - nTmpSpan - 1 );
-                }
-                SwTableBox* pOuterBox = pLeftBox;
-                do
-                {
-                    if( pOuterBox )
-                    {
-                        long nOutSpan = pOuterBox->getRowSpan();
-                        if( nOutSpan != 1 )
-                        {
-                            sal_uInt16 nCheck = nRow;
-                            if( nOutSpan < 0 )
-                            {
-                                const SwTableBox& rBox =
-                                    pOuterBox->FindStartOfRowSpan( *this, USHRT_MAX );
-                                nOutSpan = rBox.getRowSpan();
-                                const SwTableLine* pTmpL = rBox.GetUpper();
-                                nCheck = GetTabLines().C40_GETPOS( SwTableLine, pTmpL );
-                                if( nCheck < nTop )
-                                    bOkay = false;
-                                if( pOuterBox == pLeftBox )
-                                {
-                                    if( !nLeftSpanCnt || nMin - nDiff != nLeftSpan )
-                                        bOkay = false;
-                                }
-                                else
-                                {
-                                    if( !nRightSpanCnt || nMax + nDiff != nRightSpan )
-                                        bOkay = false;
-                                }
-                            }
-                            else
-                            {
-                                if( pOuterBox == pLeftBox )
-                                {
-                                    if( nLeftSpanCnt )
-                                        bOkay = false;
-                                    nLeftSpan = nMin - nDiff;
-                                    nLeftSpanCnt = nOutSpan;
-                                }
-                                else
-                                {
-                                    if( nRightSpanCnt )
-                                        bOkay = false;
-                                    nRightSpan = nMax + nDiff;
-                                    nRightSpanCnt = nOutSpan;
-                                }
-                            }
-                            nCheck += (sal_uInt16)nOutSpan - 1;
-                            if( nCheck > nCheckBottom )
-                                nCheckBottom = nCheck;
-                        }
-                        else if( ( nLeftSpanCnt && pLeftBox == pOuterBox ) ||
-                            ( nRightSpanCnt && pRightBox == pOuterBox ) )
-                            bOkay = false;
-                        std::pair< SwTableBox*, long > aTmp;
-                        aTmp.first = pInnerBox;
-                        aTmp.second = -nDiff;
-                        aNewWidthList.push_back( aTmp );
-                        aTmp.first = pOuterBox;
-                        aTmp.second = nDiff;
-                        aNewWidthList.push_back( aTmp );
-                    }
-					pOuterBox = pOuterBox == pRightBox ? 0 : pRightBox;
-                    if( nDiff2 )
-                        nDiff = nDiff2;
-                } while( pOuterBox );
-            }
-        }
-        if( nLeftSpanCnt )
-            --nLeftSpanCnt;
-        if( nRightSpanCnt )
-            --nRightSpanCnt;
-        pRet->insertBoxes( pBoxes );
-    }
-    pRet->mnMergeWidth = nMax - nMin;
-    if( nCheckBottom > nBottom )
-        bOkay = false;
-    if( bOkay )
-    {
-        std::list< std::pair< SwTableBox*, long > >::iterator
-            pCurr = aNewWidthList.begin();
-        while( pCurr != aNewWidthList.end() )
-        {
-            SwFrmFmt* pFmt = pCurr->first->ClaimFrmFmt();
-            long nNewWidth = pFmt->GetFrmSize().GetWidth() + pCurr->second;
-            pFmt->SetFmtAttr( SwFmtFrmSize( ATT_VAR_SIZE, nNewWidth, 0 ) );
-            ++pCurr;
-        }
-    }
-    else
-    {
-        delete pRet;
-        pRet = 0;
-    }
-    return pRet;
-}
-
-/** lcl_InvalidateCellFrm(..) invalidates all layout representations of a given cell
-    to initiate a reformatting
-*/
-
-void lcl_InvalidateCellFrm( const SwTableBox& rBox )
-{
-	SwIterator<SwCellFrm,SwFmt> aIter( *rBox.GetFrmFmt() );
-	for( SwCellFrm* pCell = aIter.First(); pCell; pCell = aIter.Next() )
-	{
-		if( pCell->GetTabBox() == &rBox )
-        {
-			pCell->InvalidateSize();
-            SwFrm* pLower = pCell->GetLower();
-            if( pLower )
-                pLower->_InvalidateSize();
-        }
-    }
-}
-
-/** lcl_InsertPosition(..) evaluates the insert positions in every table line,
-    when a selection of cells is given and returns the average cell widths
-*/
-
-long lcl_InsertPosition( SwTable &rTable, std::vector<sal_uInt16>& rInsPos,
-    const SwSelBoxes& rBoxes, sal_Bool bBehind )
-{
-    sal_Int32 nAddWidth = 0;
-    long nCount = 0;
-    for( sal_uInt16 j = 0; j < rBoxes.Count(); ++j )
-    {
-        SwTableBox *pBox = rBoxes[j];
-        SwTableLine* pLine = pBox->GetUpper();
-        long nWidth = rBoxes[j]->GetFrmFmt()->GetFrmSize().GetWidth();
-        nAddWidth += nWidth;
-        sal_uInt16 nCurrBox = pLine->GetTabBoxes().C40_GETPOS(SwTableBox, pBox );
-        sal_uInt16 nCurrLine = rTable.GetTabLines().C40_GETPOS(SwTableLine, pLine );
-        ASSERT( nCurrLine != USHRT_MAX, "Time to say goodbye..." );
-        if( rInsPos[ nCurrLine ] == USHRT_MAX )
-        {
-            rInsPos[ nCurrLine ] = nCurrBox;
-            ++nCount;
-        }
-        else if( ( rInsPos[ nCurrLine ] > nCurrBox ) == !bBehind )
-            rInsPos[ nCurrLine ] = nCurrBox;
-    }
-    if( nCount )
-        nAddWidth /= nCount;
-    return nAddWidth;
-}
 
 /** SwTable::NewInsertCol(..) insert new column(s) into a table
 
@@ -1607,48 +1295,6 @@ void SwTable::PrepareDelBoxes( const SwSelBoxes& rBoxes )
     if it overlaps with the given x-position range
 */
 
-void lcl_SearchSelBox( const SwTable &rTable, SwSelBoxes& rBoxes, long nMin, long nMax,
-                       SwTableLine& rLine, bool bChkProtected, bool bColumn )
-{
-    long nLeft = 0;
-    long nRight = 0;
-    long nMid = ( nMax + nMin )/ 2;
-    sal_uInt16 nCount = rLine.GetTabBoxes().Count();
-    for( sal_uInt16 nCurrBox = 0; nCurrBox < nCount; ++nCurrBox )
-    {
-        SwTableBox* pBox = rLine.GetTabBoxes()[nCurrBox];
-        ASSERT( pBox, "Missing table box" );
-        long nWidth = pBox->GetFrmFmt()->GetFrmSize().GetWidth();
-        nRight += nWidth;
-        if( nRight > nMin )
-        {
-            bool bAdd = false;
-            if( nRight <= nMax )
-                bAdd = nLeft >= nMin || nRight >= nMid ||
-                       nRight - nMin > nMin - nLeft;
-            else
-                bAdd = nLeft <= nMid || nRight - nMax < nMax - nLeft;
-            long nRowSpan = pBox->getRowSpan();
-            if( bAdd &&
-                //( bColumn || nRowSpan > 0 ) &&
-                ( !bChkProtected ||
-                !pBox->GetFrmFmt()->GetProtect().IsCntntProtected() ) )
-            {
-                sal_uInt16 nOldCnt = rBoxes.Count();
-                rBoxes.Insert( pBox );
-                if( bColumn && nRowSpan != 1 && nOldCnt < rBoxes.Count() )
-                {
-                    SwTableBox *pMasterBox = pBox->getRowSpan() > 0 ? pBox
-                        : &pBox->FindStartOfRowSpan( rTable, USHRT_MAX );
-                    lcl_getAllMergedBoxes( rTable, rBoxes, *pMasterBox );
-                }
-            }
-        }
-        if( nRight >= nMax )
-            break;
-        nLeft = nRight;
-    }
-}
 
 /** void SwTable::CreateSelection(..) fills the selection structure with table cells
     for a given SwPaM, i.e. start and end position inside a table
@@ -1911,33 +1557,6 @@ void SwTable::PrepareDeleteCol( long nMin, long nMax )
         sal_uInt16 nCols = pLine->GetTabBoxes().Count();
         long nLeft = 0;
         long nRight = 0;
-        for( sal_uInt16 nCurrBox = 0; nCurrBox < nCols; ++nCurrBox )
-        {
-            nLeft = nRight;
-            SwTableBox* pBox = pLine->GetTabBoxes()[nCurrBox];
-            nRight += pBox->GetFrmFmt()->GetFrmSize().GetWidth();
-            if( nRight < nMin )
-                continue;
-            if( nLeft > nMax )
-                break;
-            long nNewWidth = -1;
-            if( nLeft < nMin )
-            {
-                if( nRight <= nMax )
-                    nNewWidth = nMid - nLeft;
-            }
-            else if( nRight > nMax )
-                nNewWidth = nRight - nMid;
-            else
-                nNewWidth = 0;
-            if( nNewWidth >= 0 )
-            {
-                SwFrmFmt* pFrmFmt = pBox->ClaimFrmFmt();
-                SwFmtFrmSize aFrmSz( pFrmFmt->GetFrmSize() );
-                aFrmSz.SetWidth( nNewWidth );
-                pFrmFmt->SetFmtAttr( aFrmSz );
-            }
-        }
     }
 }
 
@@ -1957,17 +1576,6 @@ void SwTable::ExpandSelection( SwSelBoxes& rBoxes ) const
         {
             SwTableBox *pMasterBox = nRowSpan > 0 ? pBox
                     : &pBox->FindStartOfRowSpan( *this, USHRT_MAX );
-            lcl_getAllMergedBoxes( *this, rBoxes, *pMasterBox );
-        }
-    }
-}
-
-/** SwTable::CheckRowSpan(..) looks for the next line without an overlapping to
-    the previous line.
-*/
-
-void SwTable::CheckRowSpan( SwTableLinePtr &rpLine, bool bUp ) const
-{
     ASSERT( IsNewModel(), "Don't call me for old tables" );
     sal_uInt16 nLineIdx = GetTabLines().C40_GETPOS( SwTableLine, rpLine );
     ASSERT( nLineIdx < GetTabLines().Count(), "Start line out of range" );
@@ -2108,19 +1716,6 @@ void SwTable::RestoreRowSpan( const SwSaveRowSpan& rSave )
     }
 }
 
-SwSaveRowSpan* SwTable::CleanUpTopRowSpan( sal_uInt16 nSplitLine )
-{
-    SwSaveRowSpan* pRet = 0;
-    if( !IsNewModel() )
-        return pRet;
-    pRet = new SwSaveRowSpan( GetTabLines()[0]->GetTabBoxes(), nSplitLine );
-    if( pRet->mnRowSpans.size() == 0 )
-    {
-        delete pRet;
-        pRet = 0;
-    }
-    return pRet;
-}
 
 void SwTable::CleanUpBottomRowSpan( sal_uInt16 nDelLines )
 {
@@ -2147,12 +1742,6 @@ void SwTable::CleanUpBottomRowSpan( sal_uInt16 nDelLines )
 
 #ifdef DBG_UTIL
 
-struct RowSpanCheck
-{
-    long nRowSpan;
-    SwTwips nLeft;
-    SwTwips nRight;
-};
 
 void SwTable::CheckConsistency() const
 {
@@ -2233,16 +1822,6 @@ class SwFindRowSpanCache
 {
 private:
 
-    struct SwFindRowSpanCacheObj
-    {
-        const SwTableBox* mpKeyBox;
-        const SwTableBox* mpCacheBox;
-        sal_uInt16 mnSteps;
-        bool mbStart;
-
-        SwFindRowSpanCacheObj( const SwTableBox& rKeyBox, const SwTableBox& rCacheBox, sal_uInt16 nSteps, bool bStart ) :
-            mpKeyBox( &rKeyBox ), mpCacheBox( &rCacheBox ), mnSteps( nSteps ), mbStart( bStart ) {}
-    };
 
     std::list< SwFindRowSpanCacheObj > aCache;
     bool mbUseCache;
@@ -2258,11 +1837,6 @@ public:
 };
 
 SwFindRowSpanCache* SwFindRowSpanCache::mpFindRowSpanCache = 0;
-SwFindRowSpanCache& SwFindRowSpanCache::getSwFindRowSpanCache()
-{
-    if ( !mpFindRowSpanCache ) mpFindRowSpanCache = new SwFindRowSpanCache;
-    return *mpFindRowSpanCache;
-}
 
 SwFindRowSpanCache::SwFindRowSpanCache() : mbUseCache( false )
 {
@@ -2273,33 +1847,6 @@ void SwFindRowSpanCache::SetUseCache( bool bNew )
     mbUseCache = bNew; aCache.clear();
 }
 
-const SwTableBox* SwFindRowSpanCache::FindCachedStartEndOfRowSpan( const SwTableBox& rKeyBox,
-                                                                   sal_uInt16 nSteps,
-                                                                   bool bStart )
-{
-    static nCallCount = 0;
-    static nSuccessCount = 0;
-    ++nCallCount;
-
-    if ( !mbUseCache ) return 0;
-
-    const SwTableBox* pRet = 0;
-
-    std::list< SwFindRowSpanCacheObj >::const_iterator aIter;
-    for ( aIter = aCache.begin(); aIter != aCache.end(); ++aIter )
-    {
-        if ( aIter->mpKeyBox == &rKeyBox &&
-             aIter->mnSteps == nSteps &&
-             aIter->mbStart == bStart )
-        {
-            pRet = aIter->mpCacheBox;
-            ++nSuccessCount;
-            break;
-        }
-    }
-
-    return pRet;
-}
 
 const int FindBoxCacheSize = 2;
 

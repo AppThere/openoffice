@@ -58,106 +58,6 @@ public class WikiEditSettingDialog extends WikiDialog
         InitSaveCheckbox( xContext, false );
     }
 
-    public WikiEditSettingDialog( XComponentContext xContext, String DialogURL, Hashtable ht, boolean bAllowURLChange )
-    {
-        super( xContext, DialogURL );
-        super.setMethods( Methods );
-        setting = ht;
-
-        boolean bInitSaveCheckBox = false;
-
-        try
-        {
-            XPropertySet xUrlField = GetPropSet( "UrlField" );
-
-            xUrlField.setPropertyValue( "Text", ht.get( "Url" ) );
-
-            GetPropSet( "UsernameField" ).setPropertyValue( "Text", ht.get( "Username" ) );
-
-            if ( Helper.PasswordStoringIsAllowed( m_xContext ) )
-            {
-                String[] pPasswords = Helper.GetPasswordsForURLAndUser( m_xContext, (String)ht.get( "Url" ), (String)ht.get( "Username" ) );
-                bInitSaveCheckBox = ( pPasswords != null && pPasswords.length > 0 && pPasswords[0].equals( (String)ht.get( "Password" ) ) );
-            }
-
-            // the password should be entered by the user or the Cancel should be pressed
-            // GetPropSet( "PasswordField" ).setPropertyValue( "Text", ht.get( "Password" ));
-        }
-        catch ( Exception ex )
-        {
-            ex.printStackTrace();
-        }
-
-        addMode = false;
-        m_bAllowURLChange = bAllowURLChange;
-
-        InsertThrobber( 184, 20, 10, 10 );
-        InitStrings( xContext );
-        InitSaveCheckbox( xContext, bInitSaveCheckBox );
-    }
-
-    public boolean show( )
-    {
-        SetThrobberVisible( false );
-        EnableControls( true );
-        boolean bResult = super.show();
-
-        try
-        {
-            if ( bResult && Helper.PasswordStoringIsAllowed( m_xContext )
-              && ( (Short)( GetPropSet( "SaveBox" ).getPropertyValue("State") ) ).shortValue() != (short)0 )
-            {
-                String sURL = (String)setting.get( "Url" );
-                String sUserName = (String)setting.get( "Username" );
-                String sPassword = (String)setting.get( "Password" );
-
-                if ( sURL != null && sURL.length() > 0 && sUserName != null && sUserName.length() > 0 && sPassword != null && sPassword.length() > 0 )
-                {
-                    String[] pPasswords = { sPassword };
-                    Helper.GetPasswordContainer( m_xContext ).addPersistent( sURL, sUserName, pPasswords, Helper.GetInteractionHandler( m_xContext ) );
-                }
-            }
-        }
-        catch( Exception e )
-        {
-            e.printStackTrace();
-        }
-
-        return bResult;
-    }
-
-    public void EnableControls( boolean bEnable )
-    {
-        if ( !bEnable )
-            SetFocusTo( "CancelButton" );
-
-        try
-        {
-            GetPropSet( "UsernameField" ).setPropertyValue( "Enabled", new Boolean( bEnable ) );
-            GetPropSet( "PasswordField" ).setPropertyValue( "Enabled", new Boolean( bEnable ) );
-            GetPropSet( "OkButton" ).setPropertyValue( "Enabled", new Boolean( bEnable ) );
-            GetPropSet( "HelpButton" ).setPropertyValue( "Enabled", new Boolean( bEnable ) );
-
-            if ( bEnable )
-            {
-                GetPropSet( "UrlField" ).setPropertyValue( "Enabled", new Boolean( m_bAllowURLChange ) );
-                GetPropSet( "SaveBox" ).setPropertyValue( "Enabled", new Boolean( Helper.PasswordStoringIsAllowed( m_xContext ) ) );
-                if ( m_bAllowURLChange )
-                    SetFocusTo( "UrlField" );
-                else
-                    SetFocusTo( "UsernameField" );
-            }
-            else
-            {
-                GetPropSet( "UrlField" ).setPropertyValue( "Enabled", Boolean.FALSE );
-                GetPropSet( "SaveBox" ).setPropertyValue( "Enabled", Boolean.FALSE );
-            }
-        }
-        catch ( Exception ex )
-        {
-            ex.printStackTrace();
-        }
-    }
 
     private void InitStrings( XComponentContext xContext )
     {
@@ -416,8 +316,4 @@ public class WikiEditSettingDialog extends WikiDialog
         return false;
     }
 
-    public void windowClosed( EventObject e )
-    {
-        ThreadStop( false );
-    }
 }

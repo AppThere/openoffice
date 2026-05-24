@@ -127,154 +127,13 @@ using ::rtl::OUString;
 
 namespace sw {
 
-sal_Bool SupportsServiceImpl(
-        size_t const nServices, char const*const pServices[],
-        ::rtl::OUString const & rServiceName)
-{
-    for (size_t i = 0; i < nServices; ++i)
-    {
-        if (rServiceName.equalsAscii(pServices[i]))
-        {
-            return sal_True;
-        }
-    }
-    return sal_False;
-}
-
-uno::Sequence< ::rtl::OUString >
-GetSupportedServiceNamesImpl(
-        size_t const nServices, char const*const pServices[])
-{
-    uno::Sequence< ::rtl::OUString > ret(nServices);
-    for (size_t i = 0; i < nServices; ++i)
-    {
-        ret[i] = C2U(pServices[i]);
-    }
-    return ret;
-}
-
-} // namespace sw
-
-
-namespace sw {
-
-void DeepCopyPaM(SwPaM const & rSource, SwPaM & rTarget)
-{
-    rTarget = rSource;
-
-    if (rSource.GetNext() != &rSource)
-    {
-        SwPaM *pPam = static_cast<SwPaM *>(rSource.GetNext());
-        do
-        {
-            // create new PaM
-            SwPaM *const pNew = new SwPaM(*pPam);
-            // insert into ring
-            pNew->MoveTo(&rTarget);
-            pPam = static_cast<SwPaM *>(pPam->GetNext());
-        }
-        while (pPam != &rSource);
-    }
-}
-
-} // namespace sw
-
-struct FrameDependSortListLess
-{
-    bool operator() (FrameDependSortListEntry const& r1,
-                     FrameDependSortListEntry const& r2)
-    {
-        return  (r1.nIndex <  r2.nIndex)
-            || ((r1.nIndex == r2.nIndex) && (r1.nOrder < r2.nOrder));
-    }
 };
 
-// OD 2004-05-07 #i28701# - adjust 4th parameter
-void CollectFrameAtNode( SwClient& rClnt, const SwNodeIndex& rIdx,
-                         FrameDependSortList_t & rFrames,
-                         const bool _bAtCharAnchoredObjs )
-{
-    // _bAtCharAnchoredObjs:
-    // <sal_True>: at-character anchored objects are collected
-    // <sal_False>: at-paragraph anchored objects are collected
 
-	// alle Rahmen, Grafiken und OLEs suchen, die an diesem Absatz
-	// gebunden sind
-	SwDoc* pDoc = rIdx.GetNode().GetDoc();
-
-    sal_uInt16 nChkType = static_cast< sal_uInt16 >((_bAtCharAnchoredObjs)
-            ? FLY_AT_CHAR : FLY_AT_PARA);
-	const SwCntntFrm* pCFrm;
-	const SwCntntNode* pCNd;
-    if( pDoc->GetCurrentViewShell() &&	//swmod 071108//swmod 071225
-        0 != (pCNd = rIdx.GetNode().GetCntntNode()) &&
-		0 != (pCFrm = pCNd->getLayoutFrm( pDoc->GetCurrentLayout())) )
-	{
-        const SwSortedObjs *pObjs = pCFrm->GetDrawObjs();
-		if( pObjs )
-			for( sal_uInt16 i = 0; i < pObjs->Count(); ++i )
-			{
-                SwAnchoredObject* pAnchoredObj = (*pObjs)[i];
-                SwFrmFmt& rFmt = pAnchoredObj->GetFrmFmt();
-                if ( rFmt.GetAnchor().GetAnchorId() == nChkType )
-                {
-                    // create SwDepend and insert into array
-                    SwDepend* pNewDepend = new SwDepend( &rClnt, &rFmt );
-                    xub_StrLen idx =
-                        rFmt.GetAnchor().GetCntntAnchor()->nContent.GetIndex();
-                    sal_uInt32 nOrder = rFmt.GetAnchor().GetOrder();
-
-                    // OD 2004-05-07 #i28701# - sorting no longer needed,
-                    // because list <SwSortedObjs> is already sorted.
-                    FrameDependSortListEntry entry(idx, nOrder, pNewDepend);
-                    rFrames.push_back(entry);
-                }
-            }
-	}
-	else
-	{
-        const SwSpzFrmFmts& rFmts = *pDoc->GetSpzFrmFmts();
-		sal_uInt16 nSize = rFmts.Count();
-		for ( sal_uInt16 i = 0; i < nSize; i++)
-		{
-			const SwFrmFmt* pFmt = rFmts[ i ];
-			const SwFmtAnchor& rAnchor = pFmt->GetAnchor();
-			const SwPosition* pAnchorPos;
-			if( rAnchor.GetAnchorId() == nChkType &&
-				0 != (pAnchorPos = rAnchor.GetCntntAnchor()) &&
-					pAnchorPos->nNode == rIdx )
-			{
-				//jetzt einen SwDepend anlegen und in das Array einfuegen
-				SwDepend* pNewDepend = new SwDepend( &rClnt, (SwFrmFmt*)pFmt);
-
-                // OD 2004-05-07 #i28701# - determine insert position for
-                // sorted <rFrameArr>
-                xub_StrLen nIndex = pAnchorPos->nContent.GetIndex();
-                sal_uInt32 nOrder = rAnchor.GetOrder();
-
-                FrameDependSortListEntry entry(nIndex, nOrder, pNewDepend);
-                rFrames.push_back(entry);
-            }
-        }
-        ::std::sort(rFrames.begin(), rFrames.end(), FrameDependSortListLess());
-    }
-}
-
-/****************************************************************************
-	ActionContext
-****************************************************************************/
-UnoActionContext::UnoActionContext(SwDoc *const pDoc)
-    : m_pDoc(pDoc)
-{
     SwRootFrm *const pRootFrm = m_pDoc->GetCurrentLayout();
     if (pRootFrm)
     {
         pRootFrm->StartAllAction();
-    }
-}
-
-UnoActionContext::~UnoActionContext()
-{
     // Doc may already have been removed here
     if (m_pDoc)
     {
@@ -286,50 +145,9 @@ UnoActionContext::~UnoActionContext()
     }
 }
 
-/****************************************************************************
-    ActionRemoveContext
-****************************************************************************/
-UnoActionRemoveContext::UnoActionRemoveContext(SwDoc *const pDoc)
-    : m_pDoc(pDoc)
-{
-    SwRootFrm *const pRootFrm = m_pDoc->GetCurrentLayout();
-    if (pRootFrm)
-    {
-        pRootFrm->UnoRemoveAllActions();
-    }
-}
-
-/* -----------------07.07.98 12:05-------------------
- *
- * --------------------------------------------------*/
-UnoActionRemoveContext::~UnoActionRemoveContext()
-{
-    SwRootFrm *const pRootFrm = m_pDoc->GetCurrentLayout();
-    if (pRootFrm)
-    {
-        pRootFrm->UnoRestoreAllActions();
-    }
-}
 
 
-void ClientModify(SwClient* pClient, const SfxPoolItem *pOld, const SfxPoolItem *pNew)
-{
-	switch( pOld ? pOld->Which() : 0 )
-	{
-	case RES_REMOVE_UNO_OBJECT:
-	case RES_OBJECTDYING:
-		if( (void*)pClient->GetRegisteredIn() == ((SwPtrMsgPoolItem *)pOld)->pObject )
-			((SwModify*)pClient->GetRegisteredIn())->Remove(pClient);
-		break;
 
-	case RES_FMT_CHG:
-		// wurden wir an das neue umgehaengt und wird das alte geloscht?
-		if( ((SwFmtChg*)pNew)->pChangedFmt == pClient->GetRegisteredIn() &&
-			((SwFmtChg*)pOld)->pChangedFmt->IsFmtInDTOR() )
-			((SwModify*)pClient->GetRegisteredIn())->Remove(pClient);
-		break;
-	}
-}
 
 
 void SwUnoCursorHelper::SetCrsrAttr(SwPaM & rPam,
@@ -347,12 +165,6 @@ void SwUnoCursorHelper::SetCrsrAttr(SwPaM & rPam,
         SwPaM *pCurrent = &rPam;
         do
         {
-            if (pCurrent->HasMark() &&
-                ( (bTableMode) ||
-                  (*pCurrent->GetPoint() != *pCurrent->GetMark()) ))
-            {
-                pDoc->InsertItemSet(*pCurrent, rSet, nFlags);
-            }
             pCurrent= static_cast<SwPaM *>(pCurrent->GetNext());
         } while (pCurrent != &rPam);
 
@@ -442,16 +254,6 @@ void SwUnoCursorHelper::GetCrsrAttr(SwPaM & rPam,
             }
         }
         pCurrent= static_cast<SwPaM *>(pCurrent->GetNext());
-    } while ( pCurrent != &rPam );
-}
-
-/******************************************************************
- * SwXParagraphEnumeration
- ******************************************************************/
-
-class SwXParagraphEnumeration::Impl
-    : public SwClient
-{
 
 public:
 
@@ -468,41 +270,6 @@ public:
     bool                    m_bFirstParagraph;
     uno::Reference< text::XTextContent >    m_xNextPara;
 
-    Impl(   uno::Reference< text::XText > const& xParent,
-            ::std::auto_ptr<SwUnoCrsr> pCursor,
-            const CursorType eType,
-            SwStartNode const*const pStartNode, SwTable const*const pTable)
-        : SwClient( pCursor.release() )
-        , m_xParentText( xParent )
-        , m_eCursorType( eType )
-        // remember table and start node for later travelling
-        // (used in export of tables in tables)
-        , m_pOwnStartNode( pStartNode )
-        // for import of tables in tables we have to remember the actual
-        // table and start node of the current position in the enumeration.
-        , m_pOwnTable( pTable )
-        , m_nEndIndex( GetCursor()->End()->nNode.GetIndex() )
-        , m_nFirstParaStart( -1 )
-        , m_nLastParaEnd( -1 )
-        , m_bFirstParagraph( true )
-    {
-        OSL_ENSURE(m_xParentText.is(), "SwXParagraphEnumeration: no parent?");
-        OSL_ENSURE(GetRegisteredIn(),  "SwXParagraphEnumeration: no cursor?");
-        OSL_ENSURE(   !((CURSOR_SELECTION_IN_TABLE == eType) ||
-                        (CURSOR_TBLTEXT == eType))
-                   || (m_pOwnTable && m_pOwnStartNode),
-            "SwXParagraphEnumeration: table type but no start node or table?");
-
-        if ((CURSOR_SELECTION == m_eCursorType) ||
-            (CURSOR_SELECTION_IN_TABLE == m_eCursorType))
-        {
-            SwUnoCrsr & rCursor = *GetCursor();
-            rCursor.Normalize();
-            m_nFirstParaStart = rCursor.GetPoint()->nContent.GetIndex();
-            m_nLastParaEnd = rCursor.GetMark()->nContent.GetIndex();
-            rCursor.DeleteMark();
-        }
-    }
 
     ~Impl() {
         // Impl owns the cursor; delete it here: SolarMutex is locked
@@ -579,40 +346,8 @@ SwXParagraphEnumeration::hasMoreElements() throw (uno::RuntimeException)
     return (m_pImpl->m_bFirstParagraph) ? sal_True : m_pImpl->m_xNextPara.is();
 }
 
-//!! compare to SwShellTableCrsr::FillRects() in viscrs.cxx
-static SwTableNode *
-lcl_FindTopLevelTable(
-        SwTableNode *const pTblNode, SwTable const*const pOwnTable)
-{
-	// find top-most table in current context (section) level
-
-	SwTableNode * pLast = pTblNode;
-	for (SwTableNode* pTmp = pLast;
-		 pTmp != NULL  &&  &pTmp->GetTable() != pOwnTable;	/* we must not go up higher than the own table! */
-         pTmp = pTmp->StartOfSectionNode()->FindTableNode() )
-	{
-		pLast = pTmp;
-	}
-	return pLast;
-}
 
 
-static bool
-lcl_CursorIsInSection(
-        SwUnoCrsr const*const pUnoCrsr, SwStartNode const*const pOwnStartNode)
-{
-	// returns true if the cursor is in the section (or in a sub section!)
-	// represented by pOwnStartNode
-
-    bool bRes = true;
-	if (pUnoCrsr && pOwnStartNode)
-	{
-		const SwEndNode * pOwnEndNode = pOwnStartNode->EndOfSectionNode();
-		bRes = pOwnStartNode->GetIndex() <= pUnoCrsr->Start()->nNode.GetIndex() &&
-			   pUnoCrsr->End()->nNode.GetIndex() <= pOwnEndNode->GetIndex();
-	}
-	return bRes;
-}
 
 
 uno::Reference< text::XTextContent >
@@ -742,57 +477,6 @@ throw (container::NoSuchElementException, lang::WrappedTargetException,
 	return aRet;
 }
 
-/******************************************************************
- * SwXTextRange
- ******************************************************************/
-
-class SwXTextRange::Impl
-    : public SwClient
-{
-
-public:
-
-    const SfxItemPropertySet &  m_rPropSet;
-    const enum RangePosition    m_eRangePosition;
-    SwDoc &                     m_rDoc;
-    uno::Reference<text::XText> m_xParentText;
-    SwDepend            m_ObjectDepend; // register at format of table or frame
-    ::sw::mark::IMark * m_pMark;
-
-    Impl(   SwDoc & rDoc, const enum RangePosition eRange,
-            SwFrmFmt *const pTblFmt = 0,
-            const uno::Reference< text::XText > & xParent = 0)
-        : SwClient()
-        , m_rPropSet(*aSwMapProvider.GetPropertySet(PROPERTY_MAP_TEXT_CURSOR))
-        , m_eRangePosition(eRange)
-        , m_rDoc(rDoc)
-        , m_xParentText(xParent)
-        , m_ObjectDepend(this, pTblFmt)
-        , m_pMark(0)
-    {
-    }
-
-    ~Impl()
-    {
-        // Impl owns the bookmark; delete it here: SolarMutex is locked
-        Invalidate();
-    }
-
-    void Invalidate()
-    {
-        if (m_pMark)
-        {
-            m_rDoc.getIDocumentMarkAccess()->deleteMark(m_pMark);
-            m_pMark = 0;
-        }
-    }
-
-    const ::sw::mark::IMark * GetBookmark() const { return m_pMark; }
-protected:
-    // SwClient
-    virtual void    Modify(const SfxPoolItem *pOld, const SfxPoolItem *pNew);
-
-};
 
 void SwXTextRange::Impl::Modify(const SfxPoolItem *pOld, const SfxPoolItem *pNew)
 {
@@ -830,34 +514,12 @@ SwXTextRange::SwXTextRange(SwPaM& rPam,
     SetPositions(rPam);
 }
 
-SwXTextRange::SwXTextRange(SwFrmFmt& rTblFmt)
-    : m_pImpl(
-        new SwXTextRange::Impl(*rTblFmt.GetDoc(), RANGE_IS_TABLE, &rTblFmt) )
-{
-    SwTable *const pTable = SwTable::FindTable( &rTblFmt );
-    SwTableNode *const pTblNode = pTable->GetTableNode();
-    SwPosition aPosition( *pTblNode );
-    SwPaM aPam( aPosition );
-
-    SetPositions( aPam );
-}
 
 SwXTextRange::~SwXTextRange()
 {
 }
 
 const SwDoc * SwXTextRange::GetDoc() const
-{
-    return & m_pImpl->m_rDoc;
-}
-
-SwDoc * SwXTextRange::GetDoc()
-{
-    return & m_pImpl->m_rDoc;
-}
-
-
-void SwXTextRange::Invalidate()
 {
     m_pImpl->Invalidate();
 }
@@ -1017,10 +679,6 @@ SwXTextRange::getEnd() throw (uno::RuntimeException)
     if(pBkmk)
     {
         SwPaM aPam(pBkmk->GetMarkEnd());
-        xRet = new SwXTextRange(aPam, m_pImpl->m_xParentText);
-    }
-    else if (RANGE_IS_TABLE == m_pImpl->m_eRangePosition)
-    {
         // start and end are this, if its a table
         xRet = this;
     }
@@ -1076,75 +734,6 @@ bool SwXTextRange::GetPositions(SwPaM& rToFill) const
 
 namespace sw {
 
-bool XTextRangeToSwPaM( SwUnoInternalPaM & rToFill,
-        const uno::Reference< text::XTextRange > & xTextRange)
-{
-    bool bRet = false;
-
-    uno::Reference<lang::XUnoTunnel> xRangeTunnel( xTextRange, uno::UNO_QUERY);
-    SwXTextRange* pRange = 0;
-    OTextCursorHelper* pCursor = 0;
-    SwXTextPortion* pPortion = 0;
-    SwXText* pText = 0;
-    SwXParagraph* pPara = 0;
-    if(xRangeTunnel.is())
-    {
-        pRange  = ::sw::UnoTunnelGetImplementation<SwXTextRange>(xRangeTunnel);
-        pCursor =
-            ::sw::UnoTunnelGetImplementation<OTextCursorHelper>(xRangeTunnel);
-        pPortion=
-            ::sw::UnoTunnelGetImplementation<SwXTextPortion>(xRangeTunnel);
-        pText   = ::sw::UnoTunnelGetImplementation<SwXText>(xRangeTunnel);
-        pPara   = ::sw::UnoTunnelGetImplementation<SwXParagraph>(xRangeTunnel);
-    }
-
-    // if it's a text then create a temporary cursor there and re-use
-    // the pCursor variable
-    // #i108489#: Reference in outside scope to keep cursor alive
-    uno::Reference< text::XTextCursor > xTextCursor;
-    if (pText)
-    {
-        xTextCursor.set( pText->CreateCursor() );
-        xTextCursor->gotoEnd(sal_True);
-        const uno::Reference<lang::XUnoTunnel> xCrsrTunnel(
-                xTextCursor, uno::UNO_QUERY);
-        pCursor =
-            ::sw::UnoTunnelGetImplementation<OTextCursorHelper>(xCrsrTunnel);
-    }
-    if(pRange && pRange->GetDoc() == rToFill.GetDoc())
-    {
-        bRet = pRange->GetPositions(rToFill);
-    }
-    else
-    {
-        if (pPara)
-        {
-            bRet = pPara->SelectPaM(rToFill);
-        }
-        else
-        {
-            SwDoc* const pDoc = (pCursor) ? pCursor->GetDoc()
-                : ((pPortion) ? pPortion->GetCursor()->GetDoc() : 0);
-            const SwPaM* const pUnoCrsr = (pCursor) ? pCursor->GetPaM()
-                : ((pPortion) ? pPortion->GetCursor() : 0);
-            if (pUnoCrsr && pDoc == rToFill.GetDoc())
-            {
-                DBG_ASSERT((SwPaM*)pUnoCrsr->GetNext() == pUnoCrsr,
-                        "what to do about rings?");
-                bRet = true;
-                *rToFill.GetPoint() = *pUnoCrsr->GetPoint();
-                if (pUnoCrsr->HasMark())
-                {
-                    rToFill.SetMark();
-                    *rToFill.GetMark() = *pUnoCrsr->GetMark();
-                }
-                else
-                    rToFill.DeleteMark();
-            }
-        }
-    }
-    return bRet;
-}
 
 static bool
 lcl_IsStartNodeInFormat(const bool bHeader, SwStartNode *const pSttNode,
@@ -1179,129 +768,9 @@ lcl_IsStartNodeInFormat(const bool bHeader, SwStartNode *const pSttNode,
 
 } // namespace sw
 
-uno::Reference< text::XTextRange >
-SwXTextRange::CreateXTextRange(
-    SwDoc & rDoc, const SwPosition& rPos, const SwPosition *const pMark)
-{
-    const uno::Reference<text::XText> xParentText(
-            ::sw::CreateParentXText(rDoc, rPos));
-    const ::std::auto_ptr<SwUnoCrsr> pNewCrsr(
-            rDoc.CreateUnoCrsr(rPos, sal_False));
-    if(pMark)
-    {
-        pNewCrsr->SetMark();
-        *pNewCrsr->GetMark() = *pMark;
-    }
-    const bool isCell( dynamic_cast<SwXCell*>(xParentText.get()) );
-    const uno::Reference< text::XTextRange > xRet(
-        new SwXTextRange(*pNewCrsr, xParentText,
-            isCell ? RANGE_IN_CELL : RANGE_IN_TEXT) );
-    return xRet;
-}
 
 namespace sw {
 
-uno::Reference< text::XText >
-CreateParentXText(SwDoc & rDoc, const SwPosition& rPos)
-{
-    uno::Reference< text::XText > xParentText;
-    SwStartNode* pSttNode = rPos.nNode.GetNode().StartOfSectionNode();
-    while(pSttNode && pSttNode->IsSectionNode())
-    {
-        pSttNode = pSttNode->StartOfSectionNode();
-    }
-    SwStartNodeType eType = pSttNode->GetStartNodeType();
-    switch(eType)
-    {
-        case SwTableBoxStartNode:
-        {
-            SwTableNode const*const pTblNode = pSttNode->FindTableNode();
-            SwFrmFmt *const pTableFmt =
-                static_cast<SwFrmFmt*>(pTblNode->GetTable().GetFrmFmt());
-            SwTableBox *const  pBox = pSttNode->GetTblBox();
-
-            xParentText = (pBox)
-                ? SwXCell::CreateXCell( pTableFmt, pBox )
-                : new SwXCell( pTableFmt, *pSttNode );
-        }
-        break;
-        case SwFlyStartNode:
-        {
-            SwFrmFmt *const pFmt = pSttNode->GetFlyFmt();
-            if (0 != pFmt)
-            {
-                SwXTextFrame* pFrame = SwIterator<SwXTextFrame,SwFmt>::FirstElement( *pFmt );
-                xParentText = pFrame ? pFrame : new SwXTextFrame( *pFmt );
-            }
-        }
-        break;
-        case SwHeaderStartNode:
-        case SwFooterStartNode:
-        {
-            const bool bHeader = (SwHeaderStartNode == eType);
-            const sal_uInt16 nPDescCount = rDoc.GetPageDescCnt();
-            for(sal_uInt16 i = 0; i < nPDescCount; i++)
-            {
-                const SwPageDesc& rDesc =
-                    // C++ is retarded
-                    const_cast<SwDoc const&>(rDoc).GetPageDesc( i );
-                const SwFrmFmt* pFrmFmtMaster = &rDesc.GetMaster();
-                const SwFrmFmt* pFrmFmtLeft = &rDesc.GetLeft();
-
-                SwFrmFmt* pHeadFootFmt = 0;
-                if (!lcl_IsStartNodeInFormat(bHeader, pSttNode, pFrmFmtMaster,
-                            pHeadFootFmt))
-                {
-                    lcl_IsStartNodeInFormat(bHeader, pSttNode, pFrmFmtLeft,
-                            pHeadFootFmt);
-                }
-
-                if (pHeadFootFmt)
-                {
-                    xParentText = SwXHeadFootText::CreateXHeadFootText(
-                            *pHeadFootFmt, bHeader);
-                }
-            }
-        }
-        break;
-        case SwFootnoteStartNode:
-        {
-            const sal_uInt16 nFtnCnt = rDoc.GetFtnIdxs().Count();
-            uno::Reference< text::XFootnote >  xRef;
-            for (sal_uInt16 n = 0; n < nFtnCnt; ++n )
-            {
-                const SwTxtFtn* pTxtFtn = rDoc.GetFtnIdxs()[ n ];
-                const SwFmtFtn& rFtn = pTxtFtn->GetFtn();
-                pTxtFtn = rFtn.GetTxtFtn();
-#if OSL_DEBUG_LEVEL > 1
-                const SwStartNode* pTmpSttNode =
-                        pTxtFtn->GetStartNode()->GetNode().
-                                FindSttNodeByType(SwFootnoteStartNode);
-                (void)pTmpSttNode;
-#endif
-
-                if (pSttNode == pTxtFtn->GetStartNode()->GetNode().
-                                    FindSttNodeByType(SwFootnoteStartNode))
-                {
-                    xParentText = SwXFootnote::CreateXFootnote(rDoc, rFtn);
-                    break;
-                }
-            }
-        }
-        break;
-        default:
-        {
-            // then it is the body text
-            const uno::Reference<frame::XModel> xModel =
-                rDoc.GetDocShell()->GetBaseModel();
-            const uno::Reference< text::XTextDocument > xDoc(
-                xModel, uno::UNO_QUERY);
-            xParentText = xDoc->getText();
-        }
-    }
-    OSL_ENSURE(xParentText.is(), "no parent text?");
-    return xParentText;
-}
 
 } // namespace sw
 
@@ -1409,22 +878,6 @@ throw (beans::UnknownPropertyException, beans::PropertyVetoException,
             rPropertyName, rValue);
 }
 
-uno::Any SAL_CALL
-SwXTextRange::getPropertyValue(const OUString& rPropertyName)
-throw (beans::UnknownPropertyException, lang::WrappedTargetException,
-        uno::RuntimeException)
-{
-	vos::OGuard aGuard(Application::GetSolarMutex());
-
-    if (!GetDoc() || !m_pImpl->GetBookmark())
-    {
-        throw uno::RuntimeException();
-    }
-    SwPaM aPaM(GetDoc()->GetNodes());
-    GetPositions(aPaM);
-    return SwUnoCursorHelper::GetPropertyValue(aPaM, m_pImpl->m_rPropSet,
-            rPropertyName);
-}
 
 void SAL_CALL
 SwXTextRange::addPropertyChangeListener(
@@ -1517,39 +970,7 @@ throw (beans::UnknownPropertyException, uno::RuntimeException)
             rPropertyName);
 }
 
-uno::Any SAL_CALL
-SwXTextRange::getPropertyDefault(const OUString& rPropertyName)
-throw (beans::UnknownPropertyException, lang::WrappedTargetException,
-        uno::RuntimeException)
-{
-	vos::OGuard aGuard(Application::GetSolarMutex());
 
-    if (!GetDoc() || !m_pImpl->GetBookmark())
-    {
-        throw uno::RuntimeException();
-    }
-    SwPaM aPaM(GetDoc()->GetNodes());
-    GetPositions(aPaM);
-    return SwUnoCursorHelper::GetPropertyDefault(aPaM, m_pImpl->m_rPropSet,
-            rPropertyName);
-}
-
-void SAL_CALL
-SwXTextRange::makeRedline(
-    const ::rtl::OUString& rRedlineType,
-    const uno::Sequence< beans::PropertyValue >& rRedlineProperties )
-throw (lang::IllegalArgumentException, uno::RuntimeException)
-{
-    vos::OGuard aGuard(Application::GetSolarMutex());
-
-    if (!GetDoc() || !m_pImpl->GetBookmark())
-    {
-        throw uno::RuntimeException();
-    }
-    SwPaM aPaM(GetDoc()->GetNodes());
-    SwXTextRange::GetPositions(aPaM);
-    SwUnoCursorHelper::makeRedline( aPaM, rRedlineType, rRedlineProperties );
-}
 
 /******************************************************************
  * SwXTextRanges
@@ -1661,15 +1082,6 @@ static char const*const g_ServicesTextRanges[] =
 {
     "com.sun.star.text.TextRanges",
 };
-static const size_t g_nServicesTextRanges(
-    sizeof(g_ServicesTextRanges)/sizeof(g_ServicesTextRanges[0]));
-
-sal_Bool SAL_CALL SwXTextRanges::supportsService(const OUString& rServiceName)
-throw (uno::RuntimeException)
-{
-    return ::sw::SupportsServiceImpl(
-            g_nServicesTextRanges, g_ServicesTextRanges, rServiceName);
-}
 
 uno::Sequence< OUString > SAL_CALL
 SwXTextRanges::getSupportedServiceNames() throw (uno::RuntimeException)
@@ -1750,35 +1162,18 @@ public:
     uno::Reference< text::XTextContent > m_xNextObject;
     FrameDependList_t m_Frames;
 
-    Impl(SwPaM const & rPaM)
-        : SwClient(rPaM.GetDoc()->CreateUnoCrsr(*rPaM.GetPoint(), sal_False))
-    {
-        if (rPaM.HasMark())
-        {
-            GetCursor()->SetMark();
-            *GetCursor()->GetMark() = *rPaM.GetMark();
-        }
-    }
 
     ~Impl() {
         // Impl owns the cursor; delete it here: SolarMutex is locked
         delete GetRegisteredIn();
     }
 
-    SwUnoCrsr * GetCursor() {
-        return static_cast<SwUnoCrsr*>(
-                const_cast<SwModify*>(GetRegisteredIn()));
-    }
 protected:
     // SwClient
     virtual void Modify( const SfxPoolItem *pOld, const SfxPoolItem *pNew);
 
 };
 
-struct InvalidFrameDepend {
-    bool operator() (::boost::shared_ptr<SwDepend> const & rEntry)
-    { return !rEntry->GetRegisteredIn(); }
-};
 
 void SwXParaFrameEnumeration::Impl::Modify( const SfxPoolItem *pOld, const SfxPoolItem *pNew)
 {
@@ -1839,26 +1234,6 @@ lcl_CreateNextObject(SwUnoCrsr& i_rUnoCrsr,
     return o_rNextObject.is();
 }
 
-/* -----------------------------03.04.00 10:15--------------------------------
-    Description: Search for a FLYCNT text attribute at the cursor point
-                and fill the frame into the array
- ---------------------------------------------------------------------------*/
-static void
-lcl_FillFrame(SwClient & rEnum, SwUnoCrsr& rUnoCrsr,
-        FrameDependList_t & rFrames)
-{
-    // search for objects at the cursor - anchored at/as char
-    SwTxtAttr const*const pTxtAttr =
-        rUnoCrsr.GetNode()->GetTxtNode()->GetTxtAttrForCharAt(
-            rUnoCrsr.GetPoint()->nContent.GetIndex(), RES_TXTATR_FLYCNT);
-    if (pTxtAttr)
-    {
-        const SwFmtFlyCnt& rFlyCnt = pTxtAttr->GetFlyCnt();
-        SwFrmFmt * const  pFrmFmt = rFlyCnt.GetFrmFmt();
-        SwDepend * const pNewDepend = new SwDepend(&rEnum, pFrmFmt);
-        rFrames.push_back( ::boost::shared_ptr<SwDepend>(pNewDepend) );
-    }
-}
 
 SwXParaFrameEnumeration::SwXParaFrameEnumeration(
         const SwPaM& rPaM, const enum ParaFrameMode eParaFrameMode,

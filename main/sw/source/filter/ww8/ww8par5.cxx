@@ -96,57 +96,6 @@ using namespace std; // #i24377#
 using namespace nsSwDocInfoSubType;
 
 
-class _ReadFieldParams
-{
-private:
-    String aData;
-    xub_StrLen nLen, nFnd, nNext, nSavPtr;
-public:
-    _ReadFieldParams( const String& rData );
-    ~_ReadFieldParams();
-
-    xub_StrLen GoToTokenParam();
-    long SkipToNextToken();
-    xub_StrLen GetTokenSttPtr() const   { return nFnd;  }
-
-    xub_StrLen FindNextStringPiece( xub_StrLen _nStart = STRING_NOTFOUND );
-    bool GetTokenSttFromTo(xub_StrLen* _pFrom, xub_StrLen* _pTo,
-        xub_StrLen _nMax);
-
-    String GetResult() const;
-};
-
-
-_ReadFieldParams::_ReadFieldParams( const String& _rData )
-    : aData( _rData ), nLen( _rData.Len() ), nNext( 0 )
-{
-    /*
-        erstmal nach einer oeffnenden Klammer oder einer Leerstelle oder einem
-        Anfuehrungszeichen oder einem Backslash suchen, damit der Feldbefehl
-        (also INCLUDEPICTURE bzw EINFUeGENGRAFIK bzw ...) ueberlesen wird
-    */
-    while( (nLen > nNext) && (aData.GetChar( nNext ) == ' ') )
-        ++nNext;
-
-    sal_Unicode c;
-    while(     nLen > nNext
-            && (c = aData.GetChar( nNext )) != ' '
-            && c != '"'
-            && c != '\\'
-            && c != 132
-            && c != 0x201c )
-        ++nNext;
-
-    nFnd      = nNext;
-    nSavPtr   = nNext;
-//  cLastChar = aData.GetChar( nSavPtr );
-}
-
-
-_ReadFieldParams::~_ReadFieldParams()
-{
-//  aData.SetChar( nSavPtr, cLastChar );
-}
 
 
 String _ReadFieldParams::GetResult() const
@@ -569,29 +518,6 @@ bool SwWW8ImplReader::ForceFieldLanguage(SwField &rFld, sal_uInt16 nLang)
     return bRet;
 }
 
-String GetWordDefaultDateStringAsUS(SvNumberFormatter* pFormatter, sal_uInt16 nLang)
-{
-    //Get the system date in the correct final language layout, convert to
-    //a known language and modify the 2 digit year part to be 4 digit, and
-    //convert back to the correct language layout.
-    sal_uLong nIndex = pFormatter->GetFormatIndex(NF_DATE_SYSTEM_SHORT, nLang);
-
-    SvNumberformat aFormat = const_cast<SvNumberformat &>
-        (*(pFormatter->GetEntry(nIndex)));
-    aFormat.ConvertLanguage(*pFormatter, nLang, LANGUAGE_ENGLISH_US);
-
-    String sParams(aFormat.GetFormatstring());
-    // --> OD 2007-02-09 #i36594#
-    // Fix provided by mloiseleur@openoffice.org.
-    // A default date can have already 4 year digits, in some case
-    const xub_StrLen pos = sParams.Search( CREATE_CONST_ASC("YYYY") );
-    if ( pos == STRING_NOTFOUND )
-    {
-        sParams.SearchAndReplace(CREATE_CONST_ASC("YY"), CREATE_CONST_ASC("YYYY"));
-    }
-    // <--
-    return sParams;
-}
 
 short SwWW8ImplReader::GetTimeDatePara(String& rStr, sal_uInt32& rFormat,
     sal_uInt16 &rLang, int nWhichDefault, bool bHijri)
@@ -609,40 +535,6 @@ short SwWW8ImplReader::GetTimeDatePara(String& rStr, sal_uInt32& rFormat,
     rLang = pLang ? pLang->GetValue() : LANGUAGE_ENGLISH_US;
 
     SvNumberFormatter* pFormatter = rDoc.GetNumberFormatter();
-    String sParams( FindPara( rStr, '@', '@' ) );// Date/Time
-    if (!sParams.Len())
-    {
-        bool bHasTime = false;
-        switch (nWhichDefault)
-        {
-            case ww::ePRINTDATE:
-            case ww::eSAVEDATE:
-                sParams = GetWordDefaultDateStringAsUS(pFormatter, rLang);
-                sParams.APPEND_CONST_ASC(" HH:MM:SS AM/PM");
-                bHasTime = true;
-                break;
-            case ww::eCREATEDATE:
-                sParams.ASSIGN_CONST_ASC("DD/MM/YYYY HH:MM:SS");
-                bHasTime = true;
-                break;
-            default:
-            case ww::eDATE:
-                sParams = GetWordDefaultDateStringAsUS(pFormatter, rLang);
-                break;
-        }
-
-        if (bHijri)
-            sParams.Insert(CREATE_CONST_ASC("[~hijri]"), 0);
-
-        sal_uInt16 nCheckPos = 0;
-        sal_Int16 nType = NUMBERFORMAT_DEFINED;
-        rFormat = 0;
-
-        pFormatter->PutandConvertEntry(sParams, nCheckPos, nType, rFormat,
-            LANGUAGE_ENGLISH_US, rLang);
-
-        return bHasTime ? NUMBERFORMAT_DATETIME : NUMBERFORMAT_DATE;
-    }
 
     sal_uLong nFmtIdx =
         sw::ms::MSDateTimeFormatToSwFormat(sParams, pFormatter, rLang, bHijri);
@@ -671,115 +563,9 @@ void SwWW8ImplReader::UpdateFields()
 sal_uInt16 SwWW8ImplReader::End_Field()
 {
     sal_uInt16 nRet = 0;
-    WW8PLCFx_FLD* pF = pPlcxMan->GetFld();
-    ASSERT(pF, "WW8PLCFx_FLD - Pointer nicht da");
-    WW8_CP nCP = 0;
-    if (!pF || !pF->EndPosIsFieldEnd(nCP))
-        return nRet;
-
-    const SvtFilterOptions* pOpt = SvtFilterOptions::Get();
-    sal_Bool bUseEnhFields=(pOpt && pOpt->IsUseEnhancedFields());
-
-    ASSERT(!maFieldStack.empty(), "Empty field stack\n");
-    if (!maFieldStack.empty())
-    {
-        /*
-        only hyperlinks currently need to be handled like this, for the other
-        cases we have inserted a field not an attribute with an unknown end
-        point
-        */
-        nRet = maFieldStack.back().mnFieldId;
-        switch (nRet)
-        {
-        case 70:
-        if (bUseEnhFields && pPaM!=NULL && pPaM->GetPoint()!=NULL) {
-            SwPosition aEndPos = *pPaM->GetPoint();
-            SwPaM aFldPam( maFieldStack.back().GetPtNode(), maFieldStack.back().GetPtCntnt(), aEndPos.nNode, aEndPos.nContent.GetIndex());
-            IDocumentMarkAccess* pMarksAccess = rDoc.getIDocumentMarkAccess( );
-            IFieldmark *pFieldmark = dynamic_cast<IFieldmark*>( pMarksAccess->makeFieldBookmark(
-                        aFldPam, maFieldStack.back().GetBookmarkName(), ::rtl::OUString::createFromAscii(ODF_FORMTEXT ) ) );
-            ASSERT(pFieldmark!=NULL, "hmmm; why was the bookmark not created?");
-            if (pFieldmark!=NULL) {
-                const IFieldmark::parameter_map_t& pParametersToAdd = maFieldStack.back().getParameters();
-                pFieldmark->GetParameters()->insert(pParametersToAdd.begin(), pParametersToAdd.end());
-            }
-        }
-        break;
-            // Doing corresponding status management for TOX field, index field, hyperlink field and page reference field
-            case 13://TOX
-            case 8://index
-                if ( mbLoadingTOXCache )
-                {
-                    if ( mnEmbeddedTOXLevel > 0 )
-                    {
-                        --mnEmbeddedTOXLevel;
-                    }
-                    else
-                    {
-                        maTOXEndCps.insert( nCP );
-                        mbLoadingTOXCache = false;
-                        if ( pPaM->End()
-                             && pPaM->End()->nNode.GetNode().GetTxtNode()
-                             && pPaM->End()->nNode.GetNode().GetTxtNode()->Len() == 0 )
-                        {
-                            JoinNode( *pPaM );
-                        }
-                        else
-                        {
-                            mbCareLastParaEndInToc = true;
-                        }
-
-                        if ( mpPosAfterTOC )
-                        {
-                            *pPaM = *mpPosAfterTOC;
-                            delete mpPosAfterTOC;
-                            mpPosAfterTOC = 0;
-                        }
-                    }
-                }
-                break;
-            case 37://REF
-                if (mbLoadingTOXCache && !mbLoadingTOXHyperlink)
-                {
-                    pCtrlStck->SetAttr(*pPaM->GetPoint(),RES_TXTATR_INETFMT);
-                }
-                break;
-            case 88:
-                if (mbLoadingTOXHyperlink)
-                    mbLoadingTOXHyperlink = false;
-                pCtrlStck->SetAttr(*pPaM->GetPoint(),RES_TXTATR_INETFMT);
-                break;
-            case 36:
-            case 68:
-                //Move outside the section associated with this type of field
-                *pPaM->GetPoint() = maFieldStack.back().maStartPos;
-                break;
-            default:
-                break;
-        }
-        maFieldStack.pop_back();
-    }
     return nRet;
 }
 
-bool AcceptableNestedField(sal_uInt16 nFieldCode)
-{
-    switch (nFieldCode)
-    {
-        case 8:  // allow recursive field in TOC...
-        case 13: // allow recursive field in TOC...
-        case 36:
-        case 68:
-        case 79:
-        case 88:
-        // Accept AutoTextList field as nested field.
-        // Thus, the field result is imported as plain text.
-        case 89:
-            return true;
-        default:
-            return false;
-    }
-}
 
 FieldEntry::FieldEntry(SwPosition &rPos, sal_uInt16 nFieldId) throw()
     : maStartPos(rPos), mnFieldId(nFieldId)
@@ -797,12 +583,6 @@ void FieldEntry::Swap(FieldEntry &rOther) throw()
     std::swap(mnFieldId, rOther.mnFieldId);
 }
 
-FieldEntry &FieldEntry::operator=(const FieldEntry &rOther) throw()
-{
-    FieldEntry aTemp(rOther);
-    Swap(aTemp);
-    return *this;
-}
 
 ::rtl::OUString FieldEntry::GetBookmarkName()
 {
@@ -827,256 +607,6 @@ void FieldEntry::SetBookmarkType(::rtl::OUString bookmarkType)
 
 ::sw::mark::IFieldmark::parameter_map_t& FieldEntry::getParameters() {
     return maParams;
-}
-
-
-// Read_Field liest ein Feld ein oder, wenn es nicht gelesen werden kann,
-// wird 0 zurueckgegeben, so dass das Feld vom Aufrufer textuell gelesen wird.
-// Returnwert: Gesamtlaenge des Feldes ( zum UEberlesen )
-long SwWW8ImplReader::Read_Field(WW8PLCFManResult* pRes)
-{
-    typedef eF_ResT (SwWW8ImplReader:: *FNReadField)( WW8FieldDesc*, String& );
-    enum Limits {eMax = 96};
-    static FNReadField aWW8FieldTab[eMax+1] =
-    {
-        0,
-        0,
-        0,
-        &SwWW8ImplReader::Read_F_Ref,               // 3
-        0,
-        0,
-        &SwWW8ImplReader::Read_F_Set,               // 6
-        0,
-        &SwWW8ImplReader::Read_F_Tox,               // 8
-        0,
-        0,
-        0,
-        &SwWW8ImplReader::Read_F_Seq,               // 12
-        &SwWW8ImplReader::Read_F_Tox,               // 13
-        &SwWW8ImplReader::Read_F_DocInfo,           // 14
-        &SwWW8ImplReader::Read_F_DocInfo,           // 15
-        &SwWW8ImplReader::Read_F_DocInfo,           // 16
-        &SwWW8ImplReader::Read_F_Author,            // 17
-        &SwWW8ImplReader::Read_F_DocInfo,           // 18
-        &SwWW8ImplReader::Read_F_DocInfo,           // 19
-        &SwWW8ImplReader::Read_F_DocInfo,           // 20
-        &SwWW8ImplReader::Read_F_DocInfo,           // 21
-        &SwWW8ImplReader::Read_F_DocInfo,           // 22
-        &SwWW8ImplReader::Read_F_DocInfo,           // 23
-        &SwWW8ImplReader::Read_F_DocInfo,           // 24
-        &SwWW8ImplReader::Read_F_DocInfo,           // 25
-        &SwWW8ImplReader::Read_F_Anz,               // 26
-        &SwWW8ImplReader::Read_F_Anz,               // 27
-        &SwWW8ImplReader::Read_F_Anz,               // 28
-        &SwWW8ImplReader::Read_F_FileName,          // 29
-        &SwWW8ImplReader::Read_F_TemplName,         // 30
-        &SwWW8ImplReader::Read_F_DateTime,          // 31
-        &SwWW8ImplReader::Read_F_DateTime,          // 32
-        &SwWW8ImplReader::Read_F_CurPage,           // 33
-        0,
-        0,
-        &SwWW8ImplReader::Read_F_IncludeText,       // 36
-        &SwWW8ImplReader::Read_F_PgRef,             // 37
-        &SwWW8ImplReader::Read_F_InputVar,          // 38
-        &SwWW8ImplReader::Read_F_Input,             // 39
-        0,
-        &SwWW8ImplReader::Read_F_DBNext,            // 41
-        0,
-        0,
-        &SwWW8ImplReader::Read_F_DBNum,             // 44
-        0,
-        0,
-        0,
-        0,
-        &SwWW8ImplReader::Read_F_Equation,          // 49
-        0,
-        &SwWW8ImplReader::Read_F_Macro,             // 51
-        &SwWW8ImplReader::Read_F_ANumber,           // 52
-        &SwWW8ImplReader::Read_F_ANumber,           // 53
-        &SwWW8ImplReader::Read_F_ANumber,           // 54
-        0,
-
-
-        0,      // 56: VERKNUePFUNG     // fehlt noch !!!!!!!!!!!!!!!!!!!!!!!
-
-
-        &SwWW8ImplReader::Read_F_Symbol,            // 57
-        &SwWW8ImplReader::Read_F_Embedd,            // 58
-        &SwWW8ImplReader::Read_F_DBField,           // 59
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        &SwWW8ImplReader::Read_F_IncludePicture,    // 67
-        &SwWW8ImplReader::Read_F_IncludeText,       // 68
-        0,
-        &SwWW8ImplReader::Read_F_FormTextBox,       // 70
-        &SwWW8ImplReader::Read_F_FormCheckBox,      // 71
-        &SwWW8ImplReader::Read_F_NoteReference,     // 72
-        0, /*&SwWW8ImplReader::Read_F_Tox*/
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        &SwWW8ImplReader::Read_F_FormListBox,       // 83
-        0,                                          // 84
-        &SwWW8ImplReader::Read_F_DocInfo,           // 85
-        0,                                          // 86
-        &SwWW8ImplReader::Read_F_OCX,               // 87
-        &SwWW8ImplReader::Read_F_Hyperlink,         // 88
-        0,                                          // 89
-        0,                                          // 90
-        0,                                          // 91
-        0,                                          // 92
-        0,                                          // 93
-        0,                                          // 94
-        &SwWW8ImplReader::Read_F_Shape,             // 95
-        0                                           // eMax - Dummy leer Methode
-    };
-    ASSERT( ( sizeof( aWW8FieldTab ) / sizeof( *aWW8FieldTab ) == eMax+1 ),
-            "FeldFunc-Tabelle stimmt nicht" );
-
-    WW8PLCFx_FLD* pF = pPlcxMan->GetFld();
-    ASSERT(pF, "WW8PLCFx_FLD - Pointer nicht da");
-
-    if (!pF || !pF->StartPosIsFieldStart())
-        return 0;
-
-    bool bNested = false;
-    if (!maFieldStack.empty())
-    {
-        mycFieldIter aEnd = maFieldStack.end();
-        for(mycFieldIter aIter = maFieldStack.begin(); aIter != aEnd; ++aIter)
-        {
-            bNested = !AcceptableNestedField(aIter->mnFieldId);
-            if (bNested)
-                break;
-        }
-    }
-
-    WW8FieldDesc aF;
-    bool bOk = pF->GetPara(pRes->nCp2OrIdx, aF);
-
-    ASSERT(bOk, "WW8: Bad Field!\n");
-    if (aF.nId == 33) aF.bCodeNest=false; //#124716#: do not recurse into nested page fields
-
-    maFieldStack.push_back(FieldEntry(*pPaM->GetPoint(), aF.nId));
-
-    if (bNested)
-        return 0;
-
-    sal_uInt16 n = (aF.nId <= eMax) ? aF.nId : static_cast<sal_uInt16>(eMax);
-    sal_uInt16 nI = n / 32;                     // # des sal_uInt32
-    sal_uLong nMask = 1 << ( n % 32 );          // Maske fuer Bits
-
-    if ((sizeof(nFieldTagAlways)/sizeof(nFieldTagAlways[0])) <= nI)
-    {   // if indexes larger than 95 are needed, then a new configuration
-        // item has to be added, and nFieldTagAlways/nFieldTagBad expanded!
-        return aF.nLen;
-    }
-
-    if( nFieldTagAlways[nI] & nMask )       // Flag: Tag it
-        return Read_F_Tag( &aF );           // Resultat nicht als Text
-
-    if( !bOk || !aF.nId )                   // Feld kaputt
-        return aF.nLen;                     // -> ignorieren
-
-    if( aF.nId > eMax - 1)                        // WW: Nested Field
-    {
-        if( nFieldTagBad[nI] & nMask )      // Flag: Tag it when bad
-            return Read_F_Tag( &aF );       // Resultat nicht als Text
-        else
-            return aF.nLen;
-    }
-
-    //Only one type of field (hyperlink) in drawing textboxes exists
-    if (aF.nId != 88 && pPlcxMan && pPlcxMan->GetDoingDrawTextBox())
-        return aF.nLen;
-
-    // keine Routine vorhanden
-    if (bNested || !aWW8FieldTab[aF.nId] || aF.bCodeNest)
-    {
-        if( nFieldTagBad[nI] & nMask )      // Flag: Tag it when bad
-            return Read_F_Tag( &aF );       // Resultat nicht als Text
-                                            // Lese nur Resultat
-        if (aF.bResNest && !AcceptableNestedField(aF.nId))
-            return aF.nLen;                 // Result nested -> nicht brauchbar
-
-        long nOldPos = pStrm->Tell();
-        String aStr;
-        aF.nLCode = pSBase->WW8ReadString( *pStrm, aStr, pPlcxMan->GetCpOfs()+
-            aF.nSCode, aF.nLCode, eTextCharSet );
-        pStrm->Seek( nOldPos );
-
-        //#124725# field codes which contain '/' or '.' are not displayed in WinWord
-        // skip if it is formula field or found space before. see #i119446, #i119585.
-        const xub_StrLen nDotPos = aStr.Search('.');
-        const xub_StrLen nSlashPos = aStr.Search('/');
-        xub_StrLen nSpacePos = aStr.Search( ' ', 1 );
-        if ( nSpacePos == STRING_NOTFOUND )
-            nSpacePos = aStr.Len();
-
-        if ( !( aStr.EqualsAscii( "=", 1, 1 ) ) &&
-            ((( nDotPos != STRING_NOTFOUND ) && ( nDotPos < nSpacePos )) ||
-            (( nSlashPos != STRING_NOTFOUND ) && ( nSlashPos < nSpacePos ))))
-            return aF.nLen;
-        else
-            return aF.nLen - aF.nLRes - 1;  // so viele ueberlesen, das Resultfeld
-                                            // wird wie Haupttext eingelesen
-    }
-    else
-    {                                   // Lies Feld
-        long nOldPos = pStrm->Tell();
-        String aStr;
-        aF.nLCode = pSBase->WW8ReadString( *pStrm, aStr, pPlcxMan->GetCpOfs()+
-            aF.nSCode, aF.nLCode, eTextCharSet );
-
-        // --> OD 2005-07-25 #i51312# - graphics inside field code not supported
-        // by Writer. Thus, delete character 0x01, which stands for such a graphic.
-        if (aF.nId==51) //#i56768# only do it for the MACROBUTTON field, since DropListFields need the 0x01.
-        {
-            aStr.EraseAllChars( 0x01 );
-        }
-        // <--
-
-        eF_ResT eRes = (this->*aWW8FieldTab[aF.nId])( &aF, aStr );
-        pStrm->Seek( nOldPos );
-
-        switch ( eRes )
-        {
-            case FLD_OK:
-                return aF.nLen;                     // alles OK
-            case FLD_TAGTXT:
-                if ((nFieldTagBad[nI] & nMask)) // Flag: Tag bad
-                    return Read_F_Tag(&aF);       // Taggen
-                //fall through...
-            case FLD_TEXT:
-                // so viele ueberlesen, das Resultfeld wird wie Haupttext
-                // eingelesen
-                // JP 15.07.99: attributes can start at char 0x14 so skip one
-                // char more back == "-2"
-                if (aF.nLRes)
-                    return aF.nLen - aF.nLRes - 2;
-                else
-                    return aF.nLen;
-            case FLD_TAGIGN:
-                if(  ( nFieldTagBad[nI] & nMask ) ) // Flag: Tag bad
-                    return Read_F_Tag( &aF );       // Taggen
-                return aF.nLen;                 // oder ignorieren
-            case FLD_READ_FSPA:
-                return aF.nLen - aF.nLRes - 2; // auf Char 1 positionieren
-            default:
-                return aF.nLen;                     // ignorieren
-        }
-    }
 }
 
 //-----------------------------------------
@@ -1138,16 +668,6 @@ void SwWW8ImplReader::MakeTagString( String& rStr, const String& rOrg )
                 break;
         }
 
-        if( bSetAsHex )
-        {
-            //all Hex-Numbers with \x before
-            String sTmp( sHex );
-            if( cChar < 0x10 )
-                sTmp += '0';
-            sTmp += String::CreateFromInt32( cChar, 16 );
-            rStr.Replace( nI, 1 , sTmp );
-            nI += sTmp.Len() - 1;
-        }
     }
 
     if( rStr.Len() > (MAX_FIELDLEN - 4))
@@ -1173,14 +693,6 @@ void SwWW8ImplReader::InsertTagField( const sal_uInt16 nId, const String& rTagTe
                                 SwSetExpFieldType( &rDoc, aName, nsSwGetSetExpType::GSE_STRING ) );
         SwSetExpField aFld( (SwSetExpFieldType*)pFT, rTagText );                            // SUB_INVISIBLE
         sal_uInt16 nSubType = ( SwFltGetFlag( nFieldFlags, SwFltControlStack::TAGS_VISIBLE ) ) ? 0 : nsSwExtendedSubType::SUB_INVISIBLE;
-        aFld.SetSubType(nSubType | nsSwGetSetExpType::GSE_STRING);
-
-        rDoc.InsertPoolItem( *pPaM, SwFmtFld( aFld ), 0 );
-    }
-}
-
-long SwWW8ImplReader::Read_F_Tag( WW8FieldDesc* pF )
-{
     long nOldPos = pStrm->Tell();
 
     WW8_CP nStart = pF->nSCode - 1;         // mit 0x19 am Anfang
@@ -1337,39 +849,6 @@ long SwWW8ImplReader::MapBookmarkVariables(const WW8FieldDesc* pF,
     return nNo;
 }
 
-/*
-Word can set a bookmark with set or with ask, such a bookmark is equivalent to
-our variables, but until the end of a document we cannot be sure if a bookmark
-is a variable or not, at the end we will have a list of reference names which
-were set or asked, all bookmarks using the content of those bookmarks are
-converted to show variables, those that reference the position of the field
-can be left as references, because a bookmark is also inserted at the position
-of a set or ask field, either by word, or in some special cases by the import
-filter itself.
-*/
-SwFltStackEntry *SwWW8FltRefStack::RefToVar(const SwField* pFld,
-    SwFltStackEntry *pEntry)
-{
-    SwFltStackEntry *pRet=0;
-    if (pFld && RES_GETREFFLD == pFld->Which())
-    {
-        //Get the name of the ref field, and see if actually a variable
-        const String &rName = pFld->GetPar1();
-        ::std::map<String,String,SwWW8::ltstr>::const_iterator
-            aResult = aFieldVarNames.find(rName);
-
-        if (aResult != aFieldVarNames.end())
-        {
-            SwGetExpField aFld( (SwGetExpFieldType*)
-                pDoc->GetSysFldType(RES_GETEXPFLD), rName, nsSwGetSetExpType::GSE_STRING, 0);
-            delete pEntry->pAttr;
-            SwFmtFld aTmp(aFld);
-            pEntry->pAttr = aTmp.Clone();
-            pRet = pEntry;
-        }
-    }
-    return pRet;
-}
 
 String SwWW8ImplReader::GetMappedBookmark(const String &rOrigName)
 {
@@ -1446,10 +925,6 @@ eF_ResT SwWW8ImplReader::Read_F_InputVar( WW8FieldDesc* pF, String& rStr )
 // "AUTONR"
 eF_ResT SwWW8ImplReader::Read_F_ANumber( WW8FieldDesc*, String& rStr )
 {
-    if( !pNumFldType ){     // 1. Mal
-        SwSetExpFieldType aT( &rDoc, CREATE_CONST_ASC("AutoNr"), nsSwGetSetExpType::GSE_SEQ );
-        pNumFldType = rDoc.InsertFldType( aT );
-    }
     SwSetExpField aFld( (SwSetExpFieldType*)pNumFldType, aEmptyStr,
                         GetNumberPara( rStr ) );
     aFld.SetValue( ++nFldNum );
@@ -1758,16 +1233,6 @@ eF_ResT SwWW8ImplReader::Read_F_Author( WW8FieldDesc*, String& )
 }
 
 eF_ResT SwWW8ImplReader::Read_F_TemplName( WW8FieldDesc*, String& )
-{
-    SwTemplNameField aFld( (SwTemplNameFieldType*)
-                     rDoc.GetSysFldType( RES_TEMPLNAMEFLD ), FF_NAME );
-    rDoc.InsertPoolItem( *pPaM, SwFmtFld( aFld ), 0 );
-    return FLD_OK;
-}
-
-// Sowohl das Datum- wie auch das Uhrzeit-Feld kann fuer Datum, fuer Uhrzeit
-// oder fuer beides benutzt werden.
-eF_ResT SwWW8ImplReader::Read_F_DateTime( WW8FieldDesc*pF, String& rStr )
 {
     bool bHijri = false;
     bool bSaka = false;
@@ -3544,176 +3009,7 @@ eF_ResT SwWW8ImplReader::Read_F_Shape(WW8FieldDesc* /*pF*/, String& /*rStr*/)
     return FLD_TEXT;
  }
 
-eF_ResT SwWW8ImplReader::Read_F_Hyperlink( WW8FieldDesc* /*pF*/, String& rStr )
-{
-    String sURL, sTarget, sMark;
-    bool bDataImport = false;
-    //HYPERLINk "filename" [switches]
-    bool bOptions=false;
 
-    rStr.EraseTrailingChars( 1 );
-
-    if (!bDataImport)
-    {
-        long nRet;
-        _ReadFieldParams aReadParam( rStr );
-        while( -1 != ( nRet = aReadParam.SkipToNextToken() ))
-        {
-            switch( nRet )
-            {
-                case -2:
-                    if (!sURL.Len() & !bOptions)
-                        ConvertFFileName(sURL, aReadParam.GetResult());
-                    break;
-
-                case 'n':
-                    sTarget.ASSIGN_CONST_ASC( "_blank" );
-                    bOptions = true;
-                    break;
-
-                case 'l':
-                    nRet = aReadParam.SkipToNextToken();
-                    bOptions = true;
-                    if( -2 == nRet )
-                    {
-                        sMark = aReadParam.GetResult();
-                        if( sMark.Len() > 0 && '"' == sMark.GetChar( sMark.Len()-1 ) )
-                        {
-                            sMark.Erase( sMark.Len() - 1 );
-                        }
-                        // #120879# add cross reference bookmark name prefix, if it matches internal TOC bookmark naming convention
-                        if ( IsTOCBookmarkName( sMark ) )
-                        {
-                            String sTmp = IDocumentMarkAccess::GetCrossRefHeadingBookmarkNamePrefix();
-                            sTmp += sMark;
-                            sMark = sTmp;
-                            // track <sMark> as referenced TOC bookmark.
-                            pReffedStck->aReferencedTOCBookmarks.insert( sMark );
-                        }
-
-                        if (mbLoadingTOXCache)
-                        {
-                            mbLoadingTOXHyperlink = true;//on loading a TOX field nested hyperlink field
-                        }
-                    }
-                    break;
-                case 't':
-                    nRet = aReadParam.SkipToNextToken();
-                    bOptions = true;
-                    if (-2 == nRet)
-                        sTarget = aReadParam.GetResult();
-                    break;
-                case 'h':
-                case 'm':
-                    ASSERT( sal_False, "Evaluation is still missing - data unknown" );
-                case 's':   //worthless fake anchor option
-                    bOptions = true;
-                    break;
-            }
-        }
-    }
-
-    // das Resultat uebernehmen
-    ASSERT((sURL.Len() || sMark.Len()), "WW8: Empty URL")
-
-    if( sMark.Len() )
-        ( sURL += INET_MARK_TOKEN ) += sMark;
-
-    SwFmtINetFmt aURL( sURL, sTarget );
-    // If on loading TOX field, change the default style into the "index link"
-    if (mbLoadingTOXCache)
-    {
-        String sLinkStyle = String::CreateFromAscii("Index Link");
-        sal_uInt16 nPoolId =
-            SwStyleNameMapper::GetPoolIdFromUIName( sLinkStyle, nsSwGetPoolIdFromName::GET_POOLID_CHRFMT );
-        aURL.SetVisitedFmtAndId( sLinkStyle, nPoolId );
-        aURL.SetINetFmtAndId( sLinkStyle, nPoolId );
-    }
-
-    //As an attribute this needs to be closed, and that'll happen from
-    //EndExtSprm in conjunction with the maFieldStack If there are are flyfrms
-    //between the start and begin, their hyperlinks will be set at that time
-    //as well.
-    pCtrlStck->NewAttr( *pPaM->GetPoint(), aURL );
-    return FLD_TEXT;
-}
-
-void lcl_ImportTox(SwDoc &rDoc, SwPaM &rPaM, const String &rStr, bool bIdx)
-{
-    TOXTypes eTox = ( !bIdx ) ? TOX_CONTENT : TOX_INDEX;    // Default
-
-    sal_uInt16 nLevel = 1;
-
-    xub_StrLen n;
-    String sFldTxt;
-    long nRet;
-    _ReadFieldParams aReadParam(rStr);
-    while( -1 != ( nRet = aReadParam.SkipToNextToken() ))
-        switch( nRet )
-        {
-        case -2:
-            if( !sFldTxt.Len() )
-            {
-                // PrimaryKey ohne ":", 2nd dahinter
-                sFldTxt = aReadParam.GetResult();
-            }
-            break;
-
-        case 'f':
-            n = aReadParam.GoToTokenParam();
-            if( STRING_NOTFOUND != n )
-            {
-                String sParams( aReadParam.GetResult() );
-                if( 'C' != sParams.GetChar(0) && 'c' != sParams.GetChar(0) )
-                    eTox = TOX_USER;
-            }
-            break;
-
-        case 'l':
-            n = aReadParam.GoToTokenParam();
-            if( STRING_NOTFOUND != n )
-            {
-                String sParams( aReadParam.GetResult() );
-                if(    sParams.Len() // if NO String just ignore the \l
-                    && sParams.GetChar( 0 ) > '0'
-                    && sParams.GetChar( 0 ) <= '9' )
-                {
-                    nLevel = (sal_uInt16)sParams.ToInt32();
-                }
-            }
-            break;
-        }
-
-    ASSERT( rDoc.GetTOXTypeCount( eTox ), "Doc.GetTOXTypeCount() == 0  :-(" );
-
-    const SwTOXType* pT = rDoc.GetTOXType( eTox, 0 );
-    SwTOXMark aM( pT );
-
-    if( eTox != TOX_INDEX )
-        aM.SetLevel( nLevel );
-    else
-    {
-        xub_StrLen nFnd = sFldTxt.Search( WW8_TOX_LEVEL_DELIM );
-        if( STRING_NOTFOUND != nFnd )  // it exist levels
-        {
-            aM.SetPrimaryKey( sFldTxt.Copy( 0, nFnd ) );
-            xub_StrLen nScndFnd =
-                sFldTxt.Search( WW8_TOX_LEVEL_DELIM, nFnd+1 );
-            if( STRING_NOTFOUND != nScndFnd )
-            {
-                aM.SetSecondaryKey(  sFldTxt.Copy( nFnd+1, nScndFnd - nFnd - 1 ));
-                nFnd = nScndFnd;
-            }
-            sFldTxt.Erase( 0, nFnd+1 );
-        }
-    }
-
-    if (sFldTxt.Len())
-    {
-        aM.SetAlternativeText( sFldTxt );
-        rDoc.InsertPoolItem( rPaM, aM, 0 );
-    }
-}
 
 void sw::ms::ImportXE(SwDoc &rDoc, SwPaM &rPaM, const String &rStr)
 {
@@ -3812,5 +3108,4 @@ void SwWW8ImplReader::Read_FldVanish( sal_uInt16, const sal_uInt8*, short nLen )
     bIgnoreText = true;
     pStrm->Seek( nOldPos );
 }
-
 /* vi:set tabstop=4 shiftwidth=4 expandtab: */

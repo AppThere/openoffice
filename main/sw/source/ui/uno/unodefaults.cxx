@@ -44,20 +44,3 @@ SwSvxUnoDrawPool::~SwSvxUnoDrawPool() throw()
 }
 /* -----------------------------13.03.01 14:16--------------------------------
 
- ---------------------------------------------------------------------------*/
-SfxItemPool* SwSvxUnoDrawPool::getModelPool( sal_Bool /*bReadOnly*/ ) throw()
-{
-    if(m_pDoc)
-    {
-
-        // DVO, OD 01.10.2003 #i18732# - return item pool of writer document;
-        // it contains draw model item pool as secondary pool.
-        //SdrModel* pModel = m_pDoc->MakeDrawModel();
-        //return &pModel->GetItemPool();
-        // --> OD 2005-08-08 #i52858# - method name changed
-        m_pDoc->GetOrCreateDrawModel();
-        // <--
-        return &(m_pDoc->GetAttrPool());
-    }
-    return 0;
-}

@@ -117,37 +117,6 @@ void DbgLoopStack::Print( SvStream &rOS ) const
 
 #include <stdlib.h>
 
-void AssertFail( const char *pErr, const char *pFile, sal_uInt16 nLine )
-{
-	cout << pErr << '\n';
-	PrintLoopStack( cout );
-	exit(0);
-}
-
-class Test
-{
-public:
-		void Run() const;
-};
-
-void Test::Run() const
-{
-	cout << "---" << '\n';
-	for( sal_uInt16 i = 0; i < 10; ++i )
-	{
-		cout << "i" << i;
-		DBG_LOOP;
-		PrintLoopStack( cout );
-		for( sal_uInt16 j = 0; j < 10; ++j )
-		{
-			cout << " j" << j;
-			DBG_LOOP;
-			PrintLoopStack( cout );
-		}
-		cout << '\n';
-	}
-	PrintLoopStack( cout );
-}
 
 int main()
 {

@@ -251,59 +251,10 @@ sal_Bool SwEditShell::DeleteTOX( const SwTOXBase& rTOXBase, sal_Bool bDelNodes )
 	 Beschreibung: Typen der Verzeichnisse verwalten
  --------------------------------------------------------------------*/
 
-const SwTOXType* SwEditShell::GetTOXType(TOXTypes eTyp, sal_uInt16 nId) const
-{
-	return pDoc->GetTOXType(eTyp, nId);
-}
-
-/*--------------------------------------------------------------------
-	 Beschreibung: Schluessel fuer Stichwortverzeichnisse verwalten
- --------------------------------------------------------------------*/
-
-sal_uInt16 SwEditShell::GetTOIKeys( SwTOIKeyType eTyp, SvStringsSort& rArr ) const
-{
-	return GetDoc()->GetTOIKeys( eTyp, rArr );
-}
 
 
-sal_uInt16 SwEditShell::GetTOXCount() const
-{
-	const SwSectionFmts& rFmts = GetDoc()->GetSections();
-	sal_uInt16 nRet = 0;
-	for( sal_uInt16 n = rFmts.Count(); n; )
-	{
-		const SwSection* pSect = rFmts[ --n ]->GetSection();
-		if( TOX_CONTENT_SECTION == pSect->GetType() &&
-			pSect->GetFmt()->GetSectionNode() )
-			++nRet;
-	}
-	return nRet;
-}
 
 
-const SwTOXBase* SwEditShell::GetTOX( sal_uInt16 nPos ) const
-{
-	const SwSectionFmts& rFmts = GetDoc()->GetSections();
-	for( sal_uInt16 n = 0, nCnt = 0; n < rFmts.Count(); ++n )
-	{
-		const SwSection* pSect = rFmts[ n ]->GetSection();
-		if( TOX_CONTENT_SECTION == pSect->GetType() &&
-			pSect->GetFmt()->GetSectionNode() &&
-			nCnt++ == nPos )
-		{
-			ASSERT( pSect->ISA( SwTOXBaseSection ), "keine TOXBaseSection!" );
-			return (SwTOXBaseSection*)pSect;
-		}
-	}
-	return 0;
-}
-
-
-	// nach einlesen einer Datei alle Verzeichnisse updaten
-void SwEditShell::SetUpdateTOX( sal_Bool bFlag )
-{
-	GetDoc()->SetUpdateTOX( bFlag );
-}
 
 
 sal_Bool SwEditShell::IsUpdateTOX() const
@@ -313,11 +264,6 @@ sal_Bool SwEditShell::IsUpdateTOX() const
 
 /* -----------------26.08.99 13:49-------------------
 
- --------------------------------------------------*/
-const String&	SwEditShell::GetTOIAutoMarkURL() const
-{
-	return GetDoc()->GetTOIAutoMarkURL();
-}
 /* -----------------26.08.99 13:49-------------------
 
  --------------------------------------------------*/

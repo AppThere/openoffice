@@ -70,30 +70,6 @@ int SwFmtFtn::operator==( const SfxPoolItem& rAttr ) const
 }
 
 
-SfxPoolItem* SwFmtFtn::Clone( SfxItemPool* ) const
-{
-	SwFmtFtn* pNew	= new SwFmtFtn;
-	pNew->aNumber	= aNumber;
-	pNew->nNumber	= nNumber;
-    pNew->m_bEndNote = m_bEndNote;
-	return pNew;
-}
-
-void SwFmtFtn::SetEndNote( bool b )
-{
-    if ( b != m_bEndNote )
-    {
-        if ( GetTxtFtn() )
-        {
-            GetTxtFtn()->DelFrms(0);
-        }
-        m_bEndNote = b;
-    }
-}
-
-SwFmtFtn::~SwFmtFtn()
-{
-}
 
 
 void SwFmtFtn::GetFtnText( XubString& rStr ) const

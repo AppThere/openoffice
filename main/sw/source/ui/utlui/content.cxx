@@ -148,29 +148,6 @@ namespace
         return bFound;
     }
 
-    static bool lcl_IsUiVisibleBookmark(const IDocumentMarkAccess::pMark_t& rpMark)
-    {
-        return IDocumentMarkAccess::GetType(*rpMark) == IDocumentMarkAccess::BOOKMARK;
-    }
-}
-
-/***************************************************************************
-	Beschreibung: Inhalt, enthaelt Namen und Verweis auf den Inhaltstyp
-***************************************************************************/
-
-
-SwContent::SwContent(const SwContentType* pCnt, const String& rName, long nYPos) :
-	SwTypeNumber(CTYPE_CNT),
-	pParent(pCnt),
-	sContentName(rName),
-	nYPosition(nYPos),
-	bInvisible(sal_False)
-{
-}
-
-
-sal_uInt8	SwTypeNumber::GetTypeId()
-{
 	return nTypeId;
 }
 
@@ -479,29 +456,8 @@ SwContentType::~SwContentType()
 ***************************************************************************/
 
 
-const SwContent* SwContentType::GetMember(sal_uInt16 nIndex)
-{
-	if(!bDataValid || !pMember)
-	{
-		FillMemberList();
-	}
-	if(nIndex < pMember->Count())
-		return pMember->GetObject(nIndex);
-	else
-		return 0;
-
-}
 
 
-/***************************************************************************
-	Beschreibung:
-***************************************************************************/
-
-
-void	SwContentType::Invalidate()
-{
-	bDataValid = sal_False;
-}
 
 /***************************************************************************
 	Beschreibung: Liste der Inhalte fuellen
@@ -518,14 +474,6 @@ void	SwContentType::FillMemberList(sal_Bool* pbLevelOrVisibiblityChanged)
 		pOldMember = pMember;
 		nOldMemberCount = pOldMember->Count();
 		pMember = new SwContentArr;
-		*pbLevelOrVisibiblityChanged = sal_False;
-	}
-	else if(!pMember)
-		pMember = new SwContentArr;
-	else if(pMember->Count())
-		pMember->DeleteAndDestroy(0, pMember->Count());
-	switch(nContentType)
-	{
 		case CONTENT_TYPE_OUTLINE	:
 		{
             sal_uInt16 nOutlineCount = nMemberCount =
@@ -1161,186 +1109,6 @@ sal_Int8 SwContentTree::ExecuteDrop( const ExecuteDropEvent& rEvt )
 
 
 /***************************************************************************
-	Beschreibung:	Handler fuer Dragging und ContextMenu
-***************************************************************************/
-PopupMenu* SwContentTree::CreateContextMenu( void )
-{
-    PopupMenu* pPop = new PopupMenu;
-    PopupMenu* pSubPop1 = new PopupMenu;
-    PopupMenu* pSubPop2 = new PopupMenu;
-    PopupMenu* pSubPop3 = new PopupMenu;
-    PopupMenu* pSubPop4 = new PopupMenu; // Edit
-
-    sal_uInt16 i;
-    for(i = 1; i <= MAXLEVEL; i++ )
-    {
-        pSubPop1->InsertItem( i + 100, String::CreateFromInt32(i));
-    }
-    pSubPop1->CheckItem(100 + nOutlineLevel);
-    for(i=0; i < 3; i++ )
-    {
-        pSubPop2->InsertItem( i + 201, aContextStrings[
-                ST_HYPERLINK - ST_CONTEXT_FIRST + i]);
-    }
-    pSubPop2->CheckItem( 201 +
-                    GetParentWindow()->GetRegionDropMode());
-	// Insert list of open files (filter out help pages)
-	sal_uInt16 nId = 301;
-	const SwView* pActiveView = ::GetActiveView();
-	SwView *pView = SwModule::GetFirstView();
-	while (pView)
-	{
-		if (!pView->GetDocShell()->IsHelpDocument())
-		{
-			String sInsert = pView->GetDocShell()->GetTitle();
-			sInsert += C2S(" (");
-			if(pView == pActiveView)
-			{
-				sInsert += aContextStrings[ ST_ACTIVE - ST_CONTEXT_FIRST];
-			}
-			else
-			{
-				sInsert += aContextStrings[ ST_INACTIVE - ST_CONTEXT_FIRST];
-			}
-			sInsert += ')';
-			pSubPop3->InsertItem(nId, sInsert);
-			if(bIsConstant && pActiveShell == &pView->GetWrtShell())
-				pSubPop3->CheckItem(nId);
-		}
-	pView = SwModule::GetNextView(pView);
-	nId++;
-	}
-    pSubPop3->InsertItem(nId++, aContextStrings[ST_ACTIVE_VIEW - ST_CONTEXT_FIRST]);
-    if(pHiddenShell)
-    {
-        String sHiddenEntry = pHiddenShell->GetView().GetDocShell()->GetTitle();
-        sHiddenEntry += C2S(" (");
-        sHiddenEntry += aContextStrings[ ST_HIDDEN - ST_CONTEXT_FIRST];
-        sHiddenEntry += ')';
-        pSubPop3->InsertItem(nId, sHiddenEntry);
-    }
-
-    if(bIsActive)
-        pSubPop3->CheckItem( --nId );
-    else if(bIsHidden)
-        pSubPop3->CheckItem( nId );
-
-    pPop->InsertItem( 1, aContextStrings[ST_OUTLINE_LEVEL - ST_CONTEXT_FIRST]);
-    pPop->InsertItem(2, aContextStrings[ST_DRAGMODE - ST_CONTEXT_FIRST]);
-    pPop->InsertItem(3, aContextStrings[ST_DISPLAY - ST_CONTEXT_FIRST]);
-    //jetzt noch bearbeiten
-    SvLBoxEntry* pEntry = 0;
-    //Bearbeiten nur, wenn die angezeigten Inhalte aus der aktiven View kommen
-    if((bIsActive || pActiveShell == pActiveView->GetWrtShellPtr())
-            && 0 != (pEntry = FirstSelected()) && lcl_IsContent(pEntry))
-    {
-        const SwContentType* pContType = ((SwContent*)pEntry->GetUserData())->GetParent();
-        const sal_uInt16 nContentType = pContType->GetType();
-        sal_Bool bReadonly = pActiveShell->GetView().GetDocShell()->IsReadOnly();
-        sal_Bool bVisible = !((SwContent*)pEntry->GetUserData())->IsInvisible();
-        sal_Bool bProtected = ((SwContent*)pEntry->GetUserData())->IsProtect();
-        sal_Bool bEditable = pContType->IsEditable() &&
-            ((bVisible && !bProtected) ||CONTENT_TYPE_REGION == nContentType);
-        sal_Bool bDeletable = pContType->IsDeletable() &&
-            ((bVisible && !bProtected) ||CONTENT_TYPE_REGION == nContentType);
-        sal_Bool bRenamable = bEditable && !bReadonly &&
-            (CONTENT_TYPE_TABLE == nContentType ||
-                CONTENT_TYPE_FRAME == nContentType ||
-                CONTENT_TYPE_GRAPHIC == nContentType ||
-                CONTENT_TYPE_OLE == nContentType ||
-                CONTENT_TYPE_BOOKMARK == nContentType ||
-                CONTENT_TYPE_REGION == nContentType||
-                CONTENT_TYPE_INDEX == nContentType);
-
-        if(!bReadonly && (bEditable || bDeletable))
-        {
-            sal_Bool bSubPop4 = sal_False;
-            if(CONTENT_TYPE_INDEX == nContentType)
-            {
-                bSubPop4 = sal_True;
-                pSubPop4->InsertItem(401, sRemoveIdx);
-                pSubPop4->InsertItem(402, sUpdateIdx);
-
-                const SwTOXBase* pBase = ((SwTOXBaseContent*)pEntry->GetUserData())->GetTOXBase();
-                if(!pBase->IsTOXBaseInReadonly())
-                    pSubPop4->InsertItem(403, aContextStrings[ST_EDIT_ENTRY - ST_CONTEXT_FIRST]);
-                pSubPop4->InsertItem(405, sReadonlyIdx);
-
-                pSubPop4->CheckItem( 405, pActiveShell->IsTOXBaseReadonly(*pBase));
-                pSubPop4->InsertItem(501, aContextStrings[ST_DELETE_ENTRY - ST_CONTEXT_FIRST]);
-            }
-            else if(CONTENT_TYPE_TABLE == nContentType && !bReadonly)
-            {
-                bSubPop4 = sal_True;
-                pSubPop4->InsertItem(403, aContextStrings[ST_EDIT_ENTRY - ST_CONTEXT_FIRST]);
-                pSubPop4->InsertItem(404, sUnprotTbl);
-                sal_Bool bFull = sal_False;
-                String sTblName = ((SwContent*)pEntry->GetUserData())->GetName();
-                sal_Bool bProt =pActiveShell->HasTblAnyProtection( &sTblName, &bFull );
-                pSubPop4->EnableItem(403, !bFull );
-                pSubPop4->EnableItem(404, bProt );
-                pSubPop4->InsertItem(501, aContextStrings[ST_DELETE_ENTRY - ST_CONTEXT_FIRST]);
-            }
-            else if(bEditable || bDeletable)
-            {
-
-				if(bEditable && bDeletable)
-                {
-                    pSubPop4->InsertItem(403, aContextStrings[ST_EDIT_ENTRY - ST_CONTEXT_FIRST]);
-                    pSubPop4->InsertItem(501, aContextStrings[ST_DELETE_ENTRY - ST_CONTEXT_FIRST]);
-                    bSubPop4 = sal_True;
-                }
-                else if(bEditable)
-                    pPop->InsertItem(403, aContextStrings[ST_EDIT_ENTRY - ST_CONTEXT_FIRST]);
-                else if(bDeletable)
-				{
-                    pSubPop4->InsertItem(501, aContextStrings[ST_DELETE_ENTRY - ST_CONTEXT_FIRST]);
-				}
-            }
-            //Rename object
-            if(bRenamable)
-            {
-                if(bSubPop4)
-                    pSubPop4->InsertItem(502, sRename);
-                else
-                    pPop->InsertItem(502, sRename);
-            }
-
-            if(bSubPop4)
-            {
-                pPop->InsertItem(4, pContType->GetSingleName());
-                pPop->SetPopupMenu(4, pSubPop4);
-            }
-        }
-    }
-    else if( pEntry )
-	{
-		SwContentType* pType = (SwContentType*)pEntry->GetUserData();
-		if ( (pType->GetType() == CONTENT_TYPE_POSTIT) && (!pActiveShell->GetView().GetDocShell()->IsReadOnly()) && ( pType->GetMemberCount() > 0) )
-		{
-				pSubPop4->InsertItem(600, sPostItShow );
-				pSubPop4->InsertItem(601, sPostItHide );
-				pSubPop4->InsertItem(602, sPostItDelete );
-				/*
-				pSubPop4->InsertItem(603,rtl::OUString::createFromAscii("Sort"));
-				PopupMenu* pMenuSort = new PopupMenu;
-				pMenuSort->InsertItem(604,rtl::OUString::createFromAscii("By Position"));
-				pMenuSort->InsertItem(605,rtl::OUString::createFromAscii("By Author"));
-				pMenuSort->InsertItem(606,rtl::OUString::createFromAscii("By Date"));
-				pSubPop4->SetPopupMenu(603, pMenuSort);
-				*/
-			    pPop->InsertItem(4, pType->GetSingleName());
-                pPop->SetPopupMenu(4, pSubPop4);
-		}
-	}
-
-    pPop->SetPopupMenu( 1, pSubPop1 );
-    pPop->SetPopupMenu( 2, pSubPop2 );
-    pPop->SetPopupMenu( 3, pSubPop3 );
-    return pPop;
-
-}
-/***************************************************************************
 	Beschreibung:	Einrueckung fuer outlines (und sections)
 ***************************************************************************/
 
@@ -1359,19 +1127,6 @@ long	SwContentTree::GetTabPos( SvLBoxEntry* pEntry, SvLBoxTab* pTab)
                 nLevel = nLevel + ((SwOutlineContent*)pCnt)->GetOutlineLevel();
 			else if(pParent->GetType() == CONTENT_TYPE_REGION)
                 nLevel = nLevel + ((SwRegionContent*)pCnt)->GetRegionLevel();
-		}
-	}
-	sal_uInt16 nBasis = bIsRoot ? 0 : 5;
-	return nLevel * 10 + nBasis + pTab->GetPos();  //empirisch ermittelt
-}
-
-/***************************************************************************
-	Beschreibung:	Inhalte werden erst auf Anforderung in die Box eingefuegt
-***************************************************************************/
-
-
-void SwContentTree::RequestingChilds( SvLBoxEntry* pParent )
-{
 	// ist es ein Inhaltstyp?
 	if(lcl_IsContentType(pParent))
 	{
@@ -1395,23 +1150,6 @@ void SwContentTree::RequestingChilds( SvLBoxEntry* pParent )
 					//else the corresponding entry is set false .
 					//==================================================
 					SdrObject * pObj = GetDrawingObjectsByContent(pCnt);
-					if(pChild)
-					      pChild->SetMarked(sal_False);
-					if(pObj)
-					{
-						SdrView* pDrawView = pActiveShell->GetDrawView();
-						SdrPageView* pPV = pDrawView->/*GetPageViewPvNum*/GetSdrPageView(/*0*/);
-						if( pPV )
-						{
-							sal_Bool Marked = pDrawView->IsObjMarked(pObj);
-							if(Marked)
-							{
-								//sEntry += String::CreateFromAscii(" *");
-								pChild->SetMarked(sal_True);
-							}
-
-						}
-					}
 				}
 			}
 		}
@@ -1421,39 +1159,6 @@ void SwContentTree::RequestingChilds( SvLBoxEntry* pParent )
 	Beschreibung:	Expand - Zustand fuer Inhaltstypen merken
 ***************************************************************************/
 
-//Solution: Get drawing Objects by content .
-SdrObject* SwContentTree::GetDrawingObjectsByContent(const SwContent *pCnt)
-{
-	SdrObject *pRetObj = NULL;
-	sal_uInt16 nJumpType = pCnt->GetParent()->GetType();
-	switch(nJumpType)
-	{
-		case CONTENT_TYPE_DRAWOBJECT:
-		{
-			SdrView* pDrawView = pActiveShell->GetDrawView();
-			if (pDrawView)
-			{
-                SwDrawModel* pDrawModel = pActiveShell->GetDoc()->GetDrawModel();
-                SdrPage* pPage = pDrawModel->GetPage(0);
-				sal_uInt32 nCount = pPage->GetObjCount();
-
-				for( sal_uInt32 i=0; i< nCount; i++ )
-				{
-					SdrObject* pTemp = pPage->GetObj(i);
-					if( pTemp->GetName() == pCnt->GetName())
-					{
-						pRetObj = pTemp;
-						break;
-					}
-				}
-			}
-			break;
-		}
-		default:
-			pRetObj = NULL;
-	}
-	return pRetObj;
-}
 
 sal_Bool SwContentTree::Expand( SvLBoxEntry* pParent )
 {
@@ -1649,28 +1354,6 @@ void SwContentTree::Display( sal_Bool bActive )
 		}
 		else
 		{
-			SwContentType** ppRootContentT = bActive ?
-								&aActiveContentArr[nRootType] :
-									&aHiddenContentArr[nRootType];
-			if(!(*ppRootContentT))
-				(*ppRootContentT) = new SwContentType(pShell, nRootType, nOutlineLevel );
-			const Image& rImage = aEntryImages.GetImage(20000 + nRootType);
-			SvLBoxEntry* pParent = InsertEntry(
-					(*ppRootContentT)->GetName(), rImage, rImage,
-						0, sal_False, LIST_APPEND, *ppRootContentT);
-
-			for(sal_uInt16 i = 0; i < (*ppRootContentT)->GetMemberCount(); i++ )
-			{
-				const SwContent* pCnt = (*ppRootContentT)->GetMember(i);
-				if(pCnt)
-				{
-					String sEntry = pCnt->GetName();
-					if(!sEntry.Len())
-						sEntry = sSpace;
-                    InsertEntry( sEntry, pParent,
-								sal_False, LIST_APPEND, (void*)pCnt);
-				}
-			}
 			Expand(pParent);
 			if( nRootType == CONTENT_TYPE_OUTLINE && bIsActive )
 			{
@@ -1708,11 +1391,6 @@ void SwContentTree::Display( sal_Bool bActive )
 				}
 				if(!pSelEntry)
 					pSelEntry = pTemp;
-				if(pSelEntry)
-				{
-					MakeVisible(pSelEntry);
-					Select(pSelEntry);
-				}
 			}
 		}
 	}
@@ -2428,73 +2106,12 @@ void	SwContentTree::HideTree()
 ***************************************************************************/
 
 
-IMPL_LINK( SwContentTree, TimerUpdate, Timer*, EMPTYARG)
-{
-	// kein Update waehrend D&D
-	// Viewabfrage, da der Navigator zu spaet abgeraeumt wird
-    SwView* pView = GetParentWindow()->GetCreateView();
-	if( (!HasFocus() || bViewHasChanged) &&
-		 !bIsInDrag && !bIsInternalDrag && pView &&
-		 pView->GetWrtShellPtr() && !pView->GetWrtShellPtr()->ActionPend() )
-	{
-		bViewHasChanged = sal_False;
-		bIsIdleClear = sal_False;
-		SwWrtShell* pActShell = pView->GetWrtShellPtr();
-		if( bIsConstant && !lcl_FindShell( pActiveShell ) )
-		{
-			SetActiveShell(pActShell);
-			GetParentWindow()->UpdateListBox();
-		}
-
-		if(bIsActive && pActShell != GetWrtShell())
-			SetActiveShell(pActShell);
-		else if( (bIsActive || (bIsConstant && pActShell == GetWrtShell())) &&
-					HasContentChanged())
-		{
-			FindActiveTypeAndRemoveUserData();
-			Display(sal_True);
-			//Solution: Set focus
-			if( bIsKeySpace )
-			{
-				HideFocus();
-				ShowFocus( oldRectangle);
-				bIsKeySpace = sal_False;
-			}
-		}
-	}
-	else if(!pView && bIsActive && !bIsIdleClear)
-	{
-		if(pActiveShell)
-			SetActiveShell(0);
-		Clear();
-		bIsIdleClear = sal_True;
-	}
-	return 0;
-}
 
 /***************************************************************************
 	Beschreibung:
 ***************************************************************************/
 
 
-DragDropMode SwContentTree::NotifyStartDrag(
-				TransferDataContainer& rContainer,
-				SvLBoxEntry* pEntry )
-{
-	DragDropMode eMode = (DragDropMode)0;
-	if( bIsActive && nRootType == CONTENT_TYPE_OUTLINE &&
-		GetModel()->GetAbsPos( pEntry ) > 0
-		&& !GetWrtShell()->GetView().GetDocShell()->IsReadOnly())
-		eMode = GetDragDropMode();
-	else if(!bIsActive && GetWrtShell()->GetView().GetDocShell()->HasName())
-		eMode = SV_DRAGDROP_APP_COPY;
-
-	sal_Int8 nDragMode;
-	FillTransferData( rContainer, nDragMode );
-	bDocChgdInDragging = sal_False;
-	bIsInternalDrag = sal_True;
-	return eMode;
-}
 
 
 /***************************************************************************
@@ -2718,19 +2335,6 @@ void SwContentTree::KeyInput(const KeyEvent& rEvent)
                             SdrPage* pPage = pDrawModel->GetPage(0);
 							sal_uInt32 nCount = pPage->GetObjCount();
 							sal_Bool hasObjectMarked = sal_False;
-
-							SdrObject* pObject = NULL;
-							pObject = GetDrawingObjectsByContent( pCnt );
-							if( pObject )
-							{
-								SdrPageView* pPV = pDrawView->GetSdrPageView/*GetPageViewPvNum*/(/*0*/);
-								if( pPV )
-								{
-									sal_Bool bUnMark = pDrawView->IsObjMarked(pObject);
-									pDrawView->MarkObj( pObject, pPV, bUnMark);
-
-								}
-							}
 							for( sal_uInt32 i=0; i< nCount; i++ )
 							{
 								SdrObject* pTemp = pPage->GetObj(i);
@@ -2767,10 +2371,6 @@ void SwContentTree::KeyInput(const KeyEvent& rEvent)
 										if ( bMark )
 										{
 											SdrPageView* pPV = pDrawView->GetSdrPageView/*GetPageViewPvNum*/(/*0*/);
-											if (pPV)
-											{
-												pDrawView->MarkObj(pTemp, pPV, sal_True);
-											}
 										}
 								}
 								//mod end
@@ -2793,24 +2393,6 @@ void SwContentTree::KeyInput(const KeyEvent& rEvent)
 					break;
 				}
 
-
-				bViewHasChanged = sal_True;
-			}
-		}
-
-	}
-	else
-		SvTreeListBox::KeyInput(rEvent);
-
-}
-
-/***************************************************************************
-	Beschreibung:
-***************************************************************************/
-
-
-void SwContentTree::RequestHelp( const HelpEvent& rHEvt )
-{
 	sal_Bool bCallBase = sal_True;
 	if( rHEvt.GetMode() & HELPMODE_QUICK )
 	{
@@ -2842,34 +2424,6 @@ void SwContentTree::RequestHelp( const HelpEvent& rHEvt )
 
 					case CONTENT_TYPE_POSTIT:
 						sEntry = ((SwPostItContent*)pUserData)->GetName();
-						bRet = sal_True;
-						if(Help::IsBalloonHelpEnabled())
-							bBalloon = sal_True;
-					break;
-					case CONTENT_TYPE_OUTLINE:
-						sEntry = ((SwOutlineContent*)pUserData)->GetName();
-						bRet = sal_True;
-					break;
-					case CONTENT_TYPE_GRAPHIC:
-						sEntry = ((SwGraphicContent*)pUserData)->GetLink();
-#if OSL_DEBUG_LEVEL > 1
-						sEntry += ' ';
-						sEntry += String::CreateFromInt32(
-									((SwGraphicContent*)pUserData)->GetYPos());
-#endif
-						bRet = sal_True;
-					break;
-#if OSL_DEBUG_LEVEL > 1
-					case CONTENT_TYPE_TABLE:
-					case CONTENT_TYPE_FRAME:
-						sEntry = String::CreateFromInt32(
-										((SwContent*)pUserData)->GetYPos() );
-						bRet = sal_True;
-					break;
-#endif
-				}
-				if(((SwContent*)pUserData)->IsInvisible())
-				{
 					if(sEntry.Len())
 						sEntry += C2S(", ");
 					sEntry += sInvisible;
@@ -3519,16 +3073,6 @@ sal_Bool NaviContentBookmark::Paste( TransferableDataHelper& rData )
 
 /* -----------------------------09.12.99 13:50--------------------------------
 
- ---------------------------------------------------------------------------*/
-class SwContentLBoxString : public SvLBoxString
-{
-public:
-	SwContentLBoxString( SvLBoxEntry* pEntry, sal_uInt16 nFlags,
-		const String& rStr ) : SvLBoxString(pEntry,nFlags,rStr)	{}
-
-	virtual void Paint( const Point& rPos, SvLBox& rDev, sal_uInt16 nFlags,
-		SvLBoxEntry* pEntry);
-};
 
 /* -----------------------------09.12.99 13:49--------------------------------
 

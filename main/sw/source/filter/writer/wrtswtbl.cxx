@@ -70,38 +70,6 @@ SwWriteTableRow::SwWriteTableRow( long nPosition, sal_Bool bUseLayoutHeights )
 {
 }
 
-SwWriteTableCell *SwWriteTableRow::AddCell( const SwTableBox *pBox,
-								sal_uInt16 nRow, sal_uInt16 nCol,
-								sal_uInt16 nRowSpan, sal_uInt16 nColSpan,
-								long nHeight,
-								const SvxBrushItem *pBackgroundBrush )
-{
-	SwWriteTableCell *pCell =
-		new SwWriteTableCell( pBox, nRow, nCol, nRowSpan, nColSpan,
-								nHeight, pBackgroundBrush );
-	aCells.Insert( pCell, aCells.Count() );
-
-	return pCell;
-}
-
-//-----------------------------------------------------------------------
-
-SwWriteTableCol::SwWriteTableCol(sal_uInt32 nPosition)
-	: nPos(nPosition), nWidthOpt(0), bRelWidthOpt(false), bOutWidth(true),
-	bLeftBorder(true), bRightBorder(true)
-{
-}
-
-//-----------------------------------------------------------------------
-
-sal_uInt32 SwWriteTable::GetBoxWidth( const SwTableBox *pBox )
-{
-	const SwFrmFmt *pFmt = pBox->GetFrmFmt();
-	const SwFmtFrmSize& aFrmSize=
-		(const SwFmtFrmSize&)pFmt->GetFmtAttr( RES_FRM_SIZE );
-
-	return sal::static_int_cast<sal_uInt32>(aFrmSize.GetSize().Width());
-}
 
 long SwWriteTable::GetLineHeight( const SwTableLine *pLine )
 {

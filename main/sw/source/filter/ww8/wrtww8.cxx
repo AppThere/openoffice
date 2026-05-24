@@ -115,206 +115,18 @@
 using namespace sw::util;
 using namespace sw::types;
 
-/** FKP - Formatted disK Page
-*/
-class WW8_WrFkp
-{
-    sal_uInt8* pFkp;         // gesamter Fkp ( zuerst nur FCs und Sprms )
-    sal_uInt8* pOfs;         // Pointer auf Offset-Bereich, spaeter nach pFkp kopiert
-    ePLCFT ePlc;
-    short nStartGrp;    // ab hier grpprls
-    short nOldStartGrp;
-    sal_uInt8 nItemSize;
-    sal_uInt8 nIMax;         // Anzahl der Eintrags-Paare
-    sal_uInt8 nOldVarLen;
-    sal_uInt8 nMark;
-    bool bCombined;     // true : Einfuegen verboten
-
-    sal_uInt8 SearchSameSprm( sal_uInt16 nVarLen, const sal_uInt8* pSprms );
-public:
-    WW8_WrFkp(ePLCFT ePl, WW8_FC nStartFc, bool bWrtWW8);
-    ~WW8_WrFkp();
-    bool Append( WW8_FC nEndFc, sal_uInt16 nVarLen = 0, const sal_uInt8* pSprms = 0 );
-    bool Combine();
-    void Write( SvStream& rStrm, SwWW8WrGrf& rGrf );
-
-    bool IsEqualPos(WW8_FC nEndFc) const
-    {   return !bCombined && nIMax && nEndFc == ((sal_Int32*)pFkp)[nIMax]; }
-    void MergeToNew( short& rVarLen, sal_uInt8 *& pNewSprms );
-    bool IsEmptySprm() const
-    {   return !bCombined && nIMax && !nOldVarLen;  }
-    void SetNewEnd( WW8_FC nEnd )
-    {   ((sal_Int32*)pFkp)[nIMax] = nEnd; }
-
-#ifdef __WW8_NEEDS_COPY
-    WW8_FC GetStartFc() const;
-    WW8_FC GetEndFc() const;
-#else
-    WW8_FC GetStartFc() const { return ((sal_Int32*)pFkp)[0]; };
-    WW8_FC GetEndFc() const { return ((sal_Int32*)pFkp)[nIMax]; };
-#endif // defined __WW8_NEEDS_COPY
-
-    sal_uInt8 *CopyLastSprms(sal_uInt8 &rLen, bool bVer8);
-};
 
 
-// -------------------------------------------------------------------------
-// class WW8_WrPc sammelt alle Piece-Eintraege fuer ein Piece
-// -------------------------------------------------------------------------
-
-class WW8_WrPc
-{
-    WW8_CP nStartCp;                    // Start ZeichenPosition vom Text
-    WW8_FC nStartFc;                    // Start File Position vom Text
-    sal_uInt16 nStatus;                     // Absatzende im Piece ?
-
-public:
-    WW8_WrPc(WW8_FC nSFc, WW8_CP nSCp )
-        : nStartCp( nSCp ), nStartFc( nSFc ), nStatus( 0x0040 )
-    {}
-
-    void SetStatus()                { nStatus = 0x0050; }
-    sal_uInt16 GetStatus()  const       { return nStatus; }
-    WW8_CP GetStartCp() const       { return nStartCp; }
-    WW8_FC GetStartFc() const       { return nStartFc; }
-};
-
-typedef std::map<String,long> BKMKNames;
-typedef BKMKNames::iterator BKMKNmItr;
-typedef std::pair<bool,String> BKMK;
-typedef std::pair<long,BKMK> BKMKCP;
-typedef std::multimap<long,BKMKCP*> BKMKCPs;
-typedef BKMKCPs::iterator CPItr;
-
-class WW8_WrtBookmarks
-{
-private:
-    BKMKCPs aSttCps,aEndCps;
-    BKMKNames maSwBkmkNms;
-    WW8_WrtBookmarks(const WW8_WrtBookmarks&);
-    WW8_WrtBookmarks& operator=(const WW8_WrtBookmarks&);
-
-public:
-    WW8_WrtBookmarks();
-    ~WW8_WrtBookmarks();
-    void Append( WW8_CP nStartCp, const String& rNm, const ::sw::mark::IMark* pBkmk=NULL );
-    void Write( WW8Export& rWrt );
-    void MoveFieldMarks(sal_uLong nFrom,sal_uLong nTo);
-};
-
-WW8_WrtBookmarks::WW8_WrtBookmarks()
-{}
-
-WW8_WrtBookmarks::~WW8_WrtBookmarks()
-{
-    CPItr aEnd = aSttCps.end();
-    for (CPItr aItr = aSttCps.begin();aItr!=aEnd;aItr++)
-    {
-        if (aItr->second)
-        {
-            delete aItr->second;
-            aItr->second = NULL;
-        }
-    }
-}
 
 void WW8_WrtBookmarks::Append( WW8_CP nStartCp, const String& rNm, const ::sw::mark::IMark*)
 {
     std::pair<BKMKNmItr,bool> aResult = maSwBkmkNms.insert(std::pair<String,long>(rNm,0L));
     if (aResult.second)
     {
-        BKMK aBK(false,rNm);
-        BKMKCP* pBKCP = new BKMKCP((long)nStartCp,aBK);
-        aSttCps.insert(std::pair<long,BKMKCP*>(nStartCp,pBKCP));
-        aResult.first->second = (long)nStartCp;
-    }
-    else
-    {
         std::pair<CPItr,CPItr> aRange = aSttCps.equal_range(aResult.first->second);
         for (CPItr aItr = aRange.first;aItr != aRange.second;aItr++)
         {
-            if (aItr->second && aItr->second->second.second == rNm)
-            {
-                if (aItr->second->second.first)
-                    nStartCp--;
-                aItr->second->first = (long)nStartCp;
-                break;
-            }
         }
-    }
-}
-
-void WW8_WrtBookmarks::Write( WW8Export& rWrt)
-{
-    if (!aSttCps.size())
-        return;
-    CPItr aItr;
-    long n;
-    std::vector<String> aNames;
-    SvMemoryStream aTempStrm1(65535,65535);
-    SvMemoryStream aTempStrm2(65535,65535);
-    for (aItr = aSttCps.begin();aItr!=aSttCps.end();aItr++)
-    {
-        if (aItr->second)
-        {
-            aEndCps.insert(std::pair<long,BKMKCP*>(aItr->second->first,aItr->second));
-            aNames.push_back(aItr->second->second.second);
-            SwWW8Writer::WriteLong( aTempStrm1, aItr->first);
-        }
-    }
-
-    aTempStrm1.Seek(0L);
-    for (aItr = aEndCps.begin(), n = 0;aItr != aEndCps.end();aItr++,n++)
-    {
-        if (aItr->second)
-        {
-            aItr->second->first = n;
-            SwWW8Writer::WriteLong( aTempStrm2, aItr->first);
-        }
-    }
-
-    aTempStrm2.Seek(0L);
-    rWrt.WriteAsStringTable(aNames, rWrt.pFib->fcSttbfbkmk,rWrt.pFib->lcbSttbfbkmk);
-    SvStream& rStrm = rWrt.bWrtWW8 ? *rWrt.pTableStrm : rWrt.Strm();
-    rWrt.pFib->fcPlcfbkf = rStrm.Tell();
-    rStrm<<aTempStrm1;
-    SwWW8Writer::WriteLong(rStrm, rWrt.pFib->ccpText + rWrt.pFib->ccpTxbx);
-    for (aItr = aSttCps.begin();aItr!=aSttCps.end();aItr++)
-    {
-        if (aItr->second)
-        {
-            SwWW8Writer::WriteLong(rStrm, aItr->second->first);
-        }
-    }
-    rWrt.pFib->lcbPlcfbkf = rStrm.Tell() - rWrt.pFib->fcPlcfbkf;
-    rWrt.pFib->fcPlcfbkl = rStrm.Tell();
-    rStrm<<aTempStrm2;
-    SwWW8Writer::WriteLong(rStrm, rWrt.pFib->ccpText + rWrt.pFib->ccpTxbx);
-    rWrt.pFib->lcbPlcfbkl = rStrm.Tell() - rWrt.pFib->fcPlcfbkl;
-}
-
-void WW8_WrtBookmarks::MoveFieldMarks(sal_uLong nFrom,sal_uLong nTo)
-{
-    std::pair<CPItr,CPItr> aRange = aSttCps.equal_range(nFrom);
-    CPItr aItr = aRange.first;
-    while (aItr != aRange.second)
-    {
-        if (aItr->second)
-        {
-            if (aItr->second->first == (long)nFrom)
-            {
-                aItr->second->second.first = true;
-                aItr->second->first = nTo;
-            }
-            aSttCps.insert(std::pair<long,BKMKCP*>(nTo,aItr->second));
-            aItr->second = NULL;
-            aRange = aSttCps.equal_range(nFrom);
-            aItr = aRange.first;
-            continue;
-        }
-        aItr++;
-    }
-}
 
 #define ANZ_DEFAULT_STYLES 16
 
@@ -326,148 +138,14 @@ void WW8_WrtBookmarks::MoveFieldMarks(sal_uLong nFrom,sal_uLong nTo)
 SV_IMPL_VARARR( WW8Bytes, sal_uInt8 )
 SV_IMPL_PTRARR( WW8_WrFkpPtrs, WW8_FkpPtr )
 
-typedef WW8_WrPc* WW8_WrPcPtr;
 SV_DECL_PTRARR_DEL( WW8_WrPcPtrs, WW8_WrPcPtr, 4, 4 )
 SV_IMPL_PTRARR( WW8_WrPcPtrs, WW8_WrPcPtr )
 
-static void WriteDop( WW8Export& rWrt )
-{
-    WW8Dop& rDop = *rWrt.pDop;
-
-    // i#78951#, store the value of  unknown compatibility options
-    rDop.SetCompatabilityOptions( rWrt.pDoc->Getn32DummyCompatabilityOptions1());
-    rDop.SetCompatabilityOptions2( rWrt.pDoc->Getn32DummyCompatabilityOptions2());
-
-    rDop.fNoLeading = !rWrt.pDoc->get(IDocumentSettingAccess::ADD_EXT_LEADING);
-    rDop.fUsePrinterMetrics = !rWrt.pDoc->get(IDocumentSettingAccess::USE_VIRTUAL_DEVICE);
-
-    // default TabStop schreiben
-    const SvxTabStopItem& rTabStop =
-        DefaultItemGet<SvxTabStopItem>(*rWrt.pDoc, RES_PARATR_TABSTOP);
-    rDop.dxaTab = (sal_uInt16)rTabStop[0].GetTabPos();
-
-
-    // Werte aus der DocStatistik (werden aufjedenfall fuer die
-    // DocStat-Felder benoetigt!)
-    rDop.fWCFtnEdn = true; // because they are included in StarWriter
-
-    const SwDocStat& rDStat = rWrt.pDoc->GetDocStat();
-    rDop.cWords = rDStat.nWord;
-    rDop.cCh = rDStat.nChar;
-    rDop.cPg = static_cast< sal_Int16 >(rDStat.nPage);
-    rDop.cParas = rDStat.nPara;
-    rDop.cLines = rDStat.nPara;
-
-    SwDocShell *pDocShell(rWrt.pDoc->GetDocShell());
-    DBG_ASSERT(pDocShell, "no SwDocShell");
-    uno::Reference<document::XDocumentProperties> xDocProps;
-    uno::Reference<beans::XPropertySet> xProps;
-    if (pDocShell) {
-        uno::Reference<lang::XComponent> xModelComp(pDocShell->GetModel(),
-           uno::UNO_QUERY);
-        xProps = uno::Reference<beans::XPropertySet>(xModelComp,
-           uno::UNO_QUERY);
-        uno::Reference<document::XDocumentPropertiesSupplier> xDPS(
-            xModelComp, uno::UNO_QUERY_THROW);
-        xDocProps = xDPS->getDocumentProperties();
-        DBG_ASSERT(xDocProps.is(), "DocumentProperties is null");
-
-        rDop.lKeyProtDoc = pDocShell->GetModifyPasswordHash();
-    }
-
-    if ((rWrt.pSepx && rWrt.pSepx->DocumentIsProtected()) ||
-        rDop.lKeyProtDoc != 0)
-    {
-        rDop.fProtEnabled =  1;
-    }
-    else
-    {
-        rDop.fProtEnabled = 0;
-    }
-
-    if (!xDocProps.is()) {
-        rDop.dttmCreated = rDop.dttmRevised = rDop.dttmLastPrint = 0x45FBAC69;
-    } else {
-        ::util::DateTime uDT = xDocProps->getCreationDate();
-        Date aD(uDT.Day, uDT.Month, uDT.Year);
-        Time aT(uDT.Hours, uDT.Minutes, uDT.Seconds, uDT.HundredthSeconds);
-        rDop.dttmCreated = sw::ms::DateTime2DTTM(DateTime(aD,aT));
-        uDT = xDocProps->getModificationDate();
-        Date aD2(uDT.Day, uDT.Month, uDT.Year);
-        Time aT2(uDT.Hours, uDT.Minutes, uDT.Seconds, uDT.HundredthSeconds);
-        rDop.dttmRevised = sw::ms::DateTime2DTTM(DateTime(aD2,aT2));
-        uDT = xDocProps->getPrintDate();
-        Date aD3(uDT.Day, uDT.Month, uDT.Year);
-        Time aT3(uDT.Hours, uDT.Minutes, uDT.Seconds, uDT.HundredthSeconds);
-        rDop.dttmLastPrint = sw::ms::DateTime2DTTM(DateTime(aD3,aT3));
-
-    }
-
-//  auch damit werden die DocStat-Felder in Kopf-/Fusszeilen nicht korrekt
-//  berechnet.
-//  ( we do not have this fields! )
-
-    // und noch fuer die Header und Footers
-    rDop.cWordsFtnEnd   = rDStat.nWord;
-    rDop.cChFtnEdn      = rDStat.nChar;
-    rDop.cPgFtnEdn      = (sal_Int16)rDStat.nPage;
-    rDop.cParasFtnEdn   = rDStat.nPara;
-    rDop.cLinesFtnEdn   = rDStat.nPara;
-
-    rDop.fDontUseHTMLAutoSpacing = (rWrt.pDoc->get(IDocumentSettingAccess::PARA_SPACE_MAX) != 0);
-
-    rDop.fExpShRtn = !rWrt.pDoc->get(IDocumentSettingAccess::DO_NOT_JUSTIFY_LINES_WITH_MANUAL_BREAK); // #i56856#
-
-    rDop.Write( *rWrt.pTableStrm, *rWrt.pFib );
-}
 
 const sal_Unicode *WW8DopTypography::GetJapanNotBeginLevel1()
 {
     static const sal_Unicode aJapanNotBeginLevel1[nMaxFollowing] =
     //Japanese Level 1
-    {
-        0x0021, 0x0025, 0x0029, 0x002c, 0x002e, 0x003a, 0x003b, 0x003f,
-        0x005d, 0x007d, 0x00a2, 0x00b0, 0x2019, 0x201d, 0x2030, 0x2032,
-        0x2033, 0x2103, 0x3001, 0x3002, 0x3005, 0x3009, 0x300b, 0x300d,
-        0x300f, 0x3011, 0x3015, 0x309b, 0x309c, 0x309d, 0x309e, 0x30fb,
-        0x30fd, 0x30fe, 0xff01, 0xff05, 0xff09, 0xff0c, 0xff0e, 0xff1a,
-        0xff1b, 0xff1f, 0xff3d, 0xff5d, 0xff61, 0xff63, 0xff64, 0xff65,
-        0xff9e, 0xff9f, 0xffe0
-    };
-    return &aJapanNotBeginLevel1[0];
-}
-
-const sal_Unicode *WW8DopTypography::GetJapanNotEndLevel1()
-{
-    static const sal_Unicode aJapanNotEndLevel1[nMaxLeading] =
-    //Japanese Level 1
-    {
-        0x0024, 0x0028, 0x005b, 0x005c, 0x007b, 0x00a3, 0x00a5, 0x2018,
-        0x201c, 0x3008, 0x300a, 0x300c, 0x300e, 0x3010, 0x3014, 0xff04,
-        0xff08, 0xff3b, 0xff5b, 0xff62, 0xffe1, 0xffe5
-    };
-    return &aJapanNotEndLevel1[0];
-}
-
-int lcl_CmpBeginEndChars( const rtl::OUString& rSWStr,
-    const sal_Unicode* pMSStr, int nMSStrByteLen )
-{
-    nMSStrByteLen /= sizeof( sal_Unicode );
-    if( nMSStrByteLen > rSWStr.getLength() )
-        nMSStrByteLen = rSWStr.getLength()+1;
-    nMSStrByteLen *= sizeof( sal_Unicode );
-
-    return memcmp( rSWStr.getStr(), pMSStr, nMSStrByteLen );
-}
-
-/*
-Converts the OOo Asian Typography into a best fit match for Microsoft
-Asian typography. This structure is actually dumped to disk within the
-Dop Writer. Assumption is that rTypo is cleared to 0 on entry
-*/
-void WW8Export::ExportDopTypography(WW8DopTypography &rTypo)
-{
-    static const sal_Unicode aLangNotBegin[4][WW8DopTypography::nMaxFollowing]=
     {
         //Japanese Level 1
         {
@@ -502,19 +180,6 @@ void WW8Export::ExportDopTypography(WW8DopTypography &rTypo)
         },
         //Traditional Chinese
         {
-            0x0021, 0x0029, 0x002c, 0x002e, 0x003a, 0x003b, 0x003f, 0x005d,
-            0x007d, 0x00a2, 0x00b7, 0x2013, 0x2014, 0x2019, 0x201d, 0x2022,
-            0x2025, 0x2026, 0x2027, 0x2032, 0x2574, 0x3001, 0x3002, 0x3009,
-            0x300b, 0x300d, 0x300f, 0x3011, 0x3015, 0x301e, 0xfe30, 0xfe31,
-            0xfe33, 0xfe34, 0xfe36, 0xfe38, 0xfe3a, 0xfe3c, 0xfe3e, 0xfe40,
-            0xfe42, 0xfe44, 0xfe4f, 0xfe50, 0xfe51, 0xfe52, 0xfe54, 0xfe55,
-            0xfe56, 0xfe57, 0xfe5a, 0xfe5c, 0xfe5e, 0xff01, 0xff09, 0xff0c,
-            0xff0e, 0xff1a, 0xff1b, 0xff1f, 0xff5c, 0xff5d, 0xff64
-        },
-    };
-
-    static const sal_Unicode aLangNotEnd[4][WW8DopTypography::nMaxLeading] =
-    {
         //Japanese Level 1
         {
             0x0024, 0x0028, 0x005b, 0x005c, 0x007b, 0x00a3, 0x00a5, 0x2018,
@@ -617,79 +282,7 @@ void WW8Export::ExportDopTypography(WW8DopTypography &rTypo)
 
     ASSERT( nNoNeeded<=1, "Example of unexportable forbidden chars" );
     rTypo.reserved1=nUseReserved;
-    if (rTypo.iLevelOfKinsoku)
-    {
-        rTypo.cchFollowingPunct = msword_cast<sal_Int16>
-            (pUseMe->beginLine.getLength());
-        if (rTypo.cchFollowingPunct > WW8DopTypography::nMaxFollowing - 1)
-            rTypo.cchFollowingPunct = WW8DopTypography::nMaxFollowing - 1;
 
-        rTypo.cchLeadingPunct = msword_cast<sal_Int16>
-            (pUseMe->endLine.getLength());
-        if (rTypo.cchLeadingPunct > WW8DopTypography::nMaxLeading - 1)
-            rTypo.cchLeadingPunct = WW8DopTypography::nMaxLeading -1;
-
-        memcpy(rTypo.rgxchFPunct,pUseMe->beginLine.getStr(),
-            (rTypo.cchFollowingPunct+1)*2);
-
-        memcpy(rTypo.rgxchLPunct,pUseMe->endLine.getStr(),
-            (rTypo.cchLeadingPunct+1)*2);
-    }
-
-    const IDocumentSettingAccess* pIDocumentSettingAccess = GetWriter().getIDocumentSettingAccess();
-
-    rTypo.fKerningPunct = pIDocumentSettingAccess->get(IDocumentSettingAccess::KERN_ASIAN_PUNCTUATION);
-    rTypo.iJustification = pDoc->getCharacterCompressionType();
-}
-
-// HasItem ist fuer die Zusammenfassung der Doppel-Attribute
-// Underline / WordLineMode und Box / Shadow.
-// Es kann nur etwas gefunden werden, wenn diese Methode innerhalb
-// der aufgerufenen Methoden WW8_SwAttrIter::OutAttr() und
-// WW8Export::OutputItemSet() benutzt wird.
-const SfxPoolItem* MSWordExportBase::HasItem( sal_uInt16 nWhich ) const
-{
-    const SfxPoolItem* pItem=0;
-    if (pISet)
-    {
-        // if write a EditEngine text, then the WhichIds are greater as
-        // ourer own Ids. So the Id have to translate from our into the
-        // EditEngine Range
-        nWhich = sw::hack::GetSetWhichFromSwDocWhich(*pISet, *pDoc, nWhich);
-        if (nWhich && SFX_ITEM_SET != pISet->GetItemState(nWhich, true, &pItem))
-            pItem = 0;
-    }
-    else if( pChpIter )
-        pItem = pChpIter->HasTextItem( nWhich );
-    else
-    {
-        ASSERT( sal_False, "Where is my ItemSet / pChpIter?" );
-        pItem = 0;
-    }
-    return pItem;
-}
-
-const SfxPoolItem& MSWordExportBase::GetItem(sal_uInt16 nWhich) const
-{
-    const SfxPoolItem* pItem;
-    if (pISet)
-    {
-        // if write a EditEngine text, then the WhichIds are greater as
-        // ourer own Ids. So the Id have to translate from our into the
-        // EditEngine Range
-        nWhich = sw::hack::GetSetWhichFromSwDocWhich(*pISet, *pDoc, nWhich);
-        ASSERT(nWhich != 0, "All broken, Impossible");
-        pItem = &pISet->Get(nWhich, true);
-    }
-    else if( pChpIter )
-        pItem = &pChpIter->GetItem( nWhich );
-    else
-    {
-        ASSERT( sal_False, "Where is my ItemSet / pChpIter?" );
-        pItem = 0;
-    }
-    return *pItem;
-}
 
 //------------------------------------------------------------------------------
 
@@ -786,23 +379,6 @@ bool WW8_WrPlcFld::Write( WW8Export& rWrt )
             plc = &rWrt.pFib->lcbPlcffldAtn;
             break;
 
-        case TXT_TXTBOX:
-            pfc = &rWrt.pFib->fcPlcffldTxbx;
-            plc = &rWrt.pFib->lcbPlcffldTxbx;
-            break;
-
-        case TXT_HFTXTBOX:
-            pfc = &rWrt.pFib->fcPlcffldHdrTxbx;
-            plc = &rWrt.pFib->lcbPlcffldHdrTxbx;
-            break;
-
-        default:
-            pfc = plc = 0;
-            break;
-    }
-
-    if( pfc && plc )
-    {
         sal_uLong nFcStart = rWrt.pTableStrm->Tell();
         WW8_WrPlc1::Write( *rWrt.pTableStrm );
         *pfc = nFcStart;
@@ -862,20 +438,6 @@ sal_uLong SwWW8Writer::FillUntil( SvStream& rStrm, sal_uLong nEndPos )
 
     if( nEndPos > nCurPos )
         SwWW8Writer::FillCount( rStrm, nEndPos - nCurPos );
-#ifdef DBG_UTIL
-    else
-        ASSERT( nEndPos == nCurPos, "Falsches FillUntil()" );
-#endif
-    return rStrm.Tell();
-}
-
-
-//--------------------------------------------------------------------------
-/* */
-
-WW8_WrPlcPn::WW8_WrPlcPn( WW8Export& rWr, ePLCFT ePl, WW8_FC nStartFc )
-    : rWrt(rWr), nFkpStartPage(0), ePlc(ePl), nMark(0)
-{
     WW8_FkpPtr pF = new WW8_WrFkp( ePlc, nStartFc, rWrt.bWrtWW8 );
     aFkps.Insert( pF, aFkps.Count() );
 }
@@ -1017,17 +579,6 @@ WW8_WrFkp::~WW8_WrFkp()
 sal_uInt8 WW8_WrFkp::SearchSameSprm( sal_uInt16 nVarLen, const sal_uInt8* pSprms )
 {
     if( 3 < nVarLen )
-    {
-        // if the sprms contained picture-references then never equal!
-        for( sal_uInt8 n = static_cast< sal_uInt8 >(nVarLen - 1); 3 < n; --n )
-            if( pSprms[ n ] == GRF_MAGIC_3 &&
-                pSprms[ n-1 ] == GRF_MAGIC_2 &&
-                pSprms[ n-2 ] == GRF_MAGIC_1 )
-                    return 0;
-    }
-
-    short i;
-    for( i = 0; i < nIMax; i++ )
     {
         sal_uInt8 nStart = pOfs[i * nItemSize];
         if( nStart )
@@ -1237,12 +788,6 @@ WW8_FC WW8_WrFkp::GetStartFc() const
     return ((sal_Int32*)pFkp)[0];
 }
 
-WW8_FC WW8_WrFkp::GetEndFc() const
-{
-    if( bCombined )
-        return SVBT32ToUInt32( &(pFkp[nIMax*4]) );    // nIMax-tes SVBT32-Element
-    return ((sal_Int32*)pFkp)[nIMax];
-}
 
 #endif // defined __WW8_NEEDS_COPY
 
@@ -1347,16 +892,6 @@ void WW8_WrPct::SetParaBreak()
     pPcts->GetObject( pPcts->Count() - 1)->SetStatus();
 }
 
-WW8_CP WW8_WrPct::Fc2Cp( sal_uLong nFc ) const
-{
-    ASSERT( nFc >= (sal_uLong)nOldFc, "FilePos liegt vorm letzten Piece" );
-    ASSERT( pPcts->Count(), "Fc2Cp noch kein Piece vorhanden" );
-
-    nFc -= nOldFc;
-    if( bIsUni )
-        nFc /= 2;
-    return nFc + pPcts->GetObject( pPcts->Count() - 1 )->GetStartCp();
-}
 
 void WW8Export::AppendBookmarks( const SwTxtNode& rNd,
     xub_StrLen nAktPos, xub_StrLen nLen )
@@ -1446,18 +981,6 @@ int WW8Export::CollectGrfsOfBullets() const
 					}
 					if (!bHas)
 					{
-						m_vecBulletPic.push_back(pGrf);
-					}
-				}
-			}
-		}
-	}
-
-	return m_vecBulletPic.size();
-}
-//Export Graphic of Bullets
-void WW8Export::ExportGrfBullet(const SwTxtNode& rNd)
-{
 	int nCount = CollectGrfsOfBullets();
 	if (nCount > 0)
 	{
@@ -1556,14 +1079,6 @@ sal_uInt16 WW8Export::AddRedlineAuthor( sal_uInt16 nId )
         pRedlAuthors->AddName(CREATE_CONST_ASC("Unknown"));
     }
     return pRedlAuthors->AddName( SW_MOD()->GetRedlineAuthor( nId ) );
-}
-
-//--------------------------------------------------------------------------
-/* */
-
-void WW8Export::WriteAsStringTable(const std::vector<String>& rStrings,
-    sal_Int32& rfcSttbf, sal_Int32& rlcbSttbf, sal_uInt16 nExtraLen)
-{
     sal_uInt16 n, nCount = static_cast< sal_uInt16 >(rStrings.size());
     if( nCount )
     {
@@ -1624,13 +1139,6 @@ void SwWW8Writer::WriteLong( SvStream& rStrm, sal_uLong nPos, sal_Int32 nVal )
 void SwWW8Writer::InsUInt16(ww::bytes &rO, sal_uInt16 n)
 {
     SVBT16 nL;
-    ShortToSVBT16( n, nL );
-    rO.push_back(nL[0]);
-    rO.push_back(nL[1]);
-}
-
-void SwWW8Writer::InsUInt32(ww::bytes &rO, sal_uInt32 n)
-{
     SVBT32 nL;
     UInt32ToSVBT32( n, nL );
     rO.push_back(nL[0]);
@@ -1734,10 +1242,6 @@ void SwWW8Writer::WriteString8(SvStream& rStrm, const String& rStr,
     ////this while migrating away from WW8Bytes. Meyers Effective STL, item 16
     if (!aBytes.empty())
         rStrm.Write(&aBytes[0], aBytes.size());
-}
-
-void WW8Export::WriteStringAsPara( const String& rTxt, sal_uInt16 nStyleId )
-{
     if( rTxt.Len() )
         OutSwString( rTxt, 0, rTxt.Len(), IsUnicode(), RTL_TEXTENCODING_MS_1252 );
     WriteCR();              // CR danach
@@ -2025,58 +1529,6 @@ void WW8AttributeOutput::TableInfoRow( ww8::WW8TableNodeInfoInner::Pointer_t pTa
     }
 }
 
-static sal_uInt16 lcl_TCFlags(SwDoc &rDoc, const SwTableBox * pBox, const sal_Int32 nRowSpan)
-{
-    sal_uInt16 nFlags = 0;
-
-    if (nRowSpan > 1)
-        nFlags |= (3 << 5);
-    else if (nRowSpan < 0)
-        nFlags |= (1 << 5);
-
-    if (pBox != NULL)
-    {
-        const SwFrmFmt * pFmt = pBox->GetFrmFmt();
-        switch (pFmt->GetVertOrient().GetVertOrient())
-        {
-            case text::VertOrientation::CENTER:
-                nFlags |= (1 << 7);
-                break;
-            case text::VertOrientation::BOTTOM:
-                nFlags |= (2 << 7);
-                break;
-            default:
-                break;
-        }
-		const SwStartNode * pSttNd = pBox->GetSttNd();
-		if(pSttNd)
-		{
-			SwNodeIndex aIdx( *pSttNd );
-			const SwCntntNode * pCNd = pSttNd->GetNodes().GoNext( &aIdx );
-			if( pCNd && pCNd->IsTxtNode())
-			{
-				SfxItemSet aCoreSet(rDoc.GetAttrPool(), RES_CHRATR_ROTATE, RES_CHRATR_ROTATE);
-				((SwTxtNode*)pCNd)->GetAttr( aCoreSet, 0, ((SwTxtNode*)pCNd)->GetTxt().Len());
-				const SvxCharRotateItem * pRotate = NULL;
-				const SfxPoolItem * pRotItem;
-				if ( SFX_ITEM_SET == aCoreSet.GetItemState(RES_CHRATR_ROTATE, sal_True, &pRotItem))
-				{
-					pRotate = (SvxCharRotateItem*)pRotItem;
-					if(pRotate && pRotate->GetValue() == 900)
-					{
-						nFlags = nFlags | 0x0004 | 0x0008;
-					}
-					else if(pRotate && pRotate->GetValue() == 2700 )
-					{
-						nFlags = nFlags | 0x0004 | 0x0010;
-					}
-				}
-			}
-        }
-    }
-
-    return nFlags;
-}
 
 void WW8AttributeOutput::TableVerticalCell( ww8::WW8TableNodeInfoInner::Pointer_t pTableTextNodeInfoInner )
 {
@@ -2286,51 +1738,6 @@ void WW8AttributeOutput::TableDefinition( ww8::WW8TableNodeInfoInner::Pointer_t 
     // sprm header
     m_rWW8Export.InsUInt16( NS_sprm::LN_TDefTable );
     const sal_uInt16 nSprmSize = 2 + (nBoxes + 1) * 2 + nBoxes * 20;
-    m_rWW8Export.InsUInt16( nSprmSize ); // length
-
-    // number of boxes
-    m_rWW8Export.pO->Insert( static_cast<sal_uInt8>(nBoxes), m_rWW8Export.pO->Count() );
-
-    /* cellxs */
-    /*
-     ALWAYS relative when text::HoriOrientation::NONE (nPageSize + ( nPageSize / 10 )) < nTblSz,
-     in that case the cell width's and table width's are not real. The table
-     width is maxed and cells relative, so we need the frame (generally page)
-     width that the table is in to work out the true widths.
-     */
-    //const bool bNewTableModel = pTbl->IsNewModel();
-    const SwFrmFmt *pFmt = pTable->GetFrmFmt();
-    ASSERT(pFmt,"Impossible");
-    if (!pFmt)
-        return;
-
-    const SwFmtHoriOrient &rHori = pFmt->GetHoriOrient();
-    const SwFmtVertOrient &rVert = pFmt->GetVertOrient();
-
-    sal_uInt16 nTblOffset = 0;
-
-    if (
-        (text::RelOrientation::PRINT_AREA == rHori.GetRelationOrient() ||
-         text::RelOrientation::FRAME == rHori.GetRelationOrient())
-        &&
-        (text::RelOrientation::PRINT_AREA == rVert.GetRelationOrient() ||
-         text::RelOrientation::FRAME == rVert.GetRelationOrient())
-        )
-    {
-        sal_Int16 eHOri = rHori.GetHoriOrient();
-        switch ( eHOri )
-        {
-            case text::HoriOrientation::CENTER:
-            case text::HoriOrientation::RIGHT:
-                break;
-
-            default:
-                nTblOffset = static_cast< sal_uInt16 >(rHori.GetPos());
-                const SvxLRSpaceItem& rLRSp = pFmt->GetLRSpace();
-                nTblOffset += static_cast< sal_uInt16 >(rLRSp.GetLeft());
-                break;
-        }
-    }
 
      m_rWW8Export.InsUInt16( nTblOffset );
 
@@ -2509,12 +1916,6 @@ void WW8AttributeOutput::TableBackgrounds( ww8::WW8TableNodeInfoInner::Pointer_t
         const SwTableBox * pBox1 = rTabBoxes[n];
         const SwFrmFmt * pFrmFmt = pBox1->GetFrmFmt();
         const SfxPoolItem * pI = NULL;
-        Color aColor;
-
-        if ( SFX_ITEM_ON == pFrmFmt->GetAttrSet().GetItemState( RES_BACKGROUND, false, &pI ) )
-        {
-            aColor = dynamic_cast<const SvxBrushItem *>(pI)->GetColor();
-        }
         else
             aColor = COL_AUTO;
 
@@ -2579,10 +1980,6 @@ void WW8Export::SectionBreaksAndFrames( const SwTxtNode& rNode )
 }
 
 #ifdef DEBUG
-struct SwNodeHash
-{
-    size_t operator()(SwNode * pNode) const { return reinterpret_cast<size_t>(pNode); }
-};
 
 typedef ::std::hash_set<SwNode *, SwNodeHash> SwNodeHashSet;
 typedef ::std::deque<SwNode *> SwNodeDeque;
@@ -2840,41 +2237,6 @@ void WW8Export::WriteFkpPlcUsw()
         pChpPlc->WritePlc();                    // Plcx.Chpx
         pPapPlc->WritePlc();                    // Plcx.Papx
 
-        if( pRedlAuthors )
-            pRedlAuthors->Write( GetWriter() );       // sttbfRMark (RedlineAuthors)
-        pFldMain->Write( *this );               // Fields ( Main Text )
-        pFldHdFt->Write( *this );               // Fields ( Header/Footer )
-        pFldFtn->Write( *this );                // Fields ( FootNotes )
-        pFldEdn->Write( *this );                // Fields ( EndNotes )
-        pFldAtn->Write( *this );                // Fields ( Annotations )
-        pFldTxtBxs->Write( *this );             // Fields ( Textboxes )
-        pFldHFTxtBxs->Write( *this );           // Fields ( Head/Foot-Textboxes )
-
-        if (pEscher || pDoc->ContainsMSVBasic())
-        {
-            /*
-             #82587# Every time MS 2000 creates an escher stream there is always
-             an ObjectPool dir (even if empty). It turns out that if a copy of
-             MS 2000 is used to open a document that contains escher graphics
-             exported from StarOffice without this empty dir then *if* that
-             copy of MS Office has never been used to open a MSOffice document
-             that has escher graphics (and an ObjectPool dir of course) and
-             that copy of office has not been used to draw escher graphics then
-             our exported graphics do not appear. Once you do open a ms
-             document with escher graphics or draw an escher graphic with that
-             copy of word, then all documents from staroffice that contain
-             escher work from then on. Tricky to track down, some sort of late
-             binding trickery in MS where solely for first time initialization
-             the existence of an ObjectPool dir is necessary for triggering
-             some magic. cmc
-            */
-            /*
-            #10570# Similarly having msvbasic storage seems to also trigger
-            creating this stream
-            */
-            GetWriter().GetStorage().OpenSotStorage(CREATE_CONST_ASC(SL::aObjectPool),
-                STREAM_READWRITE | STREAM_SHARE_DENYALL);
-        }
 
         // dggInfo - escher stream
         WriteEscher();
@@ -3061,22 +2423,6 @@ namespace
 {
     const sal_uLong WW_BLOCKSIZE = 0x200;
 
-    void EncryptRC4(msfilter::MSCodec_Std97& rCtx, SvStream &rIn, SvStream &rOut)
-    {
-        rIn.Seek(STREAM_SEEK_TO_END);
-        sal_uLong nLen = rIn.Tell();
-        rIn.Seek(0);
-
-        sal_uInt8 in[WW_BLOCKSIZE];
-        for (sal_uLong nI = 0, nBlock = 0; nI < nLen; nI += WW_BLOCKSIZE, ++nBlock)
-        {
-            sal_uLong nBS = (nLen - nI > WW_BLOCKSIZE) ? WW_BLOCKSIZE : nLen - nI;
-            rIn.Read(in, nBS);
-            rCtx.InitCipher(nBlock);
-            rCtx.Encode(in, nBS, in, nBS);
-            rOut.Write(in, nBS);
-        }
-    }
 }
 
 void MSWordExportBase::ExportDocument( bool bWriteAll )
@@ -3118,10 +2464,6 @@ void MSWordExportBase::ExportDocument( bool bWriteAll )
         {
             pViewShell->CalcLayout();
         }
-    }
-
-    if ( !pOLEExp )
-    {
         sal_uInt32 nSvxMSDffOLEConvFlags = 0;
         const SvtFilterOptions* pOpt = SvtFilterOptions::Get();
         if ( pOpt->IsMath2MathType() )
@@ -3342,27 +2684,6 @@ void WW8Export::ExportDocument_Impl()
         aCtx.GetDocId( pDocId );
 
         sal_uInt8 pSaltData[16];
-        sal_uInt8 pSaltDigest[16];
-        aCtx.GetEncryptKey( pDocId, pSaltData, pSaltDigest );
-
-        pTableStrmTemp->Write( pDocId, 16 );
-        pTableStrmTemp->Write( pSaltData, 16 );
-        pTableStrmTemp->Write( pSaltDigest, 16 );
-
-        EncryptRC4(aCtx, GetWriter().Strm(), *pStrmTemp);
-
-        // Write Unencrypted Fib 68 bytes to the start of the workdocument stream
-        pFib->fEncrypted = 1; // fEncrypted indicates the document is encrypted.
-        pFib->fObfuscated = 0; // Must be 0 for RC4.
-        pFib->nHash = 0x34; // encrypt header bytes count of table stream.
-        pFib->nKey = 0; // lkey2 must be 0 for RC4.
-
-        pStrmTemp->Seek( 0 );
-        pFib->WriteHeader( *pStrmTemp );
-    }
-
-    if (pUsedNumTbl)           // all used NumRules
-    {
         // clear the part of the list array that was copied from the document
         // - it's an auto delete array, so the rest of the array which are
         // duplicated lists that were added during the export will be deleted.
@@ -3590,15 +2911,7 @@ WW8Export::~WW8Export()
     delete m_pAttrOutput, m_pAttrOutput = NULL;
 }
 
-AttributeOutputBase& WW8Export::AttrOutput() const
-{
-    return *m_pAttrOutput;
-}
 
-MSWordSections& WW8Export::Sections() const
-{
-    return *pSepx;
-}
 
 SwWW8Writer::SwWW8Writer(const String& rFltName, const String& rBaseURL)
     : StgWriter(),
@@ -3613,22 +2926,9 @@ SwWW8Writer::~SwWW8Writer()
 {
 }
 
-extern "C" SAL_DLLPUBLIC_EXPORT sal_uLong SAL_CALL SaveOrDelMSVBAStorage_ww8( SfxObjectShell& rDoc, SotStorage& rStor, sal_Bool bSaveInto, const String& rStorageName )
-{
-    SvxImportMSVBasic aTmp( rDoc, rStor );
-    return aTmp.SaveOrDelMSVBAStorage( bSaveInto, rStorageName );
-}
-
-extern "C" SAL_DLLPUBLIC_EXPORT void SAL_CALL ExportDOC( const String& rFltName, const String& rBaseURL, WriterRef& xRet )
-{
-    xRet = new SwWW8Writer( rFltName, rBaseURL );
-}
 
 
-extern "C" SAL_DLLPUBLIC_EXPORT sal_uLong SAL_CALL GetSaveWarningOfMSVBAStorage_ww8(  SfxObjectShell &rDocS )
-{
-    return SvxImportMSVBasic::GetSaveWarningOfMSVBAStorage( rDocS );
-}
+
 
 bool WW8_WrPlcFtnEdn::WriteTxt( WW8Export& rWrt )
 {
@@ -3642,15 +2942,6 @@ bool WW8_WrPlcFtnEdn::WriteTxt( WW8Export& rWrt )
     else
     {
         bRet = WriteGenericTxt( rWrt, TXT_EDN, rWrt.pFib->ccpEdn );
-        rWrt.pFldEdn->Finish( rWrt.Fc2Cp( rWrt.Strm().Tell() ),
-                            rWrt.pFib->ccpText + rWrt.pFib->ccpFtn
-                            + rWrt.pFib->ccpHdr + rWrt.pFib->ccpAtn );
-    }
-    return bRet;
-}
-
-void WW8_WrPlcFtnEdn::WritePlc( WW8Export& rWrt ) const
-{
     if( TXT_FTN == nTyp )
     {
         WriteGenericPlc( rWrt, TXT_FTN, rWrt.pFib->fcPlcffndTxt,
@@ -3892,98 +3183,10 @@ void WW8Export::WriteHyperlinkData( const sw::mark::IFieldmark& /*rFieldmark*/ )
 {
     //@TODO implement me !!!
 }
-
 void WW8AttributeOutput::TableNodeInfoInner( ww8::WW8TableNodeInfoInner::Pointer_t pNodeInfoInner )
 {
     SVBT16 nStyle;
     ShortToSVBT16( m_rWW8Export.nStyleBeforeFly, nStyle );
-
-#ifdef DEBUG
-    ::std::clog << "<OutWW8_TableNodeInfoInner>" << pNodeInfoInner->toString();
-#endif
-
-    m_rWW8Export.pO->Remove( 0, m_rWW8Export.pO->Count() );                       // leeren
-
-    sal_uInt32 nShadowsBefore = pNodeInfoInner->getShadowsBefore();
-    if (nShadowsBefore > 0)
-    {
-        ww8::WW8TableNodeInfoInner::Pointer_t
-            pTmpNodeInfoInner(new ww8::WW8TableNodeInfoInner(NULL));
-
-        pTmpNodeInfoInner->setDepth(pNodeInfoInner->getDepth());
-        pTmpNodeInfoInner->setEndOfCell(true);
-
-        for (sal_uInt32 n = 0; n < nShadowsBefore; ++n)
-        {
-            m_rWW8Export.WriteCR(pTmpNodeInfoInner);
-
-            m_rWW8Export.pO->Insert( (sal_uInt8*)&nStyle, 2,
-                                     m_rWW8Export.pO->Count() );     // Style #
-            TableInfoCell(pTmpNodeInfoInner);
-            m_rWW8Export.pPapPlc->AppendFkpEntry
-                ( m_rWW8Export.Strm().Tell(), m_rWW8Export.pO->Count(),
-                  m_rWW8Export.pO->GetData() );
-
-            m_rWW8Export.pO->Remove( 0, m_rWW8Export.pO->Count() );                       // leeren
-        }
-    }
-
-    if (pNodeInfoInner->isEndOfCell())
-    {
-#ifdef DEBUG
-        ::std::clog << "<endOfCell/>" << ::std::endl;
-#endif
-        m_rWW8Export.WriteCR(pNodeInfoInner);
-
-        m_rWW8Export.pO->Insert( (sal_uInt8*)&nStyle, 2, m_rWW8Export.pO->Count() );     // Style #
-        TableInfoCell(pNodeInfoInner);
-        m_rWW8Export.pPapPlc->AppendFkpEntry( m_rWW8Export.Strm().Tell(), m_rWW8Export.pO->Count(),
-                                m_rWW8Export.pO->GetData() );
-
-        m_rWW8Export.pO->Remove( 0, m_rWW8Export.pO->Count() );                       // leeren
-    }
-
-    sal_uInt32 nShadowsAfter = pNodeInfoInner->getShadowsAfter();
-    if (nShadowsAfter > 0)
-    {
-        ww8::WW8TableNodeInfoInner::Pointer_t
-            pTmpNodeInfoInner(new ww8::WW8TableNodeInfoInner(NULL));
-
-        pTmpNodeInfoInner->setDepth(pNodeInfoInner->getDepth());
-        pTmpNodeInfoInner->setEndOfCell(true);
-
-        for (sal_uInt32 n = 0; n < nShadowsAfter; ++n)
-        {
-            m_rWW8Export.WriteCR(pTmpNodeInfoInner);
-
-            m_rWW8Export.pO->Insert( (sal_uInt8*)&nStyle, 2, m_rWW8Export.pO->Count() );     // Style #
-            TableInfoCell(pTmpNodeInfoInner);
-            m_rWW8Export.pPapPlc->AppendFkpEntry( m_rWW8Export.Strm().Tell(), m_rWW8Export.pO->Count(),
-                                                  m_rWW8Export.pO->GetData() );
-
-            m_rWW8Export.pO->Remove( 0, m_rWW8Export.pO->Count() );                       // leeren
-        }
-    }
-
-    if (pNodeInfoInner->isEndOfLine())
-    {
-#ifdef DEBUG
-        ::std::clog << "<endOfLine/>" << ::std::endl;
-#endif
-        TableRowEnd(pNodeInfoInner->getDepth());
-
-		ShortToSVBT16(0, nStyle);
-        m_rWW8Export.pO->Insert( (sal_uInt8*)&nStyle, 2, m_rWW8Export.pO->Count() );     // Style #
-        TableInfoRow(pNodeInfoInner);
-        m_rWW8Export.pPapPlc->AppendFkpEntry( m_rWW8Export.Strm().Tell(), m_rWW8Export.pO->Count(),
-                                m_rWW8Export.pO->GetData() );
-
-        m_rWW8Export.pO->Remove( 0, m_rWW8Export.pO->Count() );                       // leeren
-    }
-#ifdef DEBUG
-    ::std::clog << "</OutWW8_TableNodeInfoInner>" << ::std::endl;
-#endif
-}
 
 void MSWordExportBase::OutputStartNode( const SwStartNode & rNode)
 {
@@ -4049,35 +3252,5 @@ void MSWordExportBase::OutputEndNode( const SwEndNode &rNode )
 #endif
 }
 
-const NfKeywordTable & MSWordExportBase::GetNfKeywordTable()
-{
-    if (pKeyMap.get() == NULL)
-    {
-        pKeyMap.reset(new NfKeywordTable);
-        NfKeywordTable & rKeywordTable = *pKeyMap;
-        rKeywordTable[NF_KEY_D] = ::rtl::OUString::createFromAscii("d");
-        rKeywordTable[NF_KEY_DD] = ::rtl::OUString::createFromAscii("dd");
-        rKeywordTable[NF_KEY_DDD] = ::rtl::OUString::createFromAscii("ddd");
-        rKeywordTable[NF_KEY_DDDD] = ::rtl::OUString::createFromAscii("dddd");
-        rKeywordTable[NF_KEY_M] = ::rtl::OUString::createFromAscii("M");
-        rKeywordTable[NF_KEY_MM] = ::rtl::OUString::createFromAscii("MM");
-        rKeywordTable[NF_KEY_MMM] = ::rtl::OUString::createFromAscii("MMM");
-        rKeywordTable[NF_KEY_MMMM] = ::rtl::OUString::createFromAscii("MMMM");
-        rKeywordTable[NF_KEY_NN] = ::rtl::OUString::createFromAscii("ddd");
-        rKeywordTable[NF_KEY_NNN] = ::rtl::OUString::createFromAscii("dddd");
-        rKeywordTable[NF_KEY_NNNN] = ::rtl::OUString::createFromAscii("dddd");
-        rKeywordTable[NF_KEY_YY] = ::rtl::OUString::createFromAscii("yy");
-        rKeywordTable[NF_KEY_YYYY] = ::rtl::OUString::createFromAscii("yyyy");
-        rKeywordTable[NF_KEY_H] = ::rtl::OUString::createFromAscii("H");
-        rKeywordTable[NF_KEY_HH] = ::rtl::OUString::createFromAscii("HH");
-        rKeywordTable[NF_KEY_MI] = ::rtl::OUString::createFromAscii("m");
-        rKeywordTable[NF_KEY_MMI] = ::rtl::OUString::createFromAscii("mm");
-        rKeywordTable[NF_KEY_S] = ::rtl::OUString::createFromAscii("s");
-        rKeywordTable[NF_KEY_SS] = ::rtl::OUString::createFromAscii("ss");
-        rKeywordTable[NF_KEY_AMPM] = ::rtl::OUString::createFromAscii("AM/PM");
-    }
-
-    return *pKeyMap;
-}
 
 /* vi:set tabstop=4 shiftwidth=4 expandtab: */

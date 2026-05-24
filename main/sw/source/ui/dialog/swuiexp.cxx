@@ -44,8 +44,3 @@ namespace swui
 
 extern "C"
 {
-	SAL_DLLPUBLIC_EXPORT SwAbstractDialogFactory* CreateDialogFactory()
-	{
-		return ::swui::GetFactory();
-	}
-}

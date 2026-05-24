@@ -37,38 +37,6 @@
 #include <rolbck.hxx>
 
 
-SV_DECL_PTRARR_DEL( _SfxPoolItems, SfxPoolItem*, 16, 16 )
-SV_IMPL_PTRARR( _SfxPoolItems, SfxPoolItem* );
-
-
-SwUndoInsNum::SwUndoInsNum( const SwNumRule& rOldRule,
-							const SwNumRule& rNewRule,
-                            SwUndoId nUndoId )
-	: SwUndo( nUndoId ),
-	aNumRule( rNewRule ), pHistory( 0 ), nSttSet( ULONG_MAX ),
-	pOldNumRule( new SwNumRule( rOldRule )), nLRSavePos( 0 )
-{
-}
-
-SwUndoInsNum::SwUndoInsNum( const SwPaM& rPam, const SwNumRule& rRule )
-	: SwUndo( UNDO_INSNUM ), SwUndRng( rPam ),
-	aNumRule( rRule ), pHistory( 0 ),
-	nSttSet( ULONG_MAX ), pOldNumRule( 0 ), nLRSavePos( 0 )
-{
-}
-
-SwUndoInsNum::SwUndoInsNum( const SwPosition& rPos, const SwNumRule& rRule,
-							const String& rReplaceRule )
-	: SwUndo( UNDO_INSNUM ),
-	aNumRule( rRule ), pHistory( 0 ),
-	nSttSet( ULONG_MAX ), pOldNumRule( 0 ),
-	sReplaceRule( rReplaceRule ), nLRSavePos( 0 )
-{
-	// keine Selektion !!
-	nEndNode = 0, nEndCntnt = USHRT_MAX;
-	nSttNode = rPos.nNode.GetIndex();
-	nSttCntnt = rPos.nContent.GetIndex();
-}
 
 SwUndoInsNum::~SwUndoInsNum()
 {
@@ -76,13 +44,6 @@ SwUndoInsNum::~SwUndoInsNum()
 	delete pOldNumRule;
 }
 
-SwRewriter SwUndoInsNum::GetRewriter() const
-{
-    SwRewriter aResult;
-    if( UNDO_INSFMTATTR == GetId() )
-        aResult.AddRule(UNDO_ARG1, aNumRule.GetName());
-    return aResult;
-}
 
 void SwUndoInsNum::UndoImpl(::sw::UndoRedoContext & rContext)
 {
@@ -94,34 +55,6 @@ void SwUndoInsNum::UndoImpl(::sw::UndoRedoContext & rContext)
 	if( pHistory )
 	{
 		SwTxtNode* pNd;
-		if( ULONG_MAX != nSttSet &&
-			0 != ( pNd = rDoc.GetNodes()[ nSttSet ]->GetTxtNode() ))
-                pNd->SetListRestart( sal_True );
-		else
-			pNd = 0;
-
-
-		if( nLRSavePos )
-		{
-			// sofort Updaten, damit eventuell "alte" LRSpaces wieder
-			// gueltig werden.
-			// !!! Dafuer suche aber erstmal den richtigen NumRule - Namen!
-			if( !pNd && nSttNode )
-				pNd = rDoc.GetNodes()[ nSttNode ]->GetTxtNode();
-
-            // This code seems to be superfluous because the methods
-            // don't have any known side effects.
-            // ToDo: iasue i83806 should be used to remove this code
-			const SwNumRule* pNdRule;
-			if( pNd )
-				pNdRule = pNd->GetNumRule();
-			else
-				pNdRule = rDoc.FindNumRulePtr( aNumRule.GetName() );
-            // End of ToDo for issue i83806
-
-			pHistory->TmpRollback( &rDoc, nLRSavePos );
-
-		}
 		pHistory->TmpRollback( &rDoc, 0 );
 		pHistory->SetTmpEnd( pHistory->Count() );
 	}
@@ -130,10 +63,6 @@ void SwUndoInsNum::UndoImpl(::sw::UndoRedoContext & rContext)
     {
         AddUndoRedoPaM(rContext);
     }
-}
-
-void SwUndoInsNum::RedoImpl(::sw::UndoRedoContext & rContext)
-{
     SwDoc & rDoc = rContext.GetDoc();
 
     if ( pOldNumRule )
@@ -174,12 +103,6 @@ void SwUndoInsNum::RepeatImpl(::sw::RepeatContext & rContext)
     }
 }
 
-SwHistory* SwUndoInsNum::GetHistory()
-{
-	if( !pHistory )
-		pHistory = new SwHistory;
-	return pHistory;
-}
 
 void SwUndoInsNum::SaveOldNumRule( const SwNumRule& rOld )
 {
@@ -198,11 +121,6 @@ SwUndoDelNum::SwUndoDelNum( const SwPaM& rPam )
 }
 
 SwUndoDelNum::~SwUndoDelNum()
-{
-	delete pHistory;
-}
-
-void SwUndoDelNum::UndoImpl(::sw::UndoRedoContext & rContext)
 {
     SwDoc & rDoc = rContext.GetDoc();
 
@@ -239,20 +157,6 @@ void SwUndoDelNum::AddNode( const SwTxtNode& rNd, sal_Bool )
 	{
 		sal_uInt16 nIns = aNodeIdx.Count();
 		aNodeIdx.Insert( rNd.GetIndex(), nIns );
-
-        aLevels.insert( aLevels.begin() + nIns, static_cast<sal_uInt8>(rNd.GetActualListLevel()) );
-	}
-}
-
-
-/*  */
-
-
-SwUndoMoveNum::SwUndoMoveNum( const SwPaM& rPam, long nOff, sal_Bool bIsOutlMv )
-    : SwUndo( bIsOutlMv ? UNDO_OUTLINE_UD : UNDO_MOVENUM ),
-	SwUndRng( rPam ),
-	nNewStt( 0 ), nOffset( nOff )
-{
 	// nOffset: nach unten 	=>  1
 	//			nach oben	=> -1
 }

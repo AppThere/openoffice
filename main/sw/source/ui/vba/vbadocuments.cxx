@@ -68,45 +68,6 @@ getDocument( uno::Reference< uno::XComponentContext >& xContext, const uno::Refe
 	return uno::Any( uno::Reference< word::XDocument > (pWb) );
 }
 
-class DocumentEnumImpl : public EnumerationHelperImpl
-{
-	uno::Any m_aApplication;
-public:
-	DocumentEnumImpl( const uno::Reference< XHelperInterface >& xParent, const uno::Reference< uno::XComponentContext >& xContext, const uno::Reference< container::XEnumeration >& xEnumeration, const uno::Any& aApplication ) throw ( uno::RuntimeException ) : EnumerationHelperImpl( xParent, xContext, xEnumeration ), m_aApplication( aApplication ) {}
-
-	virtual uno::Any SAL_CALL nextElement(  ) throw (container::NoSuchElementException, lang::WrappedTargetException, uno::RuntimeException)
-	{
-		uno::Reference< text::XTextDocument > xDoc( m_xEnumeration->nextElement(), uno::UNO_QUERY_THROW );
-		return getDocument( m_xContext, xDoc, m_aApplication );
-	}
-};
-
-SwVbaDocuments::SwVbaDocuments( const uno::Reference< XHelperInterface >& xParent, const uno::Reference< uno::XComponentContext >& xContext ) : SwVbaDocuments_BASE( xParent, xContext, VbaDocumentsBase::WORD_DOCUMENT )
-{
-}
-// XEnumerationAccess
-uno::Type
-SwVbaDocuments::getElementType() throw (uno::RuntimeException)
-{
-	return word::XDocument::static_type(0);
-}
-uno::Reference< container::XEnumeration >
-SwVbaDocuments::createEnumeration() throw (uno::RuntimeException)
-{
-	// #FIXME its possible the DocumentEnumImpl here doens't reflect
-	// the state of this object ( although it should ) would be
-	// safer to create an enumeration based on this objects state
-	// rather than one effectively based of the desktop component
-    uno::Reference< container::XEnumerationAccess > xEnumerationAccess( m_xIndexAccess, uno::UNO_QUERY_THROW );
-	return new DocumentEnumImpl( mxParent, mxContext, xEnumerationAccess->createEnumeration(), Application() );
-}
-
-uno::Any
-SwVbaDocuments::createCollectionObject( const uno::Any& aSource )
-{
-	uno::Reference< text::XTextDocument > xDoc( aSource, uno::UNO_QUERY_THROW );
-	return getDocument( mxContext, xDoc, Application() );
-}
 
 uno::Any SAL_CALL
 SwVbaDocuments::Add( const uno::Any& Template, const uno::Any& /*NewTemplate*/, const uno::Any& /*DocumentType*/, const uno::Any& /*Visible*/ ) throw (uno::RuntimeException)

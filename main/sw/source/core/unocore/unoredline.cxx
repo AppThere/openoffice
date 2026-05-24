@@ -60,47 +60,6 @@ SwXRedlineText::SwXRedlineText(SwDoc* _pDoc, SwNodeIndex aIndex) :
 {
 }
 
-const SwStartNode* SwXRedlineText::GetStartNode() const
-{
-	return aNodeIndex.GetNode().GetStartNode();
-}
-
-uno::Any SwXRedlineText::queryInterface( const uno::Type& rType )
-	throw(uno::RuntimeException)
-{
-	uno::Any aRet;
-
-	if (::getCppuType((uno::Reference<container::XEnumerationAccess> *)0) == rType)
-	{
-		uno::Reference<container::XEnumerationAccess> aAccess = this;
-		aRet <<= aAccess;
-	}
-	else
-	{
-		// delegate to SwXText and OWeakObject
-		aRet = SwXText::queryInterface(rType);
-		if(!aRet.hasValue())
-		{
-			aRet = OWeakObject::queryInterface(rType);
-		}
-	}
-
-	return aRet;
-}
-
-uno::Sequence<uno::Type> SwXRedlineText::getTypes()
-	throw(uno::RuntimeException)
-{
-	// SwXText::getTypes()
-	uno::Sequence<uno::Type> aTypes = SwXText::getTypes();
-
-	// add container::XEnumerationAccess
-	sal_Int32 nLength = aTypes.getLength();
-	aTypes.realloc(nLength + 1);
-	aTypes[nLength] = ::getCppuType((uno::Reference<container::XEnumerationAccess> *)0);
-
-	return aTypes;
-}
 
 uno::Sequence<sal_Int8> SwXRedlineText::getImplementationId()
 	throw(uno::RuntimeException)
@@ -234,50 +193,10 @@ static OUString lcl_RedlineTypeToOUString(RedlineType_t eType)
 }
 
 // ---------------------------------------------------------------------------
-static uno::Sequence<beans::PropertyValue> lcl_GetSuccessorProperties(const SwRedline& rRedline)
-{
-	uno::Sequence<beans::PropertyValue> aValues(4);
-
-	const SwRedlineData* pNext = rRedline.GetRedlineData().Next();
-	if(pNext)
-	{
-		beans::PropertyValue* pValues = aValues.getArray();
-		pValues[0].Name = C2U(SW_PROP_NAME_STR(UNO_NAME_REDLINE_AUTHOR));
-		// GetAuthorString(n) walks the SwRedlineData* chain;
-		// here we always need element 1
-		pValues[0].Value <<= OUString(rRedline.GetAuthorString(1));
-		pValues[1].Name = C2U(SW_PROP_NAME_STR(UNO_NAME_REDLINE_DATE_TIME));
-		pValues[1].Value <<= lcl_DateTimeToUno(pNext->GetTimeStamp());
-		pValues[2].Name = C2U(SW_PROP_NAME_STR(UNO_NAME_REDLINE_COMMENT));
-		pValues[2].Value <<= OUString(pNext->GetComment());
-		pValues[3].Name = C2U(SW_PROP_NAME_STR(UNO_NAME_REDLINE_TYPE));
-		pValues[3].Value <<= lcl_RedlineTypeToOUString(pNext->GetType());
-	}
-	return aValues;
-}
-// ---------------------------------------------------------------------------
 uno::Any SwXRedlinePortion::getPropertyValue( const OUString& rPropertyName )
 		throw(beans::UnknownPropertyException, lang::WrappedTargetException, uno::RuntimeException)
 {
 	vos::OGuard aGuard(Application::GetSolarMutex());
-	Validate();
-	uno::Any aRet;
-	if(rPropertyName.equalsAsciiL(SW_PROP_NAME(UNO_NAME_REDLINE_TEXT)))
-	{
-		SwNodeIndex* pNodeIdx = pRedline->GetContentIdx();
-		if(pNodeIdx )
-		{
-			if ( 1 < ( pNodeIdx->GetNode().EndOfSectionIndex() - pNodeIdx->GetNode().GetIndex() ) )
-			{
-                SwUnoCrsr* pUnoCrsr = GetCursor();
-				uno::Reference<text::XText> xRet = new SwXRedlineText(pUnoCrsr->GetDoc(), *pNodeIdx);
-				aRet <<= xRet;
-			}
-			else {
-				DBG_ASSERT(0, "Empty section in redline portion! (end node immediately follows start node)");
-            }
-		}
-	}
 	else
 	{
 		aRet = GetPropertyValue( rPropertyName, *pRedline);
@@ -301,10 +220,6 @@ void SwXRedlinePortion::Validate() throw( uno::RuntimeException )
 		bFound = pRedline == rRedTbl[nRed];
 	if(!bFound)
 		throw uno::RuntimeException();
-}
-
-uno::Sequence< sal_Int8 > SAL_CALL SwXRedlinePortion::getImplementationId(  ) throw(uno::RuntimeException)
-{
     vos::OGuard aGuard(Application::GetSolarMutex());
     static uno::Sequence< sal_Int8 > aId( 16 );
     static sal_Bool bInit = sal_False;

@@ -44,40 +44,12 @@ SwLayoutFrm* GetCurrColumn( const SwLayoutFrm* pLayFrm )
 }
 
 
-SwLayoutFrm* GetNextColumn( const SwLayoutFrm* pLayFrm )
-{
-	SwLayoutFrm* pActCol = GetCurrColumn( pLayFrm );
-	return pActCol ? (SwLayoutFrm*)pActCol->GetNext() : 0;
-}
-
-
-SwLayoutFrm* GetPrevColumn( const SwLayoutFrm* pLayFrm )
-{
-	SwLayoutFrm* pActCol = GetCurrColumn( pLayFrm );
-	return pActCol ? (SwLayoutFrm*)pActCol->GetPrev() : 0;
-}
 
 
 SwCntntFrm* GetColumnStt( const SwLayoutFrm* pColFrm )
 {
 	return pColFrm ? (SwCntntFrm*)pColFrm->ContainsCntnt() : 0;
-}
 
-
-SwCntntFrm* GetColumnEnd( const SwLayoutFrm* pColFrm )
-{
-	SwCntntFrm *pRet = GetColumnStt( pColFrm );
-	if( !pRet )
-		return 0;
-
-	SwCntntFrm *pNxt = pRet->GetNextCntntFrm();
-	while( pNxt && pColFrm->IsAnLower( pNxt ) )
-	{
-		pRet = pNxt;
-		pNxt = pNxt->GetNextCntntFrm();
-	}
-	return pRet;
-}
 
 
 SwWhichColumn fnColumnPrev = &GetPrevColumn;
@@ -87,40 +59,3 @@ SwPosColumn fnColumnStart = &GetColumnStt;
 SwPosColumn fnColumnEnd = &GetColumnEnd;
 
 
-sal_Bool SwCrsrShell::MoveColumn( SwWhichColumn fnWhichCol, SwPosColumn fnPosCol )
-{
-	sal_Bool bRet = sal_False;
-	if( !pTblCrsr )
-	{
-		SwLayoutFrm* pLayFrm = GetCurrFrm()->GetUpper();
-		if( pLayFrm && 0 != ( pLayFrm = (*fnWhichCol)( pLayFrm )) )
-		{
-			SwCntntFrm* pCnt = (*fnPosCol)( pLayFrm );
-			if( pCnt )
-			{
-				SET_CURR_SHELL( this );
-				SwCallLink aLk( *this );        // Crsr-Moves ueberwachen, evt. Link callen
-				SwCrsrSaveState aSaveState( *pCurCrsr );
-
-				pCnt->Calc();					// ???
-
-				Point aPt( pCnt->Frm().Pos() + pCnt->Prt().Pos() );
-				if( fnPosCol == GetColumnEnd )
-				{
-					aPt.X() += pCnt->Prt().Width();
-					aPt.Y() += pCnt->Prt().Height();
-				}
-
-				pCnt->GetCrsrOfst( pCurCrsr->GetPoint(), aPt );
-
-				if( !pCurCrsr->IsInProtectTable( sal_True ) &&
-					!pCurCrsr->IsSelOvr() )
-				{
-					UpdateCrsr();
-					bRet = sal_True;
-				}
-			}
-		}
-	}
-	return bRet;
-}

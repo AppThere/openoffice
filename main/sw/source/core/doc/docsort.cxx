@@ -1013,18 +1013,3 @@ void FlatFndBox::FillFlat(const _FndBox& rBox, sal_Bool bLastBox)
  --------------------------------------------------------------------*/
 
 
-const _FndBox* FlatFndBox::GetBox(sal_uInt16 n_Col, sal_uInt16 n_Row) const
-{
-	sal_uInt16 nOff = n_Row * nCols + n_Col;
-	const _FndBox* pTmp = *(pArr + nOff);
-
-	ASSERT(n_Col < nCols && n_Row < nRows && pTmp, "unzulaessiger Array-Zugriff");
-	return pTmp;
-}
-
-const SfxItemSet* FlatFndBox::GetItemSet(sal_uInt16 n_Col, sal_uInt16 n_Row) const
-{
-	ASSERT( !ppItemSets || ( n_Col < nCols && n_Row < nRows), "unzulaessiger Array-Zugriff");
-
-	return ppItemSets ? *(ppItemSets + (n_Row * nCols + n_Col )) : 0;
-}

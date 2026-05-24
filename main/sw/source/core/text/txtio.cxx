@@ -224,76 +224,6 @@ void lcl_OutFrame( SvFileStream& rStr, const SwFrm* pFrm, ByteString& rSp, sal_B
 	}
 }
 
-void LayOutPut( const SwFrm* pFrm )
-{
-    static char* pOutName = 0;
-	const sal_Bool bFirstOpen = pOutName ? sal_False : sal_True;
-	if( bFirstOpen )
-	{
-		char *pPath = getenv( "TEMP" );
-		char *pName = "layout.txt";
-		if( !pPath )
-			pOutName = pName;
-		else
-		{
-			const int nLen = strlen(pPath);
-			// fuer dieses new wird es kein delete geben.
-			pOutName = new char[nLen + strlen(pName) + 3];
-			if(nLen && (pPath[nLen-1] == '\\') || (pPath[nLen-1] == '/'))
-				snprintf( pOutName, sizeof(pOutName), "%s%s", pPath, pName );
-			else
-				snprintf( pOutName, sizeof(pOutName), "%s/%s", pPath, pName );
-		}
-	}
-	SvFileStream aStream( pOutName, (bFirstOpen
-										? STREAM_WRITE | STREAM_TRUNC
-										: STREAM_WRITE ));
-
-	if( !aStream.GetError() )
-	{
-		if ( bFirstOpen )
-			aStream << "Layout-Struktur";
-		else
-			aStream.Seek( STREAM_SEEK_TO_END );
-		aStream << endl;
-		aStream << "---------------------------------------------" << endl;
-		XubString aSpace;
-		lcl_OutFrame( aStream, pFrm, aSpace, sal_False );
-	}
-}
-
-#endif
-
-SvStream &operator<<( SvStream &rOs, const SwpHints & ) //$ ostream
-{
-	rOs << " {HINTS:";
-
-// REMOVED
-
-	rOs << '}';
-	return rOs;
-}
-
-/*************************************************************************
- *                          IsDbg()
- *************************************************************************/
-
-sal_Bool IsDbg( const SwTxtFrm *pFrm )
-{
-	if( pFrm && pFrm->getRootFrm()->GetCurrShell() )
-		return pFrm->getRootFrm()->GetCurrShell()->GetViewOptions()->IsTest4();
-	else
-		return sal_False;
-}
-
-#if OSL_DEBUG_LEVEL < 2
-
-static void Error()
-{
-	// wegen PM und BCC
-	sal_Bool bFalse = sal_False;
-	ASSERT( bFalse, "txtio: No debug version" );
-}
 
 #define IMPL_OUTOP(class) \
         SvStream &class::operator<<( SvStream &rOs ) const /*$ostream*/\
@@ -302,53 +232,6 @@ static void Error()
 			return rOs; \
 		}
 
-IMPL_OUTOP( SwTxtPortion )
-IMPL_OUTOP( SwLinePortion )
-IMPL_OUTOP( SwBreakPortion )
-IMPL_OUTOP( SwGluePortion )
-IMPL_OUTOP( SwFldPortion )
-IMPL_OUTOP( SwHiddenPortion )
-IMPL_OUTOP( SwHyphPortion )
-IMPL_OUTOP( SwFixPortion )
-IMPL_OUTOP( SwFlyPortion )
-IMPL_OUTOP( SwFlyCntPortion )
-IMPL_OUTOP( SwMarginPortion )
-IMPL_OUTOP( SwNumberPortion )
-IMPL_OUTOP( SwBulletPortion )
-IMPL_OUTOP( SwGrfNumPortion )
-IMPL_OUTOP( SwLineLayout )
-IMPL_OUTOP( SwParaPortion )
-IMPL_OUTOP( SwFtnPortion )
-IMPL_OUTOP( SwFtnNumPortion )
-IMPL_OUTOP( SwTmpEndPortion )
-IMPL_OUTOP( SwHyphStrPortion )
-IMPL_OUTOP( SwExpandPortion )
-IMPL_OUTOP( SwBlankPortion )
-IMPL_OUTOP( SwToxPortion )
-IMPL_OUTOP( SwRefPortion )
-IMPL_OUTOP( SwIsoToxPortion )
-IMPL_OUTOP( SwIsoRefPortion )
-IMPL_OUTOP( SwSoftHyphPortion )
-IMPL_OUTOP( SwSoftHyphStrPortion )
-IMPL_OUTOP( SwTabPortion )
-IMPL_OUTOP( SwTabLeftPortion )
-IMPL_OUTOP( SwTabRightPortion )
-IMPL_OUTOP( SwTabCenterPortion )
-IMPL_OUTOP( SwTabDecimalPortion )
-IMPL_OUTOP( SwPostItsPortion )
-IMPL_OUTOP( SwQuoVadisPortion )
-IMPL_OUTOP( SwErgoSumPortion )
-IMPL_OUTOP( SwHolePortion )
-IMPL_OUTOP( SwDropPortion )
-IMPL_OUTOP( SwKernPortion )
-IMPL_OUTOP( SwArrowPortion )
-IMPL_OUTOP( SwMultiPortion )
-IMPL_OUTOP( SwCombinedPortion )
-
-const char *GetPortionName( const MSHORT )
-{
-	return 0;
-}
 
 const char *GetPrepName( const PrepareHint )
 {
@@ -381,7 +264,6 @@ CONSTCHAR( pPOR_LIN, "LIN" );
 CONSTCHAR( pPOR_TXT, "TXT" );
 CONSTCHAR( pPOR_SHADOW, "SHADOW" );
 CONSTCHAR( pPOR_TAB, "TAB" );
-CONSTCHAR( pPOR_TABLEFT, "TABLEFT" );
 CONSTCHAR( pPOR_TABRIGHT, "TABRIGHT" );
 CONSTCHAR( pPOR_TABCENTER, "TABCENTER" );
 CONSTCHAR( pPOR_TABDECIMAL, "TABDECIMAL" );
@@ -417,10 +299,6 @@ CONSTCHAR( pPOR_BULLET, "BULLET" );
 CONSTCHAR( pPOR_UNKW, "UNKW" );
 CONSTCHAR( pPOR_PAR, "PAR" );
 
-const char *GetPortionName( const MSHORT /*nType*/ )
-{
-	return 0;
-}
 
 CONSTCHAR( pPREP_CLEAR, "CLEAR" );
 CONSTCHAR( pPREP_WIDOWS_ORPHANS, "WIDOWS_ORPHANS" );
@@ -441,21 +319,6 @@ CONSTCHAR( pPREP_WIDOWS, "ORPHANS" );
 CONSTCHAR( pPREP_QUOVADIS, "QUOVADIS" );
 CONSTCHAR( pPREP_PAGE, "PAGE" );
 
-const char *GetPrepName( const PrepareHint ePrep )
-{
-	// Kurz und schmerzlos:
-	const char *ppNameArr[PREP_END] =
-	{
-		pPREP_CLEAR, pPREP_WIDOWS_ORPHANS, pPREP_FIXSIZE_CHG,
-		pPREP_FOLLOW_FOLLOWS, pPREP_ADJUST_FRM, pPREP_FREE_SPACE,
-		pPREP_FLY_CHGD, pPREP_FLY_ATTR_CHG, pPREP_FLY_ARRIVE,
-		pPREP_FLY_LEAVE, pPREP_VIEWOPT, pPREP_FTN, pPREP_POS_CHGD,
-		pPREP_UL_SPACE, pPREP_MUST_FIT, pPREP_WIDOWS, pPREP_QUOVADIS,
-		pPREP_PAGE
-	};
-	ASSERT( ePrep < PREP_END, "GetPrepName: unknown PrepareHint" );
-	return( ppNameArr[ePrep] );
-}
 
 /*************************************************************************
  *                    SwLineLayout::DebugPortions()
@@ -480,44 +343,7 @@ void SwLineLayout::DebugPortions( SvStream &rOs, const XubString &/*rTxt*/, //$ 
 
     while( pPortion2 )
 	{
-		DBG_LOOP;
-        SwTxtPortion *pTxtPor = pPortion2->InTxtGrp() ?
-                                (SwTxtPortion *)pPortion2 : NULL ;
-        (void)pTxtPor;
-		++nNr;
-        nLastPrt = nPrtWidth;
-        nPrtWidth = nPrtWidth + pPortion2->PrtWidth();
-		rOs << "\tNr:"  << nNr
-			<< " Pos:" << nPos
-			<< " Org:" << nLastPrt
-			<< endl;
-
-		rOs << "\t";
-        pPortion2->operator<<( rOs );
-		rOs << endl;
-        nPos = nPos + pPortion2->GetLen();
-        pPortion2 = pPortion2->GetPortion();
-	}
-}
-
-const char *GetLangName( const MSHORT /*nLang*/ )
-{
-	return "???";
-}
-
-SvStream &SwLinePortion::operator<<( SvStream &rOs ) const //$ ostream
-{
 	rOs << " {";
-	rOs <<	"L:" << nLineLength;
-	rOs << " H:" << Height();
-	rOs << " W:" << PrtWidth();
-	rOs << " A:" << nAscent;
-	rOs << pClose;
-	return rOs;
-}
-
-SvStream &SwTxtPortion::operator<<( SvStream &rOs ) const //$ ostream
-{
 	CONSTCHAR( pTxt, " {TXT:" );
 	rOs << pTxt;
 	SwLinePortion::operator<<( rOs );
@@ -567,13 +393,6 @@ SvStream &SwMultiPortion::operator<<( SvStream &rOs ) const //$ ostream
 {
 	CONSTCHAR( pTxt, " {MULTI:" );
 	rOs << pTxt;
-	SwLinePortion::operator<<( rOs );
-	rOs << pClose;
-	return rOs;
-}
-
-SvStream &SwCombinedPortion::operator<<( SvStream &rOs ) const //$ ostream
-{
 	CONSTCHAR( pTxt, " {COMBINED:" );
 	rOs << pTxt;
 	SwLinePortion::operator<<( rOs );
@@ -583,20 +402,6 @@ SvStream &SwCombinedPortion::operator<<( SvStream &rOs ) const //$ ostream
 
 SvStream &SwLineLayout::operator<<( SvStream &rOs ) const //$ ostream
 {
-	CONSTCHAR( pTxt, " {LINE:" );
-	rOs << pTxt;
-	SwLinePortion::operator<<( rOs );
-	SwLinePortion *pPos = GetPortion();
-	while( pPos )
-	{
-		DBG_LOOP;
-		rOs << "\t";
-		pPos->operator<<( rOs );
-		pPos = pPos->GetPortion();
-	}
-	rOs << pClose;
-	return rOs;
-}
 
 SvStream &SwGluePortion::operator<<( SvStream &rOs ) const //$ ostream
 {
@@ -607,10 +412,6 @@ SvStream &SwGluePortion::operator<<( SvStream &rOs ) const //$ ostream
 	rOs << " G:" << GetPrtGlue();
 	rOs << pClose;
 	return rOs;
-}
-
-SvStream &SwFixPortion::operator<<( SvStream &rOs ) const //$ ostream
-{
 	CONSTCHAR( pTxt, " {FIX:" );
 	rOs << pTxt;
 	SwGluePortion::operator<<( rOs );
@@ -666,11 +467,6 @@ SvStream &SwExpandPortion::operator<<( SvStream &rOs ) const //$ ostream
 	rOs << pTxt;
 	SwLinePortion::operator<<( rOs );
 	rOs << pClose;
-	return rOs;
-}
-
-SvStream &SwFtnPortion::operator<<( SvStream &rOs ) const //$ ostream
-{
 	CONSTCHAR( pTxt, " {FTN:" );
 	rOs << pTxt;
 	SwExpandPortion::operator<<( rOs );
@@ -921,7 +717,6 @@ SvStream &operator<<( SvStream &rOs, const SwTxtSizeInfo &rInf ) //$ ostream
 	return rOs;
 }
 
-SvStream &SwDropPortion::operator<<( SvStream &rOs ) const //$ ostream
 {
 	CONSTCHAR( pTxt, " {DROP:" );
 	rOs << pTxt;

@@ -26,33 +26,6 @@
 using namespace ::ooo::vba;
 using namespace ::com::sun::star;
 
-struct WordDialogTable
-{
-    sal_Int32 wdDialog;
-    const sal_Char* ooDialog;
-};
-
-static const WordDialogTable aWordDialogTable[] =
-{
-    { word::WdWordDialog::wdDialogFileNew, ".uno:NewDoc" },
-    { word::WdWordDialog::wdDialogFileOpen, ".uno:Open" },
-    { word::WdWordDialog::wdDialogFilePrint, ".uno:Print" },
-    { word::WdWordDialog::wdDialogFileSaveAs, ".uno:SaveAs" },
-    { 0, 0 }
-};
-
-rtl::OUString
-SwVbaDialog::mapIndexToName( sal_Int32 nIndex )
-{
-    for( const WordDialogTable* pTable = aWordDialogTable; pTable != NULL; pTable++ )
-    {
-        if( nIndex == pTable->wdDialog )
-        {
-            return rtl::OUString::createFromAscii( pTable->ooDialog );
-        }
-    }
-	return rtl::OUString();
-}
 
 rtl::OUString&
 SwVbaDialog::getServiceImplName()

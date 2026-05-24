@@ -67,78 +67,9 @@ public:
     const SwFmtFtn *            m_pFmtFtn;
     ::rtl::OUString             m_sLabel;
 
-    Impl(   SwXFootnote & rThis,
-            SwDoc *const pDoc, SwFmtFtn const*const pFootnote,
-            const bool bIsEndnote)
-        : SwClient((pDoc) ? pDoc->GetUnoCallBack() : 0)
-        , m_rThis(rThis)
-        , m_bIsEndnote(bIsEndnote)
-        , m_ListenerContainer(static_cast< ::cppu::OWeakObject* >(&rThis))
-// #i111177#: unxsols4 (Sun C++ 5.9 SunOS_sparc) generates wrong code for this
-//        , m_bIsDescriptor(0 == pFootnote)
-        , m_bIsDescriptor((0 == pFootnote) ? true : false)
-        , m_pFmtFtn(pFootnote)
-    {
-    }
-
-    const SwFmtFtn* GetFootnoteFormat() const {
-        return m_rThis.GetDoc() ? m_pFmtFtn : 0;
-    }
-
-    SwFmtFtn const& GetFootnoteFormatOrThrow() {
-        SwFmtFtn const*const pFootnote( GetFootnoteFormat() );
-        if (!pFootnote) {
-            throw uno::RuntimeException(OUString(RTL_CONSTASCII_USTRINGPARAM(
-                        "SwXFootnote: disposed or invalid")), 0);
-        }
-        return *pFootnote;
-    }
-
-    void    Invalidate();
-protected:
-    // SwClient
-    virtual void Modify( const SfxPoolItem *pOld, const SfxPoolItem *pNew);
-
-};
-
-/* -----------------------------07.01.00 12:39--------------------------------
-
- ---------------------------------------------------------------------------*/
-void SwXFootnote::Impl::Invalidate()
-{
-    if (GetRegisteredIn())
-    {
-        const_cast<SwModify*>(GetRegisteredIn())->Remove(this);
-    }
     m_ListenerContainer.Disposing();
     m_pFmtFtn = 0;
     m_rThis.SetDoc(0);
-}
-
-/* -----------------18.01.99 09:12-------------------
- *
- * --------------------------------------------------*/
-void SwXFootnote::Impl::Modify(const SfxPoolItem *pOld, const SfxPoolItem *pNew)
-{
-    ClientModify(this, pOld, pNew);
-
-    if (!GetRegisteredIn()) // removed => dispose
-    {
-        Invalidate();
-    }
-    else if (pOld)
-    {
-        switch (pOld->Which())
-        {
-            case RES_FOOTNOTE_DELETED:
-                if (static_cast<const void*>(m_pFmtFtn) ==
-                        static_cast<const SwPtrMsgPoolItem *>(pOld)->pObject)
-                {
-                    Invalidate();
-                }
-                break;
-        }
-    }
 }
 
 /*-- 10.12.98 15:31:44---------------------------------------------------
@@ -176,15 +107,6 @@ SwXFootnote::GetXFootnote(
     return 0;
 }
 
-SwXFootnote *
-SwXFootnote::CreateXFootnote(SwDoc & rDoc, SwFmtFtn const& rFootnoteFmt)
-{
-    SwXFootnote *const pXFootnote(
-        GetXFootnote(*rDoc.GetUnoCallBack(), rFootnoteFmt));
-    return (pXFootnote)
-        ?   pXFootnote
-        :   new SwXFootnote(rDoc, rFootnoteFmt);
-}
 
 /* -----------------------------13.03.00 12:15--------------------------------
 
@@ -205,31 +127,11 @@ throw (uno::RuntimeException)
     return (nRet) ? nRet : SwXText::getSomething(rId);
 }
 
-/* -----------------------------06.04.00 16:36--------------------------------
-
- ---------------------------------------------------------------------------*/
-OUString SAL_CALL
-SwXFootnote::getImplementationName() throw (uno::RuntimeException)
-{
-	return C2U("SwXFootnote");
-}
 
 /* -----------------------------06.04.00 16:36--------------------------------
 
  ---------------------------------------------------------------------------*/
 static char const*const g_ServicesFootnote[] =
-{
-    "com.sun.star.text.TextContent",
-    "com.sun.star.text.Footnote",
-    "com.sun.star.text.Text",
-    "com.sun.star.text.Endnote", // NB: only supported for endnotes!
-};
-static const size_t g_nServicesEndnote(
-    sizeof(g_ServicesFootnote)/sizeof(g_ServicesFootnote[0]));
-static const size_t g_nServicesFootnote( g_nServicesEndnote - 1 ); // NB: omit!
-
-sal_Bool SAL_CALL SwXFootnote::supportsService(const OUString& rServiceName)
-throw (uno::RuntimeException)
 {
     vos::OGuard g(Application::GetSolarMutex());
     return ::sw::SupportsServiceImpl(
@@ -479,22 +381,6 @@ throw (uno::RuntimeException)
     }
 }
 
-/* -----------------06.05.99 15:31-------------------
- *
- * --------------------------------------------------*/
-const SwStartNode *SwXFootnote::GetStartNode() const
-{
-    SwFmtFtn const*const   pFmt = m_pImpl->GetFootnoteFormat();
-	if(pFmt)
-	{
-		const SwTxtFtn* pTxtFtn = pFmt->GetTxtFtn();
-		if( pTxtFtn )
-        {
-            return pTxtFtn->GetStartNode()->GetNode().GetStartNode();
-        }
-	}
-    return 0;
-}
 
 uno::Reference< text::XTextCursor >
 SwXFootnote::CreateCursor() throw (uno::RuntimeException)
@@ -525,37 +411,6 @@ SwXFootnote::createTextCursor() throw (uno::RuntimeException)
 
 /*-- 10.12.98 15:31:51---------------------------------------------------
 
-  -----------------------------------------------------------------------*/
-uno::Reference< text::XTextCursor > SAL_CALL
-SwXFootnote::createTextCursorByRange(
-    const uno::Reference< text::XTextRange > & xTextPosition)
-throw (uno::RuntimeException)
-{
-	vos::OGuard aGuard(Application::GetSolarMutex());
-
-    SwFmtFtn const& rFmt( m_pImpl->GetFootnoteFormatOrThrow() );
-
-    SwUnoInternalPaM aPam(*GetDoc());
-    if (!::sw::XTextRangeToSwPaM(aPam, xTextPosition))
-    {
-        throw uno::RuntimeException();
-    }
-
-    SwTxtFtn const*const pTxtFtn = rFmt.GetTxtFtn();
-    SwNode const*const pFtnStartNode = &pTxtFtn->GetStartNode()->GetNode();
-
-    const SwNode* pStart = aPam.GetNode()->FindFootnoteStartNode();
-    if (pStart != pFtnStartNode)
-    {
-        throw uno::RuntimeException();
-    }
-
-    const uno::Reference< text::XTextCursor > xRet =
-        static_cast<text::XWordCursor*>(
-                new SwXTextCursor(*GetDoc(), this, CURSOR_FOOTNOTE,
-                    *aPam.GetPoint(), aPam.GetMark()));
-    return xRet;
-}
 
 /*-- 13.06.00 14:28:23---------------------------------------------------
 
@@ -575,13 +430,6 @@ SwXFootnote::createEnumeration() throw (uno::RuntimeException)
     const uno::Reference< container::XEnumeration >  xRet =
         new SwXParagraphEnumeration(this, pUnoCursor, CURSOR_FOOTNOTE);
     return xRet;
-}
-
-/*-- 13.06.00 14:28:24---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-uno::Type SAL_CALL SwXFootnote::getElementType() throw (uno::RuntimeException)
-{
     return text::XTextRange::static_type();
 }
 /*-- 13.06.00 14:28:24---------------------------------------------------

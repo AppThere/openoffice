@@ -113,144 +113,7 @@ using namespace sw::mark;
 using namespace nsFieldFlags;
 
 
-static String lcl_getFieldCode( const IFieldmark* pFieldmark ) {
-    ASSERT(pFieldmark!=NULL, "where is my fieldmark???");
-    if ( pFieldmark->GetFieldname( ).equalsAscii( ODF_FORMTEXT ) ) {
-        return String::CreateFromAscii(" FORMTEXT ");
-    } else if ( pFieldmark->GetFieldname( ).equalsAscii( ODF_FORMDROPDOWN ) ) {
-        return String::CreateFromAscii(" FORMDROPDOWN ");
-    } else if ( pFieldmark->GetFieldname( ).equalsAscii( ODF_FORMCHECKBOX ) ) {
-        return String::CreateFromAscii(" FORMCHECKBOX ");
-    } else if ( pFieldmark->GetFieldname( ).equalsAscii( ODF_TOC ) ) {
-        return String::CreateFromAscii(" TOC ");
-    } else if ( pFieldmark->GetFieldname( ).equalsAscii( ODF_HYPERLINK ) ) {
-        return String::CreateFromAscii(" HYPERLINK ");
-    } else if ( pFieldmark->GetFieldname( ).equalsAscii( ODF_PAGEREF ) ) {
-        return String::CreateFromAscii(" PAGEREF ");
-    } else {
-        return pFieldmark->GetFieldname();
-    }
-}
 
-ww::eField lcl_getFieldId( const IFieldmark* pFieldmark ) {
-    ASSERT(pFieldmark!=NULL, "where is my fieldmark???");
-    if ( pFieldmark->GetFieldname( ).equalsAscii( ODF_FORMTEXT ) ) {
-        return ww::eFORMTEXT;
-    } else if ( pFieldmark->GetFieldname( ).equalsAscii( ODF_FORMDROPDOWN ) ) {
-        return ww::eFORMDROPDOWN;
-    } else if ( pFieldmark->GetFieldname( ).equalsAscii( ODF_FORMCHECKBOX ) ) {
-        return ww::eFORMCHECKBOX;
-    } else if ( pFieldmark->GetFieldname( ).equalsAscii( ODF_TOC ) ) {
-        return ww::eTOC;
-    } else if ( pFieldmark->GetFieldname( ).equalsAscii( ODF_HYPERLINK ) ) {
-        return ww::eHYPERLINK;
-    } else if ( pFieldmark->GetFieldname( ).equalsAscii( ODF_PAGEREF ) ) {
-        return ww::ePAGEREF;
-    } else {
-        return ww::eUNKNOWN;
-    }
-}
-
-/* */
-
-MSWordAttrIter::MSWordAttrIter( MSWordExportBase& rExport )
-    : pOld( rExport.pChpIter ), m_rExport( rExport )
-{
-    m_rExport.pChpIter = this;
-}
-
-MSWordAttrIter::~MSWordAttrIter()
-{
-    m_rExport.pChpIter = pOld;
-}
-
-// Die Klasse SwAttrIter ist eine Hilfe zum Aufbauen der Fkp.chpx.
-// Dabei werden nur Zeichen-Attribute beachtet; Absatz-Attribute brauchen
-// diese Behandlung nicht.
-// Die Absatz- und Textattribute des Writers kommen rein, und es wird
-// mit Where() die naechste Position geliefert, an der sich die Attribute
-// aendern. IsTxtAtr() sagt, ob sich an der mit Where() gelieferten Position
-// ein Attribut ohne Ende und mit \xff im Text befindet.
-// Mit OutAttr() werden die Attribute an der angegebenen SwPos
-// ausgegeben.
-
-class WW8SwAttrIter : public MSWordAttrIter
-{
-private:
-    const SwTxtNode& rNd;
-
-    CharRuns maCharRuns;
-    cCharRunIter maCharRunIter;
-
-    rtl_TextEncoding meChrSet;
-    sal_uInt16 mnScript;
-    bool mbCharIsRTL;
-
-    const SwRedline* pCurRedline;
-    xub_StrLen nAktSwPos;
-    sal_uInt16 nCurRedlinePos;
-
-    bool mbParaIsRTL;
-
-    const SwFmtDrop &mrSwFmtDrop;
-
-    sw::Frames maFlyFrms;     // #i2916#
-    sw::FrameIter maFlyIter;
-
-    xub_StrLen SearchNext( xub_StrLen nStartPos );
-    void FieldVanish( const String& rTxt );
-
-    void OutSwFmtRefMark(const SwFmtRefMark& rAttr, bool bStart);
-
-    void IterToCurrent();
-
-    //No copying
-    WW8SwAttrIter(const WW8SwAttrIter&);
-    WW8SwAttrIter& operator=(const WW8SwAttrIter&);
-public:
-    WW8SwAttrIter( MSWordExportBase& rWr, const SwTxtNode& rNd );
-
-    bool IsTxtAttr( xub_StrLen nSwPos );
-    bool IsRedlineAtEnd( xub_StrLen nPos ) const;
-    bool IsDropCap( int nSwPos );
-    bool RequiresImplicitBookmark();
-
-    void NextPos() { nAktSwPos = SearchNext( nAktSwPos + 1 ); }
-
-    void OutAttr( xub_StrLen nSwPos );
-    virtual const SfxPoolItem* HasTextItem( sal_uInt16 nWhich ) const;
-    virtual const SfxPoolItem& GetItem( sal_uInt16 nWhich ) const;
-    int OutAttrWithRange(xub_StrLen nPos);
-    const SwRedlineData* GetRedline( xub_StrLen nPos );
-    void OutFlys(xub_StrLen nSwPos);
-
-    xub_StrLen WhereNext() const    { return nAktSwPos; }
-    sal_uInt16 GetScript() const { return mnScript; }
-    bool IsCharRTL() const { return mbCharIsRTL; }
-    bool IsParaRTL() const { return mbParaIsRTL; }
-    rtl_TextEncoding GetCharSet() const { return meChrSet; }
-    String GetSnippet(const String &rStr, xub_StrLen nAktPos,
-        xub_StrLen nLen) const;
-    const SwFmtDrop& GetSwFmtDrop() const { return mrSwFmtDrop; }
-};
-
-class sortswflys :
-    public std::binary_function<const sw::Frame&, const sw::Frame&, bool>
-{
-public:
-    bool operator()(const sw::Frame &rOne, const sw::Frame &rTwo) const
-    {
-        return rOne.GetPosition() < rTwo.GetPosition();
-    }
-};
-
-void WW8SwAttrIter::IterToCurrent()
-{
-    ASSERT(maCharRuns.begin() != maCharRuns.end(), "Impossible");
-    mnScript = maCharRunIter->mnScript;
-    meChrSet = maCharRunIter->meCharSet;
-    mbCharIsRTL = maCharRunIter->mbRTL;
-}
 
 WW8SwAttrIter::WW8SwAttrIter(MSWordExportBase& rWr, const SwTxtNode& rTxtNd) :
     MSWordAttrIter(rWr),
@@ -263,40 +126,6 @@ WW8SwAttrIter::WW8SwAttrIter(MSWordExportBase& rWr, const SwTxtNode& rTxtNd) :
 {
 
     SwPosition aPos(rTxtNd);
-    if (FRMDIR_HORI_RIGHT_TOP == rWr.pDoc->GetTextDirection(aPos))
-        mbParaIsRTL = true;
-    else
-        mbParaIsRTL = false;
-
-    maCharRunIter = maCharRuns.begin();
-    IterToCurrent();
-
-    /*
-     #i2916#
-     Get list of any graphics which may be anchored from this paragraph.
-    */
-    maFlyFrms = GetFramesInNode(rWr.maFrames, rNd);
-    std::sort(maFlyFrms.begin(), maFlyFrms.end(), sortswflys());
-
-    /*
-     #i18480#
-     If we are inside a frame then anything anchored inside this frame can
-     only be supported by word anchored inline ("as character"), so force
-     this in the supportable case.
-    */
-    if (rWr.HackIsWW8OrHigher() && rWr.bInWriteEscher)
-    {
-        std::for_each(maFlyFrms.begin(), maFlyFrms.end(),
-            std::mem_fun_ref(&sw::Frame::ForceTreatAsInline));
-    }
-
-    maFlyIter = maFlyFrms.begin();
-
-    if ( m_rExport.pDoc->GetRedlineTbl().Count() )
-    {
-        SwPosition aPosition( rNd, SwIndex( (SwTxtNode*)&rNd ) );
-        pCurRedline = m_rExport.pDoc->GetRedline( aPosition, &nCurRedlinePos );
-    }
 
     nAktSwPos = SearchNext(1);
 }
@@ -317,10 +146,6 @@ xub_StrLen lcl_getMinPos( xub_StrLen pos1, xub_StrLen pos2 )
     }
 
     return min;
-}
-
-xub_StrLen WW8SwAttrIter::SearchNext( xub_StrLen nStartPos )
-{
     xub_StrLen nPos;
     xub_StrLen nMinPos = STRING_MAXLEN;
     xub_StrLen i=0;
@@ -332,84 +157,6 @@ xub_StrLen WW8SwAttrIter::SearchNext( xub_StrLen nStartPos )
 
     xub_StrLen pos = lcl_getMinPos( fieldEndPos, fieldStartPos );
     pos = lcl_getMinPos( pos, formElementPos );
-
-	if (pos!=STRING_NOTFOUND)
-        nMinPos=pos;
-
-    // first the redline, then the attributes
-    if( pCurRedline )
-    {
-        const SwPosition* pEnd = pCurRedline->End();
-        if (pEnd->nNode == rNd && ((i = pEnd->nContent.GetIndex()) >= nStartPos) && i < nMinPos )
-				nMinPos = i;
-    }
-
-    if ( nCurRedlinePos < m_rExport.pDoc->GetRedlineTbl().Count() )
-    {
-        // nCurRedlinePos point to the next redline
-        nPos = nCurRedlinePos;
-        if( pCurRedline )
-            ++nPos;
-
-        for ( ; nPos < m_rExport.pDoc->GetRedlineTbl().Count(); ++nPos )
-        {
-            const SwRedline* pRedl = m_rExport.pDoc->GetRedlineTbl()[ nPos ];
-
-            const SwPosition* pStt = pRedl->Start();
-            const SwPosition* pEnd = pStt == pRedl->GetPoint()
-                                        ? pRedl->GetMark()
-                                        : pRedl->GetPoint();
-
-            if( pStt->nNode == rNd )
-            {
-                if( ( i = pStt->nContent.GetIndex() ) >= nStartPos &&
-                    i < nMinPos )
-                    nMinPos = i;
-            }
-            else
-                break;
-
-            if( pEnd->nNode == rNd &&
-                ( i = pEnd->nContent.GetIndex() ) < nMinPos &&
-                i >= nStartPos )
-                    nMinPos = i;
-        }
-    }
-
-
-    if (mrSwFmtDrop.GetWholeWord() && nStartPos <= rNd.GetDropLen(0))
-        nMinPos = rNd.GetDropLen(0);
-    else if(nStartPos <= mrSwFmtDrop.GetChars())
-        nMinPos = mrSwFmtDrop.GetChars();
-
-    if(const SwpHints* pTxtAttrs = rNd.GetpSwpHints())
-    {
-
-// kann noch optimiert werden, wenn ausgenutzt wird, dass die TxtAttrs
-// nach der Anfangsposition geordnet sind. Dann muessten
-// allerdings noch 2 Indices gemerkt werden
-        for( i = 0; i < pTxtAttrs->Count(); i++ )
-        {
-            const SwTxtAttr* pHt = (*pTxtAttrs)[i];
-            nPos = *pHt->GetStart();    // gibt erstes Attr-Zeichen
-            if( nPos >= nStartPos && nPos <= nMinPos )
-                nMinPos = nPos;
-
-            if( pHt->End() )         // Attr mit Ende
-            {
-                nPos = *pHt->End();      // gibt letztes Attr-Zeichen + 1
-                if( nPos >= nStartPos && nPos <= nMinPos )
-                    nMinPos = nPos;
-            }
-            if (pHt->HasDummyChar())
-            {
-                // pos + 1 because of CH_TXTATR in Text
-                nPos = *pHt->GetStart() + 1;
-                if( nPos >= nStartPos && nPos <= nMinPos )
-                    nMinPos = nPos;
-            }
-        }
-    }
 
     if (maCharRunIter != maCharRuns.end())
     {
@@ -449,135 +196,6 @@ xub_StrLen WW8SwAttrIter::SearchNext( xub_StrLen nStartPos )
             ++maCharRunIter;
     }
 
-    return nMinPos;
-}
-
-void WW8SwAttrIter::OutAttr( xub_StrLen nSwPos )
-{
-    m_rExport.AttrOutput().RTLAndCJKState( IsCharRTL(), GetScript() );
-
-    /*
-     Depending on whether text is in CTL/CJK or Western, get the id of that
-     script, the idea is that the font that is actually in use to render this
-     range of text ends up in pFont
-    */
-    sal_uInt16 nFontId = GetWhichOfScript( RES_CHRATR_FONT, GetScript() );
-
-    const SvxFontItem &rParentFont = ItemGet<SvxFontItem>(
-        (const SwTxtFmtColl&)rNd.GetAnyFmtColl(), nFontId);
-    const SvxFontItem *pFont = &rParentFont;
-
-    SfxItemSet aExportSet(*rNd.GetSwAttrSet().GetPool(),
-        RES_CHRATR_BEGIN, RES_TXTATR_END - 1);
-
-    //The hard formatting properties that affect the entire paragraph
-    if (rNd.HasSwAttrSet())
-    {
-        sal_Bool bDeep = sal_False;
-        // only copy hard attributes - bDeep = false
-        aExportSet.Set(rNd.GetSwAttrSet(), bDeep);
-        // get the current font item. Use rNd.GetSwAttrSet instead of aExportSet:
-        const SvxFontItem &rNdFont = ItemGet<SvxFontItem>(rNd.GetSwAttrSet(), nFontId);
-        pFont = &rNdFont;
-        aExportSet.ClearItem(nFontId);
-    }
-
-    //The additional hard formatting properties that affect this range in the
-    //paragraph
-    sw::PoolItems aRangeItems;
-    if (const SwpHints* pTxtAttrs = rNd.GetpSwpHints())
-    {
-        for (xub_StrLen i = 0; i < pTxtAttrs->Count(); ++i)
-        {
-            const SwTxtAttr* pHt = (*pTxtAttrs)[i];
-            const xub_StrLen* pEnd = pHt->End();
-
-            if (pEnd ? ( nSwPos >= *pHt->GetStart() && nSwPos < *pEnd)
-                        : nSwPos == *pHt->GetStart() )
-            {
-                sal_uInt16 nWhich = pHt->GetAttr().Which();
-                if (nWhich == RES_TXTATR_AUTOFMT)
-                {
-                    const SwFmtAutoFmt& rAutoFmt = static_cast<const SwFmtAutoFmt&>(pHt->GetAttr());
-                    const boost::shared_ptr<SfxItemSet> pSet = rAutoFmt.GetStyleHandle();
-                    SfxWhichIter aIter( *pSet );
-                    const SfxPoolItem* pItem;
-                    sal_uInt16 nWhichId = aIter.FirstWhich();
-                    while( nWhichId )
-                    {
-                        if( SFX_ITEM_SET == pSet->GetItemState( nWhichId, sal_False, &pItem ))
-                        {
-                            if (nWhichId == nFontId)
-                                pFont = &(item_cast<SvxFontItem>(*pItem));
-                            else
-                                aRangeItems[nWhichId] = pItem;
-                        }
-                        nWhichId = aIter.NextWhich();
-                    }
-                }
-                else
-                    aRangeItems[nWhich] = (&(pHt->GetAttr()));
-            }
-            else if (nSwPos < *pHt->GetStart())
-                break;
-        }
-    }
-
-    /*
-     For #i24291# we need to explicitly remove any properties from the
-     aExportSet which a SwCharFmt would override, we can't rely on word doing
-     this for us like writer does
-    */
-    const SwFmtCharFmt *pCharFmtItem =
-        HasItem< SwFmtCharFmt >( aRangeItems, RES_TXTATR_CHARFMT );
-    if ( pCharFmtItem )
-        ClearOverridesFromSet( *pCharFmtItem, aExportSet );
-
-    sw::PoolItems aExportItems;
-    GetPoolItems( aExportSet, aExportItems, false );
-
-    sw::cPoolItemIter aEnd = aRangeItems.end();
-    for ( sw::cPoolItemIter aI = aRangeItems.begin(); aI != aEnd; ++aI )
-        aExportItems[aI->first] = aI->second;
-
-    if ( !aExportItems.empty() )
-    {
-        const SwModify* pOldMod = m_rExport.pOutFmtNode;
-        m_rExport.pOutFmtNode = &rNd;
-        m_rExport.m_aCurrentCharPropStarts.push( nSwPos );
-
-        m_rExport.ExportPoolItemsToCHP( aExportItems, GetScript() );
-
-        // HasTextItem nur in dem obigen Bereich erlaubt
-        m_rExport.m_aCurrentCharPropStarts.pop();
-        m_rExport.pOutFmtNode = pOldMod;
-    }
-
-    ASSERT( pFont, "must be *some* font associated with this txtnode" );
-    if ( pFont )
-    {
-        SvxFontItem aFont( *pFont );
-
-        /*
-         If we are a nonunicode aware format then we set the charset we want to
-         use for export of this range. If necessary this will generate a pseudo
-         font to use for this range.
-
-         So now we are guaranteed to have a font with the correct charset set
-         for WW6/95 which will match the script we have exported this range in,
-         this makes older nonunicode aware versions of word display the correct
-         characters.
-        */
-        if ( !m_rExport.HackIsWW8OrHigher() )
-            aFont.SetCharSet( GetCharSet() );
-
-        if ( rParentFont != aFont )
-            m_rExport.AttrOutput().OutputItem( aFont );
-    }
-}
-
-void WW8SwAttrIter::OutFlys(xub_StrLen nSwPos)
-{
     /*
      #i2916#
      May have an anchored graphic to be placed, loop through sorted array
@@ -689,11 +307,6 @@ void WW8Export::GetCurrentItems(WW8Bytes& rItems) const
         rItems.Insert((*pO)[nI], rItems.Count());
 }
 
-const SfxPoolItem& WW8SwAttrIter::GetItem(sal_uInt16 nWhich) const
-{
-    const SfxPoolItem* pRet = HasTextItem(nWhich);
-    return pRet ? *pRet : rNd.SwCntntNode::GetAttr(nWhich);
-}
 
 void WW8AttributeOutput::StartRuby( const SwTxtNode& rNode, const SwFmtRuby& rRuby )
 {
@@ -798,14 +411,6 @@ void WW8AttributeOutput::StartRuby( const SwTxtNode& rNode, const SwFmtRuby& rRu
     nHeight = (rHeightItem.GetHeight() + 10)/20-1;
     aStr += String::CreateFromInt32(nHeight);
     aStr += '(';
-    aStr += rRuby.GetText();
-    aStr.APPEND_CONST_ASC( ");" );
-    m_rWW8Export.OutputField( 0, ww::eEQ, aStr,
-            WRITEFIELD_START | WRITEFIELD_CMD_START );
-}
-
-void WW8AttributeOutput::EndRuby()
-{
     m_rWW8Export.WriteChar( ')' );
     m_rWW8Export.OutputField( 0, ww::eEQ, aEmptyStr, WRITEFIELD_END | WRITEFIELD_CLOSE );
 }
@@ -923,14 +528,6 @@ bool WW8AttributeOutput::StartURL( const String &rUrl, const String &rTarget )
 
 //  WinWord 2000 doesn't write this - so its a temp solution by W97 ?
     m_rWW8Export.WriteChar( 0x01 );
-
-    static sal_uInt8 aArr1[] = {
-        0x03, 0x6a, 0,0,0,0,    // sprmCPicLocation
-
-        0x06, 0x08, 0x01,       // sprmCFData
-        0x55, 0x08, 0x01,       // sprmCFSpec
-        0x02, 0x08, 0x01        // sprmCFFldVanish
-    };
     sal_uInt8* pDataAdr = aArr1 + 2;
     Set_UInt32( pDataAdr, nDataStt );
 
@@ -1253,63 +850,6 @@ bool WW8SwAttrIter::IsRedlineAtEnd( xub_StrLen nEnd ) const
     return bRet;
 }
 
-const SwRedlineData* WW8SwAttrIter::GetRedline( xub_StrLen nPos )
-{
-    if( pCurRedline )
-    {
-        const SwPosition* pEnd = pCurRedline->End();
-        if( pEnd->nNode == rNd &&
-            pEnd->nContent.GetIndex() <= nPos )
-        {
-            pCurRedline = 0;
-            ++nCurRedlinePos;
-        }
-        else
-        {
-            // write data of current redline
-            return &( pCurRedline->GetRedlineData() );
-        }
-    }
-
-    if( !pCurRedline )
-    {
-        // search next Redline
-        for( ; nCurRedlinePos < m_rExport.pDoc->GetRedlineTbl().Count();
-                ++nCurRedlinePos )
-        {
-            const SwRedline* pRedl = m_rExport.pDoc->GetRedlineTbl()[ nCurRedlinePos ];
-
-            const SwPosition* pStt = pRedl->Start();
-            const SwPosition* pEnd = pStt == pRedl->GetPoint()
-                                        ? pRedl->GetMark()
-                                        : pRedl->GetPoint();
-
-            if( pStt->nNode == rNd )
-            {
-                if( pStt->nContent.GetIndex() >= nPos )
-                {
-                    if( pStt->nContent.GetIndex() == nPos )
-                    {
-                        // write data of this redline
-                        pCurRedline = pRedl;
-                        return &( pCurRedline->GetRedlineData() );
-                    }
-                    break;
-                }
-            }
-            else
-                break;
-
-            if( pEnd->nNode == rNd &&
-                pEnd->nContent.GetIndex() < nPos )
-            {
-                pCurRedline = pRedl;
-                break;
-            }
-        }
-    }
-    return NULL;
-}
 
 /* */
 
@@ -1418,12 +958,6 @@ SvxBrushItem WW8Export::TrueFrameBgBrush(const SwFrmFmt &rFlyFmt) const
         {
             pRet = 0;
             const SwFmtAnchor* pAnchor = &pFlyFmt->GetAnchor();
-            if ((FLY_AT_PAGE != pAnchor->GetAnchorId()) &&
-                pAnchor->GetCntntAnchor())
-            {
-                pFlyFmt =
-                    pAnchor->GetCntntAnchor()->nNode.GetNode().GetFlyFmt();
-            }
             else
                 pFlyFmt = 0;
         }
@@ -1508,33 +1042,6 @@ String WW8SwAttrIter::GetSnippet(const String &rStr, xub_StrLen nAktPos,
 
 /** Delivers the right paragraph style
 
-    Because of the different style handling for delete operations,
-    the track changes have to be analysed. A deletion, starting in paragraph A
-    with style A, ending in paragraph B with style B, needs a hack.
-*/
-static SwTxtFmtColl& lcl_getFormatCollection( MSWordExportBase& rExport, const SwTxtNode* pTxtNode )
-{
-    sal_uInt16 nPos = 0;
-    sal_uInt16 nMax = rExport.pDoc->GetRedlineTbl().Count();
-    while( nPos < nMax )
-    {
-        const SwRedline* pRedl = rExport.pDoc->GetRedlineTbl()[ nPos++ ];
-        const SwPosition* pStt = pRedl->Start();
-        const SwPosition* pEnd = pStt == pRedl->GetPoint()
-                                    ? pRedl->GetMark()
-                                    : pRedl->GetPoint();
-        // Looking for deletions, which ends in current pTxtNode
-        if( nsRedlineType_t::REDLINE_DELETE == pRedl->GetRedlineData().GetType() &&
-            pEnd->nNode == *pTxtNode && pStt->nNode != *pTxtNode &&
-            pStt->nNode.GetNode().IsTxtNode() )
-        {
-            pTxtNode = pStt->nNode.GetNode().GetTxtNode();
-            nMax = nPos;
-            nPos = 0;
-        }
-    }
-    return static_cast<SwTxtFmtColl&>( pTxtNode->GetAnyFmtColl() );
-}
 
 void WW8AttributeOutput::FormatDrop( const SwTxtNode& rNode, const SwFmtDrop &rSwFmtDrop, sal_uInt16 nStyle,
         ww8::WW8TableNodeInfo::Pointer_t pTextNodeInfo, ww8::WW8TableNodeInfoInner::Pointer_t pTextNodeInfoInner )
@@ -1577,19 +1084,6 @@ void WW8AttributeOutput::FormatDrop( const SwTxtNode& rNode, const SwFmtDrop &rS
         m_rWW8Export.pO->Insert( 37, m_rWW8Export.pO->Count() );    // Wrapping (sprmPWr)
         m_rWW8Export.pO->Insert( 0x02, m_rWW8Export.pO->Count() );
 
-        m_rWW8Export.pO->Insert( 46, m_rWW8Export.pO->Count() );    // Dropcap (sprmPDcs)
-        int nDCS = ( nDropLines << 3 ) | 0x01;
-        m_rWW8Export.InsUInt16( static_cast< sal_uInt16 >( nDCS ) );
-
-        m_rWW8Export.pO->Insert( 49, m_rWW8Export.pO->Count() );      // Distance from text (sprmPDxaFromText)
-        m_rWW8Export.InsUInt16( nDistance );
-
-        if (rNode.GetDropSize(rFontHeight, rDropHeight, rDropDescent))
-        {
-            m_rWW8Export.pO->Insert( 20, m_rWW8Export.pO->Count() );  // Line spacing
-            m_rWW8Export.InsUInt16( static_cast< sal_uInt16 >( -rDropHeight ) );
-            m_rWW8Export.InsUInt16( 0 );
-        }
     }
 
     m_rWW8Export.WriteCR( pTextNodeInfoInner );
@@ -1705,49 +1199,6 @@ bool MSWordExportBase::GetBookmarks(
     return ( rArr.size() > 0 );
 }
 
-class CompareMarksEnd : public std::binary_function < const IMark *, const IMark *, bool >
-{
-public:
-    inline bool operator() ( const IMark * pOneB, const IMark * pTwoB ) const
-    {
-        xub_StrLen nOEnd = pOneB->GetMarkEnd().nContent.GetIndex();
-        xub_StrLen nTEnd = pTwoB->GetMarkEnd().nContent.GetIndex();
-
-        return nOEnd < nTEnd;
-    }
-};
-
-bool MSWordExportBase::NearestBookmark( xub_StrLen& rNearest, const xub_StrLen nAktPos, bool bNextPositionOnly )
-{
-    bool bHasBookmark = false;
-
-    if ( m_rSortedMarksStart.size( ) > 0 )
-    {
-        IMark* pMarkStart = m_rSortedMarksStart.front();
-        xub_StrLen nNext = pMarkStart->GetMarkStart().nContent.GetIndex();
-        if( !bNextPositionOnly || (nNext > nAktPos ))
-        {
-            rNearest = nNext;
-            bHasBookmark = true;
-        }
-    }
-
-    if ( m_rSortedMarksEnd.size( ) > 0 )
-    {
-        IMark* pMarkEnd = m_rSortedMarksEnd[0];
-        xub_StrLen nNext = pMarkEnd->GetMarkEnd().nContent.GetIndex();
-        if( !bNextPositionOnly || nNext > nAktPos )
-        {
-            if ( !bHasBookmark )
-                rNearest = nNext;
-            else
-                rNearest = std::min( rNearest, nNext );
-            bHasBookmark = true;
-        }
-    }
-
-    return bHasBookmark;
-}
 
 void MSWordExportBase::GetSortedBookmarks( const SwTxtNode& rNode, xub_StrLen nAktPos, xub_StrLen nLen )
 {
@@ -1879,94 +1330,6 @@ void MSWordExportBase::OutputTextNode( const SwTxtNode& rNode )
         //Append bookmarks in this range after flys, exclusive of final
         //position of this range
         AppendBookmarks( rNode, nAktPos, nNextAttr - nAktPos );
-        bool bTxtAtr = aAttrIter.IsTxtAttr( nAktPos );
-        nOpenAttrWithRange += aAttrIter.OutAttrWithRange(nAktPos);
-
-        xub_StrLen nLen = nNextAttr - nAktPos;
-        if ( !bTxtAtr && nLen )
-        {
-            sal_Unicode ch = aStr.GetChar( nAktPos );
-            int ofs = ( ch == CH_TXT_ATR_FIELDSTART || ch == CH_TXT_ATR_FIELDEND || ch == CH_TXT_ATR_FORMELEMENT? 1: 0 );
-
-            IDocumentMarkAccess* const pMarkAccess = pDoc->getIDocumentMarkAccess();
-            if ( ch == CH_TXT_ATR_FIELDSTART )
-            {
-                SwPosition aPosition( rNode, SwIndex( const_cast< SwTxtNode* >( &rNode ), nAktPos + 1 ) );
-                ::sw::mark::IFieldmark const * const pFieldmark = pMarkAccess->getFieldmarkFor( aPosition );
-                OSL_ENSURE( pFieldmark, "Looks like this doc is broken...; where is the Fieldmark for the FIELDSTART??" );
-
-                if ( pFieldmark->GetFieldname().equalsAscii( ODF_FORMTEXT ) )
-                    AppendBookmark( pFieldmark->GetName(), false );
-
-                const bool bCommentRange = pFieldmark != NULL && pFieldmark->GetFieldname().equalsAscii( ODF_COMMENTRANGE );
-                if ( bCommentRange )
-                {
-                    AttrOutput().WritePostitFieldStart(); // Note: empty for WW8 export
-                }
-                else
-                {
-                    OutputField( NULL, lcl_getFieldId( pFieldmark ), lcl_getFieldCode( pFieldmark ), WRITEFIELD_START | WRITEFIELD_CMD_START );
-                }
-
-                if ( pFieldmark->GetFieldname( ).equalsAscii( ODF_FORMTEXT ) )
-                    WriteFormData( *pFieldmark );
-                else if ( pFieldmark->GetFieldname( ).equalsAscii( ODF_HYPERLINK ) )
-                    WriteHyperlinkData( *pFieldmark );
-
-                if ( !bCommentRange )
-                {
-                    OutputField( NULL, lcl_getFieldId( pFieldmark ), String(), WRITEFIELD_CMD_END );
-                }
-            }
-            else if ( ch == CH_TXT_ATR_FIELDEND )
-            {
-                SwPosition aPosition( rNode, SwIndex( const_cast< SwTxtNode* >( &rNode ), nAktPos ) );
-                ::sw::mark::IFieldmark const * const pFieldmark = pMarkAccess->getFieldmarkFor( aPosition );
-                OSL_ENSURE( pFieldmark, "Looks like this doc is broken...; where is the Fieldmark for the FIELDSTART??" );
-
-                if ( pFieldmark && pFieldmark->GetFieldname().equalsAscii( ODF_COMMENTRANGE ) )
-                {
-                    AttrOutput().WritePostitFieldEnd(); // Note: empty for WW8 export
-                }
-                else
-                {
-                    OutputField( NULL, lcl_getFieldId( pFieldmark ), String(), WRITEFIELD_CLOSE );
-                }
-
-                if ( pFieldmark->GetFieldname().equalsAscii( ODF_FORMTEXT ) )
-                    AppendBookmark( pFieldmark->GetName(), false );
-            }
-            else if ( ch == CH_TXT_ATR_FORMELEMENT )
-            {
-                SwPosition aPosition( rNode, SwIndex( const_cast< SwTxtNode* >( &rNode ), nAktPos ) );
-                ::sw::mark::IFieldmark const * const pFieldmark = pMarkAccess->getFieldmarkFor( aPosition );
-                OSL_ENSURE( pFieldmark, "Looks like this doc is broken...; where is the Fieldmark for the FIELDSTART??" );
-
-                bool isDropdownOrCheckbox = pFieldmark->GetFieldname( ).equalsAscii( ODF_FORMDROPDOWN ) ||
-                    pFieldmark->GetFieldname( ).equalsAscii( ODF_FORMCHECKBOX );
-
-                if ( isDropdownOrCheckbox )
-                    AppendBookmark( pFieldmark->GetName(), 0 );
-                OutputField( NULL, lcl_getFieldId( pFieldmark ),
-                        lcl_getFieldCode( pFieldmark ),
-                        WRITEFIELD_START | WRITEFIELD_CMD_START );
-                if ( isDropdownOrCheckbox )
-                    WriteFormData( *pFieldmark );
-                OutputField( NULL, lcl_getFieldId( pFieldmark ), String(), WRITEFIELD_CLOSE );
-                if ( isDropdownOrCheckbox )
-                    AppendBookmark( pFieldmark->GetName(), false );
-            }
-            nLen -= static_cast< sal_uInt16 >( ofs );
-
-            String aSnippet( aAttrIter.GetSnippet( aStr, nAktPos + static_cast< sal_uInt16 >( ofs ), nLen ) );
-            if ( ( nTxtTyp == TXT_EDN || nTxtTyp == TXT_FTN ) && nAktPos == 0 && nLen > 0 )
-            {
-                // Insert tab for aesthetic puposes #i24762#
-                if ( aSnippet.GetChar( 0 ) != 0x09 )
-                    aSnippet.Insert( 0x09, 0 );
-            }
-            AttrOutput().RunText( aSnippet, eChrSet );
-        }
 
         if ( aAttrIter.IsDropCap( nNextAttr ) )
             AttrOutput().FormatDrop( rNode, aAttrIter.GetSwFmtDrop(), nStyle, pTextNodeInfo, pTextNodeInfoInner );
@@ -2080,25 +1443,6 @@ void MSWordExportBase::OutputTextNode( const SwTxtNode& rNode )
     if ( mpParentFrame && IsInTable() )    // Fly-Attrs
         OutputFormat( mpParentFrame->GetFrmFmt(), false, false, true );
 
-    if ( pTextNodeInfo.get() != NULL )
-    {
-#ifdef DEBUG
-        ::std::clog << pTextNodeInfo->toString() << ::std::endl;
-#endif
-
-        AttrOutput().TableInfoCell( pTextNodeInfoInner );
-        if (pTextNodeInfoInner->isFirstInTable())
-        {
-            const SwTable * pTable = pTextNodeInfoInner->getTable();
-
-            const SwTableFmt * pTabFmt = pTable->GetTableFmt();
-            if (pTabFmt != NULL)
-            {
-                if (pTabFmt->GetBreak().GetBreak() == SVX_BREAK_PAGE_BEFORE)
-                    AttrOutput().PageBreakBefore(true);
-            }
-        }
-    }
 
     if ( !bFlyInTable )
     {
@@ -2510,20 +1854,6 @@ static bool CellContainsProblematicGraphic( const SwWriteTableCell *pCell,
     return bHasGraphic;
 }
 
-static bool RowContainsProblematicGraphic( const SwWriteTableCellPtr *pRow,
-    sal_uInt16 nCols, const MSWordExportBase &rExport )
-{
-    bool bHasGraphic = false;
-    for ( sal_uInt16 nI = 0; nI < nCols; ++nI )
-    {
-        if ( CellContainsProblematicGraphic( pRow[nI], rExport ) )
-        {
-            bHasGraphic = true;
-            break;
-        }
-    }
-    return bHasGraphic;
-}
 #endif
 //---------------------------------------------------------------------------
 //       Tabellen
@@ -2727,16 +2057,6 @@ void WW8AttributeOutput::OutputFlyFrame_Impl( const sw::Frame& rFmt, const Point
         sal_uLong nStt = pNodeIndex ? pNodeIndex->GetIndex()+1                  : 0;
         sal_uLong nEnd = pNodeIndex ? pNodeIndex->GetNode().EndOfSectionIndex() : 0;
 
-        if( nStt >= nEnd )      // kein Bereich, also kein gueltiger Node
-            return;
-
-        if ( !m_rWW8Export.IsInTable() && rFmt.IsInline() )
-        {
-            //Test to see if this textbox contains only a single graphic/ole
-            SwTxtNode* pParTxtNode = rAnch.GetCntntAnchor()->nNode.GetNode().GetTxtNode();
-            if ( pParTxtNode && !m_rWW8Export.pDoc->GetNodes()[ nStt ]->IsNoTxtNode() )
-                bDone = true;
-        }
         if( !bDone )
         {
             // ein NICHT zeichengebundener Rahmen liegt vor
@@ -2909,8 +2229,6 @@ void MSWordExportBase::OutputContentNode( const SwCntntNode& rNode )
                 OutputTextNode( rTextNode );
         }
         break;
-        case ND_GRFNODE:
-            OutputGrfNode( *rNode.GetGrfNode() );
             break;
         case ND_OLENODE:
             OutputOLENode( *rNode.GetOLENode() );

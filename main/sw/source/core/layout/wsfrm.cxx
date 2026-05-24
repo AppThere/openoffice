@@ -3281,49 +3281,6 @@ void SwLayoutFrm::Format( const SwBorderAttrs *pAttrs )
 	}
 }
 
-/*************************************************************************
-|*
-|*	SwLayoutFrm::InvalidatePercentLowers()
-|*
-|*	Ersterstellung		MA 13. Jun. 96
-|*	Letzte Aenderung	MA 13. Jun. 96
-|*
-|*************************************************************************/
-static void InvaPercentFlys( SwFrm *pFrm, SwTwips nDiff )
-{
-	ASSERT( pFrm->GetDrawObjs(), "Can't find any Objects" );
-	for ( sal_uInt16 i = 0; i < pFrm->GetDrawObjs()->Count(); ++i )
-	{
-        SwAnchoredObject* pAnchoredObj = (*pFrm->GetDrawObjs())[i];
-        if ( pAnchoredObj->ISA(SwFlyFrm) )
-		{
-            SwFlyFrm *pFly = static_cast<SwFlyFrm*>(pAnchoredObj);
-			const SwFmtFrmSize &rSz = pFly->GetFmt()->GetFrmSize();
-			if ( rSz.GetWidthPercent() || rSz.GetHeightPercent() )
-            {
-                sal_Bool bNotify = sal_True;
-                // If we've a fly with more than 90% relative height...
-                if( rSz.GetHeightPercent() > 90 && pFly->GetAnchorFrm() &&
-                    rSz.GetHeightPercent() != 0xFF && nDiff )
-                {
-                    const SwFrm *pRel = pFly->IsFlyLayFrm() ? pFly->GetAnchorFrm():
-                                        pFly->GetAnchorFrm()->GetUpper();
-                    // ... and we have already more than 90% height and we
-                    // not allow the text to go through...
-                    // then a notification could cause an endless loop, e.g.
-                    // 100% height and no text wrap inside a cell of a table.
-                    if( pFly->Frm().Height()*10 >
-                        ( nDiff + pRel->Prt().Height() )*9 &&
-                        pFly->GetFmt()->GetSurround().GetSurround() !=
-                        SURROUND_THROUGHT )
-                       bNotify = sal_False;
-                }
-                if( bNotify )
-                    pFly->InvalidateSize();
-            }
-		}
-	}
-}
 
 void SwLayoutFrm::InvaPercentLowers( SwTwips nDiff )
 {
@@ -3331,122 +3288,9 @@ void SwLayoutFrm::InvaPercentLowers( SwTwips nDiff )
         ::InvaPercentFlys( this, nDiff );
 
 	SwFrm *pFrm = ContainsCntnt();
-	if ( pFrm )
-		do
-		{
-			if ( pFrm->IsInTab() && !IsTabFrm() )
-			{
-				SwFrm *pTmp = pFrm->FindTabFrm();
-				ASSERT( pTmp, "Where's my TabFrm?" );
-				if( IsAnLower( pTmp ) )
-					pFrm = pTmp;
-			}
-
-			if ( pFrm->IsTabFrm() )
-			{
-				const SwFmtFrmSize &rSz = ((SwLayoutFrm*)pFrm)->GetFmt()->GetFrmSize();
-				if ( rSz.GetWidthPercent() || rSz.GetHeightPercent() )
-					pFrm->InvalidatePrt();
-			}
-			else if ( pFrm->GetDrawObjs() )
-                ::InvaPercentFlys( pFrm, nDiff );
-			pFrm = pFrm->FindNextCnt();
-		} while ( pFrm && IsAnLower( pFrm ) ) ;
 }
 
-/*************************************************************************
-|*
-|*	SwLayoutFrm::CalcRel()
-|*
-|*	Ersterstellung		MA 13. Jun. 96
-|*	Letzte Aenderung	MA 10. Oct. 96
-|*
-|*************************************************************************/
-long SwLayoutFrm::CalcRel( const SwFmtFrmSize &rSz, sal_Bool ) const
-{
-    long nRet     = rSz.GetWidth(),
-		 nPercent = rSz.GetWidthPercent();
 
-	if ( nPercent )
-	{
-		const SwFrm *pRel = GetUpper();
-		long nRel = LONG_MAX;
-		const ViewShell *pSh = getRootFrm()->GetCurrShell();
-        const sal_Bool bBrowseMode = pSh && pSh->GetViewOptions()->getBrowseMode();
-        if( pRel->IsPageBodyFrm() && pSh && bBrowseMode && pSh->VisArea().Width() )
-		{
-			nRel = pSh->GetBrowseWidth();
-			long nDiff = nRel - pRel->Prt().Width();
-			if ( nDiff > 0 )
-				nRel -= nDiff;
-		}
-		nRel = Min( nRel, pRel->Prt().Width() );
-		nRet = nRel * nPercent / 100;
-	}
-	return nRet;
-}
-
-/*************************************************************************
-|*  Local helpers for SwLayoutFrm::FormatWidthCols()
-|*************************************************************************/
-long MA_FASTCALL lcl_CalcMinColDiff( SwLayoutFrm *pLayFrm )
-{
-	long nDiff = 0, nFirstDiff = 0;
-	SwLayoutFrm *pCol = (SwLayoutFrm*)pLayFrm->Lower();
-	ASSERT( pCol, "Where's the columnframe?" );
-	SwFrm *pFrm = pCol->Lower();
-	do
-    {
-        if( pFrm && pFrm->IsBodyFrm() )
-            pFrm = ((SwBodyFrm*)pFrm)->Lower();
-        if ( pFrm && pFrm->IsTxtFrm() )
-		{
-			const long nTmp = ((SwTxtFrm*)pFrm)->FirstLineHeight();
-			if ( nTmp != USHRT_MAX )
-			{
-				if ( pCol == pLayFrm->Lower() )
-					nFirstDiff = nTmp;
-				else
-					nDiff = nDiff ? Min( nDiff, nTmp ) : nTmp;
-			}
-		}
-		//Leere Spalten ueberspringen!
-		pCol = (SwLayoutFrm*)pCol->GetNext();
-		while ( pCol && 0 == (pFrm = pCol->Lower()) )
-			pCol = (SwLayoutFrm*)pCol->GetNext();
-
-	} while ( pFrm && pCol );
-
-	return nDiff ? nDiff : nFirstDiff ? nFirstDiff : 240;
-}
-
-sal_Bool lcl_IsFlyHeightClipped( SwLayoutFrm *pLay )
-{
-	SwFrm *pFrm = pLay->ContainsCntnt();
-	while ( pFrm )
-    {
-        if ( pFrm->IsInTab() )
-			pFrm = pFrm->FindTabFrm();
-
-		if ( pFrm->GetDrawObjs() )
-		{
-            sal_uInt32 nCnt = pFrm->GetDrawObjs()->Count();
-			for ( sal_uInt16 i = 0; i < nCnt; ++i )
-			{
-                SwAnchoredObject* pAnchoredObj = (*pFrm->GetDrawObjs())[i];
-                if ( pAnchoredObj->ISA(SwFlyFrm) )
-                {
-                    SwFlyFrm* pFly = static_cast<SwFlyFrm*>(pAnchoredObj);
-                    if ( pFly->IsHeightClipped() &&
-                         ( !pFly->IsFlyFreeFrm() || pFly->GetPageFrm() ) )
-                        return sal_True;
-                }
-			}
-		}
-		pFrm = pFrm->FindNextCnt();
-	}
-	return sal_False;
-}
 
 /*************************************************************************
 |*  SwLayoutFrm::FormatWidthCols()
@@ -3477,85 +3321,6 @@ void SwLayoutFrm::FormatWidthCols( const SwBorderAttrs &rAttrs,
 	ViewShell *pSh = getRootFrm()->GetCurrShell();
 	SwViewImp *pImp = pSh ? pSh->Imp() : 0;
 	{
-		// Zugrunde liegender Algorithmus
-		// Es wird versucht, eine optimale Hoehe fuer die Spalten zu finden.
-		// nMinimum beginnt mit der uebergebenen Mindesthoehe und wird dann als
-		// Maximum der Hoehen gepflegt, bei denen noch Spalteninhalt aus einer
-		// Spalte herausragt.
-		// nMaximum beginnt bei LONG_MAX und wird als Minimum der Hoehen gepflegt,
-		// bei denen der Inhalt gepasst hat.
-		// Bei spaltigen Bereichen beginnt nMaximum bei dem maximalen Wert, den
-		// die Umgebung vorgibt, dies kann natuerlich ein Wert sein, bei dem noch
-		// Inhalt heraushaengt.
-		// Es werden die Spalten formatiert, wenn Inhalt heraushaengt, wird nMinimum
-		// ggf. angepasst, dann wird gewachsen, mindestens um nMinDiff, aber nicht ueber
-		// ein groesseres nMaximum hinaus. Wenn kein Inhalt heraushaengt, sondern
-		// noch Luft in einer Spalte ist, schrumpfen wir entsprechend, mindestens um
-		// nMinDiff, aber nicht unter das nMinimum.
-		// Abgebrochen wird, wenn kein Inhalt mehr heraushaengt und das Minimum sich auf
-		// weniger als ein MinDiff dem Maximum angenaehert hat oder das von der
-		// Umgebung vorgegebene Maximum erreicht ist und trotzdem Inhalt heraus-
-		// haengt.
-
-		// Kritik an der Implementation
-		// 1. Es kann theoretisch Situationen geben, in denen der Inhalt in einer geringeren
-		// Hoehe passt und in einer groesseren Hoehe nicht passt. Damit der Code robust
-		// gegen solche Verhaeltnisse ist, sind ein paar Abfragen bezgl. Minimum und Maximum
-		// drin, die wahrscheinlich niemals zuschlagen koennen.
-		// 2. Es wird fuer das Schrumpfen das gleiche nMinDiff benutzt wie fuer das Wachstum,
-		// das nMinDiff ist allerdings mehr oder weniger die kleinste erste Zeilenhoehe und
-		// als Mindestwert fuer das Schrumpfen nicht unbedingt optimal.
-
-		long nMinimum = nMinHeight;
-		long nMaximum;
-		sal_Bool bNoBalance = sal_False;
-        SWRECTFN( this )
-		if( IsSctFrm() )
-		{
-            nMaximum = (Frm().*fnRect->fnGetHeight)() - nBorder +
-                       (Frm().*fnRect->fnBottomDist)(
-                                        (GetUpper()->*fnRect->fnGetPrtBottom)() );
-            nMaximum += GetUpper()->Grow( LONG_MAX, sal_True );
-			if( nMaximum < nMinimum )
-			{
-				if( nMaximum < 0 )
-					nMinimum = nMaximum = 0;
-				else
-					nMinimum = nMaximum;
-			}
-			if( nMaximum > BROWSE_HEIGHT )
-				nMaximum = BROWSE_HEIGHT;
-
-			bNoBalance = ((SwSectionFrm*)this)->GetSection()->GetFmt()->
-						 GetBalancedColumns().GetValue();
-			SwFrm* pAny = ContainsAny();
-			if( bNoBalance ||
-                ( !(Frm().*fnRect->fnGetHeight)() && pAny ) )
-			{
-                long nTop = (this->*fnRect->fnGetTopMargin)();
-                // --> OD 2004-11-01 #i23129# - correction: enlarge section
-                // to the calculated maximum height.
-                (Frm().*fnRect->fnAddBottom)( nMaximum -
-                                              (Frm().*fnRect->fnGetHeight)() );
-                // <--
-                if( nTop > nMaximum )
-                    nTop = nMaximum;
-                (this->*fnRect->fnSetYMargins)( nTop, 0 );
-			}
-			if( !pAny && !((SwSectionFrm*)this)->IsFtnLock() )
-			{
-				SwFtnContFrm* pFtnCont = ((SwSectionFrm*)this)->ContainsFtnCont();
-				if( pFtnCont )
-				{
-					SwFrm* pFtnAny = pFtnCont->ContainsAny();
-					if( pFtnAny && pFtnAny->IsValid() )
-					{
-						bBackLock = sal_True;
-						((SwSectionFrm*)this)->SetFtnLock( sal_True );
-					}
-				}
-			}
-        }
 		else
 			nMaximum = LONG_MAX;
 
@@ -3590,21 +3355,6 @@ void SwLayoutFrm::FormatWidthCols( const SwBorderAttrs &rAttrs,
 			//Breiten und Hoehen der Spalten ein (so sie denn falsch sind).
 			SwLayoutFrm *pCol = (SwLayoutFrm*)Lower();
 
-            // --> FME 2004-07-19 #i27399#
-            // Simply setting the column width based on the values returned by
-            // CalcColWidth does not work for automatic column width.
-            AdjustColumns( &rCol, sal_False );
-            // <--
-
-            for ( sal_uInt16 i = 0; i < nNumCols; ++i )
-			{
-                pCol->Calc();
-				// ColumnFrms besitzen jetzt einen BodyFrm, der auch kalkuliert werden will
-				pCol->Lower()->Calc();
-				if( pCol->Lower()->GetNext() )
-					pCol->Lower()->GetNext()->Calc();  // SwFtnCont
-				pCol = (SwLayoutFrm*)pCol->GetNext();
-            }
 
             ::CalcCntnt( this );
 
@@ -3623,46 +3373,6 @@ void SwLayoutFrm::FormatWidthCols( const SwBorderAttrs &rAttrs,
             SwFrm *pLow = NULL;
 			SwTwips nDiff = 0;
 			SwTwips nMaxFree = 0;
-			SwTwips nAllFree = LONG_MAX;
-			// bFoundLower wird gesetzt, wenn es mind. eine nichtleere Spalte gibt
-			sal_Bool bFoundLower = sal_False;
-			while( pCol )
-			{
-				SwLayoutFrm* pLay = (SwLayoutFrm*)pCol->Lower();
-                SwTwips nInnerHeight = (pLay->Frm().*fnRect->fnGetHeight)() -
-                                       (pLay->Prt().*fnRect->fnGetHeight)();
-				if( pLay->Lower() )
-				{
-					bFoundLower = sal_True;
-					nInnerHeight += pLay->InnerHeight();
-				}
-				else if( nInnerHeight < 0 )
-					nInnerHeight = 0;
-
-				if( pLay->GetNext() )
-				{
-					bFoundLower = sal_True;
-					pLay = (SwLayoutFrm*)pLay->GetNext();
-					ASSERT( pLay->IsFtnContFrm(),"FtnContainer expected" );
-					nInnerHeight += pLay->InnerHeight();
-                    nInnerHeight += (pLay->Frm().*fnRect->fnGetHeight)() -
-                                    (pLay->Prt().*fnRect->fnGetHeight)();
-				}
-                nInnerHeight -= (pCol->Prt().*fnRect->fnGetHeight)();
-				if( nInnerHeight > nDiff )
-				{
-					nDiff = nInnerHeight;
-					nAllFree = 0;
-				}
-				else
-				{
-					if( nMaxFree < -nInnerHeight )
-						nMaxFree = -nInnerHeight;
-					if( nAllFree > -nInnerHeight )
-						nAllFree = -nInnerHeight;
-				}
-				pCol = (SwLayoutFrm*)pCol->GetNext();
-			}
 
 			if ( bFoundLower || ( IsSctFrm() && ((SwSectionFrm*)this)->HasFollow() ) )
 			{
@@ -3869,69 +3579,6 @@ SwCntntFrm* lcl_InvalidateTable( SwTabFrm *pTable, sal_uInt8 nInv )
 
 void lcl_InvalidateAllCntnt( SwCntntFrm *pCnt, sal_uInt8 nInv );
 
-void lcl_InvalidateCntnt( SwCntntFrm *pCnt, sal_uInt8 nInv )
-{
-	SwCntntFrm *pLastTabCnt = NULL;
-	SwCntntFrm *pLastSctCnt = NULL;
-	while ( pCnt )
-	{
-		if( nInv & INV_SECTION )
-		{
-			if( pCnt->IsInSct() )
-			{
-				// Siehe oben bei Tabellen
-				if( !pLastSctCnt )
-					pLastSctCnt = lcl_InvalidateSection( pCnt, nInv );
-				if( pLastSctCnt == pCnt )
-					pLastSctCnt = NULL;
-			}
-#ifdef DBG_UTIL
-			else
-				ASSERT( !pLastSctCnt, "Where's the last SctCntnt?" );
-#endif
-		}
-		if( nInv & INV_TABLE )
-		{
-			if( pCnt->IsInTab() )
-			{
-				// Um nicht fuer jeden CntntFrm einer Tabelle das FindTabFrm() zu rufen
-				// und wieder die gleiche Tabelle zu invalidieren, merken wir uns den letzten
-				// CntntFrm der Tabelle und reagieren erst wieder auf IsInTab(), wenn wir
-				// an diesem vorbei sind.
-				// Beim Eintritt in die Tabelle wird der LastSctCnt auf Null gesetzt,
-				// damit Bereiche im Innern der Tabelle richtig invalidiert werden.
-				// Sollte die Tabelle selbst in einem Bereich stehen, so wird an
-				// diesem die Invalidierung bis zu dreimal durchgefuehrt, das ist vertretbar.
-				if( !pLastTabCnt )
-				{
-					pLastTabCnt = lcl_InvalidateTable( pCnt->FindTabFrm(), nInv );
-					pLastSctCnt = NULL;
-				}
-				if( pLastTabCnt == pCnt )
-				{
-					pLastTabCnt = NULL;
-					pLastSctCnt = NULL;
-				}
-			}
-#ifdef DBG_UTIL
-			else
-				ASSERT( !pLastTabCnt, "Where's the last TabCntnt?" );
-#endif
-		}
-
-		if( nInv & INV_SIZE )
-			pCnt->Prepare( PREP_CLEAR, 0, sal_False );
-		if( nInv & INV_POS )
-			pCnt->_InvalidatePos();
-		if( nInv & INV_PRTAREA )
-			pCnt->_InvalidatePrt();
-		if ( nInv & INV_LINENUM )
-			pCnt->InvalidateLineNum();
-		if ( pCnt->GetDrawObjs() )
-			lcl_InvalidateAllCntnt( pCnt, nInv );
-		pCnt = pCnt->GetNextCntntFrm();
-	}
-}
 
 void lcl_InvalidateAllCntnt( SwCntntFrm *pCnt, sal_uInt8 nInv )
 {
@@ -4035,5 +3682,4 @@ void SwRootFrm::InvalidateAllObjPos()
         }
 
         pPageFrm = static_cast<const SwPageFrm*>(pPageFrm->GetNext());
-    }
 }

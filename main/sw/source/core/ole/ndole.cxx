@@ -72,59 +72,6 @@ using namespace utl;
 using namespace com::sun::star::uno;
 using namespace com::sun::star;
 
-class SwOLELRUCache : private SvPtrarr, private utl::ConfigItem
-{
-	sal_uInt16 nLRU_InitSize;
-	sal_Bool bInUnload;
-    uno::Sequence< rtl::OUString > GetPropertyNames();
-
-public:
-	SwOLELRUCache();
-
-    virtual void Notify( const uno::Sequence<
-								rtl::OUString>& aPropertyNames );
-	virtual void Commit();
-	void Load();
-
-	void SetInUnload( sal_Bool bFlag ) 	{ bInUnload = bFlag; }
-	using SvPtrarr::Count;
-
-	void InsertObj( SwOLEObj& rObj );
-	void RemoveObj( SwOLEObj& rObj );
-
-	void RemovePtr( SwOLEObj* pObj )
-	{
-		sal_uInt16 nPos = SvPtrarr::GetPos( pObj );
-		if( USHRT_MAX != nPos )
-			SvPtrarr::Remove( nPos );
-	}
-};
-
-SwOLELRUCache* pOLELRU_Cache = 0;
-
-class SwOLEListener_Impl : public ::cppu::WeakImplHelper1< embed::XStateChangeListener >
-{
-    SwOLEObj* mpObj;
-public:
-    SwOLEListener_Impl( SwOLEObj* pObj );
-    void Release();
-    virtual void SAL_CALL changingState( const lang::EventObject& aEvent, ::sal_Int32 nOldState, ::sal_Int32 nNewState ) throw (embed::WrongStateException, uno::RuntimeException);
-    virtual void SAL_CALL stateChanged( const lang::EventObject& aEvent, ::sal_Int32 nOldState, ::sal_Int32 nNewState ) throw (uno::RuntimeException);
-    virtual void SAL_CALL disposing( const lang::EventObject& aEvent ) throw (uno::RuntimeException);
-};
-
-SwOLEListener_Impl::SwOLEListener_Impl( SwOLEObj* pObj )
-: mpObj( pObj )
-{
-    if ( mpObj->IsOleRef() && mpObj->GetOleRef()->getCurrentState() == embed::EmbedStates::RUNNING )
-    {
-        pOLELRU_Cache->InsertObj( *mpObj );
-    }
-}
-
-void SAL_CALL SwOLEListener_Impl::changingState( const lang::EventObject&, ::sal_Int32 , ::sal_Int32 ) throw (embed::WrongStateException, uno::RuntimeException)
-{
-}
 
 void SAL_CALL SwOLEListener_Impl::stateChanged( const lang::EventObject&, ::sal_Int32 nOldState, ::sal_Int32 nNewState ) throw (uno::RuntimeException)
 {
@@ -139,10 +86,6 @@ void SAL_CALL SwOLEListener_Impl::stateChanged( const lang::EventObject&, ::sal_
         if ( pOLELRU_Cache )
             pOLELRU_Cache->RemoveObj( *mpObj );
     }
-}
-
-void SwOLEListener_Impl::Release()
-{
     if ( mpObj && pOLELRU_Cache )
         pOLELRU_Cache->RemoveObj( *mpObj );
     mpObj=0;
@@ -155,35 +98,6 @@ void SAL_CALL SwOLEListener_Impl::disposing( const lang::EventObject& ) throw (u
         pOLELRU_Cache->RemoveObj( *mpObj );
 }
 
-// --------------------
-// SwEmbedObjectLink
-// --------------------
-// TODO/LATER: actually SwEmbedObjectLink should be used here, but because different objects are used to control
-//             embedded object different link objects with the same functionality had to be implemented
-
-class SwEmbedObjectLink : public sfx2::SvBaseLink
-{
-	SwOLENode*			pOleNode;
-
-public:
-						SwEmbedObjectLink(SwOLENode* pNode);
-	virtual				~SwEmbedObjectLink();
-
-	virtual void		Closed();
-	virtual void		DataChanged( const String& rMimeType,
-                                const uno::Any & rValue );
-
-	sal_Bool			Connect() { return GetRealObject() != NULL; }
-};
-
-// -----------------------------------------------------------------------------
-
-SwEmbedObjectLink::SwEmbedObjectLink(SwOLENode* pNode):
-	::sfx2::SvBaseLink( ::sfx2::LINKUPDATE_ONCALL, SOT_FORMATSTR_ID_SVXB ),
-	pOleNode(pNode)
-{
-	SetSynchron( sal_False );
-}
 
 // -----------------------------------------------------------------------------
 
@@ -211,13 +125,6 @@ void SwEmbedObjectLink::DataChanged( const String& ,
 				sal_Int32 nState = xObject->getCurrentState();
 				if ( nState != embed::EmbedStates::LOADED )
 				{
-					// in some cases the linked file probably is not locked so it could be changed
-					xObject->changeState( embed::EmbedStates::LOADED );
-					xObject->changeState( nState );
-				}
-			}
-			catch ( uno::Exception& )
-			{
 			}
 		}
 	}
@@ -235,23 +142,6 @@ void SwEmbedObjectLink::Closed()
 	SvBaseLink::Closed();
 }
 
-
-// --------------------
-// SwOLENode
-// --------------------
-
-SwOLENode::SwOLENode( const SwNodeIndex &rWhere,
-                    const svt::EmbeddedObjectRef& xObj,
-					SwGrfFmtColl *pGrfColl,
-					SwAttrSet* pAutoAttr ) :
-	SwNoTxtNode( rWhere, ND_OLENODE, pGrfColl, pAutoAttr ),
-    aOLEObj( xObj ),
-    pGraphic(0),
-	bOLESizeInvalid( sal_False ),
-	mpObjectLink( NULL )
-{
-	aOLEObj.SetNode( this );
-}
 
 SwOLENode::SwOLENode( const SwNodeIndex &rWhere,
 					const String &rString,
@@ -425,26 +315,6 @@ SwOLENode * SwNodes::MakeOLENode( const SwNodeIndex & rWhere,
 }
 
 
-SwOLENode * SwNodes::MakeOLENode( const SwNodeIndex & rWhere,
-	const String &rName, sal_Int64 nAspect, SwGrfFmtColl* pGrfColl, SwAttrSet* pAutoAttr )
-{
-	ASSERT( pGrfColl,"SwNodes::MakeOLENode: Formatpointer ist 0." );
-
-	SwOLENode *pNode =
-		new SwOLENode( rWhere, rName, nAspect, pGrfColl, pAutoAttr );
-
-    // set parent if XChild is supported
-    //!! needed to supply Math objects with a valid reference device
-    uno::Reference< container::XChild > xChild( pNode->GetOLEObj().GetObject().GetObject(), UNO_QUERY );
-    if (xChild.is())
-    {
-        SwDocShell *pDocSh= GetDoc()->GetDocShell();
-        if (pDocSh)
-            xChild->setParent( pDocSh->GetModel() );
-    }
-
-    return pNode;
-}
 
 Size SwOLENode::GetTwipSize() const
 {
@@ -452,44 +322,6 @@ Size SwOLENode::GetTwipSize() const
 	return ((SwOLENode*)this)->aOLEObj.GetObject().GetSize( &aMapMode );
 }
 
-SwCntntNode* SwOLENode::MakeCopy( SwDoc* pDoc, const SwNodeIndex& rIdx ) const
-{
-	// Falls bereits eine SvPersist-Instanz existiert, nehmen wir diese
-    SfxObjectShell* pPersistShell = pDoc->GetPersist();
-	if( !pPersistShell )
-	{
-        // TODO/LATER: is EmbeddedObjectContainer not enough?
-        // the created document will be closed by pDoc ( should use SfxObjectShellLock )
-		pPersistShell = new SwDocShell( pDoc, SFX_CREATE_MODE_INTERNAL );
-		pDoc->SetTmpDocShell( pPersistShell );
-		pPersistShell->DoInitNew( NULL );
-	}
-
-	// Wir hauen das Ding auf SvPersist-Ebene rein
-    // TODO/LATER: check if using the same naming scheme for all apps works here
-    ::rtl::OUString aNewName/*( Sw3Io::UniqueName( p->GetStorage(), "Obj" ) )*/;
-    SfxObjectShell* pSrc = GetDoc()->GetPersist();
-
-	pPersistShell->GetEmbeddedObjectContainer().CopyAndGetEmbeddedObject(
-		pSrc->GetEmbeddedObjectContainer(),
-		pSrc->GetEmbeddedObjectContainer().GetEmbeddedObject( aOLEObj.aName ),
-		aNewName );
-
-	SwOLENode* pOLENd = pDoc->GetNodes().MakeOLENode( rIdx, aNewName, GetAspect(),
-									(SwGrfFmtColl*)pDoc->GetDfltGrfFmtColl(),
-									(SwAttrSet*)GetpSwAttrSet() );
-
-	pOLENd->SetChartTblName( GetChartTblName() );
-    pOLENd->SetTitle( GetTitle() );
-    pOLENd->SetDescription( GetDescription() );
-    pOLENd->SetContour( HasContour(), HasAutomaticContour() );
-	pOLENd->SetAspect( GetAspect() ); // the replacement image must be already copied
-
-	pOLENd->SetOLESizeInvalid( sal_True );
-	pDoc->SetOLEPrtNotifyPending();
-
-	return pOLENd;
-}
 
 sal_Bool SwOLENode::IsInGlobalDocSection() const
 {
@@ -534,16 +366,6 @@ sal_Bool SwOLENode::IsOLEObjectDeleted() const
 		if( p )		// muss da sein
 		{
             return !p->GetEmbeddedObjectContainer().HasEmbeddedObject( aOLEObj.aName );
-            //SvInfoObjectRef aRef( p->Find( aOLEObj.aName ) );
-            //if( aRef.Is() )
-            //    bRet = aRef->IsDeleted();
-		}
-	}
-	return bRet;
-}
-
-void SwOLENode::GetNewReplacement()
-{
 	if ( aOLEObj.xOLERef.is() )
 		aOLEObj.xOLERef.UpdateReplacement();
 }
@@ -561,45 +383,12 @@ sal_Bool SwOLENode::UpdateLinkURL_Impl()
 			if ( !aOLEObj.xOLERef.is() )
 				aOLEObj.GetOleRef();
 
-			uno::Reference< embed::XEmbeddedObject > xObj = aOLEObj.xOLERef.GetObject();
-			uno::Reference< embed::XCommonEmbedPersist > xPersObj( xObj, uno::UNO_QUERY );
-			OSL_ENSURE( xPersObj.is(), "The object must exist!\n" );
-    		if ( xPersObj.is() )
-			{
-				try
-				{
-					sal_Int32 nCurState = xObj->getCurrentState();
-					if ( nCurState != embed::EmbedStates::LOADED )
-						xObj->changeState( embed::EmbedStates::LOADED );
-
-					// TODO/LATER: there should be possible to get current mediadescriptor settings from the object
-					uno::Sequence< beans::PropertyValue > aArgs( 1 );
-					aArgs[0].Name = ::rtl::OUString( RTL_CONSTASCII_USTRINGPARAM( "URL" ) );
-					aArgs[0].Value <<= ::rtl::OUString( aNewLinkURL );
-					xPersObj->reload( aArgs, uno::Sequence< beans::PropertyValue >() );
-
-					maLinkURL = aNewLinkURL;
-					bResult = sal_True;
-
-					if ( nCurState != embed::EmbedStates::LOADED )
-						xObj->changeState( nCurState );
-				}
-				catch( uno::Exception& )
-				{}
-			}
 
 			if ( !bResult )
 			{
 				// TODO/LATER: return the old name to the link manager, is it possible?
 			}
 		}
-	}
-
-	return bResult;
-}
-
-void SwOLENode::BreakFileLink_Impl()
-{
 	SfxObjectShell* pPers = GetDoc()->GetPersist();
 
 	if ( pPers )
@@ -618,15 +407,6 @@ void SwOLENode::BreakFileLink_Impl()
 			{
 			}
 		}
-	}
-}
-
-void SwOLENode::DisconnectFileLink_Impl()
-{
-	if ( mpObjectLink )
-	{
-        GetDoc()->GetLinkManager().Remove( mpObjectLink );
-		mpObjectLink = NULL;
 	}
 }
 

@@ -86,160 +86,6 @@ static const sal_uInt16 __FAR_DATA nLines[] = {
 static const sal_uInt16 nLineCount = sizeof(nLines) / sizeof(nLines[0]);
 static const sal_uInt16 nVisCols = 3;
 
-inline sal_Bool IsMarkInSameSection( SwWrtShell& rWrtSh, const SwSection* pSect )
-{
-	rWrtSh.SwapPam();
-	sal_Bool bRet = pSect == rWrtSh.GetCurrSection();
-	rWrtSh.SwapPam();
-	return bRet;
-}
-
-/*--------------------------------------------------------------------
-	Beschreibung:
- --------------------------------------------------------------------*/
-
-SwColumnDlg::SwColumnDlg(Window* pParent, SwWrtShell& rSh) :
-	SfxModalDialog(pParent, SW_RES(DLG_COLUMN)),
-	aOK(this, 		SW_RES(PB_OK)),
-	aCancel(this, 	SW_RES(PB_CANCEL)),
-	aHelp(this, 	SW_RES(PB_HELP)),
-	aApplyToFT(this, SW_RES(FT_APPLY_TO)),
-	aApplyToLB(this, SW_RES(LB_APPLY_TO)),
-	rWrtShell(rSh),
-	pPageSet(0),
-	pSectionSet(0),
-	pSelectionSet(0),
-	pFrameSet(0),
-	nOldSelection(0),
-    nSelectionWidth(0),
-	bPageChanged(sal_False),
-	bSectionChanged(sal_False),
-	bSelSectionChanged(sal_False),
-	bFrameChanged(sal_False)
-{
-	FreeResource();
-
-	SwRect aRect;
-    rWrtShell.CalcBoundRect(aRect, FLY_AS_CHAR);
-
-	nSelectionWidth = aRect.Width();
-
-	SfxItemSet* pColPgSet = 0;
-	static sal_uInt16 __READONLY_DATA aSectIds[] = { RES_COL, RES_COL,
-												RES_FRM_SIZE, RES_FRM_SIZE,
-                                                RES_COLUMNBALANCE, RES_FRAMEDIR,
-												0 };
-
-	const SwSection* pCurrSection = rWrtShell.GetCurrSection();
-	sal_uInt16 nFullSectCnt = rWrtShell.GetFullSelectedSectionCount();
-	if( pCurrSection && ( !rWrtShell.HasSelection() || 0 != nFullSectCnt ))
-	{
-		nSelectionWidth = rSh.GetSectionWidth(*pCurrSection->GetFmt());
-		if ( !nSelectionWidth )
-			nSelectionWidth = USHRT_MAX;
-		pSectionSet = new SfxItemSet( rWrtShell.GetAttrPool(), aSectIds );
-		pSectionSet->Put( pCurrSection->GetFmt()->GetAttrSet() );
-		pColPgSet = pSectionSet;
-		aApplyToLB.RemoveEntry( aApplyToLB.GetEntryPos(
-										(void*)( 1 >= nFullSectCnt
-													? LISTBOX_SECTIONS
-													: LISTBOX_SECTION )));
-	}
-	else
-	{
-		aApplyToLB.RemoveEntry(aApplyToLB.GetEntryPos( (void*) LISTBOX_SECTION ));
-		aApplyToLB.RemoveEntry(aApplyToLB.GetEntryPos( (void*) LISTBOX_SECTIONS ));
-	}
-
-	if( rWrtShell.HasSelection() && rWrtShell.IsInsRegionAvailable() &&
-		( !pCurrSection || ( 1 != nFullSectCnt &&
-			IsMarkInSameSection( rWrtShell, pCurrSection ) )))
-	{
-		pSelectionSet = new SfxItemSet( rWrtShell.GetAttrPool(), aSectIds );
-		pColPgSet = pSelectionSet;
-	}
-	else
-		aApplyToLB.RemoveEntry(aApplyToLB.GetEntryPos( (void*) LISTBOX_SELECTION ));
-
-	if( rWrtShell.GetFlyFrmFmt() )
-	{
-		const SwFrmFmt* pFmt = rSh.GetFlyFrmFmt() ;
-		pFrameSet = new SfxItemSet(rWrtShell.GetAttrPool(), aSectIds );
-		pFrameSet->Put(pFmt->GetFrmSize());
-		pFrameSet->Put(pFmt->GetCol());
-		pColPgSet = pFrameSet;
-	}
-	else
-		aApplyToLB.RemoveEntry(aApplyToLB.GetEntryPos( (void*) LISTBOX_FRAME ));
-
-
-	sal_uInt16 nPagePos = aApplyToLB.GetEntryPos( (void*) LISTBOX_PAGE );
-	const SwPageDesc* pPageDesc = rWrtShell.GetSelectedPageDescs();
-	if( pPageDesc )
-	{
-		pPageSet = new SfxItemSet( rWrtShell.GetAttrPool(),
-									RES_COL, RES_COL,
-									RES_FRM_SIZE, RES_FRM_SIZE,
-									RES_LR_SPACE, RES_LR_SPACE,
-									0 );
-
-		String sPageStr = aApplyToLB.GetEntry(nPagePos);
-		aApplyToLB.RemoveEntry( nPagePos );
-		sPageStr += pPageDesc->GetName();
-		aApplyToLB.InsertEntry( sPageStr, nPagePos );
-		aApplyToLB.SetEntryData( nPagePos, (void*) LISTBOX_PAGE);
-
-		const SwFrmFmt &rFmt = pPageDesc->GetMaster();
-		nPageWidth = rFmt.GetFrmSize().GetSize().Width();
-
-		const SvxLRSpaceItem& rLRSpace = (const SvxLRSpaceItem&)rFmt.GetLRSpace();
-        const SvxBoxItem& rBox = (const SvxBoxItem&) rFmt.GetBox();
-        nPageWidth -= rLRSpace.GetLeft() + rLRSpace.GetRight() + rBox.GetDistance();
-
-		pPageSet->Put(rFmt.GetCol());
-		pPageSet->Put(rFmt.GetLRSpace());
-		pColPgSet = pPageSet;
-	}
-	else
-		aApplyToLB.RemoveEntry( nPagePos );
-
-
-	ASSERT( pColPgSet, "" );
-	// TabPage erzeugen
-	SwColumnPage* pPage = (SwColumnPage*) SwColumnPage::Create( this,
-																*pColPgSet );
-	pTabPage = pPage;
-
-	//Groesse anpassen
-	Size aPageSize(pTabPage->GetSizePixel());
-	Size aDlgSize(GetOutputSizePixel());
-	aDlgSize.Height() = aPageSize.Height();
-	SetOutputSizePixel(aDlgSize);
-	pTabPage->Show();
-
-	aApplyToLB.SelectEntryPos(0);
-	ObjectHdl(0);
-
-	aApplyToLB.SetSelectHdl(LINK(this, SwColumnDlg, ObjectHdl));
-	aOK.SetClickHdl(LINK(this, SwColumnDlg, OkHdl));
-    //#i80458# if no columns can be set then disable OK
-    if( !aApplyToLB.GetEntryCount() )
-        aOK.Enable( sal_False );
-    //#i97810# set focus to the TabPage
-    pTabPage->ActivateColumnControl();
-}
-
-/*--------------------------------------------------------------------
-	Beschreibung:
- --------------------------------------------------------------------*/
-
-SwColumnDlg::~SwColumnDlg()
-{
-	delete pTabPage;
-	delete pPageSet;
-	delete pSectionSet;
-	delete pSelectionSet;
-}
 
 /* -----------------26.05.99 11:40-------------------
  *
@@ -397,13 +243,6 @@ IMPL_LINK(SwColumnDlg, OkHdl, OKButton*, EMPTYARG)
 #if OSL_DEBUG_LEVEL < 2
 inline
 #endif
-sal_uInt16 GetMaxWidth( SwColMgr* pColMgr, sal_uInt16 nCols )
-{
-	sal_uInt16 nMax = pColMgr->GetActualSize();
-	if( --nCols )
-		nMax -= pColMgr->GetGutterWidth() * nCols;
-	return nMax;
-}
 
 static sal_uInt16 __FAR_DATA aPageRg[] = {
 	RES_COL, RES_COL,
@@ -411,184 +250,6 @@ static sal_uInt16 __FAR_DATA aPageRg[] = {
 };
 
 
-DBG_NAME(columnhdl)
-
-
-
-sal_uInt16 lcl_LineWidthToPos(sal_uLong nWidth)
-{
-	const sal_uInt16 nUShortWidth = (sal_uInt16)nWidth;
-	for(sal_uInt16 i = 0; i < nLineCount; ++i)
-		if(nUShortWidth == nLines[i])
-			return i;
-	return 0;
-}
-
-
-
-void SwColumnPage::ResetColWidth()
-{
-	if( nCols )
-	{
-		sal_uInt16 nWidth = GetMaxWidth( pColMgr, nCols );
-        nWidth = nWidth / nCols;
-
-		for(sal_uInt16 i = 0; i < nCols; ++i)
-			nColWidth[i] = (long) nWidth;
-	}
-
-}
-
-/*--------------------------------------------------------------------
-	Beschreibung:	Jetzt als TabPage
- --------------------------------------------------------------------*/
-
-
-
-SwColumnPage::SwColumnPage(Window *pParent, const SfxItemSet &rSet)
-
-	: SfxTabPage(pParent, SW_RES(TP_COLUMN), rSet),
-
-    aFLGroup(this,          SW_RES(FL_COLUMNS )),
-    aClNrLbl(this,          SW_RES(FT_NUMBER  )),
-    aCLNrEdt(this,          SW_RES(ED_NUMBER  )),
-    aDefaultVS(this,        SW_RES(VS_DEFAULTS)),
-    aBalanceColsCB(this,    SW_RES(CB_BALANCECOLS)),
-
-    aFLLayout(this,         SW_RES(FL_LAYOUT)),
-    aBtnUp(this,            SW_RES(BTN_DOWN)),
-    aColumnFT(this,         SW_RES(FT_COLUMN)),
-    aWidthFT(this,          SW_RES(FT_WIDTH)),
-    aDistFT(this,           SW_RES(FT_DIST)),
-    aLbl1(this,             SW_RES(FT_1)),
-    aEd1(this,              SW_RES(ED_1)),
-    aDistEd1(this,          SW_RES(ED_DIST1)),
-    aLbl2(this,             SW_RES(FT_2)),
-    aEd2(this,              SW_RES(ED_2)),
-    aDistEd2(this,          SW_RES(ED_DIST2)),
-    aLbl3(this,             SW_RES(FT_3)),
-    aEd3(this,              SW_RES(ED_3)),
-    aBtnDown(this,          SW_RES(BTN_UP)),
-    aAutoWidthBox(this,     SW_RES(CB_AUTO_WIDTH)),
-
-    aFLLineType(this,       SW_RES(FL_LINETYPE)),
-    aLineTypeLbl(this,      SW_RES(FT_STYLE)),
-    aLineTypeDLB(this,      SW_RES(LB_STYLE)),
-    aLineHeightLbl(this,    SW_RES(FT_HEIGHT)),
-    aLineHeightEdit(this,   SW_RES(ED_HEIGHT)),
-    aLinePosLbl(this,       SW_RES(FT_POSITION)),
-    aLinePosDLB(this,       SW_RES(LB_POSITION)),
-
-    aVertFL(this,         SW_RES(FL_VERT)),
-    aPropertiesFL(  this,    SW_RES( FL_PROPERTIES    )),
-    aTextDirectionFT( this,  SW_RES( FT_TEXTDIRECTION )),
-    aTextDirectionLB( this,  SW_RES( LB_TEXTDIRECTION )),
-
-    aPgeExampleWN(this,     SW_RES(WN_BSP)),
-    aFrmExampleWN(this,     SW_RES(WN_BSP)),
-
-    pColMgr(0),
-
-    nFirstVis(0),
-    nMinWidth(MINLAY),
-    pModifiedField(0),
-    bFormat(sal_False),
-	bFrm(sal_False),
-	bHtmlMode(sal_False),
-	bLockUpdate(sal_False)
-{
-    sal_uInt16 i;
-
-	FreeResource();
-	SetExchangeSupport();
-
-	aBtnDown.SetAccessibleRelationMemberOf(&aFLLayout);
-	aEd1.SetAccessibleRelationLabeledBy(&aWidthFT);
-	aEd2.SetAccessibleRelationLabeledBy(&aWidthFT);
-	aEd3.SetAccessibleRelationLabeledBy(&aWidthFT);
-	aDistEd1.SetAccessibleRelationLabeledBy(&aDistFT);
-	aDistEd2.SetAccessibleRelationLabeledBy(&aDistFT);
-	aBtnUp.SetAccessibleRelationLabeledBy(&aColumnFT);
-	aBtnDown.SetAccessibleRelationLabeledBy(&aColumnFT);
-
-    aDefaultVS.SetHelpId(HID_COLUMN_VALUESET);
-    aDefaultVS.SetColCount( 5 );
-	aDefaultVS.SetStyle(  aDefaultVS.GetStyle()
-							| WB_ITEMBORDER
-							| WB_DOUBLEBORDER );
-
-    for( i = 0; i < 5; i++)
-		//Solution:Set accessible name one be one
-		//aDefaultVS.InsertItem( i + 1, i );
-		{
-			String aItemText;
-			switch( i )
-			{
-				case 0:
-					aItemText =  SW_RESSTR( STR_COLUMN_VALUESET_ITEM0 ) ;
-					break;
-				case 1:
-					aItemText =  SW_RESSTR( STR_COLUMN_VALUESET_ITEM1 ) ;
-					break;
-				case 2:
-					aItemText =  SW_RESSTR( STR_COLUMN_VALUESET_ITEM2 ) ;
-					break;
-				case 3:
-					aItemText =  SW_RESSTR( STR_COLUMN_VALUESET_ITEM3 );
-					break;
-				case 4:
-					aItemText =  SW_RESSTR( STR_COLUMN_VALUESET_ITEM4 );
-					break;
-				default:
-					break;
-			}
-			aDefaultVS.InsertItem( i + 1,  aItemText, i );
-		}
-
-	aDefaultVS.SetSelectHdl(LINK(this, SwColumnPage, SetDefaultsHdl));
-
-	// Controls fuer Zusaetzebereich beim MoreButton anmelden
-    Link aCLNrLk = LINK(this, SwColumnPage, ColModify);
-    aCLNrEdt.SetLoseFocusHdl(aCLNrLk);
-    aCLNrEdt.SetUpHdl(aCLNrLk);
-    aCLNrEdt.SetDownHdl(aCLNrLk);
-    Link aLk = LINK(this, SwColumnPage, GapModify);
-	aDistEd1.SetUpHdl(aLk);
-	aDistEd1.SetDownHdl(aLk);
-	aDistEd1.SetLoseFocusHdl(aLk);
-	aDistEd2.SetUpHdl(aLk);
-	aDistEd2.SetDownHdl(aLk);
-	aDistEd2.SetLoseFocusHdl(aLk);
-
-	aLk = LINK(this, SwColumnPage, EdModify);
-
-	aEd1.SetUpHdl(aLk);
-	aEd1.SetDownHdl(aLk);
-	aEd1.SetLoseFocusHdl(aLk);
-
-	aEd2.SetUpHdl(aLk);
-	aEd2.SetDownHdl(aLk);
-	aEd2.SetLoseFocusHdl(aLk);
-
-	aEd3.SetUpHdl(aLk);
-	aEd3.SetDownHdl(aLk);
-	aEd3.SetLoseFocusHdl(aLk);
-
-	aBtnUp.SetClickHdl(LINK(this, SwColumnPage, Up));
-	aBtnDown.SetClickHdl(LINK(this, SwColumnPage, Down));
-	aAutoWidthBox.SetClickHdl(LINK(this, SwColumnPage, AutoWidthHdl));
-
-	aLk = LINK( this, SwColumnPage, UpdateColMgr );
-	aLineTypeDLB.SetSelectHdl( aLk );
-	aLineHeightEdit.SetModifyHdl( aLk );
-	aLinePosDLB.SetSelectHdl( aLk );
-
-		// Trennlinie
-	aLineTypeDLB.SetUnit( FUNIT_POINT );
-	aLineTypeDLB.SetSourceUnit( FUNIT_TWIP );
-	for( i = 0; i < nLineCount; ++i )
-		aLineTypeDLB.InsertEntry( 100 * nLines[ i ] );
-}
 
 
 
@@ -680,10 +341,6 @@ void SwColumnPage::Reset(const SfxItemSet &rSet)
 
 
 
-SfxTabPage* SwColumnPage::Create(Window *pParent, const SfxItemSet &rSet)
-{
-	return new SwColumnPage(pParent, rSet);
-}
 
 /*--------------------------------------------------------------------
 	Beschreibung:	Attribute in den Set stopfen bei OK
@@ -705,10 +362,6 @@ sal_Bool SwColumnPage::FillItemSet(SfxItemSet &rSet)
 				rCol != *pOldItem )
 		rSet.Put(rCol);
 
-	if(aBalanceColsCB.IsVisible() )
-	{
-		rSet.Put(SwFmtNoBalancedColumns(!aBalanceColsCB.IsChecked() ));
-	}
     sal_uInt16 nPos;
     if( aTextDirectionLB.IsVisible() &&
         ( nPos = aTextDirectionLB.GetSelectEntryPos() ) !=
@@ -731,42 +384,6 @@ IMPL_LINK( SwColumnPage, UpdateColMgr, void *, /*pField*/ )
 	long nGutterWidth = pColMgr->GetGutterWidth();
 	if(nCols > 1)
 	{
-			// Ermitteln, ob die schmalste Spalte zu schmal ist
-			// fuer den eingestellten Spaltenabstand
-		long nMin = nColWidth[0];
-		sal_uInt16 i;
-
-		for( i = 1; i < nCols; ++i)
-			nMin = Min(nMin, nColWidth[i]);
-
-		sal_Bool bAutoWidth = aAutoWidthBox.IsChecked();
-		if(!bAutoWidth)
-		{
-			pColMgr->SetAutoWidth(sal_False);
-				// falls der Benutzer nicht die Gesamtbreite vergeben hat,
-				// den fehlenden Betrag auf die letzte Spalte addieren.
-			long nSum = 0;
-			for(i = 0; i < nCols; ++i)
-				nSum += nColWidth[i];
-			nGutterWidth = 0;
-			for(i = 0; i < nCols - 1; ++i)
-				nGutterWidth += nColDist[i];
-			nSum += nGutterWidth;
-
-			long nMaxW = pColMgr->GetActualSize();
-
-			if( nSum < nMaxW  )
-				nColWidth[nCols - 1] += nMaxW - nSum;
-
-            pColMgr->SetColWidth( 0, static_cast< sal_uInt16 >(nColWidth[0] + (sal_uInt16)nColDist[0]/2) );
-			for( i = 1; i < nCols-1; ++i )
-			{
-				long nActDist = (nColDist[i] + nColDist[i - 1]) / 2;
-				pColMgr->SetColWidth( i, (sal_uInt16)nColWidth[i] + (sal_uInt16)nActDist );
-			}
-            pColMgr->SetColWidth( nCols-1, static_cast< sal_uInt16 >(nColWidth[nCols-1] + nColDist[nCols -2]/2) );
-
-		}
 
 			// keins ist ausgeschaltet
         const sal_uInt16 nPos = aLineTypeDLB.GetSelectEntryPos();
@@ -1013,89 +630,6 @@ IMPL_LINK( SwColumnPage, ColModify, NumericField *, pNF )
         Update();
     }
 
-	return 0;
-}
-
-/*------------------------------------------------------------------------
- Beschreibung:	Modify- Handler fuer eine Aenderung der Spaltenbreite
-				oder des Spaltenabstandes.
-				Diese Aenderungen wirken sich erst zeitversetzt aus.
-				Durch eine Aenderung der Spaltenbreite wird die automatische
-				Berechnung der Spaltenbreite ausser Kraft gesetzt; erst
-				eine Aenderung der Spaltenzahl kehrt wieder zu diesem
-				Default zurueck.
-------------------------------------------------------------------------*/
-
-
-
-IMPL_LINK( SwColumnPage, GapModify, PercentField *, pFld )
-{
-    long nActValue = static_cast< long >(pFld->DenormalizePercent(pFld->GetValue(FUNIT_TWIP)));
-	if(nCols < 2)
-		return 0;
-	if(aAutoWidthBox.IsChecked())
-	{
-		sal_uInt16 nMaxGap = pColMgr->GetActualSize() - nCols * MINLAY;
-		DBG_ASSERT(nCols, "Abstand kann nicht ohne Spalten eingestellt werden");
-		nMaxGap /= nCols - 1;
-		if(nActValue > nMaxGap)
-		{
-			nActValue = nMaxGap;
-            aDistEd1.SetPrcntValue(aDistEd1.NormalizePercent(nMaxGap), FUNIT_TWIP);
-		}
-		pColMgr->SetGutterWidth((sal_uInt16)nActValue);
-		for(sal_uInt16 i = 0; i < nCols; i++)
-			nColDist[i] = nActValue;
-
-		ResetColWidth();
-		UpdateCols();
-	}
-	else
-
-	{
-		sal_uInt16 nOffset = 0;
-		if(pFld == &aDistEd2)
-		{
-			nOffset = 1;
-		}
-		long nDiff = nActValue - nColDist[nFirstVis + nOffset];
-		if(nDiff)
-		{
-			long nLeft = nColWidth[nFirstVis + nOffset];
-			long nRight = nColWidth[nFirstVis + nOffset + 1];
-			if(nLeft + nRight + 2 * MINLAY < nDiff)
-				nDiff = nLeft + nRight - 2 * MINLAY;
-			if(nDiff < nRight - MINLAY)
-			{
-				nRight -= nDiff;
-			}
-			else
-			{
-				long nTemp = nDiff - nRight + MINLAY;
-				nRight = MINLAY;
-				if(nLeft > nTemp - MINLAY)
-				{
-					nLeft -= nTemp;
-					nTemp = 0;
-				}
-				else
-				{
-					nTemp -= nLeft + MINLAY;
-					nLeft = MINLAY;
-				}
-				nDiff = nTemp;
-			}
-			nColWidth[nFirstVis + nOffset] = nLeft;
-			nColWidth[nFirstVis + nOffset + 1] = nRight;
-			nColDist[nFirstVis + nOffset] += nDiff;
-
-			pColMgr->SetColWidth( nFirstVis + nOffset, sal_uInt16(nLeft) );
-			pColMgr->SetColWidth( nFirstVis + nOffset + 1, sal_uInt16(nRight) );
-			pColMgr->SetGutterWidth( sal_uInt16(nColDist[nFirstVis + nOffset]), nFirstVis + nOffset );
-		}
-
-	}
-	Update();
 	return 0;
 }
 
@@ -1358,41 +892,6 @@ sal_uInt16* SwColumnPage::GetRanges()
 
 
 
-IMPL_LINK( SwColumnPage, SetDefaultsHdl, ValueSet *, pVS )
-{
-	sal_uInt16 nItem = pVS->GetSelectItemId();
-	if( nItem < 4 )
-	{
-		aCLNrEdt.SetValue( nItem );
-		aAutoWidthBox.Check();
-        aDistEd1.SetPrcntValue(0);
-		ColModify(0);
-	}
-	else
-	{
-		bLockUpdate = sal_True;
-		aCLNrEdt.SetValue( 2 );
-		aAutoWidthBox.Check(sal_False);
-        aDistEd1.SetPrcntValue(0);
-		ColModify(0);
-		// jetzt noch das Breitenverhaeltnisse auf 2 : 1 bzw. 1 : 2 stellen
-		sal_uInt16 nSmall = pColMgr->GetActualSize()  / 3;
-		if(nItem == 4)
-		{
-            aEd2.SetPrcntValue(aEd2.NormalizePercent(long(nSmall)), FUNIT_TWIP);
-			pModifiedField = &aEd2;
-		}
-		else
-		{
-            aEd1.SetPrcntValue(aEd1.NormalizePercent(long(nSmall)), FUNIT_TWIP);
-			pModifiedField = &aEd1;
-		}
-		bLockUpdate = sal_False;
-		Timeout(0);
-
-	}
-	return 0;
-}
 
 /*-----------------25.10.96 11.41-------------------
 
@@ -1419,13 +918,6 @@ void SwColumnPage::SetInSection(sal_Bool bSet)
     {
         //resize line type FixedLine
         Point aLtPos = aFLLineType.GetPosPixel();
-        Point aPropPos = aPropertiesFL.GetPosPixel();
-        Size aSz = aFLLineType.GetSizePixel();
-        aSz.Width() = aPropPos.X() - aLtPos.X() - LogicToPixel(Size(8, 8), MAP_APPFONT).Width();
-        aFLLineType.SetSizePixel(aSz);
-    }
-    else
-    {
         Size aSz = aFLLineType.GetSizePixel();
         aSz.Width() = LogicToPixel(Size(248, 248), MAP_APPFONT).Width();
         aFLLineType.SetSizePixel(aSz);

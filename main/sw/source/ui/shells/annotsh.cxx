@@ -141,25 +141,6 @@ using namespace ::com::sun::star::i18n;
 #include <sfx2/msg.hxx>
 #include <swslots.hxx>
 
-SFX_IMPL_INTERFACE(SwAnnotationShell, SfxShell, SW_RES(STR_SHELLNAME_DRAW_TEXT))
-{
-	SFX_OBJECTBAR_REGISTRATION(SFX_OBJECTBAR_OBJECT, SW_RES(RID_TEXT_TOOLBOX));
-	SFX_POPUPMENU_REGISTRATION(SW_RES(MN_ANNOTATION_POPUPMENU));
-}
-
-TYPEINIT1(SwAnnotationShell,SfxShell)
-
-SwAnnotationShell::SwAnnotationShell( SwView& r )
-: rView(r)
-{
-	SwWrtShell &rSh = rView.GetWrtShell();
-	SetPool(rSh.GetAttrPool().GetSecondaryPool());
-    SfxShell::SetContextName(sfx2::sidebar::EnumContext::GetContextName(sfx2::sidebar::EnumContext::Context_Annotation));
-}
-
-SwAnnotationShell::~SwAnnotationShell()
-{
-}
 
 ::svl::IUndoManager* SwAnnotationShell::GetUndoManager()
 {

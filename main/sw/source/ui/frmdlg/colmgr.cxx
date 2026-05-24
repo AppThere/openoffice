@@ -41,47 +41,6 @@
 
 
 
-void FitToActualSize(SwFmtCol& rCol, sal_uInt16 nWidth)
-{
-	const sal_uInt16 nCount = rCol.GetColumns().Count();
-	for(sal_uInt16 i = 0; i < nCount; ++i)
-	{
-		const sal_uInt16 nTmp = rCol.CalcColWidth(i, nWidth);
-		rCol.GetColumns()[i]->SetWishWidth(nTmp);
-	}
-	rCol.SetWishWidth(nWidth);
-}
-
-
-// PUBLIC METHODES -------------------------------------------------------
-/*------------------------------------------------------------------------
- Beschreibung:	Setzen Spaltenanzahl und Gutterwidth
-------------------------------------------------------------------------*/
-
-
-
-void SwColMgr::SetCount(sal_uInt16 nCount, sal_uInt16  nGutterWidth)
-{
-	aFmtCol.Init(nCount, nGutterWidth, nWidth);
-	aFmtCol.SetWishWidth(nWidth);
-	aFmtCol.SetGutterWidth(nGutterWidth, nWidth);
-}
-
-
-
-sal_uInt16 SwColMgr::GetGutterWidth( sal_uInt16 nPos ) const
-{
-	sal_uInt16 nRet;
-	if(nPos == USHRT_MAX )
-		nRet = GetCount() > 1 ? aFmtCol.GetGutterWidth() : DEF_GUTTER_WIDTH;
-	else
-	{
-		DBG_ASSERT(nPos < GetCount() - 1, "Spalte ueberindiziert" );
-		const SwColumns& rCols = aFmtCol.GetColumns();
-		nRet = rCols.GetObject(nPos)->GetRight() + rCols.GetObject(nPos + 1)->GetLeft();
-	}
-	return nRet;
-}
 
 /*-----------------22.10.96 14.28-------------------
 

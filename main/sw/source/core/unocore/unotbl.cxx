@@ -109,314 +109,6 @@ extern void lcl_GetTblBoxColStr( sal_uInt16 nCol, String& rNm );
 
 #define UNO_TABLE_COLUMN_SUM    10000
 
-table::BorderLine lcl_SvxLineToLine(const SvxBorderLine* pLine)
-{
- 	table::BorderLine aLine;
-	if(pLine)
-	{
-		aLine.Color			 = pLine->GetColor().GetColor() ;
-		aLine.InnerLineWidth = TWIP_TO_MM100_UNSIGNED( pLine->GetInWidth() );
-		aLine.OuterLineWidth = TWIP_TO_MM100_UNSIGNED( pLine->GetOutWidth() );
-		aLine.LineDistance	 = TWIP_TO_MM100_UNSIGNED( pLine->GetDistance() );
-	}
-	else
-		aLine.Color			 = aLine.InnerLineWidth = aLine.OuterLineWidth = aLine.LineDistance	 = 0;
-	return aLine;
-}
-
-sal_Bool lcl_LineToSvxLine(const table::BorderLine& rLine, SvxBorderLine& rSvxLine)
-{
-	rSvxLine.SetColor(   Color(rLine.Color));
-	rSvxLine.SetInWidth( MM100_TO_TWIP( rLine.InnerLineWidth ) );
-	rSvxLine.SetOutWidth(MM100_TO_TWIP( rLine.OuterLineWidth ) );
-	rSvxLine.SetDistance(MM100_TO_TWIP( rLine.LineDistance	) );
-	sal_Bool bRet = rLine.InnerLineWidth > 0 || rLine.OuterLineWidth > 0;
-	return bRet;
-}
-
-void lcl_SetSpecialProperty(SwFrmFmt* pFmt, const SfxItemPropertySimpleEntry* pEntry, const uno::Any& aValue)
-	throw (lang::IllegalArgumentException)
-{
-	//Sonderbehandlung fuer "Nicht-Items"
-    switch(pEntry->nWID)
-	{
-		case  FN_TABLE_HEADLINE_REPEAT:
-        case  FN_TABLE_HEADLINE_COUNT:
-		{
-			SwTable* pTable = SwTable::FindTable( pFmt );
-			{
-				UnoActionContext aAction(pFmt->GetDoc());
-                if( pEntry->nWID == FN_TABLE_HEADLINE_REPEAT)
-                {
-                    sal_Bool bVal = *(sal_Bool*)aValue.getValue();
-                    pFmt->GetDoc()->SetRowsToRepeat( *pTable, bVal ? 1 : 0 );
-                }
-                else
-                {
-                    sal_Int32 nRepeat = 0;
-                    aValue >>= nRepeat;
-                    if( nRepeat >= 0 && nRepeat < USHRT_MAX )
-                        pFmt->GetDoc()->SetRowsToRepeat( *pTable, (sal_uInt16) nRepeat );
-                }
-			}
-		}
-		break;
-		case  FN_TABLE_IS_RELATIVE_WIDTH:
-		case  FN_TABLE_WIDTH:
-		case  FN_TABLE_RELATIVE_WIDTH:
-		{
-			sal_Int32 nWidth = 0;
-			SwFmtFrmSize aSz( pFmt->GetFrmSize() );
-            if(FN_TABLE_WIDTH == pEntry->nWID)
-			{
-				aValue >>= nWidth;
-				aSz.SetWidthPercent(0);
-				aSz.SetWidth ( MM100_TO_TWIP ( nWidth ) );
-			}
-            else if(FN_TABLE_RELATIVE_WIDTH == pEntry->nWID)
-			{
-				sal_Int16 nSet = 0;
-				aValue >>= nSet;
-				if(nSet && nSet <=100)
-					aSz.SetWidthPercent( (sal_uInt8)nSet );
-			}
-            else if(FN_TABLE_IS_RELATIVE_WIDTH == pEntry->nWID)
-			{
-				sal_Bool bPercent = *(sal_Bool*)aValue.getValue();
-				if(!bPercent)
-					aSz.SetWidthPercent(0);
-				else
-				{
-					lang::IllegalArgumentException aExcept;
-					aExcept.Message = C2U("relative width cannot be switched on with this property");
-					throw aExcept;
-				}
-			}
-			pFmt->GetDoc()->SetAttr(aSz, *pFmt);
-		}
-		break;
-		case RES_PAGEDESC:
-		{
-			OUString uTemp;
-			aValue >>= uTemp;
-			String sPageStyle = uTemp;
-			const SwPageDesc* pDesc = 0;
-			if(sPageStyle.Len())
-			{
-				SwStyleNameMapper::FillUIName(sPageStyle, sPageStyle, nsSwGetPoolIdFromName::GET_POOLID_PAGEDESC, sal_True );
-                pDesc = ::GetPageDescByName_Impl(*pFmt->GetDoc(), sPageStyle);
-            }
-            SwFmtPageDesc aDesc( pDesc );
-            pFmt->GetDoc()->SetAttr(aDesc, *pFmt);
-		}
-		break;
-		default:
-			throw lang::IllegalArgumentException();
-	}
-}
-
-uno::Any lcl_GetSpecialProperty(SwFrmFmt* pFmt, const SfxItemPropertySimpleEntry* pEntry )
-{
-	uno::Any aRet;
-    switch(pEntry->nWID)
-	{
-		case  FN_TABLE_HEADLINE_REPEAT:
-        case  FN_TABLE_HEADLINE_COUNT:
-		{
-			SwTable* pTable = SwTable::FindTable( pFmt );
-            sal_uInt16 nRepeat = pTable->GetRowsToRepeat();
-            if(pEntry->nWID == FN_TABLE_HEADLINE_REPEAT)
-            {
-                sal_Bool bTemp = nRepeat > 0;
-                aRet.setValue(&bTemp, ::getCppuBooleanType());
-            }
-            else
-                aRet <<= (sal_Int32)nRepeat;
-		}
-		break;
-		case  FN_TABLE_WIDTH:
-		case  FN_TABLE_IS_RELATIVE_WIDTH:
-		case  FN_TABLE_RELATIVE_WIDTH:
-		{
-			const SwFmtFrmSize& rSz = pFmt->GetFrmSize();
-            if(FN_TABLE_WIDTH == pEntry->nWID)
-				rSz.QueryValue(aRet, MID_FRMSIZE_WIDTH|CONVERT_TWIPS);
-            else if(FN_TABLE_RELATIVE_WIDTH == pEntry->nWID)
-				rSz.QueryValue(aRet, MID_FRMSIZE_REL_WIDTH);
-			else
-			{
-				sal_Bool bTemp = 0 != rSz.GetWidthPercent();
-				aRet.setValue(&bTemp, ::getBooleanCppuType());
-			}
-		}
-		break;
-		case RES_PAGEDESC:
-		{
-			const SfxItemSet& rSet = pFmt->GetAttrSet();
-			const SfxPoolItem* pItem;
-			String sPDesc;
-			if(SFX_ITEM_SET == rSet.GetItemState(RES_PAGEDESC, sal_False, &pItem))
-			{
-				const SwPageDesc* pDsc = ((const SwFmtPageDesc*)pItem)->GetPageDesc();
-				if(pDsc)
-				{
-				   sPDesc = SwStyleNameMapper::GetProgName(pDsc->GetName(), nsSwGetPoolIdFromName::GET_POOLID_PAGEDESC );
-				}
-			}
-			aRet <<= OUString(sPDesc);
-		}
-		break;
-		case RES_ANCHOR :
-			aRet <<= text::TextContentAnchorType_AT_PARAGRAPH;
-		break;
-		case FN_UNO_ANCHOR_TYPES :
-		{
-			uno::Sequence<text::TextContentAnchorType> aTypes(1);
-		 	text::TextContentAnchorType* pArray = aTypes.getArray();
-			pArray[0] = text::TextContentAnchorType_AT_PARAGRAPH;
-			aRet <<= aTypes;
-		}
-		break;
-		case FN_UNO_WRAP :
-		{
-			aRet <<= text::WrapTextMode_NONE;
-		}
-		break;
-		case FN_PARAM_LINK_DISPLAY_NAME :
-			aRet <<= OUString(pFmt->GetName());
-		break;
-		case FN_UNO_REDLINE_NODE_START:
-		case FN_UNO_REDLINE_NODE_END:
-		{
-			SwTable* pTable = SwTable::FindTable( pFmt );
-			SwNode* pTblNode = pTable->GetTableNode();
-            if(FN_UNO_REDLINE_NODE_END == pEntry->nWID)
-				pTblNode = pTblNode->EndOfSectionNode();
-			const SwRedlineTbl& rRedTbl = pFmt->GetDoc()->GetRedlineTbl();
-			for(sal_uInt16 nRed = 0; nRed < rRedTbl.Count(); nRed++)
-			{
-				const SwRedline* pRedline = rRedTbl[nRed];
-				const SwNode* pRedPointNode = pRedline->GetNode(sal_True);
-				const SwNode* pRedMarkNode = pRedline->GetNode(sal_False);
-				if(pRedPointNode == pTblNode || pRedMarkNode == pTblNode)
-				{
-                    const SwNode* pStartOfRedline = SwNodeIndex(*pRedPointNode) <= SwNodeIndex(*pRedMarkNode) ?
-                        pRedPointNode : pRedMarkNode;
-                    sal_Bool bIsStart = pStartOfRedline == pTblNode;
-                    aRet <<= SwXRedlinePortion::CreateRedlineProperties(*pRedline, bIsStart);
-					break;
-				}
-			}
-		}
-		break;
-	}
-	return aRet;
-}
-
-// returns the position for the cell with the specified name
-// (note that the indices rColumn and rRow are 0 based here)
-// Also since the implementations of tables does not really have
-// columns using this function is appropriate only for tables
-// that are not complex (i.e. where IsTblComplex() returns false).
-//
-// returns: both indices for column and row (all >= 0) if everything was Ok.
-//          At least one value < 0 if sth was wrong.
-//
-// Sample for naming scheme of cell in a single row (in groups a 26):
-// A1..Z1, a1..z1, AA1..AZ1, Aa1..Az1, BA1..BZ1, Ba1..Bz1, ...
-void lcl_GetCellPosition( const String &rCellName,
-        sal_Int32 &rColumn, sal_Int32 &rRow)
-{
-    rColumn = rRow = -1;    // default return values indicating failure
-    xub_StrLen nLen = rCellName.Len();
-    if (nLen)
-    {
-        const sal_Unicode *pBuf = rCellName.GetBuffer();
-        const sal_Unicode *pEnd = pBuf + nLen;
-        while (pBuf < pEnd && !('0' <= *pBuf && *pBuf <= '9'))
-            ++pBuf;
-        // start of number found?
-        if (pBuf < pEnd && ('0' <= *pBuf && *pBuf <= '9'))
-        {
-            String aColTxt( rCellName.GetBuffer(), static_cast< xub_StrLen >(pBuf - rCellName.GetBuffer()) );
-            String aRowTxt( pBuf, static_cast< xub_StrLen >(rCellName.GetBuffer() + nLen - pBuf) );
-            if (aColTxt.Len() && aRowTxt.Len())
-            {
-                sal_Int32 nColIdx = 0;
-				sal_Int32 nLength = aColTxt.Len();
-                for (xub_StrLen i = 0;  i < nLength;  ++i)
-                {
-					nColIdx = 52 * nColIdx;
-					if (i < nLength - 1)
-						++nColIdx;
-                    sal_Unicode cChar = aColTxt.GetBuffer()[i];
-                    if ('A' <= cChar && cChar <= 'Z')
-                        nColIdx = nColIdx + (cChar - 'A');
-                    else if ('a' <= cChar && cChar <= 'z')
-                        nColIdx = nColIdx + (26 + cChar - 'a');
-                    else
-                    {
-                        nColIdx = -1;   // sth failed
-                        break;
-                    }
-                }
-
-                rColumn = nColIdx;
-                rRow    = aRowTxt.ToInt32() - 1;	// - 1 because indices ought to be 0 based
-            }
-        }
-    }
-#if OSL_DEBUG_LEVEL > 1
-    DBG_ASSERT( rColumn != -1 && rRow != -1, "failed to get column or row index" );
-#endif
-}
-
-
-// arguments: must be non-empty strings with valid cell names
-//
-// returns: -1 if first cell < second cell
-//           0 if both cells are equal
-//          +1 if the first cell > second cell
-//
-// Note: this function probably also make sense only
-//      for cell names of non-complex tables
-int lcl_CompareCellsByRowFirst( const String &rCellName1, const String &rCellName2 )
-{
-    sal_Int32 nCol1 = -1, nRow1 = -1, nCol2 = -1, nRow2 = -1;
-    lcl_GetCellPosition( rCellName1, nCol1, nRow1 );
-    lcl_GetCellPosition( rCellName2, nCol2, nRow2 );
-
-    if (nRow1 < nRow2 || (nRow1 == nRow2 && nCol1 < nCol2))
-        return -1;
-    else if (nCol1 == nCol2 && nRow1 == nRow2)
-        return 0;
-    else
-        return +1;
-}
-
-
-// arguments: must be non-empty strings with valid cell names
-//
-// returns: -1 if first cell < second cell
-//           0 if both cells are equal
-//          +1 if the first cell > second cell
-//
-// Note: this function probably also make sense only
-//      for cell names of non-complex tables
-int lcl_CompareCellsByColFirst( const String &rCellName1, const String &rCellName2 )
-{
-    sal_Int32 nCol1 = -1, nRow1 = -1, nCol2 = -1, nRow2 = -1;
-    lcl_GetCellPosition( rCellName1, nCol1, nRow1 );
-    lcl_GetCellPosition( rCellName2, nCol2, nRow2 );
-
-    if (nCol1 < nCol2 || (nCol1 == nCol2 && nRow1 < nRow2))
-        return -1;
-    else if (nRow1 == nRow2 && nCol1 == nCol2)
-        return 0;
-    else
-        return +1;
-}
-
 
 // arguments: must be non-empty strings with valid cell names
 //
@@ -431,102 +123,6 @@ int lcl_CompareCellRanges(
         const String &rRange2StartCell, const String &rRange2EndCell,
         sal_Bool bCmpColsFirst )
 {
-    int (*pCompareCells)( const String &, const String & ) =
-            bCmpColsFirst ? &lcl_CompareCellsByColFirst : &lcl_CompareCellsByRowFirst;
-
-    int nCmpResStartCells = pCompareCells( rRange1StartCell, rRange2StartCell );
-    if ((-1 == nCmpResStartCells ) ||
-         ( 0 == nCmpResStartCells &&
-          -1 == pCompareCells( rRange1EndCell, rRange2EndCell ) ))
-        return -1;
-    else if (0 == nCmpResStartCells &&
-             0 == pCompareCells( rRange1EndCell, rRange2EndCell ))
-        return 0;
-    else
-        return +1;
-}
-
-
-// returns the cell name for the cell at the specified position
-// (note that the indices nColumn and nRow are 0 based here)
-String lcl_GetCellName( sal_Int32 nColumn, sal_Int32 nRow )
-{
-#if OSL_DEBUG_LEVEL > 1
-	{
-		sal_Int32 nCol, nRow2;
-		lcl_GetCellPosition( String::CreateFromAscii("z1"), nCol, nRow2);
-		DBG_ASSERT( nCol == 51, "lcl_GetCellPosition failed" );
-		lcl_GetCellPosition( String::CreateFromAscii("AA1"), nCol, nRow2);
-		DBG_ASSERT( nCol == 52, "lcl_GetCellPosition failed" );
-		lcl_GetCellPosition( String::CreateFromAscii("AB1"), nCol, nRow2);
-		DBG_ASSERT( nCol == 53, "lcl_GetCellPosition failed" );
-		lcl_GetCellPosition( String::CreateFromAscii("BB1"), nCol, nRow2);
-		DBG_ASSERT( nCol == 105, "lcl_GetCellPosition failed" );
-	}
-#endif
-
-    String sCellName;
-    if (nColumn < 0 || nRow < 0)
-        return sCellName;
-	lcl_GetTblBoxColStr( static_cast< sal_uInt16 >(nColumn), sCellName );
-    sCellName += String::CreateFromInt32( nRow + 1 );
-    return sCellName;
-}
-
-/** Find the top left or bottom right corner box in given table.
-  Consider nested lines when finding the box.
-
-  @param i_pTable the table
-
-  @param i_bTopLeft if true, find top left box, otherwise find bottom
-         right box
- */
-
-const SwTableBox* lcl_FindCornerTableBox(const SwTableLines& rTableLines, const bool i_bTopLeft)
-{
-    bool bFirst = true;
-    const SwTableBox* pBox = 0;
-    do
-    {
-        const SwTableLines& rLines(bFirst ? rTableLines : pBox->GetTabLines());
-        bFirst = false;
-        OSL_ASSERT(rLines.Count() != 0);
-        if (rLines.Count() != 0)
-        {
-            const SwTableLine* pLine(rLines[i_bTopLeft ? 0 : rLines.Count() - 1]);
-            OSL_ASSERT(pLine);
-            const SwTableBoxes& rBoxes(pLine->GetTabBoxes());
-            OSL_ASSERT(rBoxes.Count() != 0);
-            pBox = rBoxes[i_bTopLeft ? 0 : rBoxes.Count() - 1];
-            OSL_ASSERT(pBox);
-        }
-        else
-        {
-            pBox = 0;
-        }
-    } while (pBox && !pBox->GetSttNd());
-    return pBox;
-}
-
-// start cell should be in the upper-left corner of the range and
-// end cell in the lower-right.
-// I.e. from the four possible representation
-//      A1:C5, C5:A1, A5:C1, C1:A5
-// only A1:C5 is the one to use
-void lcl_NormalizeRange(
-    String &rCell1,     // will hold the upper-left cell of the range upon return
-    String &rCell2 )    // will hold the lower-right cell of the range upon return
-{
-    sal_Int32 nCol1 = -1, nRow1 = -1, nCol2 = -1, nRow2 = -1;
-    lcl_GetCellPosition( rCell1, nCol1, nRow1 );
-    lcl_GetCellPosition( rCell2, nCol2, nRow2 );
-    if (nCol2 < nCol1 || nRow2 < nRow1)
-    {
-        rCell1  = lcl_GetCellName( Min(nCol1, nCol2), Min(nRow1, nRow2) );
-        rCell2  = lcl_GetCellName( Max(nCol1, nCol2), Max(nRow1, nRow2) );
-    }
-
-}
 
 void SwRangeDescriptor::Normalize()
 {
@@ -545,18 +141,6 @@ void SwRangeDescriptor::Normalize()
 }
 
 
-SwXCell* lcl_CreateXCell(SwFrmFmt* pFmt, sal_Int32 nColumn, sal_Int32 nRow)
-{
-	SwXCell* pXCell = 0;
-	String sCellName = lcl_GetCellName(nColumn, nRow);
-	SwTable* pTable = SwTable::FindTable( pFmt );
-    SwTableBox* pBox = (SwTableBox*)pTable->GetTblBox( sCellName );
-	if(pBox)
-	{
-		pXCell = SwXCell::CreateXCell(pFmt, pBox, pTable);
-	}
-	return pXCell;
-}
 
 void lcl_InspectLines(SwTableLines& rLines, SvStrings& rAllNames)
 {
@@ -575,27 +159,6 @@ void lcl_InspectLines(SwTableLines& rLines, SvStrings& rAllNames)
 				lcl_InspectLines(rBoxLines, rAllNames);
 			}
 		}
-	}
-}
-
-void lcl_FormatTable(SwFrmFmt* pTblFmt)
-{
-	SwIterator<SwFrm,SwFmt> aIter( *pTblFmt );
-	for( SwFrm* pFrm = aIter.First(); pFrm; pFrm = aIter.Next() )
-    {
-        // mba: no TYPEINFO for SwTabFrm
-		if( pFrm->IsTabFrm() )
-		{
-			if(pFrm->IsValid())
-				pFrm->InvalidatePos();
-			((SwTabFrm*)pFrm)->SetONECalcLowers();
-			((SwTabFrm*)pFrm)->Calc();
-		}
-	}
-}
-
-void lcl_CrsrSelect(SwPaM* pCrsr, sal_Bool bExpand)
-{
 	if(bExpand)
 	{
 		if(!pCrsr->HasMark())
@@ -606,78 +169,7 @@ void lcl_CrsrSelect(SwPaM* pCrsr, sal_Bool bExpand)
 
 }
 
-void lcl_GetTblSeparators(uno::Any& rRet, SwTable* pTable, SwTableBox* pBox, sal_Bool bRow)
-{
-	SwTabCols aCols;
-	aCols.SetLeftMin ( 0 );
-	aCols.SetLeft    ( 0 );
-	aCols.SetRight   ( UNO_TABLE_COLUMN_SUM );
-	aCols.SetRightMax( UNO_TABLE_COLUMN_SUM );
 
-	pTable->GetTabCols( aCols, pBox, sal_False, bRow );
-
-	sal_uInt16 nSepCount = aCols.Count();
-	uno::Sequence< text::TableColumnSeparator> aColSeq(nSepCount);
- 	text::TableColumnSeparator* pArray = aColSeq.getArray();
-	sal_Bool bError = sal_False;
-	for(sal_uInt16 i = 0; i < nSepCount; i++)
-	{
-        pArray[i].Position = static_cast< sal_Int16 >(aCols[i]);
-		pArray[i].IsVisible = !aCols.IsHidden(i);
-		if(!bRow && !pArray[i].IsVisible)
-		{
-			bError = sal_True;
-			break;
-		}
-	}
-	if(!bError)
-		rRet.setValue(&aColSeq, ::getCppuType((uno::Sequence< text::TableColumnSeparator>*)0));
-
-}
-
-void lcl_SetTblSeparators(const uno::Any& rVal, SwTable* pTable, SwTableBox* pBox, sal_Bool bRow, SwDoc* pDoc)
-{
-	SwTabCols aOldCols;
-
-	aOldCols.SetLeftMin ( 0 );
-	aOldCols.SetLeft    ( 0 );
-	aOldCols.SetRight   ( UNO_TABLE_COLUMN_SUM );
-	aOldCols.SetRightMax( UNO_TABLE_COLUMN_SUM );
-
-	pTable->GetTabCols( aOldCols, pBox, sal_False, bRow );
-	sal_uInt16 nOldCount = aOldCols.Count();
-    //there's no use in setting tab cols if there's only one column
-    if( !nOldCount )
-        return;
-
-	const uno::Sequence< text::TableColumnSeparator>* pSepSeq =
-				(uno::Sequence< text::TableColumnSeparator>*) rVal.getValue();
-	if(pSepSeq && pSepSeq->getLength() == nOldCount)
-	{
-		SwTabCols aCols(aOldCols);
-		sal_Bool bError = sal_False;
-		const text::TableColumnSeparator* pArray = pSepSeq->getConstArray();
-		sal_Int32 nLastValue = 0;
-		//sal_Int32 nTblWidth = aCols.GetRight() - aCols.GetLeft();
-		for(sal_uInt16 i = 0; i < nOldCount; i++)
-		{
-			aCols[i] = pArray[i].Position;
-			if(pArray[i].IsVisible == aCols.IsHidden(i) ||
-				(!bRow && aCols.IsHidden(i)) ||
-				long(aCols[i] - long(nLastValue)) < 0 ||
-				UNO_TABLE_COLUMN_SUM < aCols[i] )
-			{
-				bError = sal_True;
-				break;
-			}
-			nLastValue = aCols[i];
-		}
-		if(!bError)
-		{
-			pDoc->SetTabCols(*pTable, aCols, aOldCols, pBox, bRow );
-		}
-	}
-}
 
 inline rtl::OUString lcl_getString( SwXCell &rCell )
 {
@@ -710,40 +202,6 @@ double lcl_getValue( SwXCell &rCell )
         ::rtl::math::setNan( &fRet );
     return fRet;
 }
-/* non UNO function call to set value in SwXCell */
-void lcl_setValue( SwXCell &rCell, double nVal )
-{
-    if(rCell.IsValid())
-	{
-		// Der Text mu? zunaechst (vielleicht) geloescht werden
-        sal_uLong nNdPos = rCell.pBox->IsValidNumTxtNd( sal_True );
-		if(ULONG_MAX != nNdPos)
-            lcl_setString( rCell, OUString(), sal_True );   // sal_True == keep number format
-        SwDoc* pDoc = rCell.GetDoc();
-		UnoActionContext aAction(pDoc);
-        SwFrmFmt* pBoxFmt = rCell.pBox->ClaimFrmFmt();
-		SfxItemSet aSet(pDoc->GetAttrPool(), RES_BOXATR_FORMAT, RES_BOXATR_VALUE);
-		const SfxPoolItem* pItem;
-
-		//!! do we need to set a new number format? Yes, if
-		// - there is no current number format
-		// - the current number format is not a number format according to the number formatter, but rather a text format
-		// - the current number format is not even a valid number formatter number format, but rather Writer's own 'special' text number format
-		if(SFX_ITEM_SET != pBoxFmt->GetAttrSet().GetItemState(RES_BOXATR_FORMAT, sal_True, &pItem)
-			||  pDoc->GetNumberFormatter()->IsTextFormat(((SwTblBoxNumFormat*)pItem)->GetValue())
-			||	((SwTblBoxNumFormat*)pItem)->GetValue() == NUMBERFORMAT_TEXT)
-		{
-			aSet.Put(SwTblBoxNumFormat(0));
-		}
-
-        SwTblBoxValue aVal(nVal);
-		aSet.Put(aVal);
-        pDoc->SetTblBoxFormulaAttrs( *rCell.pBox, aSet );
-		//Tabelle aktualisieren
-        SwTableFmlUpdate aTblUpdate( SwTable::FindTable( rCell.GetFrmFmt() ));
-		pDoc->UpdateTblFlds( &aTblUpdate );
-	}
-}
 /******************************************************************
  * SwXCell
  ******************************************************************/
@@ -756,16 +214,6 @@ SwXCell::SwXCell(SwFrmFmt* pTblFmt, SwTableBox* pBx, sal_uInt16 nPos ) :
 	pBox(pBx),
 	pStartNode(0),
     nFndPos(nPos)
-{
-}
-
-SwXCell::SwXCell(SwFrmFmt* pTblFmt, const SwStartNode& rStartNode) :
-	SwXText(pTblFmt->GetDoc(), CURSOR_TBLTEXT),
-	SwClient(pTblFmt),
-    m_pPropSet(aSwMapProvider.GetPropertySet(PROPERTY_MAP_TABLE_CELL)),
-	pBox(0),
-	pStartNode(&rStartNode),
-    nFndPos(USHRT_MAX)
 {
 }
 
@@ -847,15 +295,6 @@ uno::Any SAL_CALL SwXCell::queryInterface( const uno::Type& aType )
 	return aRet;
 }
 
-const SwStartNode *SwXCell::GetStartNode() const
-{
-	const SwStartNode *pSttNd = 0;
-
-	if( pStartNode || ((SwXCell *)this)->IsValid() )
-		pSttNd = pStartNode ? pStartNode : pBox->GetSttNd();
-
-	return pSttNd;
-}
 
 uno::Reference< text::XTextCursor >
 SwXCell::CreateCursor() throw (uno::RuntimeException)
@@ -868,10 +307,6 @@ bool SwXCell::IsValid() const
     // FIXME: this is now a const method, to make SwXText::IsValid invisible
     // but the const_cast here are still ridiculous. TODO: find a better way.
 	SwFrmFmt* pTblFmt = pBox ? GetFrmFmt() : 0;
-	if(!pTblFmt)
-    {
-        const_cast<SwXCell*>(this)->pBox = 0;
-    }
 	else
 	{
 		SwTable* pTable = SwTable::FindTable( pTblFmt );
@@ -883,10 +318,6 @@ bool SwXCell::IsValid() const
         }
 	}
 	return 0 != pBox;
-}
-
-OUString SwXCell::getFormula(void) throw( uno::RuntimeException )
-{
 	vos::OGuard aGuard(Application::GetSolarMutex());
 	OUString sRet;
 	if(IsValid())
@@ -933,15 +364,6 @@ void SwXCell::setFormula(const OUString& rFormula) throw( uno::RuntimeException 
 double SwXCell::getValue(void) throw( uno::RuntimeException )
 {
 	vos::OGuard aGuard(Application::GetSolarMutex());
-
-    double const fRet = lcl_getValue( *this );
-    // #i112652# a table cell may contain NaN as a value, do not filter that
-    return fRet;
-}
-
-void SwXCell::setValue(double rValue) throw( uno::RuntimeException )
-{
-	vos::OGuard aGuard(Application::GetSolarMutex());
     lcl_setValue( *this, rValue );
 }
 
@@ -966,13 +388,6 @@ table::CellContentType SwXCell::getType(void) throw( uno::RuntimeException )
 void SwXCell::setString(const OUString& aString) throw( uno::RuntimeException )
 {
 	vos::OGuard aGuard(Application::GetSolarMutex());
-    lcl_setString( *this, aString );
-}
-
-
-sal_Int32 SwXCell::getError(void) throw( uno::RuntimeException )
-{
-	vos::OGuard aGuard(Application::GetSolarMutex());
 	OUString sContent = getString();
 	return sContent.equals(ViewShell::GetShellRes()->aCalc_Error);
 }
@@ -992,18 +407,6 @@ uno::Reference< text::XTextCursor >  SwXCell::createTextCursor(void) throw( uno:
         aRef =  static_cast<text::XWordCursor*>(pXCursor);
 //		// no Cursor in protected sections
 //		SwCrsrSaveState aSave( *pUnoCrsr );
-//		if(pUnoCrsr->IsInProtectTable( sal_True ) ||
-//          pUnoCrsr->IsSelOvr( nsSwCursorSelOverFlags::SELOVER_TOGGLE | nsSwCursorSelOverFlags::SELOVER_CHANGEPOS ))
-//			throw( uno::RuntimeException() );
-	}
-	else
-		throw uno::RuntimeException();
-	return aRef;
-}
-
-uno::Reference< text::XTextCursor >  SwXCell::createTextCursorByRange(const uno::Reference< text::XTextRange > & xTextPosition)
-														throw( uno::RuntimeException )
-{
 	vos::OGuard aGuard(Application::GetSolarMutex());
 	uno::Reference< text::XTextCursor >  aRef;
 	SwUnoInternalPaM aPam(*GetDoc());
@@ -1013,23 +416,6 @@ uno::Reference< text::XTextCursor >  SwXCell::createTextCursorByRange(const uno:
 		const SwStartNode* pSttNd = pStartNode ? pStartNode : pBox->GetSttNd();
 		//skip sections
         SwStartNode* p1 = aPam.GetNode()->StartOfSectionNode();
-		while(p1->IsSectionNode())
-            p1 = p1->StartOfSectionNode();
-
-		if( p1 == pSttNd )
-        {
-            aRef = static_cast<text::XWordCursor*>(
-                    new SwXTextCursor(*GetDoc(), this, CURSOR_TBLTEXT,
-                        *aPam.GetPoint(), aPam.GetMark()));
-        }
-	}
-	else
-		throw uno::RuntimeException();
-	return aRef;
-}
-
-uno::Reference< beans::XPropertySetInfo >  SwXCell::getPropertySetInfo(void) throw( uno::RuntimeException )
-{
     static uno::Reference< beans::XPropertySetInfo >  xRef = m_pPropSet->getPropertySetInfo();
 	return xRef;
 }
@@ -1084,30 +470,6 @@ uno::Any SwXCell::getPropertyValue(const OUString& rPropertyName)
             case FN_UNO_CELL_ROW_SPAN:
                 aRet <<= pBox->getRowSpan();
             break;
-            case FN_UNO_TEXT_SECTION:
-            {
-                SwFrmFmt* pTblFmt = GetFrmFmt();
-                SwTable* pTable = SwTable::FindTable( pTblFmt );
-                SwTableNode* pTblNode = pTable->GetTableNode();
-                SwSectionNode* pSectionNode =  pTblNode->FindSectionNode();
-                if(pSectionNode)
-                {
-                    const SwSection& rSect = pSectionNode->GetSection();
-                    uno::Reference< text::XTextSection >  xSect =
-                                    SwXTextSections::GetObject( *rSect.GetFmt() );
-                    aRet <<= xSect;
-                }
-            }
-            break;
-            case FN_UNO_CELL_NAME:
-                aRet <<= OUString ( pBox->GetName() );
-            break;
-            case FN_UNO_REDLINE_NODE_START:
-            case FN_UNO_REDLINE_NODE_END:
-            {
-                //redline can only be returned if it's a living object
-                aRet = SwXText::getPropertyValue(rPropertyName);
-            }
             break;
             default:
             {
@@ -1126,11 +488,6 @@ void SwXCell::addPropertyChangeListener(const OUString& /*rPropertyName*/, const
 }
 
 void SwXCell::removePropertyChangeListener(const OUString& /*rPropertyName*/, const uno::Reference< beans::XPropertyChangeListener > & /*xListener*/) throw( beans::UnknownPropertyException, lang::WrappedTargetException, uno::RuntimeException )
-{
-	DBG_WARNING("not implemented");
-}
-
-void SwXCell::addVetoableChangeListener(const OUString& /*rPropertyName*/, const uno::Reference< beans::XVetoableChangeListener > & /*xListener*/) throw( beans::UnknownPropertyException, lang::WrappedTargetException, uno::RuntimeException )
 {
 	DBG_WARNING("not implemented");
 }
@@ -1155,22 +512,6 @@ uno::Reference< container::XEnumeration >  SwXCell::createEnumeration(void) thro
         // remember table and start node for later travelling
         // (used in export of tables in tables)
         SwTable const*const pTable( & pSttNd->FindTableNode()->GetTable() );
-        SwXParagraphEnumeration *const pEnum =
-            new SwXParagraphEnumeration(this, pUnoCursor, CURSOR_TBLTEXT,
-                    pSttNd, pTable);
-
-		aRef = pEnum;
-//		// no Cursor in protected sections
-//		SwCrsrSaveState aSave( *pUnoCrsr );
-//		if(pUnoCrsr->IsInProtectTable( sal_True ) ||
-//          pUnoCrsr->IsSelOvr( nsSwCursorSelOverFlags::SELOVER_TOGGLE | nsSwCursorSelOverFlags::SELOVER_CHANGEPOS ))
-//			throw( uno::RuntimeException() );
-	}
-	return aRef;
-}
-
-uno::Type SAL_CALL SwXCell::getElementType(void) throw( uno::RuntimeException )
-{
 	return ::getCppuType((const uno::Reference<text::XTextRange>*)0);
 
 }
@@ -1183,59 +524,6 @@ sal_Bool SwXCell::hasElements(void) throw( uno::RuntimeException )
 void SwXCell::Modify( const SfxPoolItem* pOld, const SfxPoolItem *pNew)
 {
 	ClientModify(this, pOld, pNew);
-}
-
-SwXCell* SwXCell::CreateXCell(SwFrmFmt* pTblFmt, SwTableBox* pBox, SwTable *pTable )
-{
-	SwXCell* pRet = 0;
-	if(pTblFmt && pBox)
-	{
-		if( !pTable )
-			pTable = SwTable::FindTable( pTblFmt );
-		sal_uInt16 nPos = USHRT_MAX;
-		SwTableBox* pFoundBox =
-            pTable->GetTabSortBoxes().Seek_Entry( pBox, &nPos ) ? pBox : NULL;
-
-		//wenn es die Box gibt, dann wird auch eine Zelle zurueckgegeben
-		if(pFoundBox)
-		{
-			SwIterator<SwXCell,SwFmt> aIter( *pTblFmt );
-			SwXCell* pXCell = aIter.First();
-			while( pXCell )
-			{
-				// gibt es eine passende Zelle bereits?
-				if(pXCell->GetTblBox() == pBox)
-					break;
-				pXCell = aIter.Next();
-			}
-			//sonst anlegen
-			if(!pXCell)
-                pXCell = new SwXCell(pTblFmt, pBox, nPos );
-			pRet = pXCell;
-		}
-	}
-	return pRet;
-}
-/* does box exist in given table? */
-SwTableBox* SwXCell::FindBox(SwTable* pTable, SwTableBox* pBox2)
-{
-    // check if nFndPos happens to point to the right table box
-	if( nFndPos < pTable->GetTabSortBoxes().Count() &&
-		pBox2 == pTable->GetTabSortBoxes()[ nFndPos ] )
-		return pBox2;
-
-    // if not, seek the entry (and return, if successful)
-	if( pTable->GetTabSortBoxes().Seek_Entry( pBox2, &nFndPos ))
-		return pBox2;
-
-    // box not found: reset nFndPos pointer
-	nFndPos = USHRT_MAX;
-	return 0;
-}
-
-OUString SwXCell::getImplementationName(void) throw( uno::RuntimeException )
-{
-	return C2U("SwXCell");
 }
 
 sal_Bool SwXCell::supportsService(const OUString& rServiceName) throw( uno::RuntimeException )
@@ -1281,10 +569,6 @@ SwXTextTableRow::SwXTextTableRow(SwFrmFmt* pFmt, SwTableLine* pLn) :
 	pLine(pLn)
 {
 
-}
-
-SwXTextTableRow::~SwXTextTableRow()
-{
 
 }
 
@@ -1311,46 +595,6 @@ void SwXTextTableRow::setPropertyValue(const OUString& rPropertyName,
 			SwDoc* pDoc = pFmt->GetDoc();
             if (!pEntry)
 				throw beans::UnknownPropertyException(OUString ( RTL_CONSTASCII_USTRINGPARAM ( "Unknown property: " ) ) + rPropertyName, static_cast < cppu::OWeakObject * > ( this ) );
-            if ( pEntry->nFlags & beans::PropertyAttribute::READONLY)
-                throw beans::PropertyVetoException( OUString ( RTL_CONSTASCII_USTRINGPARAM ( "Property is read-only: " ) ) + rPropertyName, static_cast < cppu::OWeakObject * > ( this ) );
-
-            switch(pEntry->nWID)
-			{
-				case FN_UNO_ROW_HEIGHT:
-				case FN_UNO_ROW_AUTO_HEIGHT:
-				{
-					SwFmtFrmSize aFrmSize(pLn->GetFrmFmt()->GetFrmSize());
-                    if(FN_UNO_ROW_AUTO_HEIGHT== pEntry->nWID)
-					{
-						sal_Bool bSet = *(sal_Bool*)aValue.getValue();
-                        aFrmSize.SetHeightSizeType(bSet ? ATT_VAR_SIZE : ATT_FIX_SIZE);
-					}
-					else
-					{
-						sal_Int32 nHeight = 0;
-						aValue >>= nHeight;
-					 	Size aSz(aFrmSize.GetSize());
-						aSz.Height() = MM100_TO_TWIP(nHeight);
-						aFrmSize.SetSize(aSz);
-					}
-					pDoc->SetAttr(aFrmSize, *pLn->ClaimFrmFmt());
-				}
-				break;
-				case FN_UNO_TABLE_COLUMN_SEPARATORS:
-                {
-                    UnoActionContext aContext(pDoc);
-                    SwTable* pTable2 = SwTable::FindTable( pFmt );
-                    lcl_SetTblSeparators(aValue, pTable2, pLine->GetTabBoxes()[0], sal_True, pDoc);
-				}
-				break;
-				default:
-				{
-					SwFrmFmt* pLnFmt = pLn->ClaimFrmFmt();
-					SwAttrSet aSet(pLnFmt->GetAttrSet());
-                    m_pPropSet->setPropertyValue(*pEntry, aValue, aSet);
-					pDoc->SetAttr(aSet, *pLnFmt);
-				}
-			}
 		}
 	}
 }
@@ -1427,18 +671,6 @@ void SwXTextTableRow::Modify( const SfxPoolItem* pOld, const SfxPoolItem *pNew)
 	ClientModify(this, pOld, pNew);
 }
 
-SwTableLine* SwXTextTableRow::FindLine(SwTable* pTable, SwTableLine* pLine)
-{
-	SwTableLine* pRet = 0;
-	SwTableLines &rLines = pTable->GetTabLines();
-	for(sal_uInt16 i = 0; i < rLines.Count(); i++)
-		if(rLines.GetObject(i) == pLine)
-		{
-			pRet = pLine;
-			break;
-		}
-	return pRet;
-}
 
 /******************************************************************
  * SwXTextTableCursor
@@ -1456,19 +688,9 @@ sal_Bool SwXTextTableCursor::supportsService(const OUString& rServiceName) throw
 // -----------------------------------------------------------------------------
 IMPLEMENT_FORWARD_XINTERFACE2(SwXTextTableCursor,SwXTextTableCursor_Base,OTextCursorHelper)
 const SwPaM*		SwXTextTableCursor::GetPaM() const	{ return GetCrsr(); }
-SwPaM*				SwXTextTableCursor::GetPaM()		{ return GetCrsr(); }
 const SwDoc* 		SwXTextTableCursor::GetDoc() const	{ return GetFrmFmt()->GetDoc(); }
-SwDoc* 				SwXTextTableCursor::GetDoc()		{ return GetFrmFmt()->GetDoc(); }
 const SwUnoCrsr*	SwXTextTableCursor::GetCrsr() const	{ return (SwUnoCrsr*)aCrsrDepend.GetRegisteredIn(); }
 SwUnoCrsr*			SwXTextTableCursor::GetCrsr()		{ return (SwUnoCrsr*)aCrsrDepend.GetRegisteredIn(); }
-
-uno::Sequence< OUString > SwXTextTableCursor::getSupportedServiceNames(void) throw( uno::RuntimeException )
-{
-	uno::Sequence< OUString > aRet(1);
-	OUString* pArray = aRet.getArray();
-	pArray[0] = C2U("com.sun.star.text.TextTableCursor");
-	return aRet;
-}
 
 SwXTextTableCursor::SwXTextTableCursor(SwFrmFmt* pFmt, SwTableBox* pBox) :
 	SwClient(pFmt),
@@ -1633,13 +855,6 @@ void SwXTextTableCursor::gotoStart(sal_Bool Expand) throw( uno::RuntimeException
 	if(pUnoCrsr)
 	{
         SwUnoTableCrsr* pTblCrsr = dynamic_cast<SwUnoTableCrsr*>(pUnoCrsr);
-		lcl_CrsrSelect(	pTblCrsr, Expand );
-		pTblCrsr->MoveTable(fnTableCurr, fnTableStart);
-	}
-}
-
-void SwXTextTableCursor::gotoEnd(sal_Bool Expand) throw( uno::RuntimeException )
-{
 	vos::OGuard aGuard(Application::GetSolarMutex());
 	SwUnoCrsr* pUnoCrsr = GetCrsr();
 	if(pUnoCrsr)
@@ -1665,14 +880,6 @@ sal_Bool SwXTextTableCursor::mergeRange(void) throw( uno::RuntimeException )
 		pTblCrsr->MakeBoxSels();
 
 		{
-			UnoActionContext aContext(pUnoCrsr->GetDoc());
-			bRet = TBLMERGE_OK == pTblCrsr->GetDoc()->MergeTbl(*pTblCrsr);
-            if(bRet)
-            {
-                sal_uInt16 nCount = pTblCrsr->GetBoxesCount();
-                while(nCount--)
-                    pTblCrsr->DeleteBox(nCount);
-            }
 		}
         pTblCrsr->MakeBoxSels();
 	}
@@ -1814,10 +1021,6 @@ uno::Any SwXTextTableCursor::getPropertyValue(const OUString& rPropertyName)
 					if(pFmt)
 						sRet = pFmt->GetName();
 					aRet <<= sRet;
-				}
-				break;
-				default:
-				{
 					SfxItemSet aSet(pTblCrsr->GetDoc()->GetAttrPool(),
 						RES_CHRATR_BEGIN, 		RES_FRMATR_END -1,
 						RES_UNKNOWNATR_CONTAINER, RES_UNKNOWNATR_CONTAINER,
@@ -1845,10 +1048,6 @@ void SwXTextTableCursor::removePropertyChangeListener(const OUString& /*rPropert
 	DBG_WARNING("not implemented");
 }
 
-void SwXTextTableCursor::addVetoableChangeListener(const OUString& /*rPropertyName*/, const uno::Reference< beans::XVetoableChangeListener > & /*xListener*/) throw( beans::UnknownPropertyException, lang::WrappedTargetException, uno::RuntimeException )
-{
-	DBG_WARNING("not implemented");
-}
 
 void SwXTextTableCursor::removeVetoableChangeListener(const OUString& /*rPropertyName*/, const uno::Reference< beans::XVetoableChangeListener > & /*xListener*/) throw( beans::UnknownPropertyException, lang::WrappedTargetException, uno::RuntimeException )
 {
@@ -1866,18 +1065,6 @@ void SwXTextTableCursor::Modify( const SfxPoolItem* pOld, const SfxPoolItem *pNe
 	Tabellenbeschreibung
 ****************************************************************************/
 
-class SwTableProperties_Impl
-{
-    SwUnoCursorHelper::SwAnyMapHelper aAnyMap;
-public:
-    SwTableProperties_Impl();
-	~SwTableProperties_Impl();
-
-    void        SetProperty(sal_uInt16 nWhichId, sal_uInt16 nMemberId, const uno::Any& aVal);
-    sal_Bool    GetProperty(sal_uInt16 nWhichId, sal_uInt16 nMemberId, const uno::Any*& rpAny);
-
-    void        ApplyTblAttr(const SwTable& rTbl, SwDoc& rDoc);
-};
 
 
 SwTableProperties_Impl::SwTableProperties_Impl()
@@ -1886,11 +1073,6 @@ SwTableProperties_Impl::SwTableProperties_Impl()
 
 SwTableProperties_Impl::~SwTableProperties_Impl()
 {
-}
-
-void SwTableProperties_Impl::SetProperty(sal_uInt16 nWhichId, sal_uInt16 nMemberId, const uno::Any& rVal)
-{
-    aAnyMap.SetValue( nWhichId, nMemberId, rVal );
 }
 
 sal_Bool SwTableProperties_Impl::GetProperty(sal_uInt16 nWhichId, sal_uInt16 nMemberId, const uno::Any*& rpAny )
@@ -1916,40 +1098,6 @@ void	SwTableProperties_Impl::ApplyTblAttr(const SwTable& rTbl, SwDoc& rDoc)
     if(GetProperty(FN_TABLE_HEADLINE_REPEAT, 0xff, pRepHead ))
 	{
 		sal_Bool bVal = *(sal_Bool*)pRepHead->getValue();
-        ((SwTable&)rTbl).SetRowsToRepeat( bVal ? 1 : 0 );  // TODO MULTIHEADER
-	}
-
-    const uno::Any* pBackColor   = 0;
-    GetProperty(RES_BACKGROUND, MID_BACK_COLOR, pBackColor );
-    const uno::Any* pBackTrans  = 0;
-    GetProperty(RES_BACKGROUND, MID_GRAPHIC_TRANSPARENT, pBackTrans );
-    const uno::Any* pGrLoc      = 0;
-    GetProperty(RES_BACKGROUND, MID_GRAPHIC_POSITION, pGrLoc    );
-    const uno::Any* pGrURL      = 0;
-    GetProperty(RES_BACKGROUND, MID_GRAPHIC_URL, pGrURL     );
-    const uno::Any* pGrFilter   = 0;
-    GetProperty(RES_BACKGROUND, MID_GRAPHIC_FILTER, pGrFilter     );
-
-	if(pBackColor||pBackTrans||pGrURL||pGrFilter||pGrLoc)
-	{
-        SvxBrushItem aBrush ( rFrmFmt.GetBackground() );
-		if(pBackColor)
-			aBrush.PutValue(*pBackColor, MID_BACK_COLOR);
-		if(pBackTrans)
-			aBrush.PutValue(*pBackTrans, MID_GRAPHIC_TRANSPARENT);
-		if(pGrURL)
-			aBrush.PutValue(*pGrURL, MID_GRAPHIC_URL);
-		if(pGrFilter)
-			aBrush.PutValue(*pGrFilter, MID_GRAPHIC_FILTER);
-		if(pGrLoc)
-			aBrush.PutValue(*pGrLoc, MID_GRAPHIC_POSITION);
-		aSet.Put(aBrush);
-	}
-
-	sal_Bool bPutBreak = sal_True;
-    const uno::Any* pPage;
-    if(GetProperty(FN_UNO_PAGE_STYLE, 0, pPage) || GetProperty(RES_PAGEDESC, 0xff, pPage))
-	{
 		OUString uTmp;
 		(*pPage) >>= uTmp;
 		String sPageStyle = uTmp;
@@ -2098,18 +1246,6 @@ sal_Int64 SAL_CALL SwXTextTable::getSomething( const uno::Sequence< sal_Int8 >& 
 TYPEINIT1(SwXTextTable, SwClient)
 
 
-SwXTextTable::SwXTextTable() :
-    aLstnrCntnr( (text::XTextTable*)this),
-    aChartLstnrCntnr( (text::XTextTable*)this),
-    m_pPropSet(aSwMapProvider.GetPropertySet(PROPERTY_MAP_TEXT_TABLE)),
-    pTableProps(new SwTableProperties_Impl),
-	bIsDescriptor(sal_True),
-	nRows(2),
-	nColumns(2),
-	bFirstRowAsLabel(sal_False),
-	bFirstColumnAsLabel(sal_False)
-{
-}
 
 SwXTextTable::SwXTextTable(SwFrmFmt& rFrmFmt) :
 	SwClient( &rFrmFmt ),
@@ -2136,22 +1272,6 @@ void SwXTextTable::initialize(sal_Int32 nR, sal_Int32 nC) throw( uno::RuntimeExc
 		throw uno::RuntimeException();
 	else
 	{
-		nRows = (sal_uInt16)nR;
-		nColumns = (sal_uInt16)nC;
-	}
-}
-
-uno::Reference< table::XTableRows >  SwXTextTable::getRows(void) throw( uno::RuntimeException )
-{
-	vos::OGuard aGuard(Application::GetSolarMutex());
-	uno::Reference< table::XTableRows >  xRet;
-	if (SwFrmFmt* pFmt = GetFrmFmt())
-    {
-        SwXTableRows* pRows = SwIterator<SwXTableRows,SwFmt>::FirstElement(*pFmt);
-        if (!pRows)
-            pRows = new SwXTableRows(*pFmt);
-		xRet = pRows;
-    }
     if (!xRet.is())
 		throw uno::RuntimeException();
 	return xRet;
@@ -2326,11 +1446,6 @@ void SwXTextTable::attach(const uno::Reference< text::XTextRange > & xTextRange)
 {
 	vos::OGuard aGuard(Application::GetSolarMutex());
     attachToRange( xTextRange );
-}
-
-uno::Reference< text::XTextRange >  SwXTextTable::getAnchor(void)
-		throw( uno::RuntimeException )
-{
 	vos::OGuard aGuard(Application::GetSolarMutex());
 	SwFrmFmt* pFmt = GetFrmFmt();
 	if(!pFmt)
@@ -2550,74 +1665,6 @@ uno::Sequence< uno::Sequence< uno::Any > > SAL_CALL SwXTextTable::getDataArray()
 	else
 		throw uno::RuntimeException();
 	return aRowSeq;
-}
-
-void SAL_CALL SwXTextTable::setDataArray(
-        const uno::Sequence< uno::Sequence< uno::Any > >& rArray )
-    throw (uno::RuntimeException)
-{
-    // see SwXTextTable::setData(...) also
-
-    vos::OGuard aGuard(Application::GetSolarMutex());
-    sal_Int16 nRowCount = getRowCount();
-    sal_Int16 nColCount = getColumnCount();
-
-	SwFrmFmt* pFmt = GetFrmFmt();
-    if(pFmt)
-	{
-		SwTable* pTable = SwTable::FindTable( pFmt );
-        if(pTable->IsTblComplex())
-		{
-            uno::RuntimeException aRuntime;
-            aRuntime.Message = C2U("Table too complex");
-            throw aRuntime;
-		}
-
-        if(rArray.getLength() != nRowCount)
-		{
-			throw uno::RuntimeException();
-		}
-        const uno::Sequence< uno::Any >* pRowArray = rArray.getConstArray();
-        for(sal_uInt16 nRow = 0; nRow < nRowCount; nRow++)
-		{
-            const uno::Sequence< uno::Any >& rColSeq = pRowArray[nRow];
-            if(rColSeq.getLength() != nColCount)
-			{
-				throw uno::RuntimeException();
-			}
-            const uno::Any * pColArray = rColSeq.getConstArray();
-            uno::Reference< table::XCell > xCellRef;
-            for(sal_uInt16 nCol = 0; nCol < nColCount; nCol++)
-			{
-                SwXCell* pXCell = lcl_CreateXCell(pFmt, nCol, nRow);
-                //! keep (additional) reference to object to prevent implicit destruction
-                //! in following UNO calls (when object will get referenced)
-                xCellRef = pXCell;
-                SwTableBox * pBox = pXCell ? pXCell->GetTblBox() : 0;
-                if(!pBox)
-				{
-					throw uno::RuntimeException();
-				}
-                else
-                {
-                    const uno::Any &rAny = pColArray[nCol];
-                    if (uno::TypeClass_STRING == rAny.getValueTypeClass())
-                        lcl_setString( *pXCell, *(rtl::OUString *) rAny.getValue() );
-                    else
-                    {
-                        double d = 0;
-                        // #i20067# don't throw exception just do nothing if
-                        // there is no value set
-                        if( (rAny >>= d) )
-                            lcl_setValue( *pXCell, d );
-						else
-							lcl_setString( *pXCell, OUString(), sal_True );
-
-                    }
-                }
-			}
-		}
-	}
 }
 
 uno::Sequence< uno::Sequence< double > > SwXTextTable::getData(void)
@@ -4513,14 +3560,6 @@ sal_uInt16 SwXCellRange::getRowCount(void)
 	return static_cast< sal_uInt16 >(aRgDesc.nBottom - aRgDesc.nTop + 1);
 }
 
-const SwUnoCrsr* SwXCellRange::GetTblCrsr() const
-{
-    const SwUnoCrsr* pRet = 0;
-    SwFrmFmt* pFmt = GetFrmFmt();
-    if(pFmt)
-        pRet = pTblCrsr;
-    return pRet;
-}
 
 
 void SwXCellRange::Modify( const SfxPoolItem* pOld, const SfxPoolItem *pNew)
@@ -4980,19 +4019,6 @@ void SwChartEventListenerContainer::ChartDataChanged()
     	aEvent.StartRow = 0;
     	aEvent.EndRow = 1;
 
-		for(sal_uInt16 i = 0; i < pListenerArr->Count(); i++)
-		{
-			try
-			{
-				XEventListenerPtr pElem = pListenerArr->GetObject(i);
-				uno::Reference<lang::XEventListener> xEventListener = *pElem;
-				uno::Reference<chart::XChartDataChangeEventListener> xChartEventListener = (chart::XChartDataChangeEventListener*)(*pElem).get();
-				xChartEventListener->chartDataChanged( aEvent );
-			}
-			catch(uno::Exception const &)
-			{
-			}
-		}
 	}
 }
 

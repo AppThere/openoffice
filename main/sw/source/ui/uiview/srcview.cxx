@@ -193,59 +193,7 @@ void lcl_PrintHeader( OutputDevice &rOutDev, sal_uInt16 nPages, sal_uInt16 nCurP
 }
 /* -----------------13.11.2003 16:24-----------------
 
- --------------------------------------------------*/
-rtl_TextEncoding lcl_GetStreamCharSet(rtl_TextEncoding eLoadEncoding)
-{
-    rtl_TextEncoding eRet = eLoadEncoding;
-    if(RTL_TEXTENCODING_DONTKNOW == eRet)
-    {
-        SvxHtmlOptions* pHtmlOptions = SvxHtmlOptions::Get();
-        const sal_Char *pCharSet =
-            rtl_getBestMimeCharsetFromTextEncoding( pHtmlOptions->GetTextEncoding() );
-        eRet = rtl_getTextEncodingFromMimeCharset( pCharSet );
-    }
-    return eRet;
-}
-/*-----------------18.11.96 08.21-------------------
 
---------------------------------------------------*/
-
-void lcl_ConvertTabsToSpaces( String& rLine )
-{
-	if ( rLine.Len() )
-	{
-		sal_uInt16 nPos = 0;
-		sal_uInt16 nMax = rLine.Len();
-		while ( nPos < nMax )
-		{
-			if ( rLine.GetChar(nPos) == '\t' )
-			{
-				// Nicht 4 Blanks, sondern an 4er TabPos:
-				String aBlanker;
-				aBlanker.Fill( ( 4 - ( nPos % 4 ) ), ' ' );
-				rLine.Erase( nPos, 1 );
-				rLine.Insert( aBlanker, nPos );
-				nMax = rLine.Len();
-			}
-			nPos++;	// Nicht optimal, falls Tab, aber auch nicht verkehrt...
-		}
-	}
-}
-
-/*--------------------------------------------------------------------
-	Beschreibung:
- --------------------------------------------------------------------*/
-
-
-SwSrcView::SwSrcView(SfxViewFrame* pViewFrame, SfxViewShell*) :
-	SfxViewShell( pViewFrame, SWSRCVIEWFLAGS ),
-	aEditWin( &pViewFrame->GetWindow(), this ),
-	pSearchItem(0),
-    bSourceSaved(sal_False),
-    eLoadEncoding(RTL_TEXTENCODING_DONTKNOW)
-{
-	Init();
-}
 
 /*--------------------------------------------------------------------
 	Beschreibung:
@@ -310,11 +258,6 @@ void SwSrcView::Init()
 	Beschreibung:
  --------------------------------------------------------------------*/
 
-SwDocShell*		SwSrcView::GetDocShell()
-{
-	SfxObjectShell* pObjShell = GetViewFrame()->GetObjectShell();
-	return PTR_CAST(SwDocShell, pObjShell);
-}
 
 /*--------------------------------------------------------------------
 	Beschreibung:
@@ -328,15 +271,6 @@ void SwSrcView::SaveContent(const String& rTmpFile)
     pOutStream->SetStreamCharSet( lcl_GetStreamCharSet(eLoadEncoding) );
 	aEditWin.Write(*pOutStream);//, EE_FORMAT_TEXT);
 	aMedium.Commit();
-}
-
-/*--------------------------------------------------------------------
-	Beschreibung:
- --------------------------------------------------------------------*/
-
-
-void SwSrcView::Execute(SfxRequest& rReq)
-{
 	sal_uInt16 nSlot = rReq.GetSlot();
 	TextView* pTextView = aEditWin.GetTextView();
 	switch( nSlot )
@@ -362,10 +296,6 @@ void SwSrcView::Execute(SfxRequest& rReq)
 				const String& rUIName = pFilter->GetUIName();
 				const WildCard& rCard = pFilter->GetWildcard();
 	            xFltMgr->appendFilter( rUIName, rCard() );
-	            xFltMgr->setCurrentFilter( rUIName ) ;
-			}
-			else
-			{
 				// filter not found
 	            String sHtml(C2S("HTML"));
 	            xFltMgr->appendFilter( sHtml, C2S("*.html;*.htm") );
@@ -609,14 +539,6 @@ void SwSrcView::GetState(SfxItemSet& rSet)
  --------------------------------------------------------------------*/
 
 
-SvxSearchItem* SwSrcView::GetSearchItem()
-{
-	if(!pSearchItem)
-	{
-		pSearchItem = new SvxSearchItem(SID_SEARCH_ITEM);
-	}
-	return pSearchItem;
-}
 
 /*--------------------------------------------------------------------
 	Beschreibung:
@@ -634,87 +556,6 @@ void SwSrcView::SetSearchItem( const SvxSearchItem& rItem )
  --------------------------------------------------------------------*/
 
 
-sal_uInt16 SwSrcView::StartSearchAndReplace(const SvxSearchItem& rSearchItem,
-													sal_Bool bFromStart,
-													sal_Bool bApi,
-													sal_Bool bRecursive)
-{
-	ExtTextView* pTextView = aEditWin.GetTextView();
-	TextSelection aSel;
-	TextPaM aPaM;
-
-	sal_Bool bForward = !rSearchItem.GetBackward();
-	sal_Bool bAtStart = pTextView->GetSelection() == TextSelection( aPaM, aPaM );
-
-	if( !bForward )
-		aPaM = TextPaM( (sal_uLong)-1, (sal_uInt16)-1 );
-
-	if( bFromStart )
-	{
-		aSel = pTextView->GetSelection();
-		pTextView->SetSelection( TextSelection( aPaM, aPaM ));
-	}
-
-	util::SearchOptions aSearchOpt( rSearchItem.GetSearchOptions() );
-	aSearchOpt.Locale = SvxCreateLocale(
-		static_cast< LanguageType >( GetAppLanguage() ) );
-
-	sal_uInt16 nFound;
-	sal_Bool bAll = sal_False;
-	switch( rSearchItem.GetCommand() )
-	{
-	case SVX_SEARCHCMD_FIND:
-	case SVX_SEARCHCMD_FIND_ALL:
-		nFound = pTextView->Search( aSearchOpt, bForward );
-		break;
-
-	case SVX_SEARCHCMD_REPLACE_ALL: bAll = sal_True;
-	case SVX_SEARCHCMD_REPLACE:
-		nFound = pTextView->Replace( aSearchOpt, bAll, bForward );
-		break;
-
-	default:
-		nFound = 0;
-	}
-
-	if( !nFound )
-	{
-		sal_Bool bNotFoundMessage = sal_False;
-		if(!bRecursive)
-		{
-			if(!bFromStart)
-			{
-				bNotFoundMessage = bAtStart;
-			}
-			else
-			{
-				bNotFoundMessage = sal_True;
-				pTextView->SetSelection( aSel );
-			}
-		}
-		else if(bAtStart)
-		{
-			bNotFoundMessage = sal_True;
-		}
-
-
-		if(!bApi)
-		{
-			if(bNotFoundMessage)
-			{
-				InfoBox( 0, SW_RES(MSG_NOT_FOUND)).Execute();
-			}
-			else if(!bRecursive && RET_YES ==
-				QueryBox(0, SW_RES( bForward ? MSG_SEARCH_END
-								             : MSG_SEARCH_START)).Execute())
-			{
-				pTextView->SetSelection( TextSelection( aPaM, aPaM ) );
-				StartSearchAndReplace( rSearchItem, sal_False, sal_False, sal_True );
-			}
-		}
-	}
-	return nFound;
-}
 
 /*--------------------------------------------------------------------
 	Beschreibung:
@@ -745,87 +586,7 @@ sal_uInt16 SwSrcView::SetPrinter(SfxPrinter* pNew, sal_uInt16 nDiffFlags, bool )
     Beschreibung:
  --------------------------------------------------------------------*/
 
-SfxPrinter* SwSrcView::GetPrinter( sal_Bool bCreate )
-{
-    return  GetDocShell()->GetDoc()->getPrinter( bCreate );
-}
 
-/*--------------------------------------------------------------------
-    Beschreibung:
- --------------------------------------------------------------------*/
-sal_Int32 SwSrcView::PrintSource(
-    OutputDevice *pOutDev,
-    sal_Int32 nPage,
-    bool bCalcNumPagesOnly )
-{
-    if (!pOutDev || nPage <= 0)
-        return 0;
-
-    //! this a lgorithm for printing the n-th page is very poor since it
-    //! needs to go over the text of all previous pages to get to the correct one.
-    //! But since HTML source code is expected to be just a small number of pages
-    //! even this poor algorithm should be enough...
-
-    pOutDev->Push();
-
-    TextEngine* pTextEngine = aEditWin.GetTextEngine();
-    pOutDev->SetMapMode( MAP_100TH_MM );
-    Font aFont( aEditWin.GetOutWin()->GetFont() );
-    Size aSize( aFont.GetSize() );
-    aSize = aEditWin.GetOutWin()->PixelToLogic( aSize, MAP_100TH_MM );
-    aFont.SetSize( aSize );
-    aFont.SetColor( COL_BLACK );
-    pOutDev->SetFont( aFont );
-
-    String aTitle( GetViewFrame()->GetWindow().GetText() );
-
-    sal_uInt16 nLineHeight = (sal_uInt16) pOutDev->GetTextHeight(); // etwas mehr.
-    sal_uInt16 nParaSpace = 10;
-
-    Size aPaperSz = pOutDev->GetOutputSize();
-    aPaperSz.Width() -= (LMARGPRN + RMARGPRN);
-    aPaperSz.Height() -= (TMARGPRN + BMARGPRN);
-
-    // nLinepPage stimmt nicht, wenn Zeilen umgebrochen werden muessen...
-    sal_uInt16 nLinespPage = (sal_uInt16) (aPaperSz.Height() / nLineHeight);
-    sal_uInt16 nCharspLine = (sal_uInt16) (aPaperSz.Width()  / pOutDev->GetTextWidth( 'X' ));
-    sal_uInt32 nParas = pTextEngine->GetParagraphCount();
-
-    sal_uInt16 nPages = (sal_uInt16) (nParas / nLinespPage + 1 );
-    sal_uInt16 nCurPage = 1;
-
-    // Header drucken...
-    if (!bCalcNumPagesOnly && nPage == nCurPage)
-        lcl_PrintHeader( *pOutDev, nPages, nCurPage, aTitle );
-    const Point aStartPos( LMARGPRN, TMARGPRN );
-    Point aPos( aStartPos );
-    for ( sal_uInt32 nPara = 0; nPara < nParas; ++nPara )
-    {
-        String aLine( pTextEngine->GetText( nPara ) );
-        lcl_ConvertTabsToSpaces( aLine );
-        sal_uInt16 nLines = aLine.Len() / nCharspLine + 1;
-        for ( sal_uInt16 nLine = 0; nLine < nLines; ++nLine )
-        {
-            String aTmpLine( aLine, nLine * nCharspLine, nCharspLine );
-            aPos.Y() += nLineHeight;
-            if ( aPos.Y() > ( aPaperSz.Height() + TMARGPRN - nLineHeight/2 ) )
-            {
-                ++nCurPage;
-                if (!bCalcNumPagesOnly && nPage == nCurPage)
-                    lcl_PrintHeader( *pOutDev, nPages, nCurPage, aTitle );
-                aPos = aStartPos;
-            }
-            if (!bCalcNumPagesOnly && nPage == nCurPage)
-                pOutDev->DrawText( aPos, aTmpLine );
-        }
-        aPos.Y() += nParaSpace;
-    }
-
-    pOutDev->Pop();
-
-    DBG_ASSERT( bCalcNumPagesOnly || nPage <= nCurPage, "page number out of range" );
-    return nCurPage;
-}
 
 
 /*--------------------------------------------------------------------
@@ -935,7 +696,6 @@ void SwSrcView::Load(SwDocShell* pDocShell)
 	}
 	aEditWin.ClearModifyFlag();
 
-    eLoadEncoding = eDestEnc;
 
 	if(bDocModified)
 		pDocShell->SetModified();// das Flag wird zwischendurch zurueckgesetzt

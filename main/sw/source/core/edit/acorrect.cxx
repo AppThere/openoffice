@@ -47,36 +47,6 @@
 using namespace ::com::sun::star;
 
 
-class _PaMIntoCrsrShellRing
-{
-	SwCrsrShell& rSh;
-	SwPaM &rDelPam, &rCrsr;
-	Ring *pPrevDelPam, *pPrevCrsr;
-
-	void RemoveFromRing( SwPaM& rPam, Ring* pPrev );
-public:
-	_PaMIntoCrsrShellRing( SwCrsrShell& rSh, SwPaM& rCrsr, SwPaM& rPam );
-	~_PaMIntoCrsrShellRing();
-};
-
-_PaMIntoCrsrShellRing::_PaMIntoCrsrShellRing( SwCrsrShell& rCSh,
-											SwPaM& rShCrsr, SwPaM& rPam )
-	: rSh( rCSh ), rDelPam( rPam ), rCrsr( rShCrsr )
-{
-	SwPaM* pShCrsr = rSh._GetCrsr();
-
-	pPrevDelPam = rDelPam.GetPrev();
-	pPrevCrsr = rCrsr.GetPrev();
-
-	rDelPam.MoveRingTo( pShCrsr );
-	rCrsr.MoveRingTo( pShCrsr );
-}
-_PaMIntoCrsrShellRing::~_PaMIntoCrsrShellRing()
-{
-	// und den Pam wieder herausnehmen:
-	RemoveFromRing( rDelPam, pPrevDelPam );
-	RemoveFromRing( rCrsr, pPrevCrsr );
-}
 void _PaMIntoCrsrShellRing::RemoveFromRing( SwPaM& rPam, Ring* pPrev )
 {
 	Ring *p, *pNext = (Ring*)&rPam;

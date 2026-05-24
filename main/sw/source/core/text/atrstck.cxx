@@ -195,66 +195,6 @@ const SfxPoolItem* GetItem( const SwTxtAttr& rAttr, sal_uInt16 nWhich )
  * checks if item is included in character/inet/auto style
  *************************************************************************/
 
-sal_Bool IsItemIncluded( const sal_uInt16 nWhich, const SwTxtAttr *pAttr )
-{
-    sal_Bool bRet = sal_False;
-
-    const SfxItemSet* pItemSet = CharFmt::GetItemSet( pAttr->GetAttr() );
-    if ( pItemSet )
-        bRet = SFX_ITEM_SET == pItemSet->GetItemState( nWhich, sal_True );
-
-    return bRet;
-}
-
-}
-
-/*************************************************************************
- *                      lcl_ChgHyperLinkColor
- * The color of hyperlinks is taken from the associated character attribute,
- * depending on its 'visited' state. There are actually two cases, which
- * should override the colors from the character attribute:
- * 1. We never take the 'visited' color during printing/pdf export/preview
- * 2. The user has chosen to override these colors in the view options
- *************************************************************************/
-
-bool lcl_ChgHyperLinkColor( const SwTxtAttr& rAttr,
-                            const SfxPoolItem& rItem,
-                            const ViewShell* pShell,
-                            Color* pColor )
-{
-    if ( !pShell ||
-         RES_TXTATR_INETFMT != rAttr.Which() ||
-         RES_CHRATR_COLOR != rItem.Which() )
-        return false;
-
-    // --> FME 2004-09-13 #i15455#
-    // 1. case:
-    // We do not want to show visited links:
-    // (printing, pdf export, page preview)
-    //
-    if ( pShell->GetOut()->GetOutDevType() == OUTDEV_PRINTER ||
-         pShell->GetViewOptions()->IsPDFExport() ||
-         pShell->GetViewOptions()->IsPagePreview() )
-    {
-        if ( ((SwTxtINetFmt&)rAttr).IsVisited() )
-        {
-            if ( pColor )
-            {
-                // take color from character format 'unvisited link'
-                SwTxtINetFmt& rInetAttr( const_cast<SwTxtINetFmt&>(
-                    static_cast<const SwTxtINetFmt&>(rAttr)) );
-                rInetAttr.SetVisited( false );
-                const SwCharFmt* pTmpFmt = ((SwTxtINetFmt&)rAttr).GetCharFmt();
-                const SfxPoolItem* pItem;
-                pTmpFmt->GetItemState( RES_CHRATR_COLOR, sal_True, &pItem );
-                *pColor = ((SvxColorItem*)pItem)->GetValue();
-                rInetAttr.SetVisited( true );
-            }
-            return true;
-        }
-
-        return false;
-    }
     // <--
 
     //
@@ -361,10 +301,6 @@ void SwAttrHandler::SwAttrStack::Remove( const SwTxtAttr& rAttr )
  *                      SwAttrHandler::SwAttrStack::Top()
  *************************************************************************/
 
-const SwTxtAttr* SwAttrHandler::SwAttrStack::Top() const
-{
-    return nCount ? pArray[ nCount - 1 ] : 0;
-}
 
 /*************************************************************************
  *                      SwAttrHandler::SwAttrStack::Pos()
@@ -375,12 +311,6 @@ sal_uInt16 SwAttrHandler::SwAttrStack::Pos( const SwTxtAttr& rAttr ) const
     if ( ! nCount )
         // empty stack
         return USHRT_MAX;
-
-    for ( sal_uInt16 nIdx = nCount; nIdx > 0; )
-    {
-        if ( &rAttr == pArray[ --nIdx ] )
-            return nIdx;
-    }
 
     // element not found
     return USHRT_MAX;
@@ -397,17 +327,6 @@ SwAttrHandler::SwAttrHandler() : mpShell( 0 ), pFnt( 0 ), bVertLayout( sal_False
 }
 
 SwAttrHandler::~SwAttrHandler()
-{
-    delete pFnt;
-}
-
-/*************************************************************************
- *                      SwAttrHandler::Init()
- *************************************************************************/
-
-void SwAttrHandler::Init( const SwAttrSet& rAttrSet,
-                          const IDocumentSettingAccess& rIDocumentSettingAcces,
-                          const ViewShell* pSh )
 {
     mpIDocumentSettingAccess = &rIDocumentSettingAcces;
     mpShell = pSh;

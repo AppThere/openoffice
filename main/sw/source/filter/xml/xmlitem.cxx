@@ -66,16 +66,3 @@ SvXMLImportContext *SvXMLItemSetContext::CreateChildContext( sal_uInt16 nPrefix,
 	return new SvXMLImportContext( GetImport(), nPrefix, rLocalName );
 }
 
-/** This method is called from this instance implementation of
-	CreateChildContext if the element matches an entry in the
-	SvXMLImportItemMapper with the mid flag MID_SW_FLAG_ELEMENT
-*/
-SvXMLImportContext *SvXMLItemSetContext::CreateChildContext( sal_uInt16 nPrefix,
-								   const rtl::OUString& rLocalName,
-								   const uno::Reference< xml::sax::XAttributeList >& /*xAttrList*/,
-						 		   SfxItemSet&  /*rItemSet*/,
-								   const SvXMLItemMapEntry& /*rEntry*/,
-								   const SvXMLUnitConverter& /*rUnitConv*/ )
-{
-	return new SvXMLImportContext( GetImport(), nPrefix, rLocalName );
-}

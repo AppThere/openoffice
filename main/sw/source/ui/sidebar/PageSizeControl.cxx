@@ -175,15 +175,6 @@ IMPL_LINK(PageSizeControl, ImplSizeHdl, void *, pControl)
 	return 0;
 }
 
-IMPL_LINK(PageSizeControl, MoreButtonClickHdl_Impl, void *, EMPTYARG)
-{
-	mrPagePropPanel.GetBindings()->GetDispatcher()->Execute( FN_FORMAT_PAGE_SETTING_DLG, SFX_CALLMODE_ASYNCHRON );
-
-	mrPagePropPanel.ClosePageSizePopup();
-	return 0;
-}
-
-
 } } // end of namespace sw::sidebar
 
 /* vim: set noet sw=4 ts=4: */

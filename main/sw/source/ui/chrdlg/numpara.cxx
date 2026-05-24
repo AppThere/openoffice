@@ -119,75 +119,7 @@ SwParagraphNumTabPage::~SwParagraphNumTabPage()
 
 /*-----------------31.01.98 08:38-------------------
 
---------------------------------------------------*/
-SfxTabPage*	SwParagraphNumTabPage::Create(	Window* pParent,
-								const SfxItemSet& rSet )
-{
-	return new SwParagraphNumTabPage(pParent, rSet);
-}
 
-/*-----------------31.01.98 08:38-------------------
-
---------------------------------------------------*/
-sal_uInt16*	SwParagraphNumTabPage::GetRanges()
-{
-	return aPageRg;
-}
-
-/*-----------------31.01.98 08:38-------------------
-
---------------------------------------------------*/
-sal_Bool	SwParagraphNumTabPage::FillItemSet( SfxItemSet& rSet )
-{
-	//<-#outline level, added by zhaojianwei
-	if( aOutlineLvLB.GetSelectEntryPos() != aOutlineLvLB.GetSavedValue())
-	{
-		sal_uInt16 aOutlineLv = aOutlineLvLB.GetSelectEntryPos();
-		const SfxUInt16Item* pOldOutlineLv = (const SfxUInt16Item*)GetOldItem( rSet, SID_ATTR_PARA_OUTLINE_LEVEL);
-		SfxUInt16Item* pOutlineLv = (SfxUInt16Item*)pOldOutlineLv->Clone();
-		pOutlineLv->SetValue( aOutlineLv );
-		rSet.Put(*pOutlineLv);
-		delete pOutlineLv;
-		bModified = sal_True;
-	}
-	//<-end
-	if(	aNumberStyleLB.GetSelectEntryPos() != aNumberStyleLB.GetSavedValue())
-	{
-		String aStyle;
-		if(aNumberStyleLB.GetSelectEntryPos())
-			aStyle = aNumberStyleLB.GetSelectEntry();
-		const SfxStringItem* pOldRule = (const SfxStringItem*)GetOldItem( rSet, SID_ATTR_PARA_NUMRULE);
-		SfxStringItem* pRule = (SfxStringItem*)pOldRule->Clone();
-		pRule->SetValue(aStyle);
-		rSet.Put(*pRule);
-		delete pRule;
-		bModified = sal_True;
-	}
-	if(aNewStartCB.GetState() != aNewStartCB.GetSavedValue() ||
-        aNewStartNumberCB.GetState() != aNewStartNumberCB.GetSavedValue()||
-        aNewStartNF.GetText() != aNewStartNF.GetSavedValue())
-	{
-		bModified = sal_True;
-        sal_Bool bNewStartChecked = STATE_CHECK == aNewStartCB.GetState();
-        sal_Bool bNumberNewStartChecked = STATE_CHECK == aNewStartNumberCB.GetState();
-        rSet.Put(SfxBoolItem(FN_NUMBER_NEWSTART, bNewStartChecked));
-        rSet.Put(SfxUInt16Item(FN_NUMBER_NEWSTART_AT,
-                  bNumberNewStartChecked && bNewStartChecked ? (sal_uInt16)aNewStartNF.GetValue() : USHRT_MAX));
-	}
-
-	if(aCountParaCB.GetSavedValue() != aCountParaCB.GetState() ||
-		aRestartParaCountCB.GetSavedValue() != aRestartParaCountCB.GetState() ||
-			aRestartNF.GetSavedValue() != aRestartNF.GetText() )
-	{
-		SwFmtLineNumber aFmt;
-        aFmt.SetStartValue( static_cast< sal_uLong >(aRestartParaCountCB.GetState() == STATE_CHECK ?
-                                aRestartNF.GetValue() : 0 ));
-		aFmt.SetCountLines( aCountParaCB.IsChecked() );
-		rSet.Put(aFmt);
-		bModified = sal_True;
-	}
-	return bModified;
-}
 
 /*-----------------31.01.98 08:38-------------------
 
@@ -345,16 +277,3 @@ IMPL_LINK( SwParagraphNumTabPage, LineCountHdl_Impl, CheckBox* , EMPTYARG)
 
 /*-----------------05.02.98 13:39-------------------
 
---------------------------------------------------*/
-IMPL_LINK( SwParagraphNumTabPage, StyleHdl_Impl, ListBox*, pBox )
-{
-//	String dd=aNumberStyleLB.GetSavedValue();
-//	if(	msOutlineNumbering == dd)
-	{
-	}
-	sal_Bool bEnable = bCurNumrule || pBox->GetSelectEntryPos() > 0;
-	aNewStartCB.Enable(bEnable);
-	NewStartHdl_Impl(&aNewStartCB);
-
-	return 0;
-}

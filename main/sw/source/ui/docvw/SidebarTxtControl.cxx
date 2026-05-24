@@ -77,31 +77,6 @@ SidebarTxtControl::~SidebarTxtControl()
 	RemoveEventListener( LINK( &mrSidebarWin, SwSidebarWin, WindowEventListener ) );
 }
 
-OutlinerView* SidebarTxtControl::GetTextView() const
-{
-	return mrSidebarWin.GetOutlinerView();
-}
-
-void SidebarTxtControl::GetFocus()
-{
-	Window::GetFocus();
-	if ( !mrSidebarWin.IsMouseOver() )
-	{
-		Invalidate();
-	}
-}
-
-void SidebarTxtControl::LoseFocus()
-{
-	// write the visible text back into the SwField
-	mrSidebarWin.UpdateData();
-
-	Window::LoseFocus();
-	if ( !mrSidebarWin.IsMouseOver() )
-	{
-		Invalidate();
-	}
-}
 
 void SidebarTxtControl::RequestHelp(const HelpEvent &rEvt)
 {
@@ -310,53 +285,9 @@ IMPL_LINK( SidebarTxtControl, OnlineSpellCallback, SpellCallbackInfo*, pInfo )
 	return 0;
 }
 
-IMPL_LINK( SidebarTxtControl, Select, Menu*, pSelMenu )
-{
-	mrSidebarWin.ExecuteCommand( pSelMenu->GetCurItemId() );
-	return 0;
-}
 
 void SidebarTxtControl::Command( const CommandEvent& rCEvt )
 {
-	if ( rCEvt.GetCommand() == COMMAND_CONTEXTMENU )
-	{
-		if ( !mrSidebarWin.IsProtected() &&
-			 GetTextView() &&
-			 GetTextView()->IsWrongSpelledWordAtPos( rCEvt.GetMousePosPixel(),sal_True ))
-		{
-			Link aLink = LINK(this, SidebarTxtControl, OnlineSpellCallback);
-			GetTextView()->ExecuteSpellPopup(rCEvt.GetMousePosPixel(),&aLink);
-		}
-		else
-		{
-			SfxPopupMenuManager* pMgr = mrDocView.GetViewFrame()->GetDispatcher()->Popup(0, this,&rCEvt.GetMousePosPixel());
-			((PopupMenu*)pMgr->GetSVMenu())->SetSelectHdl( LINK(this, SidebarTxtControl, Select) );
-
-			{
-				XubString aText = ((PopupMenu*)pMgr->GetSVMenu())->GetItemText( FN_DELETE_NOTE_AUTHOR );
-				SwRewriter aRewriter;
-				aRewriter.AddRule(UNDO_ARG1, mrSidebarWin.GetAuthor());
-				aText = aRewriter.Apply(aText);
-				((PopupMenu*)pMgr->GetSVMenu())->SetItemText(FN_DELETE_NOTE_AUTHOR,aText);
-			}
-
-			Point aPos;
-			if (rCEvt.IsMouseEvent())
-				aPos = rCEvt.GetMousePosPixel();
-			else
-			{
-				const Size aSize = GetSizePixel();
-				aPos = Point( aSize.getWidth()/2, aSize.getHeight()/2 );
-			}
-
-			//!! call different Execute function to get rid of the new thesaurus sub menu
-			//!! pointer created in the call to Popup.
-			//!! Otherwise we would have a memory leak (see also #i107205#)
-			//((PopupMenu*)pMgr->GetSVMenu())->Execute( this, aPos );
-			pMgr->Execute( aPos, this );
-			delete pMgr;
-		}
-	}
 	else
 	if (rCEvt.GetCommand() == COMMAND_WHEEL)
 	{
@@ -366,10 +297,6 @@ void SidebarTxtControl::Command( const CommandEvent& rCEvt )
 			if (pData->IsShift() || pData->IsMod1() || pData->IsMod2())
 			{
 				mrDocView.HandleWheelCommands(rCEvt);
-			}
-			else
-			{
-				HandleScrollCommand( rCEvt, 0 , mrSidebarWin.Scrollbar());
 			}
 		}
 		else

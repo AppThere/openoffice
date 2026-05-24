@@ -94,62 +94,6 @@ static sal_uInt16 __FAR_DATA aPageRg[] = {
 
 // class SwDropCapsPict *****************************************************
 
-class SwDropCapsPict : public Control
-{
-	String			maText;
-	String			maScriptText;
-	Color			maBackColor;
-	Color			maTextLineColor;
-	sal_uInt8			mnLines;
-	long			mnTotLineH;
-	long			mnLineH;
-	long			mnTextH;
-	sal_uInt16			mnDistance;
-    sal_Int32       mnLeading;
-	Printer*		mpPrinter;
-	sal_Bool			mbDelPrinter;
-	SvULongs		maTextWidth;
-	SvXub_StrLens	maScriptChg;
-	SvUShorts		maScriptType;
-	SvxFont			maFont;
-	SvxFont			maCJKFont;
-	SvxFont			maCTLFont;
-	Size			maTextSize;
-	Reference< I18N::XBreakIterator >	xBreak;
-
-	virtual void	Paint(const Rectangle &rRect);
-	void			CheckScript( void );
-	Size			CalcTextSize( void );
-	inline void		InitPrinter( void );
-	void			_InitPrinter( void );
-	void			GetFontSettings( const SwDropCapsPage& _rPage, Font& _rFont, sal_uInt16 _nWhich );
-public:
-
-	 SwDropCapsPict(Window *pParent, const ResId &rResId) :
-			Control(pParent, rResId), mpPrinter( NULL ), mbDelPrinter( sal_False ) {}
-	~SwDropCapsPict();
-
-	void UpdatePaintSettings( void );		// also invalidates control!
-
-	inline void SetText( const String& rT );
-	inline void SetLines( sal_uInt8 nL );
-	inline void SetDistance( sal_uInt16 nD );
-	inline void SetValues( const String& rText, sal_uInt8 nLines, sal_uInt16 nDistance );
-
-    void        DrawPrev( const Point& rPt );
-};
-
-inline void SwDropCapsPict::SetText( const String& rT )
-{
-	maText = rT;
-	UpdatePaintSettings();
-}
-
-inline void SwDropCapsPict::SetLines( sal_uInt8 nL )
-{
-	mnLines = nL;
-	UpdatePaintSettings();
-}
 
 inline void SwDropCapsPict::SetDistance( sal_uInt16 nD )
 {
@@ -168,33 +112,12 @@ inline void SwDropCapsPict::SetValues( const String& rText, sal_uInt8 nLines, sa
 
 inline void SwDropCapsPict::InitPrinter( void )
 {
-	if( !mpPrinter )
-		_InitPrinter();
-}
-
-/****************************************************************************
-Default-String aus Zeichenanzahl erzeugen (A, AB, ABC, ...)
-****************************************************************************/
-
-
-String GetDefaultString(sal_uInt16 nChars)
-{
 	String aStr;
 	for (sal_uInt16 i = 0; i < nChars; i++)
 		aStr += String((char) (i + 65));
 	return aStr;
 }
 
-static void calcFontHeightAnyAscent( OutputDevice* _pWin, Font& _rFont, long& _nHeight, long& _nAscent )
-{
-    if ( !_nHeight )
-    {
-        _pWin->SetFont( _rFont );
-        FontMetric aMetric( _pWin->GetFontMetric() );
-        _nHeight = aMetric.GetLineHeight();
-        _nAscent = aMetric.GetAscent();
-    }
-}
 
 /****************************************************************************
 Pict: Dtor
@@ -637,11 +560,6 @@ Page: Factory
 ****************************************************************************/
 
 
-SfxTabPage*  SwDropCapsPage::Create(Window *pParent,
-	const SfxItemSet &rSet)
-{
-	return new SwDropCapsPage(pParent, rSet);
-}
 
 /****************************************************************************
 Page: FillItemSet-Overload
@@ -686,17 +604,6 @@ void  SwDropCapsPage::Reset(const SfxItemSet &rSet)
 	if (aFmtDrop.GetCharFmt())
 		aTemplateBox.SelectEntry(aFmtDrop.GetCharFmt()->GetName());
 
-	// Controls enablen
-	aDropCapsBox.Check(aFmtDrop.GetLines() > 1);
-	const sal_uInt16 nVal = sal_uInt16(aDropCapsField.GetValue());
-	if (bFormat)
-		aTextEdit.SetText(GetDefaultString(nVal));
-	else
-	{
-		aTextEdit.SetText(rSh.GetDropTxt(nVal));
-		aTextEdit.Enable();
-		aTextText.Enable();
-	}
 
 	// Preview
 	pPict->SetValues(	aTextEdit.GetText(),
@@ -714,26 +621,6 @@ Page: Click-Handler der CheckBox
 
 IMPL_LINK( SwDropCapsPage, ClickHdl, Button *, EMPTYARG )
 {
-	sal_Bool bChecked = aDropCapsBox.IsChecked();
-
-	aWholeWordCB  .Enable( bChecked && !bHtmlMode );
-
-	aSwitchText.Enable( bChecked && !aWholeWordCB.IsChecked() );
-	aDropCapsField.Enable( bChecked && !aWholeWordCB.IsChecked() );
-	aLinesText   .Enable( bChecked );
-	aLinesField   .Enable( bChecked );
-	aDistanceText.Enable( bChecked );
-	aDistanceField.Enable( bChecked );
-	aTemplateText .Enable( bChecked );
-	aTemplateBox  .Enable( bChecked );
-	aTextEdit	  .Enable( bChecked && !bFormat );
-	aTextText	  .Enable( bChecked && !bFormat );
-
-	if ( bChecked )
-	{
-		ModifyHdl(&aDropCapsField);
-		aDropCapsField.GrabFocus();
-	}
 	else
 		pPict->SetText(aEmptyStr);
 
@@ -763,72 +650,12 @@ Page: Modify-Handler der SpinFields
 ****************************************************************************/
 
 
-IMPL_LINK( SwDropCapsPage, ModifyHdl, Edit *, pEdit )
-{
-	String sPreview;
-
-	// Ggf. Text setzen
-	if (pEdit == &aDropCapsField)
-	{
-		sal_uInt16 nVal;
-		sal_Bool bSetText = sal_False;
-
-		if (!aWholeWordCB.IsChecked())
-			nVal = (sal_uInt16)aDropCapsField.GetValue();
-		else
-            nVal = 0;
-
-		if (bFormat || !rSh.GetDropTxt(1).Len())
-			sPreview = GetDefaultString(nVal);
-		else
-		{
-			bSetText = sal_True;
-			sPreview = rSh.GetDropTxt(nVal);
-		}
-
-		String sEdit(aTextEdit.GetText());
-
-		if (sEdit.Len() && sPreview.CompareTo(sEdit, sEdit.Len()) != COMPARE_EQUAL)
-		{
-			sPreview = sEdit.Copy(0, sPreview.Len());
-			bSetText = sal_False;
-		}
-
-		if (bSetText)
-			aTextEdit.SetText(sPreview);
-	}
-	else if (pEdit == &aTextEdit)	// Ggf. Anzahl setzen
-	{
-		sal_uInt16 nTmp = aTextEdit.GetText().Len();
-		aDropCapsField.SetValue(Max((sal_uInt16)1, nTmp));
-
-		sPreview = aTextEdit.GetText().Copy(0, nTmp);
-	}
-
-	// Bild anpassen
-	if (pEdit == &aDropCapsField || pEdit == &aTextEdit)
-		pPict->SetText (sPreview);
-	else if (pEdit == &aLinesField)
-		pPict->SetLines((sal_uInt8)aLinesField.GetValue());
-	else
-		pPict->SetDistance((sal_uInt16)aDistanceField.Denormalize(aDistanceField.GetValue(FUNIT_TWIP)));
-
-	bModified = sal_True;
-
-	return 0;
-}
 
 /****************************************************************************
 Page: Select-Handler der Template-Box.
 *****************************************************************************/
 
 
-IMPL_LINK_INLINE_START( SwDropCapsPage, SelectHdl, ListBox *, EMPTYARG )
-{
-	pPict->UpdatePaintSettings();
-	bModified = sal_True;
-	return 0;
-}
 IMPL_LINK_INLINE_END( SwDropCapsPage, SelectHdl, ListBox *, EMPTYARG )
 
 
@@ -870,17 +697,5 @@ void SwDropCapsPage::FillSet( SfxItemSet &rSet )
 					aFmt != *pOldItem )
 			rSet.Put(aFmt);
 
-		// Harte Textformatierung
-		// Bug 24974: In Gestalter/Vorlagenkatoplog macht das keinen Sinn!!
-		if( !bFormat && aDropCapsBox.IsChecked() )
-		{
-            String sText(aTextEdit.GetText());
-
-			if (!aWholeWordCB.IsChecked())
-                sText.Erase( static_cast< xub_StrLen >(aDropCapsField.GetValue()));
-
-			SfxStringItem aStr(FN_PARAM_1, sText);
-			rSet.Put( aStr );
-		}
 	}
 }

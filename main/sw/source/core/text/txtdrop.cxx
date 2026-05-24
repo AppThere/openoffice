@@ -78,32 +78,6 @@ sal_Bool lcl_IsDropFlyInter( const SwTxtFormatInfo &rInf,
  * class SwDropSave
  *************************************************************************/
 
-class SwDropSave
-{
-	SwTxtPaintInfo* pInf;
-	xub_StrLen nIdx;
-	xub_StrLen nLen;
-	long nX;
-	long nY;
-
-public:
-	SwDropSave( const SwTxtPaintInfo &rInf );
-	~SwDropSave();
-};
-
-SwDropSave::SwDropSave( const SwTxtPaintInfo &rInf ) :
-		pInf( ((SwTxtPaintInfo*)&rInf) ), nIdx( rInf.GetIdx() ),
-		nLen( rInf.GetLen() ), nX( rInf.X() ), nY( rInf.Y() )
-{
-}
-
-SwDropSave::~SwDropSave()
-{
-	pInf->SetIdx( nIdx );
-	pInf->SetLen( nLen );
-	pInf->X( nX );
-	pInf->Y( nY );
-}
 
 /*************************************************************************
  * SwDropPortionPart DTor
@@ -153,51 +127,6 @@ sal_Bool SwTxtSizeInfo::_HasHint( const SwTxtNode* pTxtNode, xub_StrLen nPos )
  * nWishLen = 0 indicates that we want a whole word
  *************************************************************************/
 
-MSHORT SwTxtNode::GetDropLen( MSHORT nWishLen ) const
-{
-	xub_StrLen nEnd = GetTxt().Len();
-	if( nWishLen && nWishLen < nEnd )
-		nEnd = nWishLen;
-
-	if ( ! nWishLen && pBreakIt->GetBreakIter().is() )
-	{
-		// find first word
-		const SwAttrSet& rAttrSet = GetSwAttrSet();
-		const sal_uInt16 nTxtScript = pBreakIt->GetRealScriptOfText( GetTxt(), 0 );
-
-		LanguageType eLanguage;
-
-		switch ( nTxtScript )
-		{
-		case i18n::ScriptType::ASIAN :
-			eLanguage = rAttrSet.GetCJKLanguage().GetLanguage();
-			break;
-		case i18n::ScriptType::COMPLEX :
-			eLanguage = rAttrSet.GetCTLLanguage().GetLanguage();
-			break;
-		default :
-			eLanguage = rAttrSet.GetLanguage().GetLanguage();
-			break;
-		}
-
-		Boundary aBound =
-			pBreakIt->GetBreakIter()->getWordBoundary( GetTxt(), 0,
-			pBreakIt->GetLocale( eLanguage ), WordType::DICTIONARY_WORD, sal_True );
-
-		nEnd = (xub_StrLen)aBound.endPos;
-	}
-
-	xub_StrLen i = 0;
-	for( ; i < nEnd; ++i )
-	{
-		xub_Unicode cChar = GetTxt().GetChar( i );
-		if( CH_TAB == cChar || CH_BREAK == cChar ||
-			(( CH_TXTATR_BREAKWORD == cChar || CH_TXTATR_INWORD == cChar )
-				&& SwTxtSizeInfo::_HasHint( this, i ) ) )
-			break;
-	}
-	return i;
-}
 
 /*************************************************************************
  * SwTxtNode::GetDropSize()
@@ -210,54 +139,11 @@ bool SwTxtNode::GetDropSize(int& rFontHeight, int& rDropHeight, int& rDropDescen
 {
 	rFontHeight = 0;
 	rDropHeight = 0;
-	rDropDescent =0;
-
-	const SwAttrSet& rSet = GetSwAttrSet();
-	const SwFmtDrop& rDrop = rSet.GetDrop();
-
-	// Return (0,0) if there is no drop cap at this paragraph
-	if( 1 >= rDrop.GetLines() ||
-		( !rDrop.GetChars() && !rDrop.GetWholeWord() ) )
-	{
-		return false;
-	}
 
 	// get text frame
 	SwIterator<SwTxtFrm,SwTxtNode> aIter( *this );
 	for( SwTxtFrm* pLastFrm = aIter.First(); pLastFrm; pLastFrm = aIter.Next() )
 	{
-		// Only (master-) text frames can have a drop cap.
-		if ( !pLastFrm->IsFollow() )
-		{
-
-			if( !pLastFrm->HasPara() )
-				pLastFrm->GetFormatted();
-
-			if ( !pLastFrm->IsEmpty() )
-			{
-				const SwParaPortion* pPara = pLastFrm->GetPara();
-				ASSERT( pPara, "GetDropSize could not find the ParaPortion, I'll guess the drop cap size" )
-
-				if ( pPara )
-				{
-					const SwLinePortion* pFirstPor = pPara->GetFirstPortion();
-					if (pFirstPor && pFirstPor->IsDropPortion())
-					{
-						const SwDropPortion* pDrop = (const SwDropPortion*)pFirstPor;
-						rDropHeight = pDrop->GetDropHeight();
-						rDropDescent = pDrop->GetDropDescent();
-						if (const SwFont *pFont = pDrop->GetFnt())
-							rFontHeight = pFont->GetSize(pFont->GetActual()).Height();
-						else
-						{
-							const SvxFontHeightItem& rItem = (SvxFontHeightItem&)rSet.Get(RES_CHRATR_FONTSIZE);
-							rFontHeight = rItem.GetHeight();
-						}
-					}
-				}
-			}
-			break;
-		}
 	}
 
 	if (rFontHeight==0 && rDropHeight==0 && rDropDescent==0)
@@ -423,37 +309,6 @@ sal_Bool SwDropPortion::FormatTxt( SwTxtFormatInfo &rInf )
  *************************************************************************/
 
 
-SwPosSize SwDropPortion::GetTxtSize( const SwTxtSizeInfo &rInf ) const
-{
-	sal_uInt16 nMyX = 0;
-	xub_StrLen nIdx = 0;
-
-	const SwDropPortionPart* pCurrPart = GetPart();
-
-	// skip parts
-	while ( pCurrPart && nIdx + pCurrPart->GetLen() < rInf.GetLen() )
-	{
-		nMyX = nMyX + pCurrPart->GetWidth();
-		nIdx = nIdx + pCurrPart->GetLen();
-		pCurrPart = pCurrPart->GetFollow();
-	}
-
-	xub_StrLen nOldIdx = rInf.GetIdx();
-	xub_StrLen nOldLen = rInf.GetLen();
-
-	((SwTxtSizeInfo&)rInf).SetIdx( nIdx );
-	((SwTxtSizeInfo&)rInf).SetLen( rInf.GetLen() - nIdx );
-
-	// robust
-	SwFontSave aFontSave( rInf, pCurrPart ? &pCurrPart->GetFont() : 0 );
-	SwPosSize aPosSize( SwTxtPortion::GetTxtSize( rInf ) );
-	aPosSize.Width( aPosSize.Width() + nMyX );
-
-	((SwTxtSizeInfo&)rInf).SetIdx( nOldIdx );
-	((SwTxtSizeInfo&)rInf).SetLen( nOldLen );
-
-	return aPosSize;
-}
 
 /*************************************************************************
  * virtual GetCrsrOfst()
@@ -511,19 +366,6 @@ void SwTxtFormatter::CalcDropHeight( const MSHORT nLines )
 		nDropHght = nDropHght + nAscent;
 		Top();
 	}
-	bRegisterOn = bRegisterOld;
-	SetDropDescent( nHeight - nAscent );
-	SetDropHeight( nDropHght );
-	SetDropLines( nDropLns );
-	// Alte Stelle wiederfinden!
-	while( pOldCurr != GetCurr() )
-	{
-		if( !Next() )
-		{
-			ASSERT( sal_False, "SwTxtFormatter::_CalcDropHeight: left Toulouse" );
-			break;
-		}
-	}
 }
 
 /*************************************************************************
@@ -541,12 +383,6 @@ void SwTxtFormatter::GuessDropHeight( const MSHORT nLines )
 	ASSERT( nLines, "GuessDropHeight: Give me more Lines!" );
 	KSHORT nAscent = 0;
 	KSHORT nHeight = 0;
-	SetDropLines( nLines );
-	if ( GetDropLines() > 1 )
-	{
-		CalcRealHeight();
-		CalcAscentAndHeight( nAscent, nHeight );
-	}
 	SetDropDescent( nHeight - nAscent );
 	SetDropHeight( nHeight * nLines - GetDropDescent() );
 }
@@ -555,94 +391,6 @@ void SwTxtFormatter::GuessDropHeight( const MSHORT nLines )
  * SwTxtFormatter::NewDropPortion
  *************************************************************************/
 
-SwDropPortion *SwTxtFormatter::NewDropPortion( SwTxtFormatInfo &rInf )
-{
-	if( !pDropFmt )
-		return 0;
-
-	xub_StrLen nPorLen = pDropFmt->GetWholeWord() ? 0 : pDropFmt->GetChars();
-	nPorLen = pFrm->GetTxtNode()->GetDropLen( nPorLen );
-	if( !nPorLen )
-	{
-		((SwTxtFormatter*)this)->ClearDropFmt();
-		return 0;
-	}
-
-	SwDropPortion *pDropPor = 0;
-
-	// erste oder zweite Runde?
-	if ( !( GetDropHeight() || IsOnceMore() ) )
-	{
-		if ( GetNext() )
-			CalcDropHeight( pDropFmt->GetLines() );
-		else
-			GuessDropHeight( pDropFmt->GetLines() );
-	}
-
-	// the DropPortion
-	if( GetDropHeight() )
-		pDropPor = new SwDropPortion( GetDropLines(), GetDropHeight(),
-									  GetDropDescent(), pDropFmt->GetDistance() );
-	else
-		pDropPor = new SwDropPortion( 0,0,0,pDropFmt->GetDistance() );
-
-	pDropPor->SetLen( nPorLen );
-
-	// If it was not possible to create a proper drop cap portion
-	// due to avoiding endless loops. We return a drop cap portion
-	// with an empty SwDropCapPart. For these portions the current
-	// font is used.
-	if ( GetDropLines() < 2 )
-	{
-		((SwTxtFormatter*)this)->SetPaintDrop( sal_True );
-		return pDropPor;
-	}
-
-	// build DropPortionParts:
-	ASSERT( ! rInf.GetIdx(), "Drop Portion not at 0 position!" );
-	xub_StrLen nNextChg = 0;
-	const SwCharFmt* pFmt = pDropFmt->GetCharFmt();
-	SwDropPortionPart* pCurrPart = 0;
-
-	while ( nNextChg < nPorLen )
-	{
-		// check for attribute changes and if the portion has to split:
-		Seek( nNextChg );
-
-		// the font is deleted in the destructor of the drop portion part
-		SwFont* pTmpFnt = new SwFont( *rInf.GetFont() );
-		if ( pFmt )
-		{
-			const SwAttrSet& rSet = pFmt->GetAttrSet();
-			pTmpFnt->SetDiffFnt( &rSet, pFrm->GetTxtNode()->getIDocumentSettingAccess() );
-		}
-
-		// we do not allow a vertical font for the drop portion
-		pTmpFnt->SetVertical( 0, rInf.GetTxtFrm()->IsVertical() );
-
-		// find next attribute change / script change
-		const xub_StrLen nTmpIdx = nNextChg;
-		xub_StrLen nNextAttr = Min( GetNextAttr(), rInf.GetTxt().Len() );
-		nNextChg = pScriptInfo->NextScriptChg( nTmpIdx );
-		if( nNextChg > nNextAttr )
-			nNextChg = nNextAttr;
-		if ( nNextChg > nPorLen )
-			nNextChg = nPorLen;
-
-		SwDropPortionPart* pPart =
-				new SwDropPortionPart( *pTmpFnt, nNextChg - nTmpIdx );
-
-		if ( ! pCurrPart )
-			pDropPor->SetPart( pPart );
-		else
-			pCurrPart->SetFollow( pPart );
-
-		pCurrPart = pPart;
-	}
-
-	((SwTxtFormatter*)this)->SetPaintDrop( sal_True );
-	return pDropPor;
-}
 
 /*************************************************************************
  * SwTxtPainter::PaintDropPortion()
@@ -713,19 +461,6 @@ void SwTxtPainter::PaintDropPortion()
 
 #define DROP_CACHE_SIZE 10
 
-class SwDropCapCache
-{
-	long aMagicNo[ DROP_CACHE_SIZE ];
-	XubString aTxt[ DROP_CACHE_SIZE ];
-	sal_uInt16 aFactor[ DROP_CACHE_SIZE ];
-	KSHORT aWishedHeight[ DROP_CACHE_SIZE ];
-	short aDescent[ DROP_CACHE_SIZE ];
-	MSHORT nIndex;
-public:
-	SwDropCapCache();
-	~SwDropCapCache(){}
-	void CalcFontSize( SwDropPortion* pDrop, SwTxtFormatInfo &rInf );
-};
 
 /*************************************************************************
  * SwDropCapCache Ctor / Dtor
@@ -742,259 +477,6 @@ void SwDropPortion::DeleteDropCapCache()
 	delete pDropCapCache;
 }
 
-/*************************************************************************
- * SwDropCapCache::CalcFontSize
- *************************************************************************/
-
-void SwDropCapCache::CalcFontSize( SwDropPortion* pDrop, SwTxtFormatInfo &rInf )
-{
-	const void* pFntNo = 0;
-	MSHORT nTmpIdx = 0;
-
-	ASSERT( pDrop->GetPart(),"DropPortion without part during font calculation");
-
-	SwDropPortionPart* pCurrPart = pDrop->GetPart();
-	const sal_Bool bUseCache = ! pCurrPart->GetFollow();
-	xub_StrLen nIdx = rInf.GetIdx();
-	XubString aStr( rInf.GetTxt(), nIdx, pCurrPart->GetLen() );
-
-	long nAscent = 0;
-	long nDescent = 0;
-	long nFactor = -1;
-
-	if ( bUseCache )
-	{
-		SwFont& rFnt = pCurrPart->GetFont();
-		rFnt.ChkMagic( rInf.GetVsh(), rFnt.GetActual() );
-		rFnt.GetMagic( pFntNo, nTmpIdx, rFnt.GetActual() );
-
-		nTmpIdx = 0;
-
-		while( nTmpIdx < DROP_CACHE_SIZE &&
-			( aTxt[ nTmpIdx ] != aStr || aMagicNo[ nTmpIdx ] != long(pFntNo) ||
-			aWishedHeight[ nTmpIdx ] != pDrop->GetDropHeight() ) )
-			++nTmpIdx;
-	}
-
-	// we have to calculate a new font scaling factor if
-	// 1. we did not find a scaling factor in the cache or
-	// 2. we are not allowed to use the cache because the drop portion
-	//    consists of more than one part
-	if( nTmpIdx >= DROP_CACHE_SIZE || ! bUseCache )
-	{
-		++nIndex;
-		nIndex %= DROP_CACHE_SIZE;
-		nTmpIdx = nIndex;
-
-		long nWishedHeight = pDrop->GetDropHeight();
-
-		// find out biggest font size for initial scaling factor
-		long nMaxFontHeight = 0;
-		while ( pCurrPart )
-		{
-			const SwFont& rFnt = pCurrPart->GetFont();
-			const long nCurrHeight = rFnt.GetHeight( rFnt.GetActual() );
-			if ( nCurrHeight > nMaxFontHeight )
-				nMaxFontHeight = nCurrHeight;
-
-			pCurrPart = pCurrPart->GetFollow();
-		}
-
-		nFactor = ( 1000 * nWishedHeight ) / nMaxFontHeight;
-
-		if ( bUseCache )
-		{
-			// save keys for cache
-			aMagicNo[ nTmpIdx ] = long(pFntNo);
-			aTxt[ nTmpIdx ] = aStr;
-			aWishedHeight[ nTmpIdx ] = KSHORT(nWishedHeight);
-			// save initial scaling factor
-			aFactor[ nTmpIdx ] = (sal_uInt16)nFactor;
-		}
-
-		sal_Bool bGrow = ( pDrop->GetLen() != 0 );
-
-		// for growing control
-		long nMax = KSHRT_MAX;
-		long nMin = nFactor / 2;
-#if OSL_DEBUG_LEVEL > 1
-		long nGrow = 0;
-#endif
-
-		sal_Bool bWinUsed = sal_False;
-		Font aOldFnt;
-		MapMode aOldMap( MAP_TWIP );
-		OutputDevice* pOut = rInf.GetOut();
-		OutputDevice* pWin;
-		if( rInf.GetVsh() && rInf.GetVsh()->GetWin() )
-			pWin = rInf.GetVsh()->GetWin();
-		else
-			pWin = GetpApp()->GetDefaultDevice();
-
-		while( bGrow )
-		{
-			// reset pCurrPart to first part
-			pCurrPart = pDrop->GetPart();
-			sal_Bool bFirstGlyphRect = sal_True;
-			sal_Bool bHaveGlyphRect = sal_False;
-			Rectangle aCommonRect, aRect;
-
-			while ( pCurrPart )
-			{
-				// current font
-				SwFont& rFnt = pCurrPart->GetFont();
-
-				// Get height including proportion
-				const sal_uInt16 nCurrHeight =
-						(sal_uInt16)rFnt.GetHeight( rFnt.GetActual() );
-
-				// Get without proportion
-				const sal_uInt8 nOldProp = rFnt.GetPropr();
-				rFnt.SetProportion( 100 );
-				Size aOldSize = Size( 0, rFnt.GetHeight( rFnt.GetActual() ) );
-
-				Size aNewSize( 0, ( nFactor * nCurrHeight ) / 1000 );
-				rFnt.SetSize( aNewSize, rFnt.GetActual() );
-				rFnt.ChgPhysFnt( rInf.GetVsh(), *pOut );
-
-				nAscent = rFnt.GetAscent( rInf.GetVsh(), *pOut );
-
-				// Wir besorgen uns das alle Buchstaben umfassende Rechteck:
-				bHaveGlyphRect = pOut->GetTextBoundRect( aRect, rInf.GetTxt(), 0,
-									nIdx, pCurrPart->GetLen() ) &&
-								 ! aRect.IsEmpty();
-
-				if ( ! bHaveGlyphRect )
-				{
-					// getting glyph boundaries failed for some reason,
-					// we take the window for calculating sizes
-					if ( pWin )
-					{
-						if ( ! bWinUsed )
-						{
-							bWinUsed = sal_True;
-							aOldMap = pWin->GetMapMode( );
-							pWin->SetMapMode( MapMode( MAP_TWIP ) );
-							aOldFnt = pWin->GetFont();
-						}
-						pWin->SetFont( rFnt.GetActualFont() );
-
-						bHaveGlyphRect = pWin->GetTextBoundRect( aRect, rInf.GetTxt(), 0,
-											nIdx, pCurrPart->GetLen() ) &&
-										 ! aRect.IsEmpty();
-					}
-					if ( bHaveGlyphRect )
-					{
-						FontMetric aWinMet( pWin->GetFontMetric() );
-						nAscent = (KSHORT) aWinMet.GetAscent();
-					}
-					else
-					// We do not have a window or our window could not
-					// give us glyph boundaries.
-						aRect = Rectangle( Point( 0, 0 ), Size( 0, nAscent ) );
-				}
-
-				// Now we (hopefully) have a bounding rectangle for the
-				// glyphs of the current portion and the ascent of the current
-				// font
-
-				// reset font size and proportion
-				rFnt.SetSize( aOldSize, rFnt.GetActual() );
-				rFnt.SetProportion( nOldProp );
-
-				if ( bFirstGlyphRect )
-				{
-					aCommonRect = aRect;
-					bFirstGlyphRect = sal_False;
-				}
-				else
-					aCommonRect.Union( aRect );
-
-				nIdx = nIdx + pCurrPart->GetLen();
-				pCurrPart = pCurrPart->GetFollow();
-			}
-
-			// now we have a union ( aCommonRect ) of all glyphs with
-			// respect to a common baseline : 0
-
-			// get descent and ascent from union
-			if ( rInf.GetTxtFrm()->IsVertical() )
-			{
-				nDescent = aCommonRect.Left();
-				nAscent = aCommonRect.Right();
-
-				if ( nDescent < 0 )
-					nDescent = -nDescent;
-			}
-			else
-			{
-				nDescent = aCommonRect.Bottom();
-				nAscent = aCommonRect.Top();
-			}
-			if ( nAscent < 0 )
-				nAscent = -nAscent;
-
-			const long nHght = nAscent + nDescent;
-			if ( nHght )
-			{
-				if ( nHght > nWishedHeight )
-					nMax = nFactor;
-				else
-				{
-					if ( bUseCache )
-						aFactor[ nTmpIdx ] = (sal_uInt16)nFactor;
-					nMin = nFactor;
-				}
-
-				nFactor = ( nFactor * nWishedHeight ) / nHght;
-				bGrow = ( nFactor > nMin ) && ( nFactor < nMax );
-#if OSL_DEBUG_LEVEL > 1
-				if ( bGrow )
-					nGrow++;
-#endif
-				nIdx = rInf.GetIdx();
-			}
-			else
-				bGrow = sal_False;
-		}
-
-		if ( bWinUsed )
-		{
-			// reset window if it has been used
-			pWin->SetMapMode( aOldMap );
-			pWin->SetFont( aOldFnt );
-		}
-
-		if ( bUseCache )
-			aDescent[ nTmpIdx ] = -short( nDescent );
-	}
-
-	pCurrPart = pDrop->GetPart();
-
-	// did we made any new calculations or did we use the cache?
-	if ( -1 == nFactor )
-	{
-		nFactor = aFactor[ nTmpIdx ];
-		nDescent = aDescent[ nTmpIdx ];
-	}
-	else
-		nDescent = -nDescent;
-
-	while ( pCurrPart )
-	{
-		// scale current font
-		SwFont& rFnt = pCurrPart->GetFont();
-		Size aNewSize( 0, ( nFactor * rFnt.GetHeight( rFnt.GetActual() ) ) / 1000 );
-
-		const sal_uInt8 nOldProp = rFnt.GetPropr();
-		rFnt.SetProportion( 100 );
-		rFnt.SetSize( aNewSize, rFnt.GetActual() );
-		rFnt.SetProportion( nOldProp );
-
-		pCurrPart = pCurrPart->GetFollow();
-	}
-	pDrop->SetY( (short)nDescent );
-}
 
 /*************************************************************************
  * virtual Format()
@@ -1027,38 +509,6 @@ sal_Bool SwDropPortion::Format( SwTxtFormatInfo &rInf )
 				SwFont& rFnt = pCurrPart->GetFont();
 				{
 					SwFontSave aFontSave( rInf, &rFnt );
-					bFull = FormatTxt( rInf );
-
-					if ( bFull )
-						break;
-				}
-
-				const SwTwips nTmpWidth =
-						( InSpaceGrp() && rInf.GetSpaceAdd() ) ?
-						Width() + CalcSpacing( rInf.GetSpaceAdd(), rInf ) :
-						Width();
-
-				// set values
-				pCurrPart->SetWidth( (sal_uInt16)nTmpWidth );
-
-				// Move
-				rInf.SetIdx( rInf.GetIdx() + pCurrPart->GetLen() );
-				rInf.X( rInf.X() + nTmpWidth );
-				pCurrPart = pCurrPart->GetFollow();
-			}
-
-			Width( (sal_uInt16)(rInf.X() - nOldX) );
-		}
-
-		// reset my length
-		SetLen( rInf.GetLen() );
-
-		// 7631, 7633: bei Ueberlappungen mit Flys ist Schluss.
-		if( ! bFull )
-			bFull = lcl_IsDropFlyInter( rInf, Width(), nDropHeight );
-
-		if( bFull )
-		{
 			// Durch FormatTxt kann nHeight auf 0 gesetzt worden sein
 			if ( !Height() )
 				Height( rInf.GetTxtHeight() );

@@ -69,28 +69,6 @@ void SwUndoBookmark::ResetInDoc( SwDoc* pDoc )
     }
 }
 
-SwRewriter SwUndoBookmark::GetRewriter() const
-{
-    SwRewriter aResult;
-
-    aResult.AddRule(UNDO_ARG1, m_pHistoryBookmark->GetName());
-
-    return aResult;
-}
-
-//----------------------------------------------------------------------
-
-
-SwUndoInsBookmark::SwUndoInsBookmark( const ::sw::mark::IMark& rBkmk )
-	: SwUndoBookmark( UNDO_INSBOOKMARK, rBkmk )
-{
-}
-
-
-void SwUndoInsBookmark::UndoImpl(::sw::UndoRedoContext & rContext)
-{
-    ResetInDoc( &rContext.GetDoc() );
-}
 
 void SwUndoInsBookmark::RedoImpl(::sw::UndoRedoContext & rContext)
 {

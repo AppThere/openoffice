@@ -71,23 +71,6 @@ SwVbaApplication::~SwVbaApplication()
 {
 }
 
-SfxObjectShell* SwVbaApplication::GetDocShell( const uno::Reference< frame::XModel >& xModel ) throw (uno::RuntimeException)
-{
-    return static_cast< SfxObjectShell* >( word::getDocShell( xModel ) );
-}
-
-rtl::OUString SAL_CALL
-SwVbaApplication::getName() throw (uno::RuntimeException)
-{
-    static rtl::OUString appName( RTL_CONSTASCII_USTRINGPARAM("Microsoft Word" ) );
-    return appName;
-}
-
-uno::Reference< word::XDocument > SAL_CALL
-SwVbaApplication::getActiveDocument() throw (uno::RuntimeException)
-{
-    return new SwVbaDocument( this, mxContext, getCurrentDocument() );
-}
 
 uno::Reference< word::XWindow > SAL_CALL
 SwVbaApplication::getActiveWindow() throw (uno::RuntimeException)

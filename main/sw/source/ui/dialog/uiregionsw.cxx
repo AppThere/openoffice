@@ -146,99 +146,8 @@ void lcl_FillSubRegionList( SwWrtShell& rSh, ComboBox& rSubRegions, ComboBox* pA
 
 /* -----------------25.06.99 15:38-------------------
 
- --------------------------------------------------*/
-class SwTestPasswdDlg : public SfxPasswordDialog
-{
-public:
-		SwTestPasswdDlg(Window* pParent) :
-		SfxPasswordDialog(pParent)
-		{
-			SetHelpId(HID_DLG_PASSWD_SECTION);
-		}
-};
-
-/*----------------------------------------------------------------------------
- Beschreibung: User Data Klasse fuer Bereichsinformationen
-----------------------------------------------------------------------------*/
-
-class SectRepr
-{
-private:
-    SwSectionData           m_SectionData;
-    SwFmtCol                m_Col;
-    SvxBrushItem            m_Brush;
-    SwFmtFtnAtTxtEnd        m_FtnNtAtEnd;
-    SwFmtEndAtTxtEnd        m_EndNtAtEnd;
-    SwFmtNoBalancedColumns  m_Balance;
-    SvxFrameDirectionItem   m_FrmDirItem;
-    SvxLRSpaceItem          m_LRSpaceItem;
-    sal_uInt16                  m_nArrPos;
-    // zeigt an, ob evtl. Textinhalt im Bereich ist
-    bool                    m_bContent  : 1;
-    // fuer Multiselektion erst markieren, dann mit der TreeListBox arbeiten!
-    bool                    m_bSelected : 1;
-    uno::Sequence<sal_Int8> m_TempPasswd;
-
-public:
-    SectRepr(sal_uInt16 nPos, SwSection& rSect);
-    bool    operator==(SectRepr& rSectRef) const
-            { return m_nArrPos == rSectRef.GetArrPos(); }
-
-    bool    operator< (SectRepr& rSectRef) const
-            { return m_nArrPos <  rSectRef.GetArrPos(); }
-
-    SwSectionData &     GetSectionData()        { return m_SectionData; }
-    SwSectionData const&GetSectionData() const  { return m_SectionData; }
-    SwFmtCol&               GetCol()            { return m_Col; }
-    SvxBrushItem&           GetBackground()     { return m_Brush; }
-    SwFmtFtnAtTxtEnd&       GetFtnNtAtEnd()     { return m_FtnNtAtEnd; }
-    SwFmtEndAtTxtEnd&       GetEndNtAtEnd()     { return m_EndNtAtEnd; }
-    SwFmtNoBalancedColumns& GetBalance()        { return m_Balance; }
-    SvxFrameDirectionItem&  GetFrmDir()         { return m_FrmDirItem; }
-    SvxLRSpaceItem&         GetLRSpace()        { return m_LRSpaceItem; }
-
-    sal_uInt16              GetArrPos() const { return m_nArrPos; }
-    String              GetFile() const;
-    String              GetSubRegion() const;
-    void                SetFile(String const& rFile);
-    void                SetFilter(String const& rFilter);
-    void                SetSubRegion(String const& rSubRegion);
-
-    bool                IsContent() { return m_bContent; }
-    void                SetContent(bool const bValue) { m_bContent = bValue; }
-
-    void                SetSelected() { m_bSelected = true; }
-    bool                IsSelected() const { return m_bSelected; }
-
-    uno::Sequence<sal_Int8> & GetTempPasswd() { return m_TempPasswd; }
-    void SetTempPasswd(const uno::Sequence<sal_Int8> & rPasswd)
-        { m_TempPasswd = rPasswd; }
-};
 
 
-SV_IMPL_OP_PTRARR_SORT( SectReprArr, SectReprPtr )
-
-SectRepr::SectRepr( sal_uInt16 nPos, SwSection& rSect )
-    : m_SectionData( rSect )
-    , m_Brush( RES_BACKGROUND )
-    , m_FrmDirItem( FRMDIR_ENVIRONMENT, RES_FRAMEDIR )
-    , m_LRSpaceItem( RES_LR_SPACE )
-    , m_nArrPos(nPos)
-    , m_bContent(m_SectionData.GetLinkFileName().Len() == 0)
-    , m_bSelected(false)
-{
-	SwSectionFmt *pFmt = rSect.GetFmt();
-	if( pFmt )
-	{
-        m_Col = pFmt->GetCol();
-        m_Brush = pFmt->GetBackground();
-        m_FtnNtAtEnd = pFmt->GetFtnAtTxtEnd();
-        m_EndNtAtEnd = pFmt->GetEndAtTxtEnd();
-        m_Balance.SetValue(pFmt->GetBalancedColumns().GetValue());
-        m_FrmDirItem = pFmt->GetFrmDir();
-        m_LRSpaceItem = pFmt->GetLRSpace();
-	}
-}
 
 void SectRepr::SetFile( const String& rFile )
 {
@@ -248,49 +157,6 @@ void SectRepr::SetFile( const String& rFile )
     String sOldFileName( m_SectionData.GetLinkFileName() );
     String sSub( sOldFileName.GetToken( 2, sfx2::cTokenSeperator ) );
 
-	if( rFile.Len() || sSub.Len() )
-	{
-        sNewFile += sfx2::cTokenSeperator;
-		if( rFile.Len() ) // Filter nur mit FileName
-            sNewFile += sOldFileName.GetToken( 1, sfx2::cTokenSeperator );
-
-        sNewFile += sfx2::cTokenSeperator;
-		sNewFile +=	sSub;
-	}
-
-    m_SectionData.SetLinkFileName( sNewFile );
-
-	if( rFile.Len() || sSub.Len() )
-    {
-        m_SectionData.SetType( FILE_LINK_SECTION );
-    }
-    else
-    {
-        m_SectionData.SetType( CONTENT_SECTION );
-    }
-}
-
-
-void SectRepr::SetFilter( const String& rFilter )
-{
-	String sNewFile;
-    String sOldFileName( m_SectionData.GetLinkFileName() );
-    String sFile( sOldFileName.GetToken( 0, sfx2::cTokenSeperator ) );
-    String sSub( sOldFileName.GetToken( 2, sfx2::cTokenSeperator ) );
-
-	if( sFile.Len() )
-        (((( sNewFile = sFile ) += sfx2::cTokenSeperator ) += rFilter )
-                                += sfx2::cTokenSeperator ) += sSub;
-	else if( sSub.Len() )
-        (( sNewFile = sfx2::cTokenSeperator ) += sfx2::cTokenSeperator ) += sSub;
-
-    m_SectionData.SetLinkFileName( sNewFile );
-
-	if( sNewFile.Len() )
-    {
-        m_SectionData.SetType( FILE_LINK_SECTION );
-    }
-}
 
 void SectRepr::SetSubRegion(const String& rSubRegion)
 {
@@ -298,26 +164,6 @@ void SectRepr::SetSubRegion(const String& rSubRegion)
     String sOldFileName( m_SectionData.GetLinkFileName() );
     String sFilter( sOldFileName.GetToken( 1, sfx2::cTokenSeperator ) );
     sOldFileName = sOldFileName.GetToken( 0, sfx2::cTokenSeperator );
-
-	if( rSubRegion.Len() || sOldFileName.Len() )
-        (((( sNewFile = sOldFileName ) += sfx2::cTokenSeperator ) += sFilter )
-                                       += sfx2::cTokenSeperator ) += rSubRegion;
-
-    m_SectionData.SetLinkFileName( sNewFile );
-
-	if( rSubRegion.Len() || sOldFileName.Len() )
-    {
-        m_SectionData.SetType( FILE_LINK_SECTION );
-    }
-    else
-    {
-        m_SectionData.SetType( CONTENT_SECTION );
-    }
-}
-
-
-String SectRepr::GetFile() const
-{
     String sLinkFile( m_SectionData.GetLinkFileName() );
 	if( sLinkFile.Len() )
 	{
@@ -1555,24 +1401,6 @@ Image SwEditRegionDlg::BuildBitmap(sal_Bool bProtect,sal_Bool bHidden, sal_Bool 
 	Beschreibung:	Hilfsfunktion - Bereichsnamen aus dem Medium lesen
  --------------------------------------------------------------------*/
 
-static void lcl_ReadSections( SfxMedium& rMedium, ComboBox& rBox )
-{
-	rBox.Clear();
-    uno::Reference < embed::XStorage > xStg;
-    if( rMedium.IsStorage() && (xStg = rMedium.GetStorage()).is() )
-	{
-        SvStrings aArr( 10, 10 );
-        sal_uInt32 nFormat = SotStorage::GetFormatID( xStg );
-        if ( nFormat == SOT_FORMATSTR_ID_STARWRITER_60 || nFormat == SOT_FORMATSTR_ID_STARWRITERGLOB_60 ||
-            nFormat == SOT_FORMATSTR_ID_STARWRITER_8 || nFormat == SOT_FORMATSTR_ID_STARWRITERGLOB_8)
-            SwGetReaderXML()->GetSectionList( rMedium, aArr );
-
-		for( sal_uInt16 n = 0; n < aArr.Count(); ++n )
-			rBox.InsertEntry( *aArr[ n ] );
-
-        aArr.DeleteAndDestroy(0, aArr.Count());
-	}
-}
 /* -----------------21.05.99 10:16-------------------
  *
  * --------------------------------------------------*/
@@ -1635,14 +1463,6 @@ void SwInsertSectionTabDialog::PageCreated( sal_uInt16 nId, SfxTabPage &rPage )
     else if(TP_SECTION_INDENTS == nId)
         ((SwSectionIndentTabPage&)rPage).SetWrtShell(rWrtSh);
 }
-/* -----------------21.05.99 13:08-------------------
- *
- * --------------------------------------------------*/
-
-void SwInsertSectionTabDialog::SetSectionData(SwSectionData const& rSect)
-{
-    m_pSectionData.reset( new SwSectionData(rSect) );
-}
 /* -----------------21.05.99 13:10-------------------
  *
  * --------------------------------------------------*/
@@ -1687,59 +1507,6 @@ short	SwInsertSectionTabDialog::Ok()
     return nRet;
 }
 
-/* -----------------21.05.99 10:31-------------------
- *
- * --------------------------------------------------*/
-SwInsertSectionTabPage::SwInsertSectionTabPage(
-							Window *pParent, const SfxItemSet &rAttrSet) :
-	SfxTabPage( pParent, SW_RES(TP_INSERT_SECTION), rAttrSet ),
-    aNameFL       ( this, SW_RES( FL_NAME ) ),
-    aCurName            ( this, SW_RES( ED_RNAME ) ),
-    aLinkFL             ( this, SW_RES( FL_LINK ) ),
-    aFileCB             ( this, SW_RES( CB_FILE ) ),
-	aDDECB              ( this, SW_RES( CB_DDE ) ) ,
-	aDDECommandFT       ( this, SW_RES( FT_DDE ) ) ,
-    aFileNameFT         ( this, SW_RES( FT_FILE ) ) ,
-	aFileNameED         ( this, SW_RES( ED_FILE ) ),
-    aFilePB             ( this, SW_RES( PB_FILE ) ),
-    aSubRegionFT        ( this, SW_RES( FT_SUBREG ) ) ,
-	aSubRegionED        ( this, SW_RES( LB_SUBREG ) ) ,
-
-    aProtectFL          ( this, SW_RES( FL_PROTECT ) ),
-    aProtectCB          ( this, SW_RES( CB_PROTECT ) ),
-    aPasswdCB           ( this, SW_RES( CB_PASSWD ) ),
-    aPasswdPB           ( this, SW_RES( PB_PASSWD ) ),
-
-    aHideFL             ( this, SW_RES( FL_HIDE ) ),
-    aHideCB             ( this, SW_RES( CB_HIDE ) ),
-    aConditionFT             ( this, SW_RES( FT_CONDITION ) ),
-    aConditionED        ( this, SW_RES( ED_CONDITION ) ),
-    // --> FME 2004-06-22 #114856# edit in readonly sections
-    aPropertiesFL       ( this, SW_RES( FL_PROPERTIES ) ),
-    aEditInReadonlyCB   ( this, SW_RES( CB_EDIT_IN_READONLY ) ),
-    // <--
-
-    m_pWrtSh(0),
-    m_pDocInserter(NULL),
-    m_pOldDefDlgParent(NULL)
-{
-	FreeResource();
-
-	aProtectCB.SetClickHdl	( LINK( this, SwInsertSectionTabPage, ChangeProtectHdl));
-    aPasswdCB.SetClickHdl   ( LINK( this, SwInsertSectionTabPage, ChangePasswdHdl));
-    aPasswdPB.SetClickHdl   ( LINK( this, SwInsertSectionTabPage, ChangePasswdHdl));
-    aHideCB.SetClickHdl     ( LINK( this, SwInsertSectionTabPage, ChangeHideHdl));
-    // --> FME 2004-06-22 #114856# edit in readonly sections
-    aEditInReadonlyCB.SetClickHdl       ( LINK( this, SwInsertSectionTabPage, ChangeEditInReadonlyHdl));
-    // <--
-    aFileCB.SetClickHdl     ( LINK( this, SwInsertSectionTabPage, UseFileHdl ));
-	aFilePB.SetClickHdl     ( LINK( this, SwInsertSectionTabPage, FileSearchHdl ));
-	aCurName.SetModifyHdl	( LINK( this, SwInsertSectionTabPage, NameEditHdl));
-	aDDECB.SetClickHdl		( LINK( this, SwInsertSectionTabPage, DDEHdl ));
-    ChangeProtectHdl(&aProtectCB);
-	aPasswdPB.SetAccessibleRelationMemberOf(&aProtectFL);
-    aSubRegionED.EnableAutocomplete( sal_True, sal_True );
-}
 /* -----------------21.05.99 10:31-------------------
  *
  * --------------------------------------------------*/
@@ -1928,12 +1695,6 @@ IMPL_LINK( SwInsertSectionTabPage, ChangePasswdHdl, Button *, pButton )
 
 ---------------------------------------------------------------------*/
 
-IMPL_LINK_INLINE_START( SwInsertSectionTabPage, NameEditHdl, Edit *, EMPTYARG )
-{
-	String	aName=aCurName.GetText();
-	GetTabDialog()->GetOKButton().Enable(aName.Len() && aCurName.GetEntryPos( aName ) == USHRT_MAX);
-	return 0;
-}
 IMPL_LINK_INLINE_END( SwInsertSectionTabPage, NameEditHdl, Edit *, EMPTYARG )
 
 /*---------------------------------------------------------------------
@@ -2015,11 +1776,6 @@ IMPL_LINK( SwInsertSectionTabPage, DDEHdl, CheckBox*, pBox )
 		aSubRegionED.Enable(bFile);
 		aFileNameED.SetAccessibleName(aFileNameFT.GetText());
 	}
-	return 0;
-}
-
-IMPL_LINK( SwInsertSectionTabPage, DlgClosedHdl, sfx2::FileDialogHelper *, _pFileDlg )
-{
     if ( _pFileDlg->GetError() == ERRCODE_NONE )
     {
         SfxMedium* pMedium = m_pDocInserter->CreateMedium();
@@ -2055,15 +1811,7 @@ IMPL_LINK( SwInsertSectionTabPage, DlgClosedHdl, sfx2::FileDialogHelper *, _pFil
 // 5        - A, .., AA, .., 	- 9
 // 6        - a, .., aa, .., 	- 10
 
-inline sal_uInt16 GetNumPos( sal_uInt16 n )
-{
-	return SVX_NUM_ARABIC < n ? n - 4 : n;
-}
 
-inline SvxExtNumType GetNumType( sal_uInt16 n )
-{
-	return (SvxExtNumType)(4 < n ? n + 4 : n );
-}
 
 SwSectionFtnEndTabPage::SwSectionFtnEndTabPage( Window *pParent,
 												const SfxItemSet &rAttrSet)
@@ -2082,30 +1830,6 @@ SwSectionFtnEndTabPage::SwSectionFtnEndTabPage( Window *pParent,
 	aFtnSuffixFT		( this, SW_RES( FT_FTN_SUFFIX    )),
 	aFtnSuffixED		( this, SW_RES( ED_FTN_SUFFIX    )),
 
-    aEndFL              ( this, SW_RES( FL_END ) ),
-	aEndNtAtTextEndCB   ( this, SW_RES( CB_END_AT_TXTEND )),
-
-    aEndNtNumCB         ( this, SW_RES( CB_END_NUM )),
-    aEndOffsetLbl       ( this, SW_RES( FT_END_OFFSET   )),
-    aEndOffsetFld       ( this, SW_RES( FLD_END_OFFSET   )),
-
-    aEndNtNumFmtCB      ( this, SW_RES( CB_END_NUM_FMT ) ),
-    aEndPrefixFT        ( this, SW_RES( FT_END_PREFIX   )),
-    aEndPrefixED        ( this, SW_RES( ED_END_PREFIX    )),
-    aEndNumViewBox      ( this, SW_RES( LB_END_NUMVIEW  ), INSERT_NUM_EXTENDED_TYPES),
-	aEndSuffixFT		( this, SW_RES( FT_END_SUFFIX    )),
-	aEndSuffixED		( this, SW_RES( ED_END_SUFFIX    ))
-{
-	FreeResource();
-
-	Link aLk( LINK( this, SwSectionFtnEndTabPage, FootEndHdl));
-	aFtnNtAtTextEndCB.SetClickHdl( aLk );
-	aFtnNtNumCB.SetClickHdl( aLk );
-	aEndNtAtTextEndCB.SetClickHdl( aLk );
-	aEndNtNumCB.SetClickHdl( aLk );
-	aFtnNtNumFmtCB.SetClickHdl( aLk );
-	aEndNtNumFmtCB.SetClickHdl( aLk );
-}
 
 SwSectionFtnEndTabPage::~SwSectionFtnEndTabPage()
 {
@@ -2150,29 +1874,6 @@ sal_Bool SwSectionFtnEndTabPage::FillItemSet( SfxItemSet& rSet )
 		aEnd.SetSuffix( aEndSuffixED.GetText() );
 		// no break;
 
-	case FTNEND_ATTXTEND_OWNNUMSEQ:
-        aEnd.SetOffset( static_cast< sal_uInt16 >( aEndOffsetFld.GetValue()-1 ) );
-		// no break;
-	}
-
-	rSet.Put( aFtn );
-	rSet.Put( aEnd );
-
-	return sal_True;
-}
-
-void SwSectionFtnEndTabPage::ResetState( sal_Bool bFtn,
-									const SwFmtFtnEndAtTxtEnd& rAttr )
-{
-	CheckBox *pNtAtTextEndCB, *pNtNumCB, *pNtNumFmtCB;
-	FixedText*pPrefixFT, *pSuffixFT;
-	Edit *pPrefixED, *pSuffixED;
-	SwNumberingTypeListBox *pNumViewBox;
-	FixedText* pOffsetTxt;
-	NumericField *pOffsetFld;
-
-	if( bFtn )
-	{
 		pNtAtTextEndCB = &aFtnNtAtTextEndCB;
 		pNtNumCB = &aFtnNtNumCB;
 		pNtNumFmtCB = &aFtnNtNumFmtCB;
@@ -2232,27 +1933,6 @@ void SwSectionFtnEndTabPage::ResetState( sal_Bool bFtn,
 		pOffsetTxt->Enable( sal_False );
 		// no break;
 
-	case FTNEND_ATTXTEND_OWNNUMSEQ:
-		pNumViewBox->Enable( sal_False );
-		pPrefixFT->Enable( sal_False );
-		pPrefixED->Enable( sal_False );
-		pSuffixFT->Enable( sal_False );
-		pSuffixED->Enable( sal_False );
-		// no break;
-	}
-}
-
-void SwSectionFtnEndTabPage::Reset( const SfxItemSet& rSet )
-{
-	ResetState( sal_True, (const SwFmtFtnAtTxtEnd&)rSet.Get(
-									RES_FTN_AT_TXTEND, sal_False ));
-	ResetState( sal_False, (const SwFmtEndAtTxtEnd&)rSet.Get(
-									RES_END_AT_TXTEND, sal_False ));
-}
-
-SfxTabPage*	SwSectionFtnEndTabPage::Create( Window* pParent,
-								const SfxItemSet& rAttrSet)
-{
 	return new SwSectionFtnEndTabPage(pParent, rAttrSet);
 }
 
@@ -2434,11 +2114,6 @@ void SwSectionIndentTabPage::Reset( const SfxItemSet& rSet)
 }
 /*-- 13.06.2003 09:59:24---------------------------------------------------
 
-  -----------------------------------------------------------------------*/
-SfxTabPage*  SwSectionIndentTabPage::Create( Window* pParent, const SfxItemSet& rAttrSet)
-{
-    return new SwSectionIndentTabPage(pParent, rAttrSet);
-}
 /* -----------------13.06.2003 13:57-----------------
 
  --------------------------------------------------*/
@@ -2453,11 +2128,3 @@ void SwSectionIndentTabPage::SetWrtShell(SwWrtShell& rSh)
 }
 /* -----------------13.06.2003 14:02-----------------
 
- --------------------------------------------------*/
-IMPL_LINK(SwSectionIndentTabPage, IndentModifyHdl, MetricField*, EMPTYARG)
-{
-    aPreviewWin.SetLeftMargin( static_cast< long >(aBeforeMF.Denormalize(aBeforeMF.GetValue(FUNIT_TWIP))) );
-    aPreviewWin.SetRightMargin( static_cast< long >(aAfterMF.Denormalize(aAfterMF.GetValue(FUNIT_TWIP))) );
-    aPreviewWin.Draw(sal_True);
-    return 0;
-}

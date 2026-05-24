@@ -47,43 +47,12 @@ SwMacroFieldType::SwMacroFieldType(SwDoc* pDocument)
 {
 }
 
-SwFieldType* SwMacroFieldType::Copy() const
-{
-	SwMacroFieldType* pType = new SwMacroFieldType(pDoc);
-	return pType;
-}
 
-/*--------------------------------------------------------------------
-	Beschreibung: Das Macrofeld selbst
- --------------------------------------------------------------------*/
-
-SwMacroField::SwMacroField(SwMacroFieldType* pInitType,
-						   const String& rLibAndName, const String& rTxt) :
-	SwField(pInitType), aMacro(rLibAndName), aText(rTxt), bIsScriptURL(sal_False)
-{
-    bIsScriptURL = isScriptURL(aMacro);
-}
-
-String SwMacroField::Expand() const
-{ 	// Button malen anstatt von
-	return aText ;
-}
-
-SwField* SwMacroField::Copy() const
-{
-	return new SwMacroField((SwMacroFieldType*)GetTyp(), aMacro, aText);
-}
 
 String SwMacroField::GetFieldName() const
 {
     String aStr(GetTyp()->GetName());
     aStr += ' ';
-    aStr += aMacro;
-    return aStr;
-}
-
-String SwMacroField::GetLibName() const
-{
 	// if it is a Scripting Framework macro return an empty string
 	if (bIsScriptURL)
 	{
@@ -94,18 +63,6 @@ String SwMacroField::GetLibName() const
 	{
 		sal_uInt16 nPos = aMacro.Len();
 
-		for (sal_uInt16 i = 0; i < 3 && nPos > 0; i++)
-			while (aMacro.GetChar(--nPos) != '.' && nPos > 0) ;
-
-		return aMacro.Copy(0, nPos );
-	}
-
-	DBG_ASSERT(0, "Kein Macroname vorhanden");
-	return aEmptyStr;
-}
-
-String SwMacroField::GetMacroName() const
-{
 	if (aMacro.Len())
 	{
 		if (bIsScriptURL)

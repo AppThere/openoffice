@@ -817,171 +817,6 @@ SwLayoutFrm *SwFrm::GetNextFtnLeaf( MakePageType eMakePage )
 |*************************************************************************/
 
 
-SwLayoutFrm *SwFrm::GetPrevFtnLeaf( MakePageType eMakeFtn )
-{
-	//Der Vorgaenger fuer eine Fussnote ist falls moeglich der Master
-	//in der Fussnoteneigenen Verkettung.
-	SwLayoutFrm *pRet = 0;
-	SwFtnFrm *pFtn = FindFtnFrm();
-	pRet = pFtn->GetMaster();
-
-	SwFtnBossFrm* pOldBoss = FindFtnBossFrm();
-	SwPageFrm *pOldPage = pOldBoss->FindPageFrm();
-
-	if ( !pOldBoss->GetPrev() && !pOldPage->GetPrev() )
-		return pRet; // es gibt weder eine Spalte noch eine Seite vor uns
-
-	if ( !pRet )
-	{
-        bool bEndn = pFtn->GetAttr()->GetFtn().IsEndNote();
-		SwFrm* pTmpRef = NULL;
-		if( bEndn && pFtn->IsInSct() )
-		{
-			SwSectionFrm* pSect = pFtn->FindSctFrm();
-			if( pSect->IsEndnAtEnd() )
-				pTmpRef = pSect->FindLastCntnt( FINDMODE_LASTCNT );
-		}
-		if( !pTmpRef )
-			pTmpRef = pFtn->GetRef();
-		SwFtnBossFrm* pStop = pTmpRef->FindFtnBossFrm( !bEndn );
-
-		const sal_uInt16 nNum = pStop->GetPhyPageNum();
-
-		//Wenn die Fussnoten am Dokumentende angezeigt werden, so verlassen wir
-		//die Entsprechenden Seiten nicht.
-		//Selbiges gilt analog fuer die Endnotenseiten.
-		const sal_Bool bEndNote = pOldPage->IsEndNotePage();
-		const sal_Bool bFtnEndDoc = pOldPage->IsFtnPage();
-		SwFtnBossFrm* pNxtBoss = pOldBoss;
-		SwSectionFrm *pSect = pNxtBoss->GetUpper()->IsSctFrm() ?
-							  (SwSectionFrm*)pNxtBoss->GetUpper() : 0;
-
-		do
-		{
-			if( pNxtBoss->IsColumnFrm() && pNxtBoss->GetPrev() )
-				pNxtBoss = (SwFtnBossFrm*)pNxtBoss->GetPrev();	// eine Spalte zurueck
-			else                				// oder eine Seite zurueck
-			{
-                SwLayoutFrm* pBody = 0;
-				if( pSect )
-				{
-					if( pSect->IsFtnLock() )
-					{
-						if( pNxtBoss == pOldBoss )
-							return 0;
-						pStop = pNxtBoss;
-					}
-					else
-					{
-                        pSect = (SwSectionFrm*)pSect->FindMaster();
-						if( !pSect || !pSect->Lower() )
-							return 0;
-						ASSERT( pSect->Lower()->IsColumnFrm(),
-								"GetPrevFtnLeaf: Where's the column?" );
-						pNxtBoss = (SwFtnBossFrm*)pSect->Lower();
-						pBody = pSect;
-					}
-				}
-				else
-				{
-					SwPageFrm* pPage = (SwPageFrm*)pNxtBoss->FindPageFrm()->GetPrev();
-					if( !pPage || pPage->GetPhyPageNum() < nNum ||
-						bEndNote != pPage->IsEndNotePage() || bFtnEndDoc != pPage->IsFtnPage() )
-						return NULL; // Keine in Frage kommende Seite mehr gefunden
-					pNxtBoss = pPage;
-					pBody = pPage->FindBodyCont();
-				}
-				// Die vorherige Seite haben wir nun, ggf. sollten wir in die letzte Spalte
-				// der Seite wechseln
-				if( pBody )
-				{
-					if ( pBody->Lower() && pBody->Lower()->IsColumnFrm() )
-					{
-                        pNxtBoss = static_cast<SwFtnBossFrm*>(pBody->GetLastLower());
-                    }
-				}
-			}
-			SwFtnContFrm *pCont = pNxtBoss->FindFtnCont();
-			if ( pCont )
-			{
-				pRet = pCont;
-				break;
-			}
-			if ( pStop == pNxtBoss )
-			{	//Die Seite/Spalte auf der sich auch die Referenz tummelt, ist erreicht.
-				//Wir koennen jetzt probehalber mal einen Container erzeugen und
-				//uns hineinpasten.
-				if ( eMakeFtn == MAKEPAGE_FTN && pNxtBoss->GetMaxFtnHeight() )
-					pRet = pNxtBoss->MakeFtnCont();
-				break;
-			}
-		} while( !pRet );
-	}
-	if ( pRet )
-	{
-		const SwFtnBossFrm* pNewBoss = pRet->FindFtnBossFrm();
-		sal_Bool bJump = sal_False;
-		if( pOldBoss->IsColumnFrm() && pOldBoss->GetPrev() ) // es gibt eine vorherige Spalte
-			bJump = pOldBoss->GetPrev() != (SwFrm*)pNewBoss;		 // sind wir darin gelandet?
-		else if( pNewBoss->IsColumnFrm() && pNewBoss->GetNext() )
-			bJump = sal_True; // es gibt hinter dem neuen Boss noch eine Spalte, die aber nicht
-						  // der alte Boss sein kann, das haben wir ja bereits geprueft.
-		else // hier landen wir nur, wenn neuer und alter Boss entweder Seiten oder letzte (neu)
-		{	// bzw. erste (alt) Spalten einer Seite sind. In diesem Fall muss noch geprueft
-			// werden, ob Seiten ueberspringen wurden.
-			sal_uInt16 nDiff = pOldPage->GetPhyPageNum() - pRet->FindPageFrm()->GetPhyPageNum();
-			if ( nDiff > 2 ||
-				 (nDiff > 1 && !((SwPageFrm*)pOldPage->GetPrev())->IsEmptyPage()) )
-				bJump = sal_True;
-		}
-		if( bJump )
-			SwFlowFrm::SetMoveBwdJump( sal_True );
-	}
-	return pRet;
-}
-
-/*************************************************************************
-|*
-|*	SwFrm::IsFtnAllowed()
-|*
-|*************************************************************************/
-
-
-sal_Bool SwFrm::IsFtnAllowed() const
-{
-	if ( !IsInDocBody() )
-		return sal_False;
-
-	if ( IsInTab() )
-	{
-		//Keine Ftns in wiederholten Headlines.
-        const SwTabFrm *pTab = ((SwFrm*)this)->ImplFindTabFrm();
-        if ( pTab->IsFollow() )
-            return !pTab->IsInHeadline( *this );
-    }
-	return sal_True;
-}
-
-/*************************************************************************
-|*
-|*	SwRootFrm::UpdateFtnNums()
-|*
-|*************************************************************************/
-
-
-void SwRootFrm::UpdateFtnNums()
-{
-	//Seitenweise Numerierung nur wenn es am Dokument so eingestellt ist.
-	if ( GetFmt()->GetDoc()->GetFtnInfo().eNum == FTNNUM_PAGE )
-	{
-		SwPageFrm *pPage = (SwPageFrm*)Lower();
-		while ( pPage && !pPage->IsFtnPage() )
-		{
-			pPage->UpdateFtnNum();
-			pPage = (SwPageFrm*)pPage->GetNext();
-		}
-	}
-}
 
 /*************************************************************************
 |*
@@ -1156,29 +991,6 @@ SwFtnContFrm *SwFtnBossFrm::FindFtnCont()
 |*
 |*************************************************************************/
 
-SwFtnContFrm *SwFtnBossFrm::FindNearestFtnCont( sal_Bool bDontLeave )
-{
-	SwFtnContFrm *pCont = 0;
-	if ( GetFmt()->GetDoc()->GetFtnIdxs().Count() )
-	{
-		pCont = FindFtnCont();
-		if ( !pCont )
-		{
-			SwPageFrm *pPage = FindPageFrm();
-			SwFtnBossFrm* pBoss = this;
-			sal_Bool bEndNote = pPage->IsEndNotePage();
-			do
-			{
-				sal_Bool bChgPage = lcl_NextFtnBoss( pBoss, pPage, bDontLeave );
-				// Haben wir noch einen Boss gefunden? Bei einem Seitenwechsel muss
-				// zudem noch das EndNotenFlag uebereinstimmen
-				if( pBoss && ( !bChgPage || pPage->IsEndNotePage() == bEndNote ) )
-					pCont = pBoss->FindFtnCont();
-			} while ( !pCont && pPage );
-		}
-	}
-	return pCont;
-}
 
 
 /*************************************************************************
@@ -1301,24 +1113,6 @@ const SwFtnFrm *SwFtnBossFrm::FindFirstFtn( SwCntntFrm *pCnt ) const
 			if ( pRet )
 			{
 				const SwFtnBossFrm* pBoss = pRet->GetRef()->FindFtnBossFrm();
-				if( pBoss->GetPhyPageNum() != nPageNum ||
-					nColNum != lcl_ColumnNum( pBoss ) )
-				pRet = 0;
-			}
-		}
-	}
-	return pRet;
-}
-
-/*************************************************************************
-|*
-|*	SwFtnBossFrm::ResetFtn()
-|*
-|*************************************************************************/
-
-
-void SwFtnBossFrm::ResetFtn( const SwFtnFrm *pCheck )
-{
 	//Vernichten der Inkarnationen von Fussnoten zum Attribut, wenn sie nicht
 	//zu pAssumed gehoeren.
 	ASSERT( !pCheck->GetMaster(), "Master not an Master." );
@@ -1341,16 +1135,6 @@ void SwFtnBossFrm::ResetFtn( const SwFtnFrm *pCheck )
 			SwFtnFrm *pFtn = (SwFtnFrm*)pTmp;
 			while ( pFtn && pFtn->GetMaster() )
 				pFtn = pFtn->GetMaster();
-			if ( pFtn != pCheck )
-			{
-				while ( pFtn )
-				{
-					SwFtnFrm *pNxt = pFtn->GetFollow();
-					pFtn->Cut();
-					delete pFtn;
-					pFtn = pNxt;
-				}
-			}
 		}
 
 		pFrm = aIter.Next();
@@ -1871,45 +1655,6 @@ void SwFtnBossFrm::AppendFtn( SwCntntFrm *pRef, SwTxtFtn *pAttr )
 |*************************************************************************/
 
 
-SwFtnFrm *SwFtnBossFrm::FindFtn( const SwCntntFrm *pRef, const SwTxtFtn *pAttr )
-{
-	//Der einfachste und sicherste Weg geht ueber das Attribut.
-	ASSERT( pAttr->GetStartNode(), "FtnAtr ohne StartNode." );
-	SwNodeIndex aIdx( *pAttr->GetStartNode(), 1 );
-	SwCntntNode *pNd = aIdx.GetNode().GetCntntNode();
-	if ( !pNd )
-		pNd = pRef->GetAttrSet()->GetDoc()->
-			  GetNodes().GoNextSection( &aIdx, sal_True, sal_False );
-	if ( !pNd )
-		return 0;
-	SwIterator<SwFrm,SwCntntNode> aIter( *pNd );
-    SwFrm* pFrm = aIter.First();
-	if( pFrm )
-		do
-		{
-				pFrm = pFrm->GetUpper();
-                // #i28500#, #i27243# Due to the endnode collector, there are
-                // SwFtnFrms, which are not in the layout. Therefore the
-                // bInfFtn flags are not set correctly, and a cell of FindFtnFrm
-                // would return 0. Therefore we better call ImplFindFtnFrm().
-				SwFtnFrm *pFtn = pFrm->ImplFindFtnFrm();
-				if ( pFtn && pFtn->GetRef() == pRef )
-				{
-					// The following condition becomes true, if the whole
-					// footnotecontent is a section. While no frames exist,
-					// the HiddenFlag of the section is set, this causes
-					// the GoNextSection-function leaves the footnote.
-					if( pFtn->GetAttr() != pAttr )
-						return 0;
-					while ( pFtn && pFtn->GetMaster() )
-						pFtn = pFtn->GetMaster();
-					return pFtn;
-				}
-
-		} while ( 0 != (pFrm = aIter.Next()) );
-
-	return 0;
-}
 /*************************************************************************
 |*
 |*	SwFtnBossFrm::RemoveFtn()
@@ -2024,16 +1769,6 @@ void SwFtnBossFrm::CollectFtns( const SwCntntFrm* _pRef,
 }
 
 
-/*************************************************************************
-|*
-|*	SwFtnBossFrm::_CollectFtns()
-|*
-|*************************************************************************/
-inline void FtnInArr( SvPtrarr& rFtnArr, SwFtnFrm* pFtn )
-{
-	if ( USHRT_MAX == rFtnArr.GetPos( (VoidPtr)pFtn ) )
-		rFtnArr.Insert( (VoidPtr)pFtn, rFtnArr.Count() );
-}
 
 /// OD 03.04.2003 #108446# - add parameters <_bCollectOnlyPreviousFtns> and
 /// <_pRefFtnBossFrm> in order to control, if only footnotes, which are positioned
@@ -2058,129 +1793,6 @@ void SwFtnBossFrm::_CollectFtns( const SwCntntFrm*   _pRef,
 	//(der Inhalt zu einem Attribut kann ueber mehrere Seiten verteilt sein)
 	//und ausschneiden.
 
-	SvPtrarr aNotFtnArr( 20, 20 );	//Zur Robustheit werden hier die nicht
-									//dazugehoerigen Fussnoten eingetragen.
-									//Wenn eine Fussnote zweimal angefasst wird
-									//ists vorbei! So kommt die Funktion auch
-									//noch mit einem kaputten Layout
-									//einigermassen (ohne Schleife und Absturz)
-									//"klar".
-
-	//Hier sollte keiner mit einer Follow-Ftn ankommen, es sei denn er hat
-	//ernste Absichten (:-)); spricht er kommt mit einer Ftn an die vor der
-	//ersten der Referenz liegt.
-    ASSERT( !_pFtn->GetMaster() || _pFtn->GetRef() != _pRef, "FollowFtn moven?" );
-    while ( _pFtn->GetMaster() )
-        _pFtn = _pFtn->GetMaster();
-
-	sal_Bool bFound = sal_False;
-
-    while ( _pFtn )
-	{
-		//Erstmal die naechste Fussnote der Spalte/Seite suchen, damit wir nicht
-		//nach dem Cut jeder Fussnote von vorn anfangen muessen.
-        SwFtnFrm *pNxtFtn = _pFtn;
-		while ( pNxtFtn->GetFollow() )
-			pNxtFtn = pNxtFtn->GetFollow();
-		pNxtFtn = (SwFtnFrm*)pNxtFtn->GetNext();
-
-		if ( !pNxtFtn )
-		{
-            SwFtnBossFrm* pBoss = _pFtn->FindFtnBossFrm();
-			SwPageFrm* pPage = pBoss->FindPageFrm();
-			do
-			{
-				lcl_NextFtnBoss( pBoss, pPage, sal_False );
-				if( pBoss )
-				{
-					SwLayoutFrm* pCont = pBoss->FindFtnCont();
-					if( pCont )
-					{
-						pNxtFtn = (SwFtnFrm*)pCont->Lower();
-						if( pNxtFtn )
-						{
-							while( pNxtFtn->GetMaster() )
-								pNxtFtn = pNxtFtn->GetMaster();
-                            if( pNxtFtn == _pFtn )
-								pNxtFtn = NULL;
-						}
-					}
-				}
-			} while( !pNxtFtn && pBoss );
-		}
-		else if( !pNxtFtn->GetAttr()->GetFtn().IsEndNote() )
-		{	ASSERT( !pNxtFtn->GetMaster(), "_CollectFtn: Master expected" );
-			while ( pNxtFtn->GetMaster() )
-				pNxtFtn = pNxtFtn->GetMaster();
-		}
-        if ( pNxtFtn == _pFtn )
-		{
-			ASSERT(	sal_False, "_CollectFtn: Devil's circle" );
-			pNxtFtn = 0;
-		}
-
-        // OD 03.04.2003 #108446# - determine, if found footnote has to be collected.
-        sal_Bool bCollectFoundFtn = sal_False;
-        if ( _pFtn->GetRef() == _pRef && !_pFtn->GetAttr()->GetFtn().IsEndNote() )
-		{
-            if ( _bCollectOnlyPreviousFtns )
-            {
-                SwFtnBossFrm* pBossOfFoundFtn = _pFtn->FindFtnBossFrm( sal_True );
-                ASSERT( pBossOfFoundFtn,
-                        "<SwFtnBossFrm::_CollectFtns(..)> - footnote boss frame of found footnote frame missing.\nWrong layout!" );
-                if ( !pBossOfFoundFtn ||    // don't crash, if no footnote boss is found.
-                     pBossOfFoundFtn->IsBefore( _pRefFtnBossFrm )
-                   )
-                {
-                    bCollectFoundFtn = sal_True;
-                }
-            }
-            else
-            {
-                bCollectFoundFtn = sal_True;
-            }
-        }
-
-        if ( bCollectFoundFtn )
-        {
-            ASSERT( !_pFtn->GetMaster(), "FollowFtn moven?" );
-            SwFtnFrm *pNxt = _pFtn->GetFollow();
-			while ( pNxt )
-			{
-				SwFrm *pCnt = pNxt->ContainsAny();
-				if ( pCnt )
-				{	//Unterwegs wird der Follow zerstoert weil er leer wird!
-					do
-					{	SwFrm *pNxtCnt = pCnt->GetNext();
-						pCnt->Cut();
-                        pCnt->Paste( _pFtn );
-						pCnt = pNxtCnt;
-					} while ( pCnt );
-				}
-				else
-				{	ASSERT( !pNxt, "Fussnote ohne Inhalt?" );
-					pNxt->Cut();
-					delete pNxt;
-				}
-                pNxt = _pFtn->GetFollow();
-			}
-            _pFtn->Cut();
-            FtnInArr( _rFtnArr, _pFtn );
-			bFound = sal_True;
-		}
-		else
-		{
-            FtnInArr( aNotFtnArr, _pFtn );
-			if( bFound )
-				break;
-		}
-		if ( pNxtFtn &&
-             USHRT_MAX == _rFtnArr.GetPos( (VoidPtr)pNxtFtn ) &&
-			 USHRT_MAX == aNotFtnArr.GetPos( (VoidPtr)pNxtFtn ) )
-            _pFtn = pNxtFtn;
-		else
-			break;
-	}
 }
 
 /*************************************************************************
@@ -2223,102 +1835,11 @@ void SwFtnBossFrm::_MoveFtns( SvPtrarr &rFtnArr, sal_Bool bCalc )
 			// Damit wird der FtnCont erst gegrowt, wenn der Inhalt formatiert wird
 			// und feststellt, dass er auf die Seite passt.
 			SwFrm *pCnt = pFtn->ContainsAny();
-			while( pCnt )
-			{
-				if( pCnt->IsLayoutFrm() )
-				{
-					SwFrm* pTmp = ((SwLayoutFrm*)pCnt)->ContainsAny();
-					while( pTmp && ((SwLayoutFrm*)pCnt)->IsAnLower( pTmp ) )
-					{
-						pTmp->Prepare( PREP_MOVEFTN );
-                        (pTmp->Frm().*fnRect->fnSetHeight)(0);
-                        (pTmp->Prt().*fnRect->fnSetHeight)(0);
-						pTmp = pTmp->FindNext();
-					}
-				}
-				else
-					pCnt->Prepare( PREP_MOVEFTN );
-                (pCnt->Frm().*fnRect->fnSetHeight)(0);
-                (pCnt->Prt().*fnRect->fnSetHeight)(0);
-				pCnt = pCnt->GetNext();
-			}
             (pFtn->Frm().*fnRect->fnSetHeight)(0);
             (pFtn->Prt().*fnRect->fnSetHeight)(0);
 			pFtn->Calc();
 			pFtn->GetUpper()->Calc();
 
-			if( bCalc )
-			{
-				SwTxtFtn *pAttr = pFtn->GetAttr();
-				pCnt = pFtn->ContainsAny();
-                sal_Bool bUnlock = !pFtn->IsBackMoveLocked();
-				pFtn->LockBackMove();
-
-                // --> OD 2005-05-18 #i49383# - disable unlock of position of
-                // lower objects during format of footnote content.
-                pFtn->KeepLockPosOfLowerObjs();
-                // --> OD 2006-02-02 #i57914# - adjust fix #i49383#
-                // no extra notify for footnote frame
-//                SwLayNotify aFtnFrmNotitfy( pFtn );
-                // <--
-
-				while ( pCnt &&	pCnt->FindFtnFrm()->GetAttr() == pAttr )
-				{
-					pCnt->_InvalidatePos();
-					pCnt->Calc();
-                    // --> OD 2005-05-17 #i49383# - format anchored objects
-                    if ( pCnt->IsTxtFrm() && pCnt->IsValid() )
-                    {
-                        if ( !SwObjectFormatter::FormatObjsAtFrm( *pCnt,
-                                                                  *(pCnt->FindPageFrm()) ) )
-                        {
-                            // restart format with first content
-                            pCnt = pFtn->ContainsAny();
-                            continue;
-                        }
-                    }
-                    // <--
-					if( pCnt->IsSctFrm() )
-					{   // Wenn es sich um einen nichtleeren Bereich handelt,
-						// iterieren wir auch ueber seinen Inhalt
-						SwFrm* pTmp = ((SwSectionFrm*)pCnt)->ContainsAny();
-						if( pTmp )
-							pCnt = pTmp;
-						else
-							pCnt = pCnt->FindNext();
-					}
-					else
-						pCnt = pCnt->FindNext();
-				}
-                if( bUnlock )
-                {
-                    pFtn->UnlockBackMove();
-                    if( !pFtn->ContainsAny() && !pFtn->IsColLocked() )
-                    {
-                        pFtn->Cut();
-                        delete pFtn;
-                        // --> OD 2004-06-10 #i21478#
-                        pFtn = 0L;
-                    }
-                }
-                // --> OD 2005-05-18 #i49383#
-                if ( pFtn )
-                {
-                    // --> OD 2006-02-02 #i57914# - adjust fix #i49383#
-                    // enable lock of lower object position before format of footnote frame.
-                    pFtn->UnlockPosOfLowerObjs();
-                    pFtn->Calc();
-//                    pFtn->UnlockPosOfLowerObjs();
-                    // <--
-                }
-                // --> OD 2006-02-02 #i57914# - adjust fix #i49383#
-                // no extra notify for footnote frame
-//                else
-//                {
-//                    aFtnFrmNotitfy.FrmDeleted();
-//                }
-                // <--
-			}
 		}
 		else
 		{	ASSERT( !pFtn->GetMaster() && !pFtn->GetFollow(),
@@ -2405,43 +1926,6 @@ void SwFtnBossFrm::_MoveFtns( SvPtrarr &rFtnArr, sal_Bool bCalc )
 |*************************************************************************/
 
 
-void SwFtnBossFrm::MoveFtns( const SwCntntFrm *pSrc, SwCntntFrm *pDest,
-							 SwTxtFtn *pAttr )
-{
-	if( ( GetFmt()->GetDoc()->GetFtnInfo().ePos == FTNPOS_CHAPTER &&
-		(!GetUpper()->IsSctFrm() || !((SwSectionFrm*)GetUpper())->IsFtnAtEnd()))
-		|| pAttr->GetFtn().IsEndNote() )
-		return;
-
-	ASSERT( this == pSrc->FindFtnBossFrm( sal_True ),
-			"SwPageFrm::MoveFtns: source frame isn't on that FtnBoss" );
-
-	SwFtnFrm *pFtn = FindFirstFtn();
-	if( pFtn )
-	{
-		ChangeFtnRef( pSrc, pAttr, pDest );
-		SwFtnBossFrm *pDestBoss = pDest->FindFtnBossFrm( sal_True );
-		ASSERT( pDestBoss, "+SwPageFrm::MoveFtns: no destination boss" );
-		if( pDestBoss ) 	// robust
-		{
-			SvPtrarr aFtnArr( 5, 5 );
-			pDestBoss->_CollectFtns( pDest, pFtn, aFtnArr );
-			if ( aFtnArr.Count() )
-			{
-				pDestBoss->_MoveFtns( aFtnArr, sal_True );
-				SwPageFrm* pSrcPage = FindPageFrm();
-				SwPageFrm* pDestPage = pDestBoss->FindPageFrm();
-				// Nur beim Seitenwechsel FtnNum Updaten
-				if( pSrcPage != pDestPage )
-				{
-					if( pSrcPage->GetPhyPageNum() > pDestPage->GetPhyPageNum() )
-						pSrcPage->UpdateFtnNum();
-					pDestPage->UpdateFtnNum();
-				}
-			}
-		}
-	}
-}
 
 /*************************************************************************
 |*
@@ -3227,44 +2711,3 @@ SwCntntFrm* SwFtnFrm::GetRefFromAttr()
 
     OD 2005-12-02 #i27138#
 
-    @author OD
-*/
-SwCntntFrm* SwFtnFrm::FindLastCntnt()
-{
-    SwCntntFrm* pLastCntntFrm( 0L );
-
-    // find last lower, which is a content frame or contains content.
-    // hidden text frames, empty sections and empty tables have to be skipped.
-    SwFrm* pLastLowerOfFtn( GetLower() );
-    SwFrm* pTmpLastLower( pLastLowerOfFtn );
-    while ( pTmpLastLower && pTmpLastLower->GetNext() )
-    {
-        pTmpLastLower = pTmpLastLower->GetNext();
-        if ( ( pTmpLastLower->IsTxtFrm() &&
-               !static_cast<SwTxtFrm*>(pTmpLastLower)->IsHiddenNow() ) ||
-             ( pTmpLastLower->IsSctFrm() &&
-               static_cast<SwSectionFrm*>(pTmpLastLower)->GetSection() &&
-               static_cast<SwSectionFrm*>(pTmpLastLower)->ContainsCntnt() ) ||
-             ( pTmpLastLower->IsTabFrm() &&
-               static_cast<SwTabFrm*>(pTmpLastLower)->ContainsCntnt() ) )
-        {
-            pLastLowerOfFtn = pTmpLastLower;
-        }
-    }
-
-    // determine last content frame depending on type of found last lower.
-    if ( pLastLowerOfFtn && pLastLowerOfFtn->IsTabFrm() )
-    {
-        pLastCntntFrm = static_cast<SwTabFrm*>(pLastLowerOfFtn)->FindLastCntnt();
-    }
-    else if ( pLastLowerOfFtn && pLastLowerOfFtn->IsSctFrm() )
-    {
-        pLastCntntFrm = static_cast<SwSectionFrm*>(pLastLowerOfFtn)->FindLastCntnt();
-    }
-    else
-    {
-        pLastCntntFrm = dynamic_cast<SwCntntFrm*>(pLastLowerOfFtn);
-    }
-
-    return pLastCntntFrm;
-}

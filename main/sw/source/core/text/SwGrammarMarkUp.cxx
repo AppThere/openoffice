@@ -30,97 +30,19 @@ SwGrammarMarkUp::~SwGrammarMarkUp()
 {
 }
 
-SwWrongList* SwGrammarMarkUp::Clone()
-{
-    SwWrongList* pClone = new SwGrammarMarkUp();
-    pClone->CopyFrom( *this );
-    return pClone;
-}
 
-void SwGrammarMarkUp::CopyFrom( const SwWrongList& rCopy )
-{
-    maSentence = ((const SwGrammarMarkUp&)rCopy).maSentence;
-    SwWrongList::CopyFrom( rCopy );
-}
-
-
-void SwGrammarMarkUp::MoveGrammar( xub_StrLen nPos, long nDiff )
-{
-    Move( nPos, nDiff );
-    if( !maSentence.size() )
-        return;
-    std::vector< xub_StrLen >::iterator pIter = maSentence.begin();
-    while( pIter != maSentence.end() && *pIter < nPos )
-        ++pIter;
-    xub_StrLen nEnd = nDiff < 0 ? xub_StrLen(nPos - nDiff) : nPos;
-    while( pIter != maSentence.end() )
-    {
-        if( *pIter >= nEnd )
-            *pIter = xub_StrLen( *pIter + nDiff );
-        else
-            *pIter = nPos;
-        ++pIter;
-    }
-}
-
-SwGrammarMarkUp* SwGrammarMarkUp::SplitGrammarList( xub_StrLen nSplitPos )
-{
-    SwGrammarMarkUp* pNew = (SwGrammarMarkUp*)SplitList( nSplitPos );
-    if( !maSentence.size() )
-        return pNew;
-    std::vector< xub_StrLen >::iterator pIter = maSentence.begin();
-    while( pIter != maSentence.end() && *pIter < nSplitPos )
-        ++pIter;
-    if( pIter != maSentence.begin() )
-    {
-        if( !pNew ) {
-            pNew = new SwGrammarMarkUp();
-            pNew->SetInvalid( 0, STRING_LEN );
-        }
-        pNew->maSentence.insert( pNew->maSentence.begin(), maSentence.begin(), pIter );
-        maSentence.erase( maSentence.begin(), pIter );
-    }
-    return pNew;
-}
 
 void SwGrammarMarkUp::JoinGrammarList( SwGrammarMarkUp* pNext, xub_StrLen nInsertPos )
 {
     JoinList( pNext, nInsertPos );
     if (pNext)
     {
-        if( !pNext->maSentence.size() )
-            return;
-        std::vector< xub_StrLen >::iterator pIter = pNext->maSentence.begin();
-        while( pIter != pNext->maSentence.end() )
-        {
-            *pIter = *pIter + nInsertPos;
-            ++pIter;
-        }
         maSentence.insert( maSentence.end(), pNext->maSentence.begin(), pNext->maSentence.end() );
     }
 }
 
 void SwGrammarMarkUp::ClearGrammarList( xub_StrLen nSentenceEnd )
 {
-    if( STRING_LEN == nSentenceEnd ) {
-        ClearList();
-        maSentence.clear();
-        Validate();
-    } else if( GetBeginInv() <= nSentenceEnd ) {
-        std::vector< xub_StrLen >::iterator pIter = maSentence.begin();
-        xub_StrLen nStart = 0;
-        while( pIter != maSentence.end() && *pIter < GetBeginInv() )
-        {
-            nStart = *pIter;
-            ++pIter;
-        }
-        std::vector< xub_StrLen >::iterator pLast = pIter;
-        while( pLast != maSentence.end() && *pLast <= nSentenceEnd )
-            ++pLast;
-        maSentence.erase( pIter, pLast );
-        RemoveEntry( nStart, nSentenceEnd );
-        SetInvalid( nSentenceEnd + 1, STRING_LEN );
-    }
 }
 
 void SwGrammarMarkUp::setSentence( xub_StrLen nStart )

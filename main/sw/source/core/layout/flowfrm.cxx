@@ -706,81 +706,6 @@ sal_Bool SwFlowFrm::IsAnFollow( const SwFlowFrm *pAssumed ) const
 |*
 |*************************************************************************/
 
-SwTxtFrm* SwCntntFrm::FindMaster() const
-{
-    ASSERT( IsFollow(), "SwCntntFrm::FindMaster(): !IsFollow" );
-
-    const SwCntntFrm* pCnt = GetPrevCntntFrm();
-
-    while ( pCnt )
-    {
-        if ( pCnt->HasFollow() && pCnt->GetFollow() == this )
-        {
-            ASSERT( pCnt->IsTxtFrm(), "NoTxtFrm with follow found" )
-            return (SwTxtFrm*)pCnt;
-        }
-        pCnt = pCnt->GetPrevCntntFrm();
-    }
-
-    ASSERT( sal_False, "Follow ist lost in Space." );
-    return 0;
-}
-
-SwSectionFrm* SwSectionFrm::FindMaster() const
-{
-    ASSERT( IsFollow(), "SwSectionFrm::FindMaster(): !IsFollow" );
-
-    SwIterator<SwSectionFrm,SwFmt> aIter( *pSection->GetFmt() );
-    SwSectionFrm* pSect = aIter.First();
-    while ( pSect )
-    {
-            if( pSect->GetFollow() == this )
-                return pSect;
-        pSect = aIter.Next();
-    }
-
-    ASSERT( sal_False, "Follow ist lost in Space." );
-    return 0;
-}
-
-SwTabFrm* SwTabFrm::FindMaster( bool bFirstMaster ) const
-{
-    ASSERT( IsFollow(), "SwTabFrm::FindMaster(): !IsFollow" );
-
-    SwIterator<SwTabFrm,SwFmt> aIter( *GetTable()->GetFrmFmt() );
-    SwTabFrm* pTab = aIter.First();
-    while ( pTab )
-    {
-            if ( bFirstMaster )
-            {
-                //
-                // Optimization. This makes code like this obsolete:
-                // while ( pTab->IsFollow() )
-                //     pTab = pTab->FindMaster();
-                //
-                if ( !pTab->IsFollow() )
-                {
-                    SwTabFrm* pNxt = pTab;
-                    while ( pNxt )
-                    {
-                        if ( pNxt->GetFollow() == this )
-                            return pTab;
-                        pNxt = pNxt->GetFollow();
-                    }
-                }
-            }
-            else
-            {
-                if ( pTab->GetFollow() == this )
-                    return pTab;
-            }
-
-        pTab = aIter.Next();
-    }
-
-    ASSERT( sal_False, "Follow ist lost in Space." );
-    return 0;
-}
 
 /*************************************************************************
 |*
@@ -799,9 +724,6 @@ SwTabFrm* SwTabFrm::FindMaster( bool bFirstMaster ) const
 const SwLayoutFrm *SwFrm::GetLeaf( MakePageType eMakePage, sal_Bool bFwd,
 								   const SwFrm *pAnch ) const
 {
-	//Ohne Fluss kein genuss...
-    if ( !(IsInDocBody() || IsInFtn() || IsInFly()) )
-        return 0;
 
 	const SwFrm *pLeaf = this;
 	sal_Bool bFound = sal_False;
@@ -816,56 +738,8 @@ const SwLayoutFrm *SwFrm::GetLeaf( MakePageType eMakePage, sal_Bool bFwd,
 				 pAnch->IsInFtn()	  == pLeaf->IsInFtn() )
 			{
 				bFound = sal_True;
-			}
-		}
-	} while ( !bFound && pLeaf );
-
-	return (const SwLayoutFrm*)pLeaf;
-}
-
-/*************************************************************************
-|*
-|*	SwFrm::GetLeaf()
-|*
-|*	Beschreibung		Ruft Get[Next|Prev]Leaf
-|*
-|*	Ersterstellung		MA 20. Mar. 93
-|*	Letzte Aenderung	MA 25. Apr. 95
-|*
-|*************************************************************************/
-
-
-SwLayoutFrm *SwFrm::GetLeaf( MakePageType eMakePage, sal_Bool bFwd )
-{
 	if ( IsInFtn() )
 		return bFwd ? GetNextFtnLeaf( eMakePage ) : GetPrevFtnLeaf( eMakePage );
-
-    // --> OD 2005-08-16 #i53323#
-    // A frame could be inside a table AND inside a section.
-    // Thus, it has to be determined, which is the first parent.
-    bool bInTab( IsInTab() );
-    bool bInSct( IsInSct() );
-    if ( bInTab && bInSct )
-    {
-        const SwFrm* pUpperFrm( GetUpper() );
-        while ( pUpperFrm )
-        {
-            if ( pUpperFrm->IsTabFrm() )
-            {
-                // the table is the first.
-                bInSct = false;
-                break;
-            }
-            else if ( pUpperFrm->IsSctFrm() )
-            {
-                // the section is the first.
-                bInTab = false;
-                break;
-            }
-
-            pUpperFrm = pUpperFrm->GetUpper();
-        }
-    }
 
     if ( bInTab && ( !IsTabFrm() || GetUpper()->IsCellFrm() ) ) // TABLE IN TABLE
         return bFwd ? GetNextCellLeaf( eMakePage ) : GetPrevCellLeaf( eMakePage );
@@ -1104,38 +978,6 @@ SwLayoutFrm *SwFrm::GetNextLeaf( MakePageType eMakePage )
 |*************************************************************************/
 
 
-SwLayoutFrm *SwFrm::GetPrevLeaf( MakePageType )
-{
-	ASSERT( !IsInFtn(), "GetPrevLeaf(), don't call me for Ftn." );
-
-	const sal_Bool bBody = IsInDocBody();		//Wenn ich aus dem DocBody komme
-											//will ich auch im Body landen.
-	const sal_Bool bFly  = IsInFly();
-
-	SwLayoutFrm *pLayLeaf = GetPrevLayoutLeaf();
-	SwLayoutFrm *pPrevLeaf = 0;
-
-	while ( pLayLeaf )
-	{
-		if ( pLayLeaf->IsInTab() || 	//In Tabellen geht's niemals hinein.
-			 pLayLeaf->IsInSct() )		//In Bereiche natuerlich auch nicht!
-			pLayLeaf = pLayLeaf->GetPrevLayoutLeaf();
-		else if ( bBody && pLayLeaf->IsInDocBody() )
-		{
-			if ( pLayLeaf->Lower() )
-				break;
-			pPrevLeaf = pLayLeaf;
-			pLayLeaf = pLayLeaf->GetPrevLayoutLeaf();
-			if ( pLayLeaf )
-				SwFlowFrm::SetMoveBwdJump( sal_True );
-		}
-		else if ( bFly )
-			break;	//Cntnts in Flys sollte jedes Layout-Blatt recht sein.
-		else
-			pLayLeaf = pLayLeaf->GetPrevLayoutLeaf();
-	}
-	return pLayLeaf ? pLayLeaf : pPrevLeaf;
-}
 
 /*************************************************************************
 |*
@@ -1206,73 +1048,6 @@ sal_Bool SwFlowFrm::IsPrevObjMove() const
 	return sal_False;
 }
 
-/*************************************************************************
-|*
-|*	sal_Bool SwFlowFrm::IsPageBreak()
-|*
-|*	Beschreibung		Wenn vor dem Frm ein harter Seitenumbruch steht UND
-|*		es einen Vorgaenger auf der gleichen Seite gibt, wird sal_True
-|*		zurueckgeliefert (es muss ein PageBreak erzeugt werden) sal_False sonst.
-|*		Wenn in bAct sal_True uebergeben wird, gibt die Funktion dann sal_True
-|*		zurueck, wenn ein PageBreak besteht.
-|* 		Fuer Follows wird der harte Seitenumbruch natuerlich nicht
-|* 		ausgewertet.
-|*		Der Seitenumbruch steht im eigenen FrmFmt (BEFORE) oder im FrmFmt
-|*		des Vorgaengers (AFTER). Wenn es keinen Vorgaenger auf der Seite
-|*		gibt ist jede weitere Ueberlegung ueberfluessig.
-|* 		Ein Seitenumbruch (oder der Bedarf) liegt auch dann vor, wenn
-|* 		im FrmFmt ein PageDesc angegeben wird.
-|*		Die Implementierung arbeitet zuaechst nur auf CntntFrms!
-|*		-->Fuer LayoutFrms ist die Definition des Vorgaengers unklar.
-|*	Ersterstellung		MA ??
-|*	Letzte Aenderung	MA 21. Mar. 95
-|*
-|*************************************************************************/
-
-
-sal_Bool SwFlowFrm::IsPageBreak( sal_Bool bAct ) const
-{
-    if ( !IsFollow() && rThis.IsInDocBody() &&
-         ( !rThis.IsInTab() || ( rThis.IsTabFrm() && !rThis.GetUpper()->IsInTab() ) ) ) // i66968
-	{
-        const ViewShell *pSh = rThis.getRootFrm()->GetCurrShell();
-        if( pSh && pSh->GetViewOptions()->getBrowseMode() )
-            return sal_False;
-        const SwAttrSet *pSet = rThis.GetAttrSet();
-
-        //Vorgaenger ermitteln
-		const SwFrm *pPrev = rThis.FindPrev();
-		while ( pPrev && ( !pPrev->IsInDocBody() ||
-				( pPrev->IsTxtFrm() && ((SwTxtFrm*)pPrev)->IsHiddenNow() ) ) )
-			pPrev = pPrev->FindPrev();
-
-		if ( pPrev )
-		{
-			ASSERT( pPrev->IsInDocBody(), "IsPageBreak: Not in DocBody?" );
-			if ( bAct )
-			{	if ( rThis.FindPageFrm() == pPrev->FindPageFrm() )
-					return sal_False;
-			}
-			else
-			{	if ( rThis.FindPageFrm() != pPrev->FindPageFrm() )
-					return sal_False;
-			}
-
-            const SvxBreak eBreak = pSet->GetBreak().GetBreak();
-            if ( eBreak == SVX_BREAK_PAGE_BEFORE || eBreak == SVX_BREAK_PAGE_BOTH )
-                return sal_True;
-            else
-            {
-                const SvxBreak &ePrB = pPrev->GetAttrSet()->GetBreak().GetBreak();
-                if ( ePrB == SVX_BREAK_PAGE_AFTER ||
-                     ePrB == SVX_BREAK_PAGE_BOTH  ||
-                     pSet->GetPageDesc().GetPageDesc() )
-                    return sal_True;
-            }
-        }
-    }
-    return sal_False;
-}
 
 /*************************************************************************
 |*
@@ -1299,39 +1074,6 @@ sal_Bool SwFlowFrm::IsColBreak( sal_Bool bAct ) const
 {
 	if ( !IsFollow() && (rThis.IsMoveable() || bAct) )
 	{
-		const SwFrm *pCol = rThis.FindColFrm();
-		if ( pCol )
-		{
-			//Vorgaenger ermitteln
-			const SwFrm *pPrev = rThis.FindPrev();
-			while( pPrev && ( ( !pPrev->IsInDocBody() && !rThis.IsInFly() ) ||
-				   ( pPrev->IsTxtFrm() && ((SwTxtFrm*)pPrev)->IsHiddenNow() ) ) )
-					pPrev = pPrev->FindPrev();
-
-			if ( pPrev )
-			{
-				if ( bAct )
-				{	if ( pCol == pPrev->FindColFrm() )
-						return sal_False;
-				}
-				else
-				{	if ( pCol != pPrev->FindColFrm() )
-						return sal_False;
-				}
-
-                const SvxBreak eBreak = rThis.GetAttrSet()->GetBreak().GetBreak();
-                if ( eBreak == SVX_BREAK_COLUMN_BEFORE ||
-                     eBreak == SVX_BREAK_COLUMN_BOTH )
-                    return sal_True;
-                else
-                {
-                    const SvxBreak &ePrB = pPrev->GetAttrSet()->GetBreak().GetBreak();
-                    if ( ePrB == SVX_BREAK_COLUMN_AFTER ||
-                         ePrB == SVX_BREAK_COLUMN_BOTH )
-                        return sal_True;
-                }
-            }
-		}
 	}
 	return sal_False;
 }
@@ -1378,79 +1120,6 @@ sal_Bool SwFlowFrm::HasParaSpaceAtPages( sal_Bool bSct ) const
 
     OD 2004-03-10 #i11860#
 
-    @author OD
-*/
-const SwFrm* SwFlowFrm::_GetPrevFrmForUpperSpaceCalc( const SwFrm* _pProposedPrevFrm ) const
-{
-    const SwFrm* pPrevFrm = _pProposedPrevFrm
-                            ? _pProposedPrevFrm
-                            : rThis.GetPrev();
-
-    // Skip hidden paragraphs and empty sections
-    while ( pPrevFrm &&
-            ( ( pPrevFrm->IsTxtFrm() &&
-                static_cast<const SwTxtFrm*>(pPrevFrm)->IsHiddenNow() ) ||
-              ( pPrevFrm->IsSctFrm() &&
-                !static_cast<const SwSectionFrm*>(pPrevFrm)->GetSection() ) ) )
-    {
-        pPrevFrm = pPrevFrm->GetPrev();
-    }
-
-    // Special case: no direct previous frame is found but frame is in footnote
-    // Search for a previous frame in previous footnote,
-    // if frame isn't in a section, which is also in the footnote
-    if ( !pPrevFrm && rThis.IsInFtn() &&
-         ( rThis.IsSctFrm() ||
-           !rThis.IsInSct() || !rThis.FindSctFrm()->IsInFtn() ) )
-    {
-        const SwFtnFrm* pPrevFtnFrm =
-                static_cast<const SwFtnFrm*>(rThis.FindFtnFrm()->GetPrev());
-        if ( pPrevFtnFrm )
-        {
-            pPrevFrm = pPrevFtnFrm->GetLastLower();
-
-            // Skip hidden paragraphs and empty sections
-            while ( pPrevFrm &&
-                    ( ( pPrevFrm->IsTxtFrm() &&
-                        static_cast<const SwTxtFrm*>(pPrevFrm)->IsHiddenNow() ) ||
-                      ( pPrevFrm->IsSctFrm() &&
-                        !static_cast<const SwSectionFrm*>(pPrevFrm)->GetSection() ) ) )
-            {
-                pPrevFrm = pPrevFrm->GetPrev();
-            }
-        }
-    }
-    // Special case: found previous frame is a section
-    // Search for the last content in the section
-    if( pPrevFrm && pPrevFrm->IsSctFrm() )
-    {
-        const SwSectionFrm* pPrevSectFrm =
-                                    static_cast<const SwSectionFrm*>(pPrevFrm);
-        pPrevFrm = pPrevSectFrm->FindLastCntnt();
-        // If the last content is in a table _inside_ the section,
-        // take the table herself.
-        // OD 2004-02-18 #106629# - correction:
-        // Check directly, if table is inside table, instead of indirectly
-        // by checking, if section isn't inside a table
-        if ( pPrevFrm && pPrevFrm->IsInTab() )
-        {
-            const SwTabFrm* pTableFrm = pPrevFrm->FindTabFrm();
-            if ( pPrevSectFrm->IsAnLower( pTableFrm ) )
-            {
-                pPrevFrm = pTableFrm;
-            }
-        }
-        // OD 2004-02-18 #106629# correction: skip hidden text frames
-        while ( pPrevFrm &&
-                pPrevFrm->IsTxtFrm() &&
-                static_cast<const SwTxtFrm*>(pPrevFrm)->IsHiddenNow() )
-        {
-            pPrevFrm = pPrevFrm->GetPrev();
-        }
-    }
-
-    return pPrevFrm;
-}
 
 // OD 2004-03-12 #i11860# - add 3rd parameter <_bConsiderGrid>
 SwTwips SwFlowFrm::CalcUpperSpace( const SwBorderAttrs *pAttrs,
@@ -1558,10 +1227,6 @@ SwTwips SwFlowFrm::CalcUpperSpace( const SwBorderAttrs *pAttrs,
                     if ( nPrevLineSpacing != 0 )
                     {
                         nUpper = Max( nUpper, nPrevLineSpacing );
-                    }
-                }
-                else
-                {
                     // new consideration:
                     //      Only the proportional line spacing of the previous
                     //      text frame is considered for the upper spacing and
@@ -1652,12 +1317,6 @@ SwTwips SwFlowFrm::_GetUpperSpaceAmountConsideredForPageGrid(
                         (*fnRect->fnYDiff)( nProposedPrtTop, nBodyPrtTop );
                 const SwTwips nSpaceOfCompleteLinesAbove =
                         nGridLineHeight * ( nSpaceAbovePrtTop / nGridLineHeight );
-                SwTwips nNewPrtTop =
-                        (*fnRect->fnYInc)( nBodyPrtTop, nSpaceOfCompleteLinesAbove );
-                if ( (*fnRect->fnYDiff)( nProposedPrtTop, nNewPrtTop ) > 0 )
-                {
-                    nNewPrtTop = (*fnRect->fnYInc)( nNewPrtTop, nGridLineHeight );
-                }
 
                 const SwTwips nNewUpperSpace =
                         (*fnRect->fnYDiff)( nNewPrtTop,
@@ -2711,13 +2370,3 @@ SwFlowFrm *SwFlowFrm::CastFlowFrm( SwFrm *pFrm )
 	return 0;
 }
 
-const SwFlowFrm *SwFlowFrm::CastFlowFrm( const SwFrm *pFrm )
-{
-	if ( pFrm->IsCntntFrm() )
-		return (SwCntntFrm*)pFrm;
-	if ( pFrm->IsTabFrm() )
-		return (SwTabFrm*)pFrm;
-	if ( pFrm->IsSctFrm() )
-		return (SwSectionFrm*)pFrm;
-	return 0;
-}

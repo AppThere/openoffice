@@ -44,69 +44,11 @@ SwTblFieldType::SwTblFieldType(SwDoc* pDocPtr)
 {}
 
 
-SwFieldType* SwTblFieldType::Copy() const
-{
-	return new SwTblFieldType(GetDoc());
-}
 
 
-
-void SwTblField::CalcField( SwTblCalcPara& rCalcPara )
-{
-	if( rCalcPara.rCalc.IsCalcError() )		// ist schon Fehler gesetzt ?
-		return;
-
-	// erzeuge aus den BoxNamen die Pointer
-	BoxNmToPtr( rCalcPara.pTbl );
-	String sFml( MakeFormel( rCalcPara ));
-	SetValue( rCalcPara.rCalc.Calculate( sFml ).GetDouble() );
-	ChgValid( !rCalcPara.IsStackOverFlow() );		// ist der Wert wieder gueltig?
-}
-
-
-
-SwTblField::SwTblField( SwTblFieldType* pInitType, const String& rFormel,
-						sal_uInt16 nType, sal_uLong nFmt )
-	: SwValueField( pInitType, nFmt ), SwTableFormula( rFormel ),
-	sExpand( '0' ), nSubType(nType)
-{
-}
-
-
-SwField* SwTblField::Copy() const
-{
-	SwTblField* pTmp = new SwTblField( (SwTblFieldType*)GetTyp(),
-										SwTableFormula::GetFormula(), nSubType, GetFormat() );
-	pTmp->sExpand 	  = sExpand;
-	pTmp->SwValueField::SetValue(GetValue());
-	pTmp->SwTableFormula::operator=( *this );
-    pTmp->SetAutomaticLanguage(IsAutomaticLanguage());
-    return pTmp;
-}
 
 
 String SwTblField::GetFieldName() const
-{
-    String aStr(GetTyp()->GetName());
-    aStr += ' ';
-    aStr += const_cast<SwTblField *>(this)->GetCommand();
-    return aStr;
-}
-
-// suche den TextNode, in dem das Feld steht
-const SwNode* SwTblField::GetNodeOfFormula() const
-{
-	if( !GetTyp()->GetDepends() )
-		return 0;
-
-	SwIterator<SwFmtFld,SwFieldType> aIter( *GetTyp() );
-	for( SwFmtFld* pFmtFld = aIter.First(); pFmtFld; pFmtFld = aIter.Next() )
-			if( this == pFmtFld->GetField() )
-				return (SwTxtNode*)&pFmtFld->GetTxtFld()->GetTxtNode();
-	return 0;
-}
-
-String SwTblField::GetCommand()
 {
     if (EXTRNL_NAME != GetNameType())
     {
@@ -120,15 +62,7 @@ String SwTblField::GetCommand()
     return (EXTRNL_NAME == GetNameType())
         ? SwTableFormula::GetFormula()
         : String();
-}
-
-String SwTblField::Expand() const
-{
 	String aStr;
-	if (nSubType & nsSwExtendedSubType::SUB_CMD)
-	{
-        aStr = const_cast<SwTblField *>(this)->GetCommand();
-	}
 	else
 	{
 		aStr = sExpand;
@@ -146,11 +80,6 @@ String SwTblField::Expand() const
 sal_uInt16 SwTblField::GetSubType() const
 {
 	return nSubType;
-}
-
-void SwTblField::SetSubType(sal_uInt16 nType)
-{
-	nSubType = nType;
 }
 
 

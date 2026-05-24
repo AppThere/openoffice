@@ -57,67 +57,6 @@ SwAccessibleHyperlink::SwAccessibleHyperlink( sal_uInt16 nHPos,
 {
 }
 
-const SwTxtAttr *SwAccessibleHyperlink::GetTxtAttr() const
-{
-	const SwTxtAttr *pTxtAttr = 0;
-	if( xPara.isValid() && xPara->GetMap() )
-	{
-		const SwTxtNode *pTxtNd = xPara->GetTxtNode();
-		const SwpHints *pHints = pTxtNd->GetpSwpHints();
-		if( pHints && nHintPos < pHints->Count() )
-		{
-			const SwTxtAttr *pHt = (*pHints)[nHintPos];
-			if( RES_TXTATR_INETFMT == pHt->Which() )
-				pTxtAttr = pHt;
-		}
-	}
-
-	return pTxtAttr;
-}
-
-
-// XAccessibleAction
-sal_Int32 SAL_CALL SwAccessibleHyperlink::getAccessibleActionCount()
-		throw (uno::RuntimeException)
-{
-	 return isValid() ? 1 : 0;
-}
-
-sal_Bool SAL_CALL SwAccessibleHyperlink::doAccessibleAction( sal_Int32 nIndex )
-		throw (lang::IndexOutOfBoundsException, uno::RuntimeException)
-{
-	vos::OGuard aGuard(Application::GetSolarMutex());
-
-	sal_Bool bRet = sal_False;
-
-	if(nIndex != 0)
-		throw new IndexOutOfBoundsException;
-	const SwTxtAttr *pTxtAttr = GetTxtAttr();
-	if( pTxtAttr /*&& 0 == nIndex*/ )
-	{
-		const SwFmtINetFmt& rINetFmt = pTxtAttr->GetINetFmt();
-		if( rINetFmt.GetValue().Len() )
-		{
-			ViewShell *pVSh = xPara->GetShell();
-			if( pVSh )
-			{
-				LoadURL( rINetFmt.GetValue(), pVSh, URLLOAD_NOFILTER,
-						 &rINetFmt.GetTargetFrame() );
-				ASSERT( pTxtAttr == rINetFmt.GetTxtINetFmt(),
-					 	"lost my txt attr" );
-				const SwTxtINetFmt* pTxtAttr2 = rINetFmt.GetTxtINetFmt();
-				if( pTxtAttr2 )
-				{
-                    const_cast<SwTxtINetFmt*>(pTxtAttr2)->SetVisited(true);
-                    const_cast<SwTxtINetFmt*>(pTxtAttr2)->SetVisitedValid(true);
-				}
-				bRet = sal_True;
-			}
-		}
-	}
-
-	return bRet;
-}
 
 OUString SAL_CALL SwAccessibleHyperlink::getAccessibleActionDescription(
 		sal_Int32 nIndex )

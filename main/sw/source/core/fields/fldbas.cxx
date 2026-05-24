@@ -53,90 +53,6 @@
 using namespace ::com::sun::star;
 using namespace nsSwDocInfoSubType;
 
-sal_uInt16 lcl_GetLanguageOfFormat( sal_uInt16 nLng, sal_uLong nFmt,
-								const SvNumberFormatter& rFormatter )
-{
-	if( nLng == LANGUAGE_NONE )	// wegen Bug #60010
-		nLng = LANGUAGE_SYSTEM;
-	else if( nLng == ::GetAppLanguage() )
-		switch( rFormatter.GetIndexTableOffset( nFmt ))
-		{
-		case NF_NUMBER_SYSTEM:
-		case NF_DATE_SYSTEM_SHORT:
-		case NF_DATE_SYSTEM_LONG:
-		case NF_DATETIME_SYSTEM_SHORT_HHMM:
-			nLng = LANGUAGE_SYSTEM;
-			break;
-        default: break;
-		}
-	return nLng;
-}
-
-/*--------------------------------------------------------------------
-	Beschreibung: Globals
- --------------------------------------------------------------------*/
-// Array der Feldname
-
-SvStringsDtor* SwFieldType::pFldNames = 0;
-
-DBG_NAME(SwFieldType)
-
-	sal_uInt16 __FAR_DATA aTypeTab[] = {
-	/* RES_DBFLD			*/		TYP_DBFLD,
-	/* RES_USERFLD			*/		TYP_USERFLD,
-	/* RES_FILENAMEFLD		*/		TYP_FILENAMEFLD,
-	/* RES_DBNAMEFLD		*/		TYP_DBNAMEFLD,
-	/* RES_DATEFLD	   		*/		TYP_DATEFLD,
-	/* RES_TIMEFLD			*/		TYP_TIMEFLD,
-	/* RES_PAGENUMBERFLD	*/		TYP_PAGENUMBERFLD,	// dynamisch
-	/* RES_AUTHORFLD		*/		TYP_AUTHORFLD,
-	/* RES_CHAPTERFLD		*/		TYP_CHAPTERFLD,
-	/* RES_DOCSTATFLD		*/		TYP_DOCSTATFLD,
-	/* RES_GETEXPFLD		*/		TYP_GETFLD,			// dynamisch
-	/* RES_SETEXPFLD		*/		TYP_SETFLD,			// dynamisch
-	/* RES_GETREFFLD		*/		TYP_GETREFFLD,
-	/* RES_HIDDENTXTFLD		*/		TYP_HIDDENTXTFLD,
-	/* RES_POSTITFLD		*/		TYP_POSTITFLD,
-	/* RES_FIXDATEFLD		*/		TYP_FIXDATEFLD,
-	/* RES_FIXTIMEFLD		*/		TYP_FIXTIMEFLD,
-	/* RES_REGFLD			*/		0,					// alt
-	/* RES_VARREGFLD		*/		0,					// alt
-	/* RES_SETREFFLD		*/		TYP_SETREFFLD,
-	/* RES_INPUTFLD			*/		TYP_INPUTFLD,
-	/* RES_MACROFLD			*/		TYP_MACROFLD,
-	/* RES_DDEFLD			*/		TYP_DDEFLD,
-	/* RES_TABLEFLD			*/		TYP_FORMELFLD,
-	/* RES_HIDDENPARAFLD	*/		TYP_HIDDENPARAFLD,
-	/* RES_DOCINFOFLD		*/		TYP_DOCINFOFLD,
-	/* RES_TEMPLNAMEFLD		*/		TYP_TEMPLNAMEFLD,
-	/* RES_DBNEXTSETFLD		*/		TYP_DBNEXTSETFLD,
-	/* RES_DBNUMSETFLD		*/		TYP_DBNUMSETFLD,
-	/* RES_DBSETNUMBERFLD	*/		TYP_DBSETNUMBERFLD,
-	/* RES_EXTUSERFLD		*/		TYP_EXTUSERFLD,
-	/* RES_REFPAGESETFLD	*/		TYP_SETREFPAGEFLD,
-	/* RES_REFPAGEGETFLD    */		TYP_GETREFPAGEFLD,
-	/* RES_INTERNETFLD		*/ 		TYP_INTERNETFLD,
-	/* RES_JUMPEDITFLD		*/		TYP_JUMPEDITFLD,
-	/* RES_SCRIPTFLD		*/		TYP_SCRIPTFLD,
-	/* RES_DATETIMEFLD		*/		0,					// dynamisch
-	/* RES_AUTHORITY		*/		TYP_AUTHORITY,
-	/* RES_COMBINED_CHARS	*/		TYP_COMBINED_CHARS,
-    /* RES_DROPDOWN         */      TYP_DROPDOWN
-	};
-		// ????? TYP_USRINPFLD,
-
-
-
-const String& SwFieldType::GetTypeStr(sal_uInt16 nTypeId)
-{
-	if( !pFldNames )
-		_GetFldName();
-
-	if( nTypeId < SwFieldType::pFldNames->Count() )
-		return *SwFieldType::pFldNames->GetObject( nTypeId );
-	else
-		return aEmptyStr;
-}
 
 
 /*---------------------------------------------------
@@ -443,16 +359,6 @@ String SwField::ExpandField(bool const bCached) const
     return Expand();
 }
 
-SwField * SwField::CopyField() const
-{
-    SwField *const pNew = Copy();
-    // #i85766# cache expansion of source (for clipboard)
-    // use this->cache, not this->Expand(): only text formatting calls Expand()
-    pNew->m_Cache = m_Cache;
-    pNew->m_bUseFieldValueCache = m_bUseFieldValueCache;
-
-    return pNew;
-}
 
 /*--------------------------------------------------------------------
 	Beschreibung: Numerierung expandieren
@@ -470,16 +376,6 @@ String FormatNumber(sal_uInt16 nNum, sal_uInt32 nFormat)
 	return aNumber.GetNumStr(nNum);
 }
 
-/*--------------------------------------------------------------------
-	Beschreibung: CTOR SwValueFieldType
- --------------------------------------------------------------------*/
-
-SwValueFieldType::SwValueFieldType( SwDoc* pDocPtr, sal_uInt16 nWhichId )
-	: SwFieldType(nWhichId),
-	pDoc(pDocPtr),
-	bUseFormat(sal_True)
-{
-}
 
 SwValueFieldType::SwValueFieldType( const SwValueFieldType& rTyp )
 	: SwFieldType(rTyp.Which()),
@@ -533,23 +429,6 @@ String SwValueFieldType::ExpandValue( const double& rVal,
 
 	if( pFormatter->IsTextFormat( nFmt ) )
 	{
-		String sValue;
-		DoubleToString(sValue, rVal, nFmtLng);
-		pFormatter->GetOutputString(sValue, nFmt, sExpand, &pCol);
-	}
-	else
-		pFormatter->GetOutputString(rVal, nFmt, sExpand, &pCol);
-
-	return sExpand;
-}
-
-/*--------------------------------------------------------------------
-	Beschreibung:
- --------------------------------------------------------------------*/
-
-void SwValueFieldType::DoubleToString( String &rValue, const double &rVal,
-										sal_uInt32 nFmt) const
-{
 	SvNumberFormatter* pFormatter = pDoc->GetNumberFormatter();
 	const SvNumberformat* pEntry = pFormatter->GetEntry(nFmt);
 
@@ -601,22 +480,6 @@ SwValueField::~SwValueField()
 					muss immer vom gleichen Typ sein.
  --------------------------------------------------------------------*/
 
-SwFieldType* SwValueField::ChgTyp( SwFieldType* pNewType )
-{
-	SwDoc* pNewDoc = ((SwValueFieldType *)pNewType)->GetDoc();
-	SwDoc* pDoc    = GetDoc();
-
-	if( pNewDoc && pDoc && pDoc != pNewDoc)
-	{
-		SvNumberFormatter* pFormatter = pNewDoc->GetNumberFormatter();
-
-		if( pFormatter && pFormatter->HasMergeFmtTbl() &&
-			((SwValueFieldType *)GetTyp())->UseFormat() )
-			SetFormat(pFormatter->GetMergeFmtIndex( GetFormat() ));
-	}
-
-	return SwField::ChgTyp(pNewType);
-}
 
 /*--------------------------------------------------------------------
 	Beschreibung: Format in Office-Sprache ermitteln
@@ -645,19 +508,6 @@ sal_uInt32 SwValueField::GetSystemFormat(SvNumberFormatter* pFormatter, sal_uInt
 								nFormat, pEntry->GetLanguage(), nLng);
 			nFmt = nFormat;
 		}
-		else
-			nFmt = nNewFormat;
-	}
-
-	return nFmt;
-}
-
-/*--------------------------------------------------------------------
-	Beschreibung: Sprache im Format anpassen
- --------------------------------------------------------------------*/
-
-void SwValueField::SetLanguage( sal_uInt16 nLng )
-{
     if( IsAutomaticLanguage() &&
             ((SwValueFieldType *)GetTyp())->UseFormat() &&
 		GetFormat() != SAL_MAX_UINT32 )
@@ -718,12 +568,6 @@ void SwValueField::SetValue( const double& rVal )
 
 SwFormulaField::SwFormulaField( SwValueFieldType* pFldType, sal_uInt32 nFmt, const double fVal)
 	: SwValueField(pFldType, nFmt, LANGUAGE_SYSTEM, fVal)
-{
-}
-
-SwFormulaField::SwFormulaField( const SwFormulaField& rFld )
-	: SwValueField((SwValueFieldType *)rFld.GetTyp(), rFld.GetFormat(),
-					rFld.GetLanguage(), rFld.GetValue())
 {
 }
 

@@ -570,65 +570,6 @@ bool MSWordExportBase::OutputFollowPageDesc( const SfxItemSet* pSet, const SwTxt
     return bRet;
 }
 
-const SwSectionFmt* MSWordExportBase::GetSectionFormat( const SwNode& rNd ) const
-{
-    const SwSectionFmt* pFmt = NULL;
-    const SwSectionNode* pSect = rNd.FindSectionNode();
-    if ( pSect &&
-         CONTENT_SECTION == pSect->GetSection().GetType() )
-    {
-        pFmt = pSect->GetSection().GetFmt();
-    }
-
-    return pFmt;
-}
-
-sal_uLong MSWordExportBase::GetSectionLineNo( const SfxItemSet* pSet, const SwNode& rNd ) const
-{
-    const SwFmtLineNumber* pNItem = 0;
-    if ( pSet )
-    {
-        pNItem = &( ItemGet<SwFmtLineNumber>( *pSet, RES_LINENUMBER ) );
-    }
-    else if ( const SwCntntNode *pNd = rNd.GetCntntNode() )
-    {
-        pNItem = &( ItemGet<SwFmtLineNumber>( *pNd, RES_LINENUMBER ) );
-    }
-
-    return pNItem? pNItem->GetStartValue() : 0;
-}
-
-void WW8Export::PrepareNewPageDesc( const SfxItemSet*pSet,
-                                      const SwNode& rNd,
-                                      const SwFmtPageDesc* pNewPgDescFmt,
-                                      const SwPageDesc* pNewPgDesc )
-{
-    // Die PageDescs werden beim Auftreten von PageDesc-Attributen nur in
-    // WW8Writer::pSepx mit der entsprechenden Position eingetragen.  Das
-    // Aufbauen und die Ausgabe der am PageDesc haengenden Attribute und
-    // Kopf/Fusszeilen passiert nach dem Haupttext und seinen Attributen.
-
-    sal_uLong nFcPos = ReplaceCr( msword::PageBreak ); // Page/Section-Break
-
-    // tatsaechlich wird hier NOCH NICHTS ausgegeben, sondern
-    // nur die Merk-Arrays aCps, aSects entsprechend ergaenzt
-    if ( !nFcPos )
-        return;
-
-    const SwSectionFmt* pFmt = GetSectionFormat( rNd );
-    const sal_uLong nLnNm = GetSectionLineNo( pSet, rNd );
-
-    ASSERT( pNewPgDescFmt || pNewPgDesc, "Neither page desc format nor page desc provided." );
-
-    if ( pNewPgDescFmt )
-    {
-        pSepx->AppendSep( Fc2Cp( nFcPos ), *pNewPgDescFmt, rNd, pFmt, nLnNm );
-    }
-    else if ( pNewPgDesc )
-    {
-        pSepx->AppendSep( Fc2Cp( nFcPos ), pNewPgDesc, rNd, pFmt, nLnNm );
-    }
-}
 
 void MSWordExportBase::CorrectTabStopInSet( SfxItemSet& rSet, sal_uInt16 nAbsLeft )
 {
@@ -1630,12 +1571,6 @@ bool WW8Export::TransBrush(const Color& rCol, WW8_SHD& rShd)
     return !rCol.GetTransparency();
 }
 
-sal_uInt32 SuitableBGColor(sal_uInt32 nIn)
-{
-    if (nIn == COL_AUTO)
-        return 0xFF000000;
-    return wwUtility::RGBToBGR(nIn);
-}
 
 void WW8AttributeOutput::CharColor( const SvxColorItem& rColor )
 {
@@ -1647,11 +1582,6 @@ void WW8AttributeOutput::CharColor( const SvxColorItem& rColor )
     sal_uInt8 nColor = m_rWW8Export.TransCol( rColor.GetValue() );
     m_rWW8Export.pO->Insert( nColor, m_rWW8Export.pO->Count() );
 
-    if ( m_rWW8Export.bWrtWW8 && nColor )
-    {
-        m_rWW8Export.InsUInt16( 0x6870 );
-        m_rWW8Export.InsUInt32( wwUtility::RGBToBGR( rColor.GetValue().GetColor() ) );
-    }
 }
 
 void WW8AttributeOutput::CharBackground( const SvxBrushItem& rBrush )
@@ -1668,15 +1598,6 @@ void WW8AttributeOutput::CharBackground( const SvxBrushItem& rBrush )
         //Quite a few unknowns, some might be transparency or something
         //of that nature...
         m_rWW8Export.InsUInt16( 0xCA71 );
-        m_rWW8Export.pO->Insert( 10, m_rWW8Export.pO->Count() );
-        m_rWW8Export.InsUInt32( 0xFF000000 );
-        m_rWW8Export.InsUInt32( SuitableBGColor( rBrush.GetColor().GetColor() ) );
-        m_rWW8Export.InsUInt16( 0x0000);
-    }
-}
-
-void WW8AttributeOutput::TextINetFormat( const SwFmtINetFmt& rINet )
-{
     if ( rINet.GetValue().Len() )
     {
         const sal_uInt16 nId = rINet.GetINetFmtId();
@@ -1699,142 +1620,8 @@ void WW8AttributeOutput::TextINetFormat( const SwFmtINetFmt& rINet )
     }
 }
 
-// --> OD 2005-06-08 #i43956# - add optional parameter <pLinkStr>
-// It's needed to write the hyperlink data for a certain cross-reference
-// - it contains the name of the link target, which is a bookmark.
-// --> OD 2008-08-14 #158418# - add optional parameter <bIncludeEmptyPicLocation>
-// It is needed to write an empty picture location for page number field separators
-static void InsertSpecialChar( WW8Export& rWrt, sal_uInt8 c,
-                               String* pLinkStr = 0L,
-                               bool bIncludeEmptyPicLocation = false )
-{
-    WW8Bytes aItems;
-    rWrt.GetCurrentItems(aItems);
 
-    if (c == 0x13)
-        rWrt.pChpPlc->AppendFkpEntry(rWrt.Strm().Tell());
-    else
-        rWrt.pChpPlc->AppendFkpEntry(rWrt.Strm().Tell(), aItems.Count(),
-            aItems.GetData());
 
-    rWrt.WriteChar(c);
-
-    // --> OD 2008-08-14 #158418#
-    // store empty sprmCPicLocation for field separator
-    if ( bIncludeEmptyPicLocation &&
-         ( c == 0x13 || c == 0x14 || c == 0x15 ) )
-    {
-        SwWW8Writer::InsUInt16( aItems, NS_sprm::LN_CPicLocation );
-        SwWW8Writer::InsUInt32( aItems, 0x00000000 );
-    }
-    // <--
-
-    // --> OD 2005-06-08 #i43956# - write hyperlink data and attributes
-    if ( rWrt.bWrtWW8 && c == 0x01 && pLinkStr )
-    {
-        // write hyperlink data to data stream
-        SvStream& rStrm = *rWrt.pDataStrm;
-        // position of hyperlink data
-        const sal_uInt32 nLinkPosInDataStrm = rStrm.Tell();
-        // write empty header
-        const sal_uInt16 nEmptyHdrLen = 0x44;
-        sal_uInt8 aEmptyHeader[ nEmptyHdrLen ] = { 0 };
-        aEmptyHeader[ 4 ] = 0x44;
-        rStrm.Write( aEmptyHeader, nEmptyHdrLen );
-        // writer fixed header
-        const sal_uInt16 nFixHdrLen = 0x19;
-        sal_uInt8 aFixHeader[ nFixHdrLen ] =
-        {
-            0x08, 0xD0, 0xC9, 0xEA, 0x79, 0xF9, 0xBA, 0xCE,
-            0x11, 0x8C, 0x82, 0x00, 0xAA, 0x00, 0x4B, 0xA9,
-            0x0B, 0x02, 0x00, 0x00, 0x00, 0x08, 0x00, 0x00,
-            0x00,
-        };
-        rStrm.Write( aFixHeader, nFixHdrLen );
-        // write reference string including length+1
-        sal_uInt32 nStrLen( pLinkStr->Len() + 1 );
-        SwWW8Writer::WriteLong( rStrm, nStrLen );
-        SwWW8Writer::WriteString16( rStrm, *(pLinkStr), false );
-        // write additional two NULL Bytes
-        SwWW8Writer::WriteLong( rStrm, 0 );
-        // write length of hyperlink data
-        const sal_uInt32 nCurrPos = rStrm.Tell();
-        rStrm.Seek( nLinkPosInDataStrm );
-        SVBT32 nLen;
-        UInt32ToSVBT32( nCurrPos - nLinkPosInDataStrm, nLen );
-        rStrm.Write( nLen, 4 );
-        rStrm.Seek( nCurrPos );
-
-        // write attributes of hyperlink character 0x01
-        SwWW8Writer::InsUInt16( aItems, NS_sprm::LN_CFFldVanish );
-        aItems.Insert( (sal_uInt8)0x81, aItems.Count() );
-        SwWW8Writer::InsUInt16( aItems, NS_sprm::LN_CPicLocation );
-        SwWW8Writer::InsUInt32( aItems, nLinkPosInDataStrm );
-        SwWW8Writer::InsUInt16( aItems, NS_sprm::LN_CFData );
-        aItems.Insert( (sal_uInt8)0x01, aItems.Count() );
-    }
-
-    //Technically we should probably Remove all attribs
-    //here for the 0x13, 0x14, 0x15, but our import
-    //is slightly lacking
-    //aItems.Remove(0, aItems.Count());
-    // fSpec-Attribute true
-    if( rWrt.bWrtWW8 )
-    {
-        SwWW8Writer::InsUInt16( aItems, NS_sprm::LN_CFSpec );
-        aItems.Insert( 1, aItems.Count() );
-    }
-    else
-    {
-        aItems.Insert( 117, aItems.Count() ); //sprmCFSpec
-        aItems.Insert( 1, aItems.Count() );
-    }
-
-    rWrt.pChpPlc->AppendFkpEntry(rWrt.Strm().Tell(), aItems.Count(),
-        aItems.GetData());
-}
-
-String lcl_GetExpandedField(const SwField &rFld)
-{
-    String sRet(rFld.ExpandField(true));
-
-    //replace LF 0x0A with VT 0x0B
-    sRet.SearchAndReplaceAll(0x0A, 0x0B);
-
-    return sRet;
-}
-
-WW8_WrPlcFld* WW8Export::CurrentFieldPlc() const
-{
-    WW8_WrPlcFld* pFldP = NULL;
-    switch (nTxtTyp)
-    {
-        case TXT_MAINTEXT:
-            pFldP = pFldMain;
-            break;
-        case TXT_HDFT:
-            pFldP = pFldHdFt;
-            break;
-        case TXT_FTN:
-            pFldP = pFldFtn;
-            break;
-        case TXT_EDN:
-            pFldP = pFldEdn;
-            break;
-        case TXT_ATN:
-            pFldP = pFldAtn;
-            break;
-        case TXT_TXTBOX:
-            pFldP = pFldTxtBxs;
-            break;
-        case TXT_HFTXTBOX:
-            pFldP = pFldHFTxtBxs;
-            break;
-        default:
-            ASSERT( sal_False, "What is this SubDoc type?" );
-    }
-    return pFldP;
-}
 
 void WW8Export::OutputField( const SwField* pFld, ww::eField eFldType,
     const String& rFldCmd, sal_uInt8 nMode )
@@ -1855,13 +1642,6 @@ void WW8Export::OutputField( const SwField* pFld, ww::eField eFldType,
     }
     if (WRITEFIELD_CMD_START & nMode)
     {
-        if (bUnicode)
-            SwWW8Writer::WriteString16(Strm(), rFldCmd, false);
-        else
-        {
-            SwWW8Writer::WriteString8(Strm(), rFldCmd, false,
-                RTL_TEXTENCODING_MS_1252);
-        }
         // write hyperlink character including attributes and
         // corresponding binary data for certain reference fields.
         bool bHandleBookmark = false;
@@ -1882,11 +1662,6 @@ void WW8Export::OutputField( const SwField* pFld, ww::eField eFldType,
             const SwGetRefField& rRFld = *(static_cast<const SwGetRefField*>(pFld));
             if ( nSubType == REF_SETREFATTR ||
                  nSubType == REF_BOOKMARK )
-            {
-                aLinkStr = GetBookmarkName( nSubType, &rRFld.GetSetRefName(), 0 );
-            }
-            else if ( nSubType == REF_FOOTNOTE ||
-                      nSubType == REF_ENDNOTE )
             {
                 aLinkStr = GetBookmarkName( nSubType, 0, rRFld.GetSeqNo() );
             }
@@ -1946,17 +1721,6 @@ void WW8Export::OutputField( const SwField* pFld, ww::eField eFldType,
                         Set_UInt8(pArr, 0x68); //sprmCPicLocation
                         Set_UInt32(pArr, 0x0);
 
-                        Set_UInt8( pArr, 117 ); //sprmCFSpec
-                        Set_UInt8( pArr, 1 );
-                    }
-                    pChpPlc->AppendFkpEntry( Strm().Tell(), static_cast< short >(pArr - aArr), aArr );
-                }
-            }
-        }
-    }
-    if (WRITEFIELD_CLOSE & nMode)
-    {
-        sal_uInt8 aFld15[2] = { 0x15, 0x80 };
 
         if (pFld)
         {
@@ -1984,110 +1748,9 @@ void WW8Export::StartCommentOutput(const String& rName)
     OutputField(0, ww::eQUOTE, sStr, WRITEFIELD_START | WRITEFIELD_CMD_START);
 }
 
-void WW8Export::EndCommentOutput(const String& rName)
-{
-    String sStr(CREATE_CONST_ASC(" ["));
-    sStr += rName;
-    sStr.APPEND_CONST_ASC("] ");
-    OutputField(0, ww::eQUOTE, sStr, WRITEFIELD_CMD_END | WRITEFIELD_END |
-        WRITEFIELD_CLOSE);
-}
 
-sal_uInt16 MSWordExportBase::GetId( const SwTOXType& rTOXType )
-{
-    void* p = (void*)&rTOXType;
-    sal_uInt16 nRet = aTOXArr.GetPos( p );
-    if( USHRT_MAX == nRet )
-        aTOXArr.Insert( p, nRet = aTOXArr.Count() );
-    return nRet;
-}
 
-// return values:  1 - no PageNum,
-//                 2 - TabStop before PageNum,
-//                 3 - Text before PageNum - rTxt hold the text
-//                 4 - no Text and no TabStop before PageNum
-int lcl_CheckForm( const SwForm& rForm, sal_uInt8 nLvl, String& rText )
-{
-    int nRet = 4;
-    rText.Erase();
 
-    // #i21237#
-    SwFormTokens aPattern = rForm.GetPattern(nLvl);
-    SwFormTokens::iterator aIt = aPattern.begin();
-    bool bPgNumFnd = false;
-    FormTokenType eTType;
-
-    // #i61362#
-    if (! aPattern.empty())
-    {
-        // #i21237#
-        while( ++aIt != aPattern.end() && !bPgNumFnd )
-        {
-            eTType = aIt->eTokenType;
-
-            switch( eTType )
-            {
-            case TOKEN_PAGE_NUMS:
-                bPgNumFnd = true;
-                break;
-
-            case TOKEN_TAB_STOP:
-                nRet = 2;
-                break;
-            case TOKEN_TEXT:
-                nRet = 3;
-                rText = aIt->sText.Copy( 0, 5 ); // #i21237#
-                break;
-
-            case TOKEN_LINK_START:
-            case TOKEN_LINK_END:
-                break;
-
-            default:
-                nRet = 4;
-                break;
-            }
-        }
-
-        if( !bPgNumFnd )
-            nRet = 1;
-    }
-
-    return nRet;
-}
-
-bool lcl_IsHyperlinked(const SwForm& rForm, sal_uInt16 nTOXLvl)
-{
-    bool bRes = false;
-    for (sal_uInt16 nI = 1; nI < nTOXLvl; ++nI)
-    {
-        // #i21237#
-        SwFormTokens aPattern = rForm.GetPattern(nI);
-
-        if ( !aPattern.empty() )
-        {
-            SwFormTokens::iterator aIt = aPattern.begin();
-
-            FormTokenType eTType;
-
-            // #i21237#
-            while ( ++aIt != aPattern.end() )
-            {
-                eTType = aIt->eTokenType;
-                switch (eTType)
-                {
-                case TOKEN_LINK_START:
-                case TOKEN_LINK_END:
-                    bRes = true;
-                break;
-                default:
-                    ;
-                }
-            }
-        }
-    }
-    return bRes;
-}
 
 void AttributeOutputBase::StartTOX( const SwSection& rSect )
 {
@@ -2242,19 +1905,6 @@ void AttributeOutputBase::StartTOX( const SwSection& rSect )
                             //output \o 1-X where X is the highest normal outline style to be included in the toc
                             if ( nMaxMSAutoEvaluate )
                             {
-                                if (nMaxMSAutoEvaluate > WW8ListManager::nMaxLevel)
-                                    nMaxMSAutoEvaluate = WW8ListManager::nMaxLevel;
-
-                                sStr.APPEND_CONST_ASC( "\\o \"1-" );
-                                sStr += String::CreateFromInt32( nMaxMSAutoEvaluate );
-                                sStr.AppendAscii(sEntryEnd);
-                            }
-
-                            //collect up any other styles in the writer TOC which will
-                            //not already appear in the MS TOC and place then into the
-                            //\t option
-                            if( nMaxMSAutoEvaluate < nTOXLvl )
-                            {
                                 // collect this templates into the \t option
                                 for( n = rColls.Count(); n;)
                                 {
@@ -2293,47 +1943,7 @@ void AttributeOutputBase::StartTOX( const SwSection& rSect )
                                             SwTxtFmtColl* pColl = GetExport().pDoc->FindTxtFmtCollByName(sStyle);
                                             if (!pColl->IsAssignedToListLevelOfOutlineStyle() || pColl->GetAssignedOutlineStyleLevel() < nTOXLvl)
                                             {
-                                                if( sTOption.Len() )
-                                                    sTOption += ',';
-                                                ( sTOption += sStyle ) += sLvl;
-                                            }
-                                        }
-                                    } while( STRING_NOTFOUND != nPos );
-                                }
-                            }
-
-                            {
                                 String aFillTxt;
-                                sal_uInt8 nNoPgStt = MAXLEVEL, nNoPgEnd = MAXLEVEL;
-                                bool bFirstFillTxt = true, bOnlyText = true;
-                                for( n = 0; n < nTOXLvl; ++n )
-                                {
-                                    String aTxt;
-                                    int nRet = ::lcl_CheckForm( pTOX->GetTOXForm(),
-                                        static_cast< sal_uInt8 >(n+1), aTxt );
-                                    if( 1 == nRet )
-                                    {
-                                        bOnlyText = false;
-                                        if( MAXLEVEL == nNoPgStt )
-                                            nNoPgStt = static_cast< sal_uInt8 >(n+1);
-                                    }
-                                    else
-                                    {
-                                        if( MAXLEVEL != nNoPgStt &&
-                                            MAXLEVEL == nNoPgEnd )
-                                            nNoPgEnd = sal_uInt8(n);
-
-                                        bOnlyText = bOnlyText && 3 == nRet;
-                                        if( 3 == nRet || 4 == nRet )
-                                        {
-                                            if( bFirstFillTxt )
-                                                aFillTxt = aTxt;
-                                            else if( aFillTxt != aTxt )
-                                                aFillTxt.Erase();
-                                            bFirstFillTxt = false;
-                                        }
-                                    }
-                                }
                                 if( MAXLEVEL != nNoPgStt )
                                 {
                                     if (WW8ListManager::nMaxLevel < nNoPgEnd)
@@ -2354,21 +1964,6 @@ void AttributeOutputBase::StartTOX( const SwSection& rSect )
 
                             if( sTOption.Len() )
                             {
-                                sStr.APPEND_CONST_ASC( "\\t \"" );
-                                sStr += sTOption;
-                                sStr.AppendAscii(sEntryEnd);
-                            }
-
-                            if (lcl_IsHyperlinked(pTOX->GetTOXForm(), nTOXLvl))
-                                sStr.APPEND_CONST_ASC("\\h");
-                    }
-                    break;
-                }
-            }
-        }
-
-        if ( sStr.Len() )
-        {
             GetExport( ).bInWriteTOX = true;
             GetExport( ).OutputField( 0, eCode, sStr,
                                       WRITEFIELD_START | WRITEFIELD_CMD_START | WRITEFIELD_CMD_END );
@@ -2471,13 +2066,6 @@ void WW8Export::WritePostItBegin( WW8Bytes* pOut )
         pChpPlc->AppendFkpEntry( Strm().Tell(), static_cast< short >(pArr - aArr), aArr );
 }
 
-String FieldString(ww::eField eIndex)
-{
-    String sRet(CREATE_CONST_ASC("  "));
-    if (const char *pField = ww::GetEnglishFieldName(eIndex))
-        sRet.InsertAscii(pField, 1);
-    return sRet;
-}
 
 void WW8AttributeOutput::HiddenField( const SwField& rFld )
 {
@@ -2714,53 +2302,6 @@ void AttributeOutputBase::TextField( const SwFmtFld& rField )
                 case DI_COMMENT:
                     eFld = ww::eCOMMENTS;
                     break;
-                case DI_DOCNO:
-                    eFld = ww::eREVNUM;
-                    break;
-                case DI_CREATE:
-                    if (DI_SUB_AUTHOR == (nSubType & DI_SUB_MASK))
-                        eFld = ww::eAUTHOR;
-                    else if (GetExport().GetNumberFmt(*pFld, sStr))
-                        eFld = ww::eCREATEDATE;
-                    break;
-
-                case DI_CHANGE:
-                    if (DI_SUB_AUTHOR == (nSubType & DI_SUB_MASK))
-                        eFld = ww::eLASTSAVEDBY;
-                    else if (GetExport().GetNumberFmt(*pFld, sStr))
-                        eFld = ww::eSAVEDATE;
-                    break;
-
-                case DI_PRINT:
-                    if (DI_SUB_AUTHOR != (nSubType & DI_SUB_MASK) &&
-                        GetExport().GetNumberFmt(*pFld, sStr))
-                        eFld = ww::ePRINTDATE;
-                    break;
-                case DI_EDIT:
-                    if( DI_SUB_AUTHOR != (nSubType & DI_SUB_MASK ) &&
-                        GetExport().GetNumberFmt( *pFld, sStr ))
-                        eFld = ww::eSAVEDATE;
-                    break;
-                case DI_CUSTOM:
-                    eFld = ww::eDOCPROPERTY;
-                    {
-                        static String sQuotes('\"');
-                        const SwDocInfoField * pDocInfoField =
-                        dynamic_cast<const SwDocInfoField *> (pFld);
-
-                        if (pDocInfoField != NULL)
-                        {
-                            String sFieldname = pDocInfoField->GetFieldName();
-                            xub_StrLen nIndex = sFieldname.Search(':');
-
-                            if (nIndex != sFieldname.Len())
-                                sFieldname = sFieldname.Copy(nIndex + 1);
-
-                            sStr.Insert(sQuotes);
-                            sStr.Insert(sFieldname);
-                            sStr.Insert(sQuotes);
-                        }
-                    }
                     break;
                 default:
                     break;
@@ -2823,17 +2364,6 @@ void AttributeOutputBase::TextField( const SwFmtFld& rField )
                     break;
                 case EU_SHORTCUT:
                     eFld = ww::eUSERINITIALS;
-                    break;
-                case EU_STREET:
-                case EU_COUNTRY:
-                case EU_ZIP:
-                case EU_CITY:
-                    eFld = ww::eUSERADDRESS;
-                    break;
-            }
-
-            if (eFld != ww::eNONE)
-            {
                 sStr = FieldString(eFld);
                 GetExport().OutputField(pFld, eFld, sStr);
             }
@@ -3226,25 +2756,6 @@ void WW8Export::WriteFtnBegin( const SwFmtFtn& rFtn, WW8Bytes* pOutArr )
     }
 }
 
-static bool lcl_IsAtTxtEnd(const SwFmtFtn& rFtn)
-{
-    bool bRet = true;
-    if( rFtn.GetTxtFtn() )
-    {
-        sal_uInt16 nWh = static_cast< sal_uInt16 >(rFtn.IsEndNote() ? RES_END_AT_TXTEND
-                                      : RES_FTN_AT_TXTEND);
-        const SwSectionNode* pSectNd = rFtn.GetTxtFtn()->GetTxtNode().
-                                                        FindSectionNode();
-        while( pSectNd && FTNEND_ATPGORDOCEND ==
-                ((const SwFmtFtnAtTxtEnd&)pSectNd->GetSection().GetFmt()->
-                GetFmtAttr( nWh, true)).GetValue() )
-            pSectNd = pSectNd->StartOfSectionNode()->FindSectionNode();
-
-        if (!pSectNd)
-            bRet = false;   // the is ftn/end collected at Page- or Doc-End
-    }
-    return bRet;
-}
 
 
 void AttributeOutputBase::TextFootnote( const SwFmtFtn& rFtn )
@@ -3488,25 +2999,6 @@ void WW8AttributeOutput::FormatFrameSize( const SwFmtFrmSize& rSize )
         m_rWW8Export.InsUInt16(
             msword_cast<sal_uInt16>(SvxPaperInfo::GetSloppyPaperDimension(rSize.GetWidth())));
 
-        /*sprmSYaPage*/
-        if( m_rWW8Export.bWrtWW8 )
-            m_rWW8Export.InsUInt16( NS_sprm::LN_SYaPage );
-        else
-            m_rWW8Export.pO->Insert( 165, m_rWW8Export.pO->Count() );
-        m_rWW8Export.InsUInt16(
-            msword_cast<sal_uInt16>(SvxPaperInfo::GetSloppyPaperDimension(rSize.GetHeight())));
-    }
-}
-
-// FillOrder fehlt noch
-
-// ReplaceCr() wird fuer Pagebreaks und Pagedescs gebraucht. Es wird ein
-// bereits geschriebenes CR durch ein Break-Zeichen ersetzt. Replace muss
-// direkt nach Schreiben des CR gerufen werden.
-// Rueckgabe: FilePos des ersetzten CRs + 1 oder 0 fuer nicht ersetzt
-
-sal_uLong WW8Export::ReplaceCr( sal_uInt8 nChar )
-{
     // Bug #49917#
     ASSERT( nChar, "gegen 0 ersetzt bringt WW97/95 zum Absturz" );
 
@@ -3615,17 +3107,6 @@ void WW8AttributeOutput::PageBreakBefore( bool bBreak )
     // sprmPPageBreakBefore/sprmPFPageBreakBefore
     if ( m_rWW8Export.bWrtWW8 )
         m_rWW8Export.InsUInt16( NS_sprm::LN_PFPageBreakBefore );
-    else
-        m_rWW8Export.pO->Insert( 9, m_rWW8Export.pO->Count() );
-
-    m_rWW8Export.pO->Insert( bBreak ? 1 : 0, m_rWW8Export.pO->Count() );
-}
-
-// Breaks schreiben nichts in das Ausgabe-Feld rWrt.pO,
-// sondern nur in den Text-Stream ( Bedingung dafuer, dass sie von Out_Break...
-// gerufen werden duerfen )
-void AttributeOutputBase::FormatBreak( const SvxFmtBreakItem& rBreak )
-{
     if ( GetExport().bStyDef )
     {
         switch ( rBreak.GetBreak() )
@@ -4117,84 +3598,6 @@ void WW8AttributeOutput::FormatBackground( const SvxBrushItem& rBrush )
     }
 }
 
-WW8_BRC WW8Export::TranslateBorderLine(const SvxBorderLine& rLine,
-    sal_uInt16 nDist, bool bShadow)
-{
-    // M.M. This function writes out border lines to the word format similar to
-    // what SwRTFWriter::OutRTFBorder does in the RTF filter Eventually it
-    // would be nice if all this functionality was in the one place
-    WW8_BRC aBrc;
-    sal_uInt16 nWidth = rLine.GetInWidth() + rLine.GetOutWidth();
-    sal_uInt8 brcType = 0, nColCode = 0;
-
-    if( nWidth )                                // Linie ?
-    {
-        // BRC.brcType
-        bool bDouble = 0 != rLine.GetInWidth() && 0 != rLine.GetOutWidth();
-        bool bThick = !bDouble && !bWrtWW8 && nWidth > 75;
-        if( bDouble )
-            brcType = 3;
-        else if( bThick )
-            brcType = 2;
-        else
-            brcType = 1;
-
-        // BRC.dxpLineWidth
-        if( bThick )
-            nWidth /= 2;
-
-        if( bWrtWW8 )
-        {
-            // Angabe in 8tel Punkten, also durch 2.5, da 1 Punkt = 20 Twips
-            nWidth = (( nWidth * 8 ) + 10 ) / 20;
-            if( 0xff < nWidth )
-                nWidth = 0xff;
-        }
-        else
-        {
-            // Angabe in 0.75 pt
-            nWidth = ( nWidth + 7 ) / 15;
-            if( nWidth > 5 )
-                nWidth = 5;
-        }
-
-        if( 0 == nWidth )                       // ganz duenne Linie
-            nWidth = 1;                         //       nicht weglassen
-
-        // BRC.ico
-        nColCode = TransCol( rLine.GetColor() );
-    }
-
-    // BRC.dxpSpace
-    sal_uInt16 nLDist = nDist;
-    nLDist /= 20;               // Masseinheit : pt
-    if( nLDist > 0x1f )
-        nLDist = 0x1f;
-
-    if( bWrtWW8 )
-    {
-        aBrc.aBits1[0] = sal_uInt8(nWidth);
-        aBrc.aBits1[1] = brcType;
-        aBrc.aBits2[0] = nColCode;
-        aBrc.aBits2[1] = sal_uInt8(nLDist);
-
-        // fShadow, keine weiteren Einstellungen im WW moeglich
-        if( bShadow )
-            aBrc.aBits2[1] |= 0x20;
-    }
-    else
-    {
-        sal_uInt16 aBits = nWidth + ( brcType << 3 );
-        aBits |= (nColCode & 0x1f) << 6;
-        aBits |= nLDist << 11;
-        // fShadow, keine weiteren Einstellungen im WW moeglich
-        if( bShadow )
-            aBits |= 0x20;
-        ShortToSVBT16( aBits, aBrc.aBits1);
-    }
-
-    return aBrc;
-}
 
 // MakeBorderLine() bekommt einen WW8Bytes* uebergeben, um die Funktion
 // auch fuer die Tabellen-Umrandungen zu benutzen.
@@ -4457,17 +3860,6 @@ void AttributeOutputBase::FormatColumns( const SwFmtCol& rCol )
 			const SvxLRSpaceItem &rLR = pFmt->GetLRSpace();
 			nPageSize = pFmt->GetFrmSize().GetWidth();
 			nPageSize -= rLR.GetLeft() + rLR.GetRight();
-			//i120133: The Section width should consider page indent value.
-			nPageSize -= rCol.GetAdjustValue();
-
-		}
-
-        // Nachsehen, ob alle Spalten gleich sind
-        bool bEven = true;
-        sal_uInt16 n;
-        sal_uInt16 nColWidth = rCol.CalcPrtColWidth( 0, (sal_uInt16)nPageSize );
-        for ( n = 1; n < nCols; n++ )
-        {
             short nDiff = nColWidth -
                 rCol.CalcPrtColWidth( n, (sal_uInt16)nPageSize );
 
@@ -4595,23 +3987,6 @@ void WW8AttributeOutput::ParaAdjust( const SvxAdjustItem& rAdjust )
             nAdj = 0;
             nAdjBiDi = 2;
             break;
-        case SVX_ADJUST_RIGHT:
-            nAdj = 2;
-            nAdjBiDi = 0;
-            break;
-        case SVX_ADJUST_BLOCKLINE:
-        case SVX_ADJUST_BLOCK:
-            nAdj = nAdjBiDi = 3;
-            break;
-        case SVX_ADJUST_CENTER:
-            nAdj = nAdjBiDi = 1;
-            break;
-        default:
-            return;    // not a supported Attribut
-    }
-
-    if ( 255 != nAdj )        // supported Attribut?
-    {
         if ( m_rWW8Export.bWrtWW8 )
         {
             m_rWW8Export.InsUInt16( NS_sprm::LN_PJc );
@@ -4752,21 +4127,6 @@ void WW8AttributeOutput::ParaWidows( const SvxWidowsItem& rWidows )
 }
 
 
-class SwWW8WrTabu
-{
-    sal_uInt8* pDel;                 // DelArray
-    sal_uInt8* pAddPos;              // AddPos-Array
-    sal_uInt8* pAddTyp;              // AddTyp-Array
-    sal_uInt16 nAdd;            // so viele Tabs kommen hinzu
-    sal_uInt16 nDel;            // so viele Tabs fallen weg
-public:
-    SwWW8WrTabu(sal_uInt16 nDelMax, sal_uInt16 nAddMax);
-    ~SwWW8WrTabu();
-
-    void Add(const SvxTabStop &rTS, long nAdjustment);
-    void Del(const SvxTabStop &rTS, long nAdjustment);
-    void PutAll(WW8Export& rWW8Wrt);
-};
 
 SwWW8WrTabu::SwWW8WrTabu(sal_uInt16 nDelMax, sal_uInt16 nAddMax)
     : nAdd(0), nDel(0)
@@ -4875,21 +4235,6 @@ void SwWW8WrTabu::PutAll(WW8Export& rWrt)
 }
 
 
-static void ParaTabStopAdd( WW8Export& rWrt,
-                            const SvxTabStopItem& rTStops,
-                            const long nLParaMgn )
-{
-    SwWW8WrTabu aTab( 0, rTStops.Count());
-
-    for( sal_uInt16 n = 0; n < rTStops.Count(); n++ )
-    {
-        const SvxTabStop& rTS = rTStops[n];
-        // Def-Tabs ignorieren
-        if (SVX_TAB_ADJUST_DEFAULT != rTS.GetAdjustment())
-            aTab.Add(rTS, nLParaMgn);
-    }
-    aTab.PutAll( rWrt );
-}
 
 bool lcl_IsEqual(long nOneLeft, const SvxTabStop &rOne,
     long nTwoLeft, const SvxTabStop &rTwo)
@@ -4902,83 +4247,6 @@ bool lcl_IsEqual(long nOneLeft, const SvxTabStop &rOne,
           );
 }
 
-static void ParaTabStopDelAdd( WW8Export& rWrt,
-                               const SvxTabStopItem& rTStyle,
-                               const long nLStypeMgn,
-                               const SvxTabStopItem& rTNew,
-                               const long nLParaMgn )
-{
-    SwWW8WrTabu aTab(rTStyle.Count(), rTNew.Count());
-
-    sal_uInt16 nO = 0;      // rTStyle Index
-    sal_uInt16 nN = 0;      // rTNew Index
-
-    do {
-        const SvxTabStop* pTO;
-        long nOP;
-        if( nO < rTStyle.Count() )                  // alt noch nicht am Ende ?
-        {
-            pTO = &rTStyle[ nO ];
-            nOP = pTO->GetTabPos() + nLStypeMgn;
-            if( SVX_TAB_ADJUST_DEFAULT == pTO->GetAdjustment() )
-            {
-                nO++;                                // Default-Tab ignorieren
-                continue;
-            }
-        }
-        else
-        {
-            pTO = 0;
-            nOP = LONG_MAX;
-        }
-
-        const SvxTabStop* pTN;
-        long nNP;
-        if( nN < rTNew.Count() )                    // neu noch nicht am Ende
-        {
-            pTN = &rTNew[ nN ];
-            nNP = pTN->GetTabPos() + nLParaMgn;
-            if( SVX_TAB_ADJUST_DEFAULT == pTN->GetAdjustment() )
-            {
-                nN++;                               // Default-Tab ignorieren
-                continue;
-            }
-        }
-        else
-        {
-            pTN = 0;
-            nNP = LONG_MAX;
-        }
-
-        if( nOP == LONG_MAX && nNP == LONG_MAX )
-            break;                                  // alles fertig
-
-        if( nOP < nNP )                             // naechster Tab ist alt
-        {
-            aTab.Del(*pTO, nLStypeMgn);             // muss geloescht werden
-            nO++;
-        }
-        else if( nNP < nOP )                        // naechster Tab ist neu
-        {
-            aTab.Add(*pTN, nLParaMgn);              // muss eigefuegt werden
-            nN++;
-        }
-        else if (lcl_IsEqual(nOP, *pTO, nNP, *pTN)) // Tabs sind gleich:
-        {
-            nO++;                                   // nichts zu tun
-            nN++;
-        }
-        else                                        // Tabs selbe Pos, diff Typ
-        {
-            aTab.Del(*pTO, nLStypeMgn);             // alten loeschen
-            aTab.Add(*pTN, nLParaMgn);              // neuen einfuegen
-            nO++;
-            nN++;
-        }
-    } while( 1 );
-
-    aTab.PutAll( rWrt );
-}
 
 void WW8AttributeOutput::ParaTabStop( const SvxTabStopItem& rTabStops )
 {
@@ -5199,82 +4467,6 @@ void AttributeOutputBase::OutputItem( const SfxPoolItem& rHt )
         case RES_PARATR_NUMRULE:
             ParaNumRule( static_cast< const SwNumRuleItem& >( rHt ) );
             break;
-        case RES_PARATR_SCRIPTSPACE:
-            ParaScriptSpace( static_cast< const SfxBoolItem& >( rHt ) );
-            break;
-        case RES_PARATR_HANGINGPUNCTUATION:
-            ParaHangingPunctuation( static_cast< const SfxBoolItem& >( rHt ) );
-            break;
-        case RES_PARATR_FORBIDDEN_RULES:
-            ParaForbiddenRules( static_cast< const SfxBoolItem& >( rHt ) );
-            break;
-        case RES_PARATR_VERTALIGN:
-            ParaVerticalAlign( static_cast< const SvxParaVertAlignItem& >( rHt ) );
-            break;
-        case RES_PARATR_SNAPTOGRID:
-            ParaSnapToGrid( static_cast< const SvxParaGridItem& >( rHt ) );
-            break;
-
-        case RES_FRM_SIZE:
-            FormatFrameSize( static_cast< const SwFmtFrmSize& >( rHt ) );
-            break;
-        case RES_PAPER_BIN:
-            FormatPaperBin( static_cast< const SvxPaperBinItem& >( rHt ) );
-            break;
-        case RES_LR_SPACE:
-            FormatLRSpace( static_cast< const SvxLRSpaceItem& >( rHt ) );
-            break;
-        case RES_UL_SPACE:
-            FormatULSpace( static_cast< const SvxULSpaceItem& >( rHt ) );
-            break;
-        case RES_PAGEDESC:
-            FormatPageDescription( static_cast< const SwFmtPageDesc& >( rHt ) );
-            break;
-        case RES_BREAK:
-            FormatBreak( static_cast< const SvxFmtBreakItem& >( rHt ) );
-            break;
-        case RES_SURROUND:
-            FormatSurround( static_cast< const SwFmtSurround& >( rHt ) );
-            break;
-        case RES_VERT_ORIENT:
-            FormatVertOrientation( static_cast< const SwFmtVertOrient& >( rHt ) );
-            break;
-        case RES_HORI_ORIENT:
-            FormatHorizOrientation( static_cast< const SwFmtHoriOrient& >( rHt ) );
-            break;
-        case RES_ANCHOR:
-            FormatAnchor( static_cast< const SwFmtAnchor& >( rHt ) );
-            break;
-        case RES_BACKGROUND:
-            FormatBackground( static_cast< const SvxBrushItem& >( rHt ) );
-            break;
-        case RES_BOX:
-            FormatBox( static_cast< const SvxBoxItem& >( rHt ) );
-            break;
-        case RES_COL:
-            FormatColumns( static_cast< const SwFmtCol& >( rHt ) );
-            break;
-        case RES_KEEP:
-            FormatKeep( static_cast< const SvxFmtKeepItem& >( rHt ) );
-            break;
-        case RES_TEXTGRID:
-            FormatTextGrid( static_cast< const SwTextGridItem& >( rHt ) );
-            break;
-        case RES_LINENUMBER:
-            FormatLineNumbering( static_cast< const SwFmtLineNumber& >( rHt ) );
-            break;
-        case RES_FRAMEDIR:
-            FormatFrameDirection( static_cast< const SvxFrameDirectionItem& >( rHt ) );
-            break;
-
-        default:
-            OSL_TRACE("Unhandled SfxPoolItem with id %d.\n", rHt.Which() );
-            break;
-    }
-}
-
-void AttributeOutputBase::OutputStyleItemSet( const SfxItemSet& rSet, sal_Bool bDeep, sal_Bool bTestForDefault )
-{
     // based on OutputItemSet() from wrt_fn.cxx
 
     const SfxItemPool& rPool = *rSet.GetPool();

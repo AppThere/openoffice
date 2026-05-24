@@ -214,59 +214,6 @@ SwTxtFmtColl *lcl_GetParaStyle(const String& rCollName, SwDoc* pDoc)
 	}
 	return pColl;
 }
-void lcl_DisposeView( SfxViewFrame* pToClose, SwDocShell* pDocShell )
-{
-    // check if the view frame still exists
-    SfxViewFrame* pFound = SfxViewFrame::GetFirst( pDocShell,
-                                sal_False );
-    while(pFound)
-    {
-        if( pFound == pToClose)
-        {
-            pToClose->DoClose();
-            break;
-        }
-        pFound = SfxViewFrame::GetNext( *pFound,
-                                pDocShell,
-                                sal_False );
-    }
-}
-/* -----------------------------10.03.00 18:02--------------------------------
-
- ---------------------------------------------------------------------------*/
-const Sequence< sal_Int8 > & SwXTextDocument::getUnoTunnelId()
-{
-    static Sequence< sal_Int8 > aSeq = ::CreateUnoTunnelId();
-	return aSeq;
-}
-/* -----------------------------10.03.00 18:04--------------------------------
-
- ---------------------------------------------------------------------------*/
-sal_Int64 SAL_CALL SwXTextDocument::getSomething( const Sequence< sal_Int8 >& rId )
-	throw(RuntimeException)
-{
-    if( rId.getLength() == 16
-        && 0 == rtl_compareMemory( getUnoTunnelId().getConstArray(),
-										rId.getConstArray(), 16 ) )
-    {
-            return sal::static_int_cast< sal_Int64 >( reinterpret_cast< sal_IntPtr >( this ));
-    }
-
-	sal_Int64 nRet = SfxBaseModel::getSomething( rId );
-	if ( nRet )
-		return nRet;
-	else
-	{
-		GetNumberFormatter();
-		Any aNumTunnel = xNumFmtAgg->queryAggregation(::getCppuType((Reference<XUnoTunnel>*)0));
-		Reference<XUnoTunnel> xNumTunnel;
-		aNumTunnel >>= xNumTunnel;
-		if(xNumTunnel.is())
-			return xNumTunnel->getSomething(rId);
-	}
-
-	return SfxBaseModel::getSomething( rId );
-}
 /* -----------------------------16.03.00 14:12--------------------------------
 
  ---------------------------------------------------------------------------*/
@@ -422,19 +369,6 @@ SwXTextDocument::~SwXTextDocument()
 
 /*-- 18.12.98 11:55:08---------------------------------------------------
 
-  -----------------------------------------------------------------------*/
-/* -----------------18.12.98 12:49-------------------
- *
- * --------------------------------------------------*/
-SwXDocumentPropertyHelper * SwXTextDocument::GetPropertyHelper ()
-{
-	if(!xPropertyHelper.is())
-	{
-		pPropertyHelper = new SwXDocumentPropertyHelper(*pDocShell->GetDoc());
-		xPropertyHelper = (cppu::OWeakObject*)pPropertyHelper;
-	}
-	return pPropertyHelper;
-}
 void SwXTextDocument::GetNumberFormatter()
 {
 	if(IsValid())
@@ -456,13 +390,6 @@ void SwXTextDocument::GetNumberFormatter()
             const uno::Type& rTunnelType = ::getCppuType((Reference <XUnoTunnel>*)0);
             Any aNumTunnel = xNumFmtAgg->queryAggregation(rTunnelType);
 			SvNumberFormatsSupplierObj* pNumFmt = 0;
-            Reference< XUnoTunnel > xNumTunnel;
-            if(aNumTunnel >>= xNumTunnel)
-			{
-                pNumFmt = reinterpret_cast<SvNumberFormatsSupplierObj*>(
-                        xNumTunnel->getSomething(SvNumberFormatsSupplierObj::getUnoTunnelId()));
-
-			}
 			DBG_ASSERT(pNumFmt, "No number formatter available");
 			if(!pNumFmt->GetNumberFormatter())
 				pNumFmt->SetNumberFormatter(pDocShell->GetDoc()->GetNumberFormatter( sal_True ));
@@ -471,19 +398,6 @@ void SwXTextDocument::GetNumberFormatter()
 }
 /*-- 18.12.98 11:55:11---------------------------------------------------
 
-  -----------------------------------------------------------------------*/
-Reference< XText >  SwXTextDocument::getText(void) throw( RuntimeException )
-{
-	::vos::OGuard aGuard(Application::GetSolarMutex());
-	if(!IsValid())
-		throw RuntimeException();
-	if(!xBodyText.is())
-	{
-		pBodyText = new SwXBodyText(pDocShell->GetDoc());
-		xBodyText = pBodyText;
-	}
-	return xBodyText;
-}
 /*-- 18.12.98 11:55:11---------------------------------------------------
 
   -----------------------------------------------------------------------*/
@@ -867,131 +781,6 @@ Reference< util::XSearchDescriptor >  SwXTextDocument::createSearchDescriptor(vo
 	return xRet;
 
 }
-/* -----------------26.02.99 16:08-------------------
- * wird fuer findAll/First/Next verwendet
- * --------------------------------------------------*/
-SwUnoCrsr* 	SwXTextDocument::FindAny(const Reference< util::XSearchDescriptor > & xDesc,
-										Reference< XTextCursor > & xCrsr, sal_Bool bAll,
-												sal_Int32& nResult,
-												Reference< XInterface >  xLastResult)
-{
-	Reference< XUnoTunnel > xDescTunnel(xDesc, UNO_QUERY);
-	if(!IsValid() || !xDescTunnel.is() || !xDescTunnel->getSomething(SwXTextSearch::getUnoTunnelId()))
-		return 0;
-
-	SwUnoCrsr* 	pUnoCrsr = CreateCursorForSearch(xCrsr);
-    const SwXTextSearch* pSearch = reinterpret_cast<const SwXTextSearch*>(
-        xDescTunnel->getSomething(SwXTextSearch::getUnoTunnelId()));
-
-	sal_Bool bParentInExtra = sal_False;
-	if(xLastResult.is())
-	{
-		Reference<XUnoTunnel> xCursorTunnel( xLastResult, UNO_QUERY);
-		OTextCursorHelper* pPosCrsr = 0;
-		if(xCursorTunnel.is())
-		{
-            pPosCrsr = reinterpret_cast<OTextCursorHelper*>(xCursorTunnel->getSomething(
-                                    OTextCursorHelper::getUnoTunnelId()));
-		}
-		SwPaM* pCrsr = pPosCrsr ? pPosCrsr->GetPaM() : 0;
-		if(pCrsr)
-		{
-			*pUnoCrsr->GetPoint() = *pCrsr->End();
-			pUnoCrsr->DeleteMark();
-		}
-		else
-		{
-			SwXTextRange* pRange = 0;
-			if(xCursorTunnel.is())
-			{
-                pRange = reinterpret_cast<SwXTextRange*>(xCursorTunnel->getSomething(
-                                        SwXTextRange::getUnoTunnelId()));
-			}
-			if(!pRange)
-				return 0;
-			pRange->GetPositions(*pUnoCrsr);
-			if(pUnoCrsr->HasMark())
-			{
-				if(*pUnoCrsr->GetPoint() < *pUnoCrsr->GetMark())
-					pUnoCrsr->Exchange();
-				pUnoCrsr->DeleteMark();
-			}
-		}
-		const SwNode* pRangeNode = pUnoCrsr->GetNode();
-        bParentInExtra = pRangeNode->FindFlyStartNode() ||
-                            pRangeNode->FindFootnoteStartNode() ||
-                            pRangeNode->FindHeaderStartNode() ||
-                            pRangeNode->FindFooterStartNode() ;
-	}
-
-    util::SearchOptions aSearchOpt;
-	pSearch->FillSearchOptions( aSearchOpt );
-
-/*
- * folgende Kombinationen sind erlaubt:
- *  - suche einen im Body:					-> FND_IN_BODY
- *  - suche alle im Body: 					-> FND_IN_BODYONLY | FND_IN_SELALL
- *  - suche in Selectionen: einen / alle    -> FND_IN_SEL  [ | FND_IN_SELALL ]
- *  - suche im nicht Body: einen / alle     -> FND_IN_OTHER [ | FND_IN_SELALL ]
- *  - suche ueberall alle: 					-> FND_IN_SELALL
- */
-	int eRanges(FND_IN_BODY);
-	if(bParentInExtra)
-		eRanges = FND_IN_OTHER;
-	if(bAll) //immer - ueberall?
-		eRanges = FND_IN_SELALL;
-	SwDocPositions eStart = !bAll ? DOCPOS_CURR : pSearch->bBack ? DOCPOS_END : DOCPOS_START;
-	SwDocPositions eEnd = pSearch->bBack ? DOCPOS_START : DOCPOS_END;
-
-	nResult = 0;
-	sal_uInt16 nSearchProc = 0;
-	while(nSearchProc < 2)
-	{
-		//try attribute search first
-		if(pSearch->HasSearchAttributes())
-		{
-			SfxItemSet aSearch(pDocShell->GetDoc()->GetAttrPool(),
-								RES_CHRATR_BEGIN, RES_CHRATR_END-1,
-								RES_PARATR_BEGIN, RES_PARATR_END-1,
-								RES_FRMATR_BEGIN, RES_FRMATR_END-1,
-								RES_TXTATR_INETFMT,	RES_TXTATR_CHARFMT,
-								0);
-			pSearch->FillSearchItemSet(aSearch);
-            sal_Bool bCancel;
-            nResult = (sal_Int32)pUnoCrsr->Find( aSearch, !pSearch->bStyles,
-                        eStart, eEnd, bCancel,
-						(FindRanges)eRanges,
-						pSearch->sSearchText.Len() ? &aSearchOpt : 0,
-						0 );
-		}
-		else if(pSearch->bStyles)
-		{
-			SwTxtFmtColl *pSearchColl = lcl_GetParaStyle(pSearch->sSearchText, pUnoCrsr->GetDoc());
-			//pSearch->sReplaceText
-			SwTxtFmtColl *pReplaceColl = 0;
-            sal_Bool bCancel;
-			nResult = (sal_Int32)pUnoCrsr->Find( *pSearchColl,
-                        eStart, eEnd, bCancel,
-						(FindRanges)eRanges, pReplaceColl );
-		}
-		else
-		{
-			//todo/mba: assuming that notes should be omitted
-			sal_Bool bSearchInNotes = sal_False;
-			sal_Bool bCancel;
-			nResult = (sal_Int32)pUnoCrsr->Find( aSearchOpt, bSearchInNotes,
-                    eStart, eEnd, bCancel,
-					(FindRanges)eRanges,
-					/*int bReplace =*/sal_False );
-		}
-		nSearchProc++;
-		if(nResult || (eRanges&(FND_IN_SELALL|FND_IN_OTHER)))
-			break;
-		//second step - find in other
-		eRanges = FND_IN_OTHER;
-	}
-	return pUnoCrsr;
-}
 /*-- 18.12.98 11:55:23---------------------------------------------------
 
   -----------------------------------------------------------------------*/
@@ -1025,14 +814,6 @@ Reference< XInterface >  SwXTextDocument::findFirst(const Reference< util::XSear
 	if(!pResultCrsr)
 		throw RuntimeException();
 	Reference< XInterface >  xRet;
-	if(nResult)
-	{
-        const uno::Reference< text::XText >  xParent =
-            ::sw::CreateParentXText(*pDocShell->GetDoc(),
-                    *pResultCrsr->GetPoint());
-        xRet = *new SwXTextCursor(xParent, *pResultCrsr);
-        delete pResultCrsr;
-	}
 	return xRet;
 }
 /*-- 18.12.98 11:55:24---------------------------------------------------
@@ -1048,19 +829,6 @@ Reference< XInterface >  SwXTextDocument::findNext(const Reference< XInterface >
 	Reference< XTextCursor >  xCrsr;
 	if(!xStartAt.is())
 		throw RuntimeException();
-	SwUnoCrsr* pResultCrsr = FindAny(xDesc, xCrsr, sal_False, nResult, xStartAt);
-	if(!pResultCrsr)
-		throw RuntimeException();
-	Reference< XInterface >  xRet;
-	if(nResult)
-	{
-        const uno::Reference< text::XText >  xParent =
-            ::sw::CreateParentXText(*pDocShell->GetDoc(),
-                    *pResultCrsr->GetPoint());
-
-        xRet = *new SwXTextCursor(xParent, *pResultCrsr);
-        delete pResultCrsr;
-	}
 	return xRet;
 }
 /*-- 18.12.98 11:55:24---------------------------------------------------
@@ -1102,27 +870,6 @@ Sequence< beans::PropertyValue > SwXTextDocument::getPagePrintSettings(void)
 	else
 		throw RuntimeException();
 	return aSeq;
-}
-/* -----------------24.02.99 10:57-------------------
- *
- * --------------------------------------------------*/
-sal_uInt32 lcl_Any_To_ULONG(const Any& rValue, sal_Bool& bException)
-{
-	bException = sal_False;
-	TypeClass eType = rValue.getValueType().getTypeClass();
-
-	sal_uInt32 nRet = 0;
-    if( eType == TypeClass_UNSIGNED_LONG )
-		rValue >>= nRet;
-    else
-	{
-         sal_Int32 nVal=0;
-         bException = !(rValue >>= nVal);
-         if( !bException )
-			nRet = (sal_uInt32)nVal;
-	}
-
-	return nRet;
 }
 /*-- 09.06.2004 12:18:10---------------------------------------------------
 
@@ -1280,14 +1027,6 @@ void SwXTextDocument::printPages(const Sequence< beans::PropertyValue >& xOption
 					throw IllegalArgumentException();
 			}
 
-			// Sort-Property
-			else if ( rProp.Name == sSort )
-			{
-				if ( rProp.Value.getValueType() == ::getBooleanCppuType() )
-					aReq.AppendItem(SfxBoolItem( SID_PRINT_SORT, *(sal_Bool*)rProp.Value.getValue() ) );
-				else
-					throw IllegalArgumentException();
-			}
 
 			// Pages-Property
 			else if ( rProp.Name == sPages )
@@ -1313,20 +1052,6 @@ void SwXTextDocument::printPages(const Sequence< beans::PropertyValue >& xOption
 }
 /*-- 18.12.98 11:55:25---------------------------------------------------
 
-  -----------------------------------------------------------------------*/
-Reference< XNameAccess >  SwXTextDocument::getReferenceMarks(void)
-										throw( RuntimeException )
-{
-	::vos::OGuard aGuard(Application::GetSolarMutex());
-	if(!IsValid())
-		throw RuntimeException();
-	if(!pxXReferenceMarks)
-	{
-		((SwXTextDocument*)this)->pxXReferenceMarks = new Reference< XNameAccess > ;
-		*pxXReferenceMarks = new SwXReferenceMarks(pDocShell->GetDoc());
-	}
-	return *pxXReferenceMarks;
-}
 /* -----------------21.12.98 10:20-------------------
  *
  * --------------------------------------------------*/
@@ -1501,17 +1226,6 @@ Reference< drawing::XDrawPage >  SwXTextDocument::getDrawPage(void) throw( Runti
 		//*pxXDrawPage = Reference< drawing::XDrawPage>(xTmp, UNO_QUERY);
 	}
 	return *pxXDrawPage;
-}
-/* -----------------07.04.99 10:11-------------------
- *
- * --------------------------------------------------*/
-SwXDrawPage* SwXTextDocument::GetDrawPage()
-{
-	if(!IsValid())
-		return 0;
-	if(!pDrawPage)
-		getDrawPage();
-	return pDrawPage;
 }
 /*-- 18.12.98 11:55:26---------------------------------------------------
 
@@ -1692,14 +1406,6 @@ void	SwXTextDocument::InitNewDoc()
 
 	if(pxXBookmarks)
 	{
-	 	XNameAccess* pBm = pxXBookmarks->get();
-		((SwXBookmarks*)pBm)->Invalidate();
-		delete pxXBookmarks;
-		pxXBookmarks = 0;
-	}
-
-	if(pxXChapterNumbering)
-	{
 	 	XIndexReplace* pCh = pxXChapterNumbering->get();
 		((SwXChapterNumbering*)pCh)->Invalidate();
 		delete pxXChapterNumbering;
@@ -1730,13 +1436,6 @@ void	SwXTextDocument::InitNewDoc()
 		pxXLineNumberingProperties = 0;
 	}
 	if(pxXReferenceMarks)
-	{
-	 	XNameAccess* pMarks = pxXReferenceMarks->get();
-		((SwXReferenceMarks*)pMarks)->Invalidate();
-		delete pxXReferenceMarks;
-		pxXReferenceMarks = 0;
-	}
-	if(pxLinkTargetSupplier)
 	{
 	 	XNameAccess* pAccess = (*pxLinkTargetSupplier).get();
 		((SwXLinkTargetSupplier*)pAccess)->Invalidate();
@@ -2472,25 +2171,6 @@ void SwXTextDocument::updateLinks(  ) throw(RuntimeException)
 		rLnkMan.UpdateAllLinks( sal_False, sal_False, sal_True );
 	}
 }
-//XPropertyState
-PropertyState SAL_CALL SwXTextDocument::getPropertyState( const OUString& rPropertyName )
-	throw (UnknownPropertyException, RuntimeException)
-{
-	::vos::OGuard aGuard(Application::GetSolarMutex());
-	PropertyState eRet = PropertyState_DIRECT_VALUE;
-	if(!IsValid())
-		throw RuntimeException();
-    const SfxItemPropertySimpleEntry*  pEntry = pPropSet->getPropertyMap()->getByName( rPropertyName);
-
-    if(!pEntry)
-		throw UnknownPropertyException();
-	Any aAny;
-    switch(pEntry->nWID)
-	{
-		case 0:default:break;
-	}
-	return eRet;
-}
 Sequence< PropertyState > SAL_CALL SwXTextDocument::getPropertyStates( const Sequence< OUString >& rPropertyNames )
 	throw (UnknownPropertyException, RuntimeException)
 {
@@ -2611,57 +2291,6 @@ SfxViewShell * SwXTextDocument::GetRenderView(
  *  SfxViewShell.
 */
 
-SwDoc * SwXTextDocument::GetRenderDoc(
-    SfxViewShell *&rpView,
-    const uno::Any& rSelection,
-    bool bIsPDFExport )
-{
-    SwDoc *pDoc = 0;
-
-    uno::Reference< frame::XModel > xModel;
-    rSelection >>= xModel;
-    if (xModel == pDocShell->GetModel())
-        pDoc = pDocShell->GetDoc();
-    else
-    {
-        DBG_ASSERT( !xModel.is(), "unexpected model found" );
-
-        if (rSelection.hasValue())     // is anything selected ?
-        {
-            // this part should only be called when a temporary document needs to be created,
-            // for example for PDF export or printing of (multi-)selection only.
-
-            bool bIsSwSrcView = false;
-            if (!rpView)
-            {
-                (void) bIsPDFExport;
-                // aside from maybe PDF export the view should always have been provided!
-                DBG_ASSERT( bIsPDFExport, "view is missing, guessing one..." );
-
-                rpView = GuessViewShell( bIsSwSrcView );
-            }
-            DBG_ASSERT( rpView, "ViewShell missing" );
-            // the view shell should be SwView for documents PDF export.
-            // for the page preview no selection should be possible
-            // (the export dialog does not allow for this option)
-            const TypeId aSwViewTypeId = TYPE(SwView);
-            if (rpView  &&  rpView->IsA(aSwViewTypeId))
-            {
-                SfxObjectShellLock xDocSh(((SwView*)rpView)->GetOrCreateTmpSelectionDoc());
-                if (xDocSh.Is())
-                {
-                    pDoc = ((SwDocShell*)&xDocSh)->GetDoc();
-                    rpView = pDoc->GetDocShell()->GetView();
-                }
-            }
-            else
-            {
-                DBG_ERROR( "unexpected ViewShell" );
-            }
-        }
-    }
-    return pDoc;
-}
 
 /* -----------------------------23.08.02 16:00--------------------------------
 
@@ -2730,13 +2359,6 @@ sal_Int32 SAL_CALL SwXTextDocument::getRendererCount(
     // save current UI options from the print dialog for the next call to that dialog
     lcl_SavePrintUIOptionsToDocumentPrintData( *pDoc, *m_pPrintUIOptions, bIsPDFExport );
 
-    sal_Int32 nRet = 0;
-    if ( bIsSwSrcView )
-    {
-        SwSrcView *pSwSrcView = dynamic_cast< SwSrcView * >(pView);
-        OutputDevice *pOutDev = lcl_GetOutputDevice( *m_pPrintUIOptions );
-        nRet = pSwSrcView->PrintSource( pOutDev, 1 /* dummy */, true /* get page count only */ );
-    }
     else
     {
         SwDocShell *pRenderDocShell = pDoc->GetDocShell();
@@ -2775,18 +2397,6 @@ sal_Int32 SAL_CALL SwXTextDocument::getRendererCount(
                 pSwView->RecheckBrowseMode();
             }
 
-            // reformatting the document for printing will show the changes in the view
-            // which is likely to produce many unwanted and not nice to view actions.
-            // We don't want that! Thus we disable updating of the view.
-            pViewShell->StartAction();
-
-            if ( pSwView )
-            {
-                if (m_pRenderData && m_pRenderData->NeedNewViewOptionAdjust( *pViewShell ) )
-                    m_pRenderData->ViewOptionAdjustStop();
-                if (m_pRenderData && !m_pRenderData->IsViewOptionAdjust())
-                    m_pRenderData->ViewOptionAdjustStart( *pViewShell, *pViewShell->GetViewOptions() );
-            }
 
             m_pRenderData->SetSwPrtOptions( new SwPrintData );
             m_pRenderData->MakeSwPrtOptions( m_pRenderData->GetSwPrtOptionsRef(), pRenderDocShell,
@@ -2868,19 +2478,6 @@ sal_Int32 SAL_CALL SwXTextDocument::getRendererCount(
             nRet = m_pRenderData->GetPagesToPrint().size();
         }
     }
-    DBG_ASSERT( nRet >= 0, "negative number of pages???" );
-
-    return nRet;
-}
-/* -----------------------------23.08.02 16:00--------------------------------
-
- ---------------------------------------------------------------------------*/
-uno::Sequence< beans::PropertyValue > SAL_CALL SwXTextDocument::getRenderer(
-        sal_Int32 nRenderer,
-        const uno::Any& rSelection,
-        const uno::Sequence< beans::PropertyValue >& rxOptions )
-    throw (IllegalArgumentException, RuntimeException)
-{
     ::vos::OGuard aGuard(Application::GetSolarMutex());
     if(!IsValid())
         throw RuntimeException();
@@ -2926,97 +2523,6 @@ uno::Sequence< beans::PropertyValue > SAL_CALL SwXTextDocument::getRenderer(
         nMaxRenderer = bPrintProspect?
             m_pRenderData->GetPagePairsForProspectPrinting().size() - 1 :
             m_pRenderData->GetPagesToPrint().size() - 1;
-    }
-    // since SwSrcView::PrintSource is a poor implementation to get the number of pages to print
-    // we obmit checking of the upper bound in this case.
-    if (!bIsSwSrcView && m_pRenderData && nRenderer > nMaxRenderer)
-        return uno::Sequence< beans::PropertyValue >();
-
-    uno::Sequence< beans::PropertyValue > aRenderer;
-    if (m_pRenderData)
-    {
-        const sal_Int32 nPage = bPrintProspect
-                                ? nRenderer + 1
-                                : m_pRenderData->GetPagesToPrint()[ nRenderer ];
-
-        // get paper tray to use ...
-        sal_Int32 nPrinterPaperTray = -1;
-        if (! bPrintPaperFromSetup)
-        {
-            // ... from individual page style (see the page tab in Format/Page dialog)
-            const std::map< sal_Int32, sal_Int32 > &rPaperTrays = m_pRenderData->GetPrinterPaperTrays();
-            std::map< sal_Int32, sal_Int32 >::const_iterator aIt( rPaperTrays.find( nPage ) );
-            if (aIt != rPaperTrays.end())
-                nPrinterPaperTray = aIt->second;
-        }
-
-        awt::Size aPageSize;
-        awt::Size aPreferredPageSize;
-        Size aTmpSize;
-        if (bIsSwSrcView || bPrintProspect)
-        {
-            // for printing of HTML source code and prospect printing we should use
-            // the printers paper size since
-            // a) HTML source view has no page size
-            // b) prospect printing has a different page size from the documents page
-            //    since two document pages will get rendered on one printer page
-
-            // since PageIncludesNonprintableArea will be set to true we can return the
-            // printers paper size here.
-            // Sometimes 'getRenderer' is only called to get "ExtraPrintUIOptions", in this
-            // case we won't get an OutputDevice here, but then the caller also has no need
-            // for the correct PageSisze right now...
-            Printer *pPrinter = dynamic_cast< Printer * >(lcl_GetOutputDevice( *m_pPrintUIOptions ));
-            if (pPrinter)
-            {
-                // HTML source view and prospect adapt to the printer's paper size
-                aTmpSize = pPrinter->GetPaperSize();
-                aTmpSize = pPrinter->LogicToLogic( aTmpSize,
-                            pPrinter->GetMapMode(), MapMode( MAP_100TH_MM ));
-                aPageSize = awt::Size( aTmpSize.Width(), aTmpSize.Height() );
-                if( bPrintProspect )
-                {
-                    // just switch to an appropriate portrait/landscape format
-                    // FIXME: brochure printing with landscape pages puts the
-                    // pages next to each other, so landscape is currently always
-                    // the better choice
-                    if( aPageSize.Width < aPageSize.Height )
-                    {
-                        aPreferredPageSize.Width = aPageSize.Height;
-                        aPreferredPageSize.Height = aPageSize.Width;
-                    }
-                }
-            }
-        }
-        else
-        {
-            ASSERT( nPage > 0 && nPage <= SAL_MAX_UINT16,
-                    "<SwXTextDocument::getRenderer(..)> - unexpected value for the page number, it does not fit into sal_uInt16." );
-            aTmpSize = pVwSh->GetPageSize( static_cast< sal_uInt16 >(nPage), bIsSkipEmptyPages );
-            aPageSize = awt::Size ( TWIP_TO_MM100( aTmpSize.Width() ),
-                                    TWIP_TO_MM100( aTmpSize.Height() ));
-        }
-
-        sal_Int32 nLen = 2;
-        aRenderer.realloc(2);
-        aRenderer[0].Name  = OUString( RTL_CONSTASCII_USTRINGPARAM( "PageSize" ) );
-        aRenderer[0].Value <<= aPageSize;
-        aRenderer[1].Name  = OUString( RTL_CONSTASCII_USTRINGPARAM( "PageIncludesNonprintableArea" ) );
-        aRenderer[1].Value <<= sal_True;
-        if (aPreferredPageSize.Width && aPreferredPageSize.Height)
-        {
-            ++nLen;
-            aRenderer.realloc( nLen );
-            aRenderer[ nLen - 1 ].Name  = OUString( RTL_CONSTASCII_USTRINGPARAM( "PreferredPageSize" ) );
-            aRenderer[ nLen - 1 ].Value <<= aPreferredPageSize;
-        }
-        if (nPrinterPaperTray >= 0)
-        {
-            ++nLen;
-            aRenderer.realloc( nLen );
-            aRenderer[ nLen - 1 ].Name  = OUString( RTL_CONSTASCII_USTRINGPARAM( "PrinterPaperTray" ) );
-            aRenderer[ nLen - 1 ].Value <<= nPrinterPaperTray;
-        }
     }
 
     if ( bApplyPagePrintSettingsFromXPagePrintable )
@@ -3080,44 +2586,6 @@ uno::Sequence< beans::PropertyValue > SAL_CALL SwXTextDocument::getRenderer(
 }
 /* -----------------------------28.10.02 16:00--------------------------------
 
- ---------------------------------------------------------------------------*/
-SfxViewShell * SwXTextDocument::GuessViewShell(
-    /* out */ bool &rbIsSwSrcView,
-    const uno::Reference< css::frame::XController > xController )
-{
-    // #130810# SfxViewShell::Current() / SfxViewShell::GetObjectShell()
-    // must not be used (see comment from MBA)
-    //
-    SfxViewShell    *pView = 0;
-    SwView          *pSwView = 0;
-    SwPagePreView   *pSwPagePreView = 0;
-    SwSrcView       *pSwSrcView = 0;
-    SfxViewFrame    *pFrame = SfxViewFrame::GetFirst( pDocShell, sal_False );
-
-    // look for the view shell with the same controller in use,
-    // otherwise look for a suitable view
-    while (pFrame)
-    {
-        pView = pFrame->GetViewShell();
-        pSwView = dynamic_cast< SwView * >(pView);
-        pSwSrcView = dynamic_cast< SwSrcView * >(pView);
-        if (!pSwPagePreView)
-            pSwPagePreView = dynamic_cast< SwPagePreView * >(pView);
-        if (xController.is())
-        {
-            if (pView && pView->GetController() == xController)
-                break;
-        }
-        else if ( pSwView || pSwSrcView || pSwPagePreView )
-            break;
-        pFrame = SfxViewFrame::GetNext( *pFrame, pDocShell,  sal_False );
-    }
-
-    DBG_ASSERT( pSwView || pSwPagePreView || pSwSrcView, "failed to get view shell" );
-    if (pView)
-        rbIsSwSrcView = pSwSrcView != 0;
-    return pView;
-}
 
 
 void SAL_CALL SwXTextDocument::render(
@@ -3376,14 +2844,6 @@ uno::Sequence< lang::Locale > SAL_CALL SwXTextDocument::getDocumentLanguages(
     const SwTxtFmtColls *pColls = pDoc->GetTxtFmtColls();
     for (sal_uInt16 i = 0; i < pColls->Count(); ++i)
     {
-        const SwAttrSet &rAttrSet = (*pColls)[i]->GetAttrSet();
-        LanguageType nLang = LANGUAGE_DONTKNOW;
-        if (bLatin)
-        {
-            nLang = rAttrSet.GetLanguage( sal_False ).GetLanguage();
-            if (nLang != LANGUAGE_DONTKNOW && nLang != LANGUAGE_SYSTEM)
-                aAllLangs.insert( nLang );
-        }
         if (bAsian)
         {
             nLang = rAttrSet.GetCJKLanguage( sal_False ).GetLanguage();
@@ -3443,47 +2903,6 @@ uno::Sequence< lang::Locale > SAL_CALL SwXTextDocument::getDocumentLanguages(
     if( pSdrView )
 	{
 		SdrOutliner* pOutliner = pSdrView->GetTextEditOutliner();
-		if(pOutliner)
-		{
-			EditEngine& rEditEng = (EditEngine&)pOutliner->GetEditEngine();
-			sal_uLong nParCount = pOutliner->GetParagraphCount();
-			for (sal_uLong nPar=0; nPar<nParCount; nPar++)
-			{
-				//every paragraph
-				SvUShorts aPortions;
-				rEditEng.GetPortions( nPar, aPortions );
-
-				for ( sal_uInt16 nPos = aPortions.Count(); nPos; )
-				{
-					//every position
-					--nPos;
-					sal_uInt16 nEnd = aPortions.GetObject( nPos );
-					sal_uInt16 nStart = nPos ? aPortions.GetObject( nPos - 1 ) : 0;
-					ESelection aSelection( nPar, nStart, nPar, nEnd );
-					SfxItemSet aAttr = rEditEng.GetAttribs( aSelection );
-
-					LanguageType nLang = LANGUAGE_DONTKNOW;
-                    if (bLatin)
-                    {
-                        nLang = dynamic_cast< const SvxLanguageItem & >(aAttr.Get( EE_CHAR_LANGUAGE, sal_False )).GetLanguage();
-                        if (nLang != LANGUAGE_DONTKNOW && nLang != LANGUAGE_SYSTEM)
-                            aAllLangs.insert( nLang );
-                    }
-                    if (bAsian)
-                    {
-                        nLang = dynamic_cast< const SvxLanguageItem & >(aAttr.Get( EE_CHAR_LANGUAGE_CJK, sal_False )).GetLanguage();
-                        if (nLang != LANGUAGE_DONTKNOW && nLang != LANGUAGE_SYSTEM)
-                            aAllLangs.insert( nLang );
-                    }
-                    if (bComplex)
-                    {
-                        nLang = dynamic_cast< const SvxLanguageItem & >(aAttr.Get( EE_CHAR_LANGUAGE_CTL, sal_False )).GetLanguage();
-                        if (nLang != LANGUAGE_DONTKNOW && nLang != LANGUAGE_SYSTEM)
-                            aAllLangs.insert( nLang );
-                    }
-				}
-			}
-		}
 	}
     // less than nMaxCount languages
     if (nMaxCount > static_cast< sal_Int16 >( aAllLangs.size() ))

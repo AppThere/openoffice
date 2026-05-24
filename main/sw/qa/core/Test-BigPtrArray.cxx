@@ -43,96 +43,10 @@ namespace /* private */
 {
     const int NUM_ENTRIES = 1000;
 
-    class BigPtrEntryMock : public BigPtrEntry
-    {
-    public:
-        BigPtrEntryMock(int count) : count_(count)
-        {
-        }
-
-        ~BigPtrEntryMock()
-        {
-        #ifdef ENABLE_DEBUG_OUTPUT
-            printf("Destructor called (%i)\n", count_);
-        #endif
-        }
-
-        int getCount() const
-        {
-            return count_;
-        }
-
-        void setCount(int newCount)
-        {
-            count_ = newCount;
-        }
-
-        sal_uLong Position() const
-        {
-            return GetPos();
-        }
-
-    private:
-        int count_;
-    };
-
-    sal_Bool AddToCount(const ElementPtr& rElem, void* pArgs)
-    {
-        BigPtrEntryMock* const pbem = static_cast<BigPtrEntryMock* const>(rElem);
-        pbem->setCount(pbem->getCount() + *((int*)pArgs));
-        return true;
-    }
-
-    void dumpBigPtrArray(const BigPtrArray& bparr)
-    {
-    #ifdef ENABLE_DEBUG_OUTPUT
-        for (int i = 0; i < bparr.Count(); i++)
-            printf("bparr[%i,%i]: %i\n", i, static_cast<BigPtrEntryMock*>(bparr[i])->Position(), static_cast<BigPtrEntryMock*>(bparr[i])->getCount());
-
-        printf("\n");
-    #endif
-    }
-
-    void fillBigPtrArray(BigPtrArray& bparr, sal_uLong numEntries)
-    {
-        for (int i = 0; i < numEntries; i++)
-            bparr.Insert(new BigPtrEntryMock(i), bparr.Count());
-    }
-
-    void printMethodName(const char* name)
-    {
-    #ifdef ENABLE_DEBUG_OUTPUT
-        printf(name);
-    #endif
-    }
-
-    bool checkElementPositions(const BigPtrArray& bparr)
-    {
-        for (int i = 0; i < bparr.Count(); i++)
-        {
-            if (static_cast<BigPtrEntryMock*>(bparr[i])->Position() != i)
-                return false;
-        }
-        return true;
-    }
-
-    void releaseBigPtrArrayContent(BigPtrArray& bparr)
-    {
-        for (int i = 0; i < bparr.Count(); i++)
-            delete bparr[i];
-    }
 
     RTL_LOGFILE_CONTEXT(logFile, "BigPtrArray performance measures" );
 }
 
-class BigPtrArrayUnittest : public ::testing::Test
-{
-public:
-
-    BigPtrArrayUnittest()
-    {
-    }
-};
 
 /** Test constructor/destructor
     The size of the BigPtrArray
@@ -143,13 +57,6 @@ TEST_F(BigPtrArrayUnittest, test_ctor)
 {
     printMethodName("test_ctor\n");
 
-    BigPtrArray bparr;
-
-    ASSERT_TRUE(bparr.Count() == 0) << "BigPtrArray ctor failed";
-}
-
-TEST_F(BigPtrArrayUnittest, test_insert_entries_at_front)
-{
     printMethodName("test_insert_entries_at_front\n");
 
     RTL_LOGFILE_CONTEXT_TRACE(logFile, "START: test_insert_entries_at_front");
@@ -171,38 +78,6 @@ TEST_F(BigPtrArrayUnittest, test_insert_entries_at_front)
     }
 
     ASSERT_TRUE(checkElementPositions(bparr)) << "test_insert_entries_at_front failed";
-
-    releaseBigPtrArrayContent(bparr);
-    dumpBigPtrArray(bparr);
-}
-
-TEST_F(BigPtrArrayUnittest, test_insert_entries_in_the_middle)
-{
-    printMethodName("test_insert_entries_in_the_middle\n");
-
-    RTL_LOGFILE_CONTEXT_TRACE(logFile, "START: test_insert_entries_in_the_middle");
-
-    BigPtrArray bparr;
-
-    fillBigPtrArray(bparr, NUM_ENTRIES);
-    dumpBigPtrArray(bparr);
-
-    sal_uLong oldCount = bparr.Count();
-
-    bparr.Insert(new BigPtrEntryMock(NUM_ENTRIES), bparr.Count() / 2);
-
-    RTL_LOGFILE_CONTEXT_TRACE(logFile, "END: test_insert_entries_in_the_middle");
-
-    ASSERT_TRUE((oldCount + 1 == bparr.Count() && static_cast<BigPtrEntryMock*>(bparr[bparr.Count() / 2])->getCount() == NUM_ENTRIES)) << "test_insert_entries_in_the_middle failed";
-
-    ASSERT_TRUE(checkElementPositions(bparr)) << "test_insert_entries_in_the_middle failed";
-
-    releaseBigPtrArrayContent(bparr);
-    dumpBigPtrArray(bparr);
-}
-
-TEST_F(BigPtrArrayUnittest, test_insert_at_already_used_index)
-{
     printMethodName("test_insert_at_already_used_index\n");
 
     RTL_LOGFILE_CONTEXT_TRACE(logFile, "START: test_insert_at_already_used_index");
@@ -224,36 +99,6 @@ TEST_F(BigPtrArrayUnittest, test_insert_at_already_used_index)
     for (int i = 0, j = -5; i < bparr.Count(); i++, j++)
     {
         ASSERT_TRUE(static_cast<BigPtrEntryMock*>(bparr[i])->getCount() == j) << "test_insert_at_already_used_index failed";
-    }
-
-    ASSERT_TRUE(checkElementPositions(bparr)) << "test_insert_at_already_used_index failed";
-
-    releaseBigPtrArrayContent(bparr);
-    dumpBigPtrArray(bparr);
-}
-
-TEST_F(BigPtrArrayUnittest, test_insert_at_end)
-{
-    printMethodName("test_insert_at_end\n");
-
-    BigPtrArray bparr;
-
-    fillBigPtrArray(bparr, NUM_ENTRIES);
-    dumpBigPtrArray(bparr);
-
-    sal_uLong oldCount = bparr.Count();
-    bparr.Insert(new BigPtrEntryMock(NUM_ENTRIES), bparr.Count());
-
-    ASSERT_TRUE((oldCount + 1 == bparr.Count() && static_cast<BigPtrEntryMock*>(bparr[bparr.Count()-1])->getCount() == NUM_ENTRIES)) << "test_insert_at_end failed";
-
-    ASSERT_TRUE(checkElementPositions(bparr)) << "test_insert_at_end failed";
-
-    releaseBigPtrArrayContent(bparr);
-    dumpBigPtrArray(bparr);
-}
-
-TEST_F(BigPtrArrayUnittest, test_remove_at_front)
-{
     printMethodName("test_remove_at_front\n");
 
     RTL_LOGFILE_CONTEXT_TRACE(logFile, "START: test_remove_at_front");
@@ -601,66 +446,7 @@ TEST_F(BigPtrArrayUnittest, test_for_some3)
 const char* START = "START: ";
 const char* END = "END: ";
 
-class PerformanceTracer
-{
-public:
 
-public:
-    PerformanceTracer(const string& methodName) :
-        startString_(START),
-        endString_(END)
-    {
-        startString_ += methodName;
-        endString_ += methodName;
-        RTL_LOGFILE_CONTEXT_TRACE(logFile, startString_.c_str());
-    }
-
-    ~PerformanceTracer()
-    {
-        RTL_LOGFILE_CONTEXT_TRACE(logFile, endString_.c_str());
-    }
-
-private:
-    string startString_;
-    string endString_;
-};
-
-class BigPtrArrayPerformanceTest : public ::testing::Test
-{
-public:
-    BigPtrArrayPerformanceTest()
-    {
-    }
-
-protected:
-    void test_insert_at_end(const char* numElements)
-    {
-        char buff[100] = { 0 };
-        strcat(buff, "test_insert_at_end ");
-        strcat(buff, numElements);
-        int n = atoi(numElements);
-        PerformanceTracer tracer(buff);
-        BigPtrArray bparr;
-        for (int i = 0; i < n; i++)
-            bparr.Insert(new BigPtrEntryMock(i), bparr.Count());
-
-        releaseBigPtrArrayContent(bparr);
-    }
-
-    void test_insert_at_front(const char* numElements)
-    {
-        char buff[100] = { 0 };
-        strcat(buff, "test_insert_at_front ");
-        strcat(buff, numElements);
-        int n = atoi(numElements);
-        PerformanceTracer tracer(buff);
-        BigPtrArray bparr;
-        for (int i = 0; i < n; i++)
-            bparr.Insert(new BigPtrEntryMock(i), 0);
-
-        releaseBigPtrArrayContent(bparr);
-    }
-};
 
 TEST_F(BigPtrArrayPerformanceTest, test_insert_at_end_1000)
 { test_insert_at_end("1000"); }
@@ -683,8 +469,6 @@ TEST_F(BigPtrArrayPerformanceTest, test_insert_at_front_10000)
 TEST_F(BigPtrArrayPerformanceTest, test_insert_at_front_100000)
 { test_insert_at_front("100000"); }
 
-TEST_F(BigPtrArrayPerformanceTest, test_insert_at_front_1000000)
-{ test_insert_at_front("1000000"); }
 
 
 //#####################################

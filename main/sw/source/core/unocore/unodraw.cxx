@@ -89,207 +89,7 @@ DECLARE_STL_USTRINGACCESS_MAP( uno::Sequence< sal_Int8 > *,  SwShapeImplementati
 
 static SwShapeImplementationIdMap aImplementationIdMap;
 
-class SwShapeDescriptor_Impl
-{
-	SwFmtHoriOrient* 	pHOrient;
-	SwFmtVertOrient* 	pVOrient;
-	SwFmtAnchor*		pAnchor;
-	SwFmtSurround*		pSurround;
-	SvxULSpaceItem*		pULSpace;
-	SvxLRSpaceItem*		pLRSpace;
-    sal_Bool            bOpaque;
-    uno::Reference< text::XTextRange > xTextRange;
-    // OD 2004-04-21 #i26791#
-    SwFmtFollowTextFlow* mpFollowTextFlow;
-    // OD 2004-05-05 #i28701# - add property 'WrapInfluenceOnObjPos'
-    SwFmtWrapInfluenceOnObjPos* pWrapInfluenceOnObjPos;
-    // --> OD 2004-08-06 #i28749#
-    sal_Int16 mnPositionLayoutDir;
-    // <--
 
-public:
-    bool    bInitializedPropertyNotifier;
-
-public:
-    SwShapeDescriptor_Impl() :
-     // --> OD 2004-08-18 #i32349# - no defaults, in order to determine on
-     // adding a shape, if positioning attributes are set or not.
-     pHOrient( 0L ),
-     pVOrient( 0L ),
-     // <--
-	 pAnchor(0),
-	 pSurround(0),
-	 pULSpace(0),
-     pLRSpace(0),
-     bOpaque(sal_False),
-     // OD 2004-04-21 #i26791#
-     mpFollowTextFlow( new SwFmtFollowTextFlow( sal_False ) ),
-     // OD 2004-05-05 #i28701#
-     // --> OD 2004-10-18 #i35017# - constant name has changed
-     pWrapInfluenceOnObjPos( new SwFmtWrapInfluenceOnObjPos(
-                            text::WrapInfluenceOnPosition::ONCE_CONCURRENT ) ),
-     // <--
-     // --> OD 2004-08-06 #i28749#
-     mnPositionLayoutDir( text::PositionLayoutDir::PositionInLayoutDirOfAnchor ),
-     bInitializedPropertyNotifier(false)
-     {}
-
-	~SwShapeDescriptor_Impl()
-	{
-		delete pHOrient;
-		delete pVOrient;
-		delete pAnchor;
-		delete pSurround;
-		delete pULSpace;
-		delete pLRSpace;
-        // OD 2004-04-22 #i26791#
-        delete mpFollowTextFlow;
-        // OD 2004-05-05 #i28701#
-        delete pWrapInfluenceOnObjPos;
-	}
-	SwFmtAnchor* 	GetAnchor(sal_Bool bCreate = sal_False)
-		{
-			if(bCreate && !pAnchor)
-            {
-                pAnchor = new SwFmtAnchor(FLY_AS_CHAR);
-            }
-			return pAnchor;
-		}
-	SwFmtHoriOrient* GetHOrient(sal_Bool bCreate = sal_False)
-		{
-            if (bCreate && !pHOrient)
-            {
-                // OD 2004-06-03 #i26791# - change default
-                pHOrient = new SwFmtHoriOrient( 0, text::HoriOrientation::NONE, text::RelOrientation::FRAME );
-            }
-			return pHOrient;
-		}
-	SwFmtVertOrient* GetVOrient(sal_Bool bCreate = sal_False)
-		{
-			if(bCreate && !pVOrient)
-            {
-                // OD 2004-04-21 #i26791# - change default
-                pVOrient = new SwFmtVertOrient( 0, text::VertOrientation::NONE, text::RelOrientation::FRAME );
-            }
-			return pVOrient;
-		}
-
-	SwFmtSurround*	GetSurround(sal_Bool bCreate = sal_False)
-		{
-			if(bCreate && !pSurround)
-				pSurround = new SwFmtSurround();
-			return pSurround;
-		}
-	SvxLRSpaceItem*	GetLRSpace(sal_Bool bCreate = sal_False)
-		{
-			if(bCreate && !pLRSpace)
-                pLRSpace = new SvxLRSpaceItem(RES_LR_SPACE);
-			return pLRSpace;
-		}
-	SvxULSpaceItem*	GetULSpace(sal_Bool bCreate = sal_False)
-		{
-			if(bCreate && !pULSpace)
-                pULSpace = new SvxULSpaceItem(RES_UL_SPACE);
-			return pULSpace;
-		}
-    uno::Reference< text::XTextRange > &    GetTextRange()
-	{
-		return xTextRange;
-	}
-    sal_Bool    IsOpaque()
-		{
-            return bOpaque;
-		}
-    const sal_Bool&    GetOpaque()
-		{
-            return bOpaque;
-		}
-    void RemoveHOrient(){DELETEZ(pHOrient);}
-	void RemoveVOrient(){DELETEZ(pVOrient);}
-	void RemoveAnchor(){DELETEZ(pAnchor);}
-	void RemoveSurround(){DELETEZ(pSurround);}
-	void RemoveULSpace(){DELETEZ(pULSpace);}
-	void RemoveLRSpace(){DELETEZ(pLRSpace);}
-    void SetOpaque(sal_Bool bSet){bOpaque = bSet;}
-
-    // OD 2004-04-21 #i26791#
-    SwFmtFollowTextFlow* GetFollowTextFlow( sal_Bool _bCreate = sal_False )
-    {
-        if ( _bCreate && !mpFollowTextFlow )
-            mpFollowTextFlow = new SwFmtFollowTextFlow( sal_False );
-        return mpFollowTextFlow;
-    }
-    void RemoveFollowTextFlow()
-    {
-        DELETEZ(mpFollowTextFlow);
-    }
-
-    // --> OD 2004-08-06 #i28749#
-    sal_Int16 GetPositionLayoutDir() const
-    {
-        return mnPositionLayoutDir;
-    }
-    void SetPositionLayoutDir( sal_Int16 _nPositionLayoutDir )
-    {
-        switch ( _nPositionLayoutDir )
-        {
-            case text::PositionLayoutDir::PositionInHoriL2R:
-            case text::PositionLayoutDir::PositionInLayoutDirOfAnchor:
-            {
-                mnPositionLayoutDir = _nPositionLayoutDir;
-            }
-            break;
-            default:
-            {
-                ASSERT( false,
-                        "<SwShapeDescriptor_Impl::SetPositionLayoutDir(..)> - invalid attribute value." );
-            }
-        }
-    }
-    void RemovePositionLayoutDir()
-    {
-        mnPositionLayoutDir = text::PositionLayoutDir::PositionInLayoutDirOfAnchor;
-    }
-    // <--
-
-    // OD 2004-05-05 #i28701#
-    inline SwFmtWrapInfluenceOnObjPos* GetWrapInfluenceOnObjPos(
-                                        const sal_Bool _bCreate = sal_False )
-    {
-        if ( _bCreate && !pWrapInfluenceOnObjPos )
-        {
-            pWrapInfluenceOnObjPos = new SwFmtWrapInfluenceOnObjPos(
-                        // --> OD 2004-10-18 #i35017# - constant name has changed
-                        text::WrapInfluenceOnPosition::ONCE_CONCURRENT );
-                        // <--
-        }
-        return pWrapInfluenceOnObjPos;
-    }
-    inline void RemoveWrapInfluenceOnObjPos()
-    {
-        DELETEZ(pWrapInfluenceOnObjPos);
-    }
-};
-/****************************************************************************
-	class SwFmDrawPage
-****************************************************************************/
-
-SwFmDrawPage::SwFmDrawPage( SdrPage* pPage ) :
-	SvxFmDrawPage( pPage ), pPageView(0)
-{
-}
-
-SwFmDrawPage::~SwFmDrawPage() throw ()
-{
-	RemovePageView();
-}
-
-const SdrMarkList& 	SwFmDrawPage::PreGroup(const uno::Reference< drawing::XShapes > & xShapes)
-{
-	_SelectObjectsInView( xShapes, GetPageView() );
-	const SdrMarkList& rMarkList = mpView->GetMarkedObjectList();
-	return rMarkList;
-}
 
 void SwFmDrawPage::PreUnGroup(const uno::Reference< drawing::XShapeGroup >  xShapeGroup)
 {
@@ -297,19 +97,7 @@ void SwFmDrawPage::PreUnGroup(const uno::Reference< drawing::XShapeGroup >  xSha
 	_SelectObjectInView( xShape, GetPageView() );
 }
 
-SdrPageView*	SwFmDrawPage::GetPageView()
-{
-	if(!pPageView)
-		pPageView = mpView->ShowSdrPage( mpPage );
-	return pPageView;
-}
 
-void	SwFmDrawPage::RemovePageView()
-{
-	if(pPageView && mpView)
-		mpView->HideSdrPage();
-	pPageView = 0;
-}
 
 uno::Reference< uno::XInterface >  	SwFmDrawPage::GetInterface( SdrObject* pObj )
 {
@@ -318,10 +106,6 @@ uno::Reference< uno::XInterface >  	SwFmDrawPage::GetInterface( SdrObject* pObj 
 	{
 		SwFrmFmt* pFmt = ::FindFrmFmt( pObj );
 		SwXShape* pxShape = SwIterator<SwXShape,SwFmt>::FirstElement( *pFmt );
-		if(pxShape)
-		{
-			xShape =  *(cppu::OWeakObject*)pxShape;
-		}
 		else
 			xShape = pObj->getUnoShape();
 	}
@@ -403,26 +187,6 @@ uno::Reference< drawing::XShape >  SwFmDrawPage::_CreateShape( SdrObject *pObj )
 ****************************************************************************/
 namespace
 {
-    class SwXShapesEnumeration
-        : public SwSimpleEnumeration_Base
-    {
-        private:
-            typedef ::std::list< ::com::sun::star::uno::Any > shapescontainer_t;
-            shapescontainer_t m_aShapes;
-        protected:
-            virtual ~SwXShapesEnumeration() {};
-        public:
-            SwXShapesEnumeration(SwXDrawPage* const pDrawPage);
-
-            //XEnumeration
-            virtual sal_Bool SAL_CALL hasMoreElements(void) throw(uno::RuntimeException);
-            virtual uno::Any SAL_CALL nextElement(void) throw(container::NoSuchElementException, lang::WrappedTargetException, uno::RuntimeException);
-
-            //XServiceInfo
-            virtual OUString SAL_CALL getImplementationName(void) throw(uno::RuntimeException);
-            virtual sal_Bool SAL_CALL supportsService(const OUString& ServiceName) throw(uno::RuntimeException);
-            virtual uno::Sequence<OUString> SAL_CALL getSupportedServiceNames(void) throw(uno::RuntimeException);
-    };
 }
 
 SwXShapesEnumeration::SwXShapesEnumeration(SwXDrawPage* const pDrawPage)
@@ -466,13 +230,6 @@ sal_Bool SwXShapesEnumeration::supportsService(const OUString& ServiceName) thro
 
 uno::Sequence< OUString > SwXShapesEnumeration::getSupportedServiceNames(void) throw(uno::RuntimeException)
 {
-    return ::comphelper::makeSequence(C2U("com.sun.star.container.XEnumeration"));
-}
-/****************************************************************************
-	class SwXDrawPage
-****************************************************************************/
-uno::Reference< container::XEnumeration > SwXDrawPage::createEnumeration(void) throw( uno::RuntimeException )
-{
     vos::OGuard aGuard(Application::GetSolarMutex());
     return uno::Reference< container::XEnumeration >(
         new SwXShapesEnumeration(this));
@@ -488,19 +245,6 @@ sal_Bool SwXDrawPage::supportsService(const rtl::OUString& rServiceName) throw( 
     return C2U("com.sun.star.drawing.GenericDrawPage") == rServiceName;
 }
 
-uno::Sequence< rtl::OUString > SwXDrawPage::getSupportedServiceNames(void) throw( uno::RuntimeException )
-{
-    uno::Sequence< rtl::OUString > aRet(1);
-    rtl::OUString* pArray = aRet.getArray();
-    pArray[0] = C2U("com.sun.star.drawing.GenericDrawPage");
-	return aRet;
-}
-
-SwXDrawPage::SwXDrawPage(SwDoc* pDc) :
-	pDoc(pDc),
-	pDrawPage(0)
-{
-}
 
 SwXDrawPage::~SwXDrawPage()
 {
@@ -509,26 +253,6 @@ SwXDrawPage::~SwXDrawPage()
 		uno::Reference< uno::XInterface >  xInt;
 		xPageAgg->setDelegator(xInt);
 	}
-}
-
-uno::Any SwXDrawPage::queryInterface( const uno::Type& aType )
-                                                throw( uno::RuntimeException )
-{
-    uno::Any aRet = SwXDrawPageBaseClass::queryInterface(aType);
-	if(!aRet.hasValue())
-	{
-        // secure with checking if page exists. This may not be the case
-        // either for new SW docs with no yet graphics usage or when
-        // the doc is closed and someone else still holds a UNO reference
-        // to the XDrawPage (in that case, pDoc is set to 0)
-        SwFmDrawPage* pPage = GetSvxPage();
-
-        if(pPage)
-        {
-    		aRet = pPage->queryAggregation(aType);
-        }
-	}
-	return aRet;
 }
 
 uno::Sequence< uno::Type > SwXDrawPage::getTypes() throw( uno::RuntimeException )
@@ -542,10 +266,6 @@ uno::Sequence< uno::Type > SwXDrawPage::getTypes() throw( uno::RuntimeException 
 	uno::Type* pPageTypes = aPageTypes.getArray();
 	const uno::Type* pSvxTypes = aSvxTypes.getConstArray();
 	long nPos;
-	for(nPos = 0; nPos < aSvxTypes.getLength(); nPos++)
-	{
-		pPageTypes[nIndex++] = pSvxTypes[nPos];
-	}
     pPageTypes[nIndex] = ::getCppuType((uno::Reference<form::XFormsSupplier2>*)0);
     return aPageTypes;
 }
@@ -555,13 +275,6 @@ sal_Int32 SwXDrawPage::getCount(void) throw( uno::RuntimeException )
 	vos::OGuard  aGuard(Application::GetSolarMutex());
 	if(!pDoc)
 		throw uno::RuntimeException();
-	if(!pDoc->GetDrawModel())
-		return 0;
-	else
-	{
-		((SwXDrawPage*)this)->GetSvxPage();
-		return pDrawPage->getCount();
-	}
 }
 
 uno::Any SwXDrawPage::getByIndex(sal_Int32 nIndex)
@@ -616,14 +329,6 @@ void SwXDrawPage::add(const uno::Reference< drawing::XShape > & xShape)
         uno::RuntimeException aExcept;
         if(pShape)
             aExcept.Message = C2U("object already inserted");
-        else
-            aExcept.Message = C2U("illegal object");
-        throw aExcept;
-    }
-
-    // --> OD, HB
-    if ( pSvxShape->GetSdrObject() )
-    {
         if ( pSvxShape->GetSdrObject()->IsInserted() )
         {
             return;
@@ -670,13 +375,6 @@ void SwXDrawPage::add(const uno::Reference< drawing::XShape > & xShape)
         }
         // <--
 		{
-            if(pDesc->GetHOrient()->GetHoriOrient() == text::HoriOrientation::NONE)
-				aMM100Pos.X = TWIP_TO_MM100(pDesc->GetHOrient()->GetPos());
-			aSet.Put( *pDesc->GetHOrient() );
-		}
-        // --> OD 2004-08-18 #i32349# - if no vertical position exists, create one
-        if ( !pDesc->GetVOrient() )
-        {
             SwFmtVertOrient* pVert = pDesc->GetVOrient( sal_True );
             SwTwips nVertPos = MM100_TO_TWIP(aMM100Pos.Y);
             pVert->SetPos( nVertPos );
@@ -854,30 +552,6 @@ void SwXDrawPage::ungroup(const uno::Reference< drawing::XShapeGroup > & xShapeG
 	}
 }
 
-SwFmDrawPage* 	SwXDrawPage::GetSvxPage()
-{
-	if(!xPageAgg.is() && pDoc)
-	{
-		vos::OGuard  aGuard(Application::GetSolarMutex());
-        // --> OD 2005-08-08 #i52858# - method name changed
-        SwDrawModel* pModel = pDoc->GetOrCreateDrawModel();
-        // <--
-		SdrPage* pPage = pModel->GetPage( 0 );
-
-		{
-			// waehrend des queryInterface braucht man ein Ref auf das
-			// Objekt, sonst wird es geloescht.
-			pDrawPage = new SwFmDrawPage(pPage);
-			uno::Reference< drawing::XDrawPage >  xPage = pDrawPage;
-			uno::Any aAgg = xPage->queryInterface(::getCppuType((uno::Reference< uno::XAggregation >*)0));
-			if(aAgg.getValueType() == ::getCppuType((uno::Reference< uno::XAggregation >*)0))
-				xPageAgg = *(uno::Reference< uno::XAggregation >*)aAgg.getValue();
-		}
-		if( xPageAgg.is() )
-			xPageAgg->setDelegator( (cppu::OWeakObject*)this );
-	}
-	return pDrawPage;
-}
 
 // renamed and outlined to detect where it's called
 void SwXDrawPage::InvalidateSwDoc()
@@ -922,11 +596,6 @@ sal_Int64 SAL_CALL SwXShape::getSomething( const uno::Sequence< sal_Int8 >& rId 
 }
 namespace
 {
-    static void lcl_addShapePropertyEventFactories( SdrObject& _rObj, SwXShape& _rShape )
-    {
-        ::svx::PPropertyValueProvider pProvider( new ::svx::PropertyValueProvider( _rShape, "AnchorType" ) );
-        _rObj.getShapePropertyChangeNotifier().registerProvider( ::svx::eTextShapeAnchorType, pProvider );
-    }
 }
 
 
@@ -1096,11 +765,6 @@ uno::Sequence< sal_Int8 > SwXShape::getImplementationId(  ) throw(uno::RuntimeEx
 			}
 		}
 	}
-    if( NULL == pImplementationId )
-	{
-        DBG_ERROR( "Could not create an implementation id for a SwXShape!" );
-        return uno::Sequence< sal_Int8 > ();
-	}
 	else
 	{
         return *pImplementationId;
@@ -1155,54 +819,6 @@ void SwXShape::setPropertyValue(const rtl::OUString& rPropertyName, const uno::A
                     uno::Reference<text::XTextFrame> xFrame;
                     if(aValue >>= xFrame)
                     {
-                        uno::Reference<lang::XUnoTunnel> xTunnel(xFrame, uno::UNO_QUERY);
-                        SwXFrame* pFrame = xTunnel.is() ?
-                                reinterpret_cast< SwXFrame * >(
-									sal::static_int_cast< sal_IntPtr >( xTunnel->getSomething(SwXFrame::getUnoTunnelId()) ))
-								: 0;
-                        if(pFrame && pFrame->GetFrmFmt() &&
-                            pFrame->GetFrmFmt()->GetDoc() == pDoc)
-                        {
-                            UnoActionContext aCtx(pDoc);
-                            SfxItemSet aItemSet( pDoc->GetAttrPool(),
-                                        RES_FRMATR_BEGIN, RES_FRMATR_END - 1 );
-                            aItemSet.SetParent(&pFmt->GetAttrSet());
-                            SwFmtAnchor aAnchor = (const SwFmtAnchor&)aItemSet.Get(pEntry->nWID);
-                            SwPosition aPos(*pFrame->GetFrmFmt()->GetCntnt().GetCntntIdx());
-                            aAnchor.SetAnchor(&aPos);
-                            aAnchor.SetType(FLY_AT_FLY);
-                            aItemSet.Put(aAnchor);
-                            pFmt->SetFmtAttr(aItemSet);
-                            bDone = sal_True;
-                        }
-                    }
-                    if(!bDone)
-                        throw lang::IllegalArgumentException();
-                }
-                else if(RES_OPAQUE == pEntry->nWID)
-                {
-                    SvxShape* pSvxShape = GetSvxShape();
-                    DBG_ASSERT(pSvxShape, "No SvxShape found!");
-                    if(pSvxShape)
-                    {
-                        SdrObject* pObj = pSvxShape->GetSdrObject();
-                        // OD 25.06.2003 #108784# - set layer of new drawing
-                        // object to corresponding invisible layer.
-                        bool bIsVisible = pDoc->IsVisibleLayerId( pObj->GetLayer() );
-                        if(FmFormInventor != pObj->GetObjInventor())
-                        {
-                            pObj->SetLayer( *(sal_Bool*)aValue.getValue()
-                                            ? ( bIsVisible ? pDoc->GetHeavenId() : pDoc->GetInvisibleHeavenId() )
-                                            : ( bIsVisible ? pDoc->GetHellId() : pDoc->GetInvisibleHellId() ));
-                        }
-                        else
-                        {
-                            pObj->SetLayer( bIsVisible ? pDoc->GetControlsId() : pDoc->GetInvisibleControlsId());
-                        }
-
-                    }
-
-                }
                 // OD 2004-04-22 #i26791# - special handling for property FN_TEXT_RANGE
                 else if ( FN_TEXT_RANGE == pEntry->nWID )
                 {
@@ -1240,17 +856,6 @@ void SwXShape::setPropertyValue(const rtl::OUString& rPropertyName, const uno::A
                                 const_cast<SwFmtFlyCnt&>(pHnt->GetFlyCnt())
                                     .SetFlyFmt();
 
-                                //The connection is removed now the attribute can be deleted.
-                                pTxtNode->DeleteAttributes( RES_TXTATR_FLYCNT, nIdx );
-                                //create a new one
-                                SwTxtNode *pNd = pInternalPam->GetNode()->GetTxtNode();
-                                DBG_ASSERT( pNd, "Cursor not at TxtNode." );
-                                SwFmtFlyCnt aFmt( pFmt );
-                                pNd->InsertItem(aFmt, pInternalPam->GetPoint()
-                                        ->nContent.GetIndex(), 0 );
-                            }
-                            else
-                            {
                                 aAnchor.SetAnchor( pInternalPam->GetPoint() );
                                 aSet.Put(aAnchor);
                                 pFmt->SetFmtAttr(aSet);
@@ -2202,18 +1807,6 @@ uno::Sequence< rtl::OUString > SwXShape::getSupportedServiceNames(void) throw( u
 	return aSeq;
 }
 
-SvxShape*	SwXShape::GetSvxShape()
-{
-	SvxShape* pSvxShape = 0;
-	if(xShapeAgg.is())
-	{
-        uno::Reference< lang::XUnoTunnel > xShapeTunnel(xShapeAgg, uno::UNO_QUERY);
-		if(xShapeTunnel.is())
-			pSvxShape = reinterpret_cast< SvxShape * >(
-					sal::static_int_cast< sal_IntPtr >( xShapeTunnel->getSomething(SvxShape::getUnoTunnelId()) ));
-	}
-	return pSvxShape;
-}
 
 // --> OD 2004-07-22 #i31698# -
 // implementation of virtual methods from drawing::XShape
@@ -2410,28 +2003,6 @@ void SAL_CALL SwXShape::setSize( const awt::Size& aSize )
 
     OD 2004-08-03 #i31698#
 
-    @author OD
-*/
-SdrObject* SwXShape::_GetTopGroupObj( SvxShape* _pSvxShape )
-{
-    SdrObject* pTopGroupObj( 0L );
-
-    SvxShape* pSvxShape = _pSvxShape ? _pSvxShape : GetSvxShape();
-    if ( pSvxShape )
-    {
-        SdrObject* pSdrObj = pSvxShape->GetSdrObject();
-        if ( pSdrObj && pSdrObj->GetUpGroup() )
-        {
-            pTopGroupObj = pSdrObj->GetUpGroup();
-            while ( pTopGroupObj->GetUpGroup() )
-            {
-                pTopGroupObj = pTopGroupObj->GetUpGroup();
-            }
-        }
-    }
-
-    return pTopGroupObj;
-}
 
 /** method to determine position according to the positioning attributes
 
@@ -2477,21 +2048,6 @@ awt::Point SwXShape::_GetAttrPosition()
     {
         aAttrPos.X = 0;
     }
-    // <--
-
-    return aAttrPos;
-}
-
-/** method to convert the position (translation) of the drawing object to
-    the layout direction horizontal left-to-right.
-
-    OD 2004-07-27 #i31698#
-
-    @author OD
-*/
-awt::Point SwXShape::_ConvertPositionToHoriL2R( const awt::Point _aObjPos,
-                                                const awt::Size _aObjSize )
-{
     awt::Point aObjPosInHoriL2R( _aObjPos );
 
     SwFrmFmt* pFrmFmt = GetFrmFmt();
@@ -2569,44 +2125,6 @@ drawing::HomogenMatrix3 SwXShape::_ConvertTransformationToLayoutDir(
                 // <--
 
 				aTempMatrix.set(0, 0, aMatrix.Line1.Column1 );
-                aTempMatrix.set(0, 1, aMatrix.Line1.Column2 );
-                aTempMatrix.set(0, 2, aMatrix.Line1.Column3 );
-                aTempMatrix.set(1, 0, aMatrix.Line2.Column1 );
-                aTempMatrix.set(1, 1, aMatrix.Line2.Column2 );
-                aTempMatrix.set(1, 2, aMatrix.Line2.Column3 );
-                aTempMatrix.set(2, 0, aMatrix.Line3.Column1 );
-                aTempMatrix.set(2, 1, aMatrix.Line3.Column2 );
-                aTempMatrix.set(2, 2, aMatrix.Line3.Column3 );
-
-                // --> OD 2007-01-03 #i73079#
-                aTempMatrix.translate( aTranslateDiff.X, aTranslateDiff.Y );
-                // <--
-
-                aMatrix.Line1.Column1 = aTempMatrix.get(0, 0);
-                aMatrix.Line1.Column2 = aTempMatrix.get(0, 1);
-                aMatrix.Line1.Column3 = aTempMatrix.get(0, 2);
-                aMatrix.Line2.Column1 = aTempMatrix.get(1, 0);
-                aMatrix.Line2.Column2 = aTempMatrix.get(1, 1);
-                aMatrix.Line2.Column3 = aTempMatrix.get(1, 2);
-                aMatrix.Line3.Column1 = aTempMatrix.get(2, 0);
-                aMatrix.Line3.Column2 = aTempMatrix.get(2, 1);
-                aMatrix.Line3.Column3 = aTempMatrix.get(2, 2);
-            }
-        }
-    }
-    // <--
-
-    return aMatrix;
-}
-
-/** method to adjust the positioning properties
-
-    OD 2004-08-02 #i31698#
-
-    @author OD
-*/
-void SwXShape::_AdjustPositionProperties( const awt::Point _aPosition )
-{
     // handle x-position
     // --> OD 2004-11-10 #i35007# - no handling of x-position, if drawing
     // object is anchored as-character, because it doesn't make sense.
@@ -2684,45 +2202,6 @@ void SwXShape::_AdjustPositionProperties( const awt::Point _aPosition )
 
     OD 2009-01-12 #i59051#
 
-    @author OD
-*/
-::com::sun::star::awt::Point SwXShape::_ConvertStartOrEndPosToLayoutDir(
-                            const ::com::sun::star::awt::Point& aStartOrEndPos )
-{
-    awt::Point aConvertedPos( aStartOrEndPos );
-
-    SvxShape* pSvxShape = GetSvxShape();
-    ASSERT( pSvxShape,
-            "<SwXShape::_ConvertStartOrEndPosToLayoutDir(..)> - no SvxShape found!")
-    if ( pSvxShape )
-    {
-        const SdrObject* pObj = pSvxShape->GetSdrObject();
-        ASSERT( pObj,
-                "<SwXShape::_ConvertStartOrEndPosToLayoutDir(..)> - no SdrObject found!")
-        if ( pObj )
-        {
-            // get position of object in Writer coordinate system.
-            awt::Point aPos( getPosition() );
-            // get position of object in Drawing layer coordinate system
-            const Point aTmpObjPos( pObj->GetSnapRect().TopLeft() );
-            const awt::Point aObjPos(
-                    TWIP_TO_MM100( aTmpObjPos.X() - pObj->GetAnchorPos().X() ),
-                    TWIP_TO_MM100( aTmpObjPos.Y() - pObj->GetAnchorPos().Y() ) );
-            // determine difference between these positions according to the
-            // Writer coordinate system
-            const awt::Point aTranslateDiff( aPos.X - aObjPos.X,
-                                             aPos.Y - aObjPos.Y );
-            // apply translation difference to transformation matrix.
-            if ( aTranslateDiff.X != 0 || aTranslateDiff.Y != 0 )
-            {
-                aConvertedPos.X = aConvertedPos.X + aTranslateDiff.X;
-                aConvertedPos.Y = aConvertedPos.Y + aTranslateDiff.Y;
-            }
-        }
-    }
-
-    return aConvertedPos;
-}
 
 ::com::sun::star::drawing::PolyPolygonBezierCoords SwXShape::_ConvertPolyPolygonBezierToLayoutDir(
                     const ::com::sun::star::drawing::PolyPolygonBezierCoords& aPath )
@@ -2818,57 +2297,6 @@ void SwXGroupShape::add( const uno::Reference< XShape >& xShape ) throw (uno::Ru
 {
     vos::OGuard  aGuard(Application::GetSolarMutex());
     SvxShape* pSvxShape = GetSvxShape();
-    SwFrmFmt* pFmt = GetFrmFmt();
-    if(pSvxShape && pFmt)
-    {
-        uno::Reference<XShapes> xShapes;
-        if( xShapeAgg.is() )
-        {
-            const uno::Type& rType = ::getCppuType((uno::Reference<XShapes>*)0 );
-            uno::Any aAgg = xShapeAgg->queryAggregation( rType );
-            aAgg >>= xShapes;
-        }
-        if(xShapes.is())
-            xShapes->add(xShape);
-        else
-            throw uno::RuntimeException();
-
-        uno::Reference<lang::XUnoTunnel> xTunnel(xShape, uno::UNO_QUERY);
-        SwXShape* pSwShape = 0;
-        if(xShape.is())
-            pSwShape = reinterpret_cast< SwXShape * >(
-					sal::static_int_cast< sal_IntPtr >( xTunnel->getSomething(SwXShape::getUnoTunnelId()) ));
-        if(pSwShape && pSwShape->m_bDescriptor)
-        {
-            SvxShape* pAddShape = reinterpret_cast< SvxShape * >(
-					sal::static_int_cast< sal_IntPtr >( xTunnel->getSomething(SvxShape::getUnoTunnelId()) ));
-            if(pAddShape)
-            {
-                SdrObject* pObj = pAddShape->GetSdrObject();
-                if(pObj)
-                {
-                    SwDoc* pDoc = pFmt->GetDoc();
-                    // OD 25.06.2003 #108784# - set layer of new drawing
-                    // object to corresponding invisible layer.
-                    if( FmFormInventor != pObj->GetObjInventor())
-                    {
-                        pObj->SetLayer( pSwShape->pImpl->GetOpaque()
-                                        ? pDoc->GetInvisibleHeavenId()
-                                        : pDoc->GetInvisibleHellId() );
-                    }
-                    else
-                    {
-                        pObj->SetLayer(pDoc->GetInvisibleControlsId());
-                    }
-                }
-            }
-            pSwShape->m_bDescriptor = sal_False;
-            //add the group member to the format of the group
-            SwFrmFmt* pShapeFmt = ::FindFrmFmt( pSvxShape->GetSdrObject() );
-            if(pShapeFmt)
-                pFmt->Add(pSwShape);
-        }
-    }
     else
         throw uno::RuntimeException();
 }

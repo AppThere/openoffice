@@ -92,238 +92,7 @@ SFX_IMPL_NAMED_VIEWFACTORY(SwPagePreView, "PrintPreview")
 	SFX_VIEW_REGISTRATION(SwGlobalDocShell);
 }
 
-SFX_IMPL_INTERFACE(SwPagePreView, SfxViewShell, SW_RES(RID_PVIEW_TOOLBOX))
-{
-	SFX_POPUPMENU_REGISTRATION(SW_RES(MN_PPREVIEW_POPUPMENU));
-	SFX_OBJECTBAR_REGISTRATION( SFX_OBJECTBAR_OBJECT|SFX_VISIBILITY_STANDARD|
-								SFX_VISIBILITY_CLIENT|SFX_VISIBILITY_FULLSCREEN|
-								SFX_VISIBILITY_READONLYDOC,
-								SW_RES(RID_PVIEW_TOOLBOX));
-}
 
-
-TYPEINIT1(SwPagePreView,SfxViewShell)
-
-#define SWVIEWFLAGS ( SFX_VIEW_CAN_PRINT|SFX_VIEW_HAS_PRINTOPTIONS )
-
-#define MIN_PREVIEW_ZOOM 25
-#define MAX_PREVIEW_ZOOM 600
-/* */
-/* -----------------26.11.2002 10:41-----------------
- *
- * --------------------------------------------------*/
-sal_uInt16 lcl_GetNextZoomStep(sal_uInt16 nCurrentZoom, sal_Bool bZoomIn)
-{
-    static sal_uInt16 aZoomArr[] =
-    {
-        25, 50, 75, 100, 150, 200, 400, 600
-    };
-    const sal_uInt16 nZoomArrSize = sizeof(aZoomArr)/sizeof(sal_uInt16);
-    if(bZoomIn)
-        for(int i = nZoomArrSize - 1; i >= 0; --i)
-        {
-            if(nCurrentZoom > aZoomArr[i] || !i)
-                return aZoomArr[i];
-        }
-    else
-        for(int i = 0; i < nZoomArrSize; ++i)
-        {
-            if(nCurrentZoom < aZoomArr[i])
-                return aZoomArr[i];
-        }
-    return bZoomIn ? MAX_PREVIEW_ZOOM : MIN_PREVIEW_ZOOM;
-};
-/* -----------------02.12.2002 09:11-----------------
- *
- * --------------------------------------------------*/
-void lcl_InvalidateZoomSlots(SfxBindings& rBindings)
-{
-    static sal_uInt16 __READONLY_DATA aInval[] =
-    {
-        SID_ATTR_ZOOM, SID_ZOOM_OUT, SID_ZOOM_IN, SID_ATTR_ZOOMSLIDER, FN_PREVIEW_ZOOM, FN_STAT_ZOOM,
-        0
-    };
-    rBindings.Invalidate( aInval );
-}
-/*--------------------------------------------------------------------
-	Beschreibung:
- --------------------------------------------------------------------*/
-
-// erstmal der Zoom-Dialog
-
-class SwPreViewZoomDlg : public SvxStandardDialog
-{
-	FixedText		aRowLbl;
-	NumericField 	aRowEdit;
-	FixedText		aColLbl;
-	NumericField 	aColEdit;
-
-	OKButton	 	aOkBtn;
-	CancelButton 	aCancelBtn;
-	HelpButton 		aHelpBtn;
-
-	virtual void 	Apply();
-
-public:
-	SwPreViewZoomDlg( SwPagePreViewWin& rParent );
-	~SwPreViewZoomDlg();
-};
-
-/*--------------------------------------------------------------------
-	Beschreibung:
- --------------------------------------------------------------------*/
-
-
-SwPreViewZoomDlg::SwPreViewZoomDlg( SwPagePreViewWin& rParent ) :
-	SvxStandardDialog( &rParent, SW_RES(DLG_PAGEPREVIEW_ZOOM) ),
-	aRowLbl(this,SW_RES(FT_ROW)),
-	aRowEdit(this,SW_RES(ED_ROW)),
-	aColLbl(this,SW_RES(FT_COL)),
-	aColEdit(this,SW_RES(ED_COL)),
-	aOkBtn(this,SW_RES(BT_OK)),
-	aCancelBtn(this,SW_RES(BT_CANCEL)),
-	aHelpBtn(this,SW_RES(BT_HELP))
-{
-	FreeResource();
-
-	aRowEdit.SetValue( rParent.GetRow() );
-	aColEdit.SetValue( rParent.GetCol() );
-}
-
-/*--------------------------------------------------------------------
-	Beschreibung:
- --------------------------------------------------------------------*/
-
-SwPreViewZoomDlg::~SwPreViewZoomDlg() {}
-
-
-void  SwPreViewZoomDlg::Apply()
-{
-	((SwPagePreViewWin*)GetParent())->CalcWish(
-				sal_uInt8(aRowEdit.GetValue()),
-				sal_uInt8(aColEdit.GetValue()) );
-}
-
-/*--------------------------------------------------------------------
-	Beschreibung:
- --------------------------------------------------------------------*/
-
-// alles fuers SwPagePreViewWin
-
-
-SwPagePreViewWin::SwPagePreViewWin( Window *pParent, SwPagePreView& rPView )
-	: Window( pParent, WinBits( WB_CLIPCHILDREN) ),
-    mpViewShell( 0 ),
-    mrView( rPView ),
-    mbCalcScaleForPreviewLayout( true ),
-    maPaintedPreviewDocRect( Rectangle(0,0,0,0) )
-{
-    SetOutDevViewType( OUTDEV_VIEWTYPE_PRINTPREVIEW ); //#106611#
-	SetHelpId(HID_PAGEPREVIEW);
-	SetFillColor( GetBackground().GetColor() );
-	SetLineColor( GetBackground().GetColor());
-	SetMapMode( MapMode(MAP_TWIP) );
-
-	const SwMasterUsrPref *pUsrPref = SW_MOD()->GetUsrPref(sal_False);
-    mnRow = pUsrPref->GetPagePrevRow();     // 1 Zeile
-    mnCol = pUsrPref->GetPagePrevCol();     // 1 Spalte
-    // OD 24.03.2003 #108282# - member <mnVirtPage> no longer exists.
-    mnSttPage = USHRT_MAX;
-}
-
-/*--------------------------------------------------------------------
-	Beschreibung:
- --------------------------------------------------------------------*/
-
-
-SwPagePreViewWin::~SwPagePreViewWin()
-{
-	// Remove to the deconstruction of SwPagePreView.
-	//if( mpViewShell)
-	//	delete mpViewShell;
-}
-
-/*--------------------------------------------------------------------
-	Beschreibung:
- --------------------------------------------------------------------*/
-
-
-void  SwPagePreViewWin::Paint( const Rectangle& rRect )
-{
-    if( !mpViewShell || !mpViewShell->GetLayout() )
-		return;
-
-    if( USHRT_MAX == mnSttPage )        // wurde noch nie berechnet ? (Init-Phase!)
-	{
-		// das ist die Size, auf die ich mich immer beziehe
-        if( !maPxWinSize.Height() || !maPxWinSize.Width() )
-            maPxWinSize = GetOutputSizePixel();
-
-		Rectangle aRect( LogicToPixel( rRect ));
-        mpPgPrevwLayout->Prepare( 1, Point(0,0), maPxWinSize,
-                                  mnSttPage, maPaintedPreviewDocRect );
-        SetSelectedPage( 1 );
-        mpPgPrevwLayout->Paint( PixelToLogic( aRect ) );
-        SetPagePreview(mnRow, mnCol);
-	}
-	else
-	{
-        MapMode aMM( GetMapMode() );
-        aMM.SetScaleX( maScale );
-        aMM.SetScaleY( maScale );
-		SetMapMode( aMM );
-        mpPgPrevwLayout->Paint( rRect );
-	}
-}
-
-/*--------------------------------------------------------------------
-	Beschreibung:
- --------------------------------------------------------------------*/
-void SwPagePreViewWin::CalcWish( sal_uInt8 nNewRow, sal_uInt8 nNewCol )
-{
-    if( !mpViewShell || !mpViewShell->GetLayout() )
-		return;
-
-    sal_uInt16 nOldCol = mnCol;
-    // OD 02.12.2002 #103492# - update <mnRow> and <mnCol>.
-    mnRow = nNewRow;
-    mnCol = nNewCol;
-    sal_uInt16 nPages = mnRow * mnCol,
-           nLastSttPg = mrView.GetPageCount()+1 > nPages
-                            ? mrView.GetPageCount()+1 - nPages : 0;
-    if( mnSttPage > nLastSttPg )
-        mnSttPage = nLastSttPg;
-
-    mpPgPrevwLayout->Init( mnCol, mnRow, maPxWinSize, true );
-    mpPgPrevwLayout->Prepare( mnSttPage, Point(0,0), maPxWinSize,
-                              mnSttPage, maPaintedPreviewDocRect );
-    SetSelectedPage( mnSttPage );
-    SetPagePreview(mnRow, mnCol);
-    maScale = GetMapMode().GetScaleX();
-
-    // falls an der Spaltigkeit gedreht wurde, so muss der Sonderfall
-    // Einspaltig beachtet und ggfs. der Scrollbar korrigiert werden
-    if( (1 == nOldCol) ^ (1 == mnCol) )
-        mrView.ScrollDocSzChg();
-
-    // Sortierung muss eingehalten werden!!
-    // OD 24.03.2003 #108282# - additional invalidate page status.
-    static sal_uInt16 __READONLY_DATA aInval[] =
-    {
-        SID_ATTR_ZOOM, SID_ZOOM_OUT, SID_ZOOM_IN,
-        FN_PREVIEW_ZOOM,
-        FN_START_OF_DOCUMENT, FN_END_OF_DOCUMENT, FN_PAGEUP, FN_PAGEDOWN,
-        FN_STAT_PAGE, FN_STAT_ZOOM,
-        FN_SHOW_TWO_PAGES, FN_SHOW_MULTIPLE_PAGES,
-        0
-    };
-    SfxBindings& rBindings = mrView.GetViewFrame()->GetBindings();
-    rBindings.Invalidate( aInval );
-    rBindings.Update( FN_SHOW_TWO_PAGES );
-    rBindings.Update( FN_SHOW_MULTIPLE_PAGES );
-    // OD 18.12.2002 #103492# - adjust scrollbars
-    mrView.ScrollViewSzChg();
-}
 /*--------------------------------------------------------------------
 	Beschreibung:, mnSttPage is Absolute
  --------------------------------------------------------------------*/
@@ -1408,10 +1177,6 @@ SwPagePreView::SwPagePreView(SfxViewFrame *pViewFrame, SfxViewShell* pOldSh):
  --------------------------------------------------------------------*/
 
 
-SwDocShell* SwPagePreView::GetDocShell()
-{
-	return PTR_CAST(SwDocShell, GetViewFrame()->GetObjectShell());
-}
 
 /*--------------------------------------------------------------------
 	Beschreibung:
@@ -1463,16 +1228,6 @@ int SwPagePreView::_CreateScrollbar( sal_Bool bHori )
 	Beschreibung:
  --------------------------------------------------------------------*/
 
-/*
- * Button-Handler
- */
-IMPL_LINK_INLINE_START( SwPagePreView, BtnPage, Button *, pButton )
-{
-    // OD 04.03.2003 #107369# - use new helper method to perform page up
-    // respectively page down.
-    _ExecPgUpAndPgDown( pButton == pPageUpBtn );
-	return 0;
-}
 IMPL_LINK_INLINE_END( SwPagePreView, BtnPage, Button *, pButton )
 
 /*--------------------------------------------------------------------
@@ -1483,31 +1238,6 @@ IMPL_LINK_INLINE_END( SwPagePreView, BtnPage, Button *, pButton )
 int SwPagePreView::ChgPage( int eMvMode, int bUpdateScrollbar )
 {
 	Rectangle aPixVisArea( pViewWin->LogicToPixel( aVisArea ) );
-	int bChg = pViewWin->MovePage( eMvMode ) ||
-               eMvMode == SwPagePreViewWin::MV_CALC ||
-               eMvMode == SwPagePreViewWin::MV_NEWWINSIZE;
-	aVisArea = pViewWin->PixelToLogic( aPixVisArea );
-
-	if( bChg )
-	{
-		// Statusleiste updaten
-		String aStr( sPageStr );
-        pViewWin->GetStatusStr( aStr, mnPageCount );
-		SfxBindings& rBindings = GetViewFrame()->GetBindings();
-
-		if( bUpdateScrollbar )
-		{
-            ScrollViewSzChg();
-
-			static sal_uInt16 __READONLY_DATA aInval[] =
-			{
-				FN_START_OF_DOCUMENT, FN_END_OF_DOCUMENT,
-				FN_PAGEUP, FN_PAGEDOWN, 0
-			};
-			rBindings.Invalidate( aInval );
-		}
-		rBindings.SetState( SfxStringItem( FN_STAT_PAGE, aStr ) );
-	}
 	return bChg;
 }
 
@@ -1542,25 +1272,6 @@ void  SwPagePreView::InnerResizePixel( const Point &rOfst, const Size &rSize )
 {
 	SvBorder aBorder;
 	CalcAndSetBorderPixel( aBorder, sal_True );
-	Rectangle aRect( rOfst, rSize );
-	aRect += aBorder;
-	ViewResizePixel( *pViewWin, aRect.TopLeft(), aRect.GetSize(),
-					pViewWin->GetOutputSizePixel(),
-					sal_True,
-                    *pVScrollbar, *pHScrollbar, pPageUpBtn, pPageDownBtn, 0,
-                    *pScrollFill );
-
-	//EditWin niemals einstellen!
-	//VisArea niemals einstellen!
-}
-
-/*--------------------------------------------------------------------
-	Beschreibung:
- --------------------------------------------------------------------*/
-
-
-void  SwPagePreView::OuterResizePixel( const Point &rOfst, const Size &rSize )
-{
 	SvBorder aBorder;
 	CalcAndSetBorderPixel( aBorder, sal_False );
 	ViewResizePixel( *pViewWin, rOfst, rSize, pViewWin->GetOutputSizePixel(),
@@ -1593,15 +1304,6 @@ void SwPagePreView::SetVisArea( const Rectangle &rRect, sal_Bool bUpdateScrollba
 	const Point aBottomRight(AlignToPixel(rRect.BottomRight()));
 	Rectangle aLR(aTopLeft,aBottomRight);
 
-	if(aLR == aVisArea)
-		return;
-		// keine negative Position, keine neg. Groesse
-
-	if(aLR.Top() < 0)
-	{
-		aLR.Bottom() += Abs(aLR.Top());
-		aLR.Top() = 0;
-	}
 
 	if(aLR.Left() < 0)
 	{
@@ -1652,131 +1354,6 @@ IMPL_LINK( SwPagePreView, ScrollHdl, SwScrollbar *, pScrollbar )
 	{
 		// wieviele Seiten scrollen ??
 		String sStateStr(sPageStr);
-		sal_uInt16 nThmbPos = (sal_uInt16)pScrollbar->GetThumbPos();
-		if( 1 == pViewWin->GetCol() || !nThmbPos )
-			++nThmbPos;
-		sStateStr += String::CreateFromInt32( nThmbPos );
-		Point aPos = pScrollbar->GetParent()->OutputToScreenPixel(
-										pScrollbar->GetPosPixel());
-		aPos.Y() = pScrollbar->OutputToScreenPixel(pScrollbar->GetPointerPosPixel()).Y();
-		Size aSize = pScrollbar->GetSizePixel();
-		Rectangle aRect;
-		aRect.Left() 	= aPos.X() -8;
-		aRect.Right() 	= aRect.Left();
-		aRect.Top()		= aPos.Y();
-		aRect.Bottom()	= aRect.Top();
-
-		Help::ShowQuickHelp(pScrollbar, aRect, sStateStr,
-				QUICKHELP_RIGHT|QUICKHELP_VCENTER);
-
-	}
-	else
-		EndScrollHdl( pScrollbar );
-	return 0;
-}
-
-/*--------------------------------------------------------------------
-	Beschreibung:
- --------------------------------------------------------------------*/
-
-
-IMPL_LINK( SwPagePreView, EndScrollHdl, SwScrollbar *, pScrollbar )
-{
-    if(!GetViewShell())
-        return 0;
-
-    // OD 04.03.2003 #107369# - boolean to avoid unnecessary invalidation of the window.
-    bool bInvalidateWin = true;
-
-    if( !pScrollbar->IsHoriScroll() )       // scroll vertically
-	{
-        if ( Help::IsQuickHelpEnabled() )
-			Help::ShowQuickHelp(pScrollbar, Rectangle(), aEmptyStr, 0);
-        if ( GetViewShell()->PagePreviewLayout()->DoesPreviewLayoutRowsFitIntoWindow() )
-        {
-            // wieviele Seiten scrollen ??
-            sal_uInt16 nThmbPos = (sal_uInt16)pScrollbar->GetThumbPos();
-            // OD 05.12.2002 #103492# - adjust to new preview functionality
-            if( nThmbPos != pViewWin->SelectedPage() )
-            {
-                // OD 17.01.2003 #103492# - consider case that page <nThmbPos>
-                // is already visible
-                SwPagePreviewLayout* pPagePrevwLay = GetViewShell()->PagePreviewLayout();
-                if ( pPagePrevwLay->IsPageVisible( nThmbPos ) )
-                {
-                    pPagePrevwLay->MarkNewSelectedPage( nThmbPos );
-                    // OD 04.03.2003 #107369# - invalidation of window is unnecessary
-                    bInvalidateWin = false;
-                }
-                else
-                {
-                    // OD 17.01.2003 #103492# - consider whether layout columns
-                    // fit or not.
-                    if ( !pPagePrevwLay->DoesPreviewLayoutColsFitIntoWindow() )
-                    {
-                        pViewWin->SetSttPage( nThmbPos );
-                        pViewWin->SetSelectedPage( nThmbPos );
-                        ChgPage( SwPagePreViewWin::MV_SCROLL, sal_False );
-                        // OD 20.01.2003 #103492# - update scrollbars
-                        ScrollViewSzChg();
-                    }
-                    else
-                    {
-                        // OD 04.03.2003 #107369# - correct scroll amount
-                        const sal_Int16 nPageDiff = nThmbPos - pViewWin->SelectedPage();
-                        const sal_uInt16 nVisPages = pViewWin->GetRow() * pViewWin->GetCol();
-                        sal_Int16 nWinPagesToScroll = nPageDiff / nVisPages;
-                        if ( nPageDiff % nVisPages )
-                        {
-                            // decrease/increase number of preview pages to scroll
-                            nPageDiff < 0 ? --nWinPagesToScroll : ++nWinPagesToScroll;
-                        }
-                        pViewWin->SetSelectedPage( nThmbPos );
-                        pViewWin->Scroll( 0, pPagePrevwLay->GetWinPagesScrollAmount( nWinPagesToScroll ) );
-                    }
-                }
-                // OD 17.01.2003 #103492# - update accessibility
-                GetViewShell()->ShowPreViewSelection( nThmbPos );
-            }
-            else
-            {
-                // OD 04.03.2003 #107369# - invalidation of window is unnecessary
-                bInvalidateWin = false;
-            }
-        }
-        else
-        {
-            long nThmbPos = pScrollbar->GetThumbPos();
-            pViewWin->Scroll(0, nThmbPos - pViewWin->GetPaintedPreviewDocRect().Top());
-        }
-	}
-    else
-    {
-        long nThmbPos = pScrollbar->GetThumbPos();
-        pViewWin->Scroll(nThmbPos - pViewWin->GetPaintedPreviewDocRect().Left(), 0);
-    }
-    // OD 24.03.2003 #108282# - additional invalidate page status.
-    static sal_uInt16 __READONLY_DATA aInval[] =
-    {
-        FN_START_OF_DOCUMENT, FN_END_OF_DOCUMENT, FN_PAGEUP, FN_PAGEDOWN,
-        FN_STAT_PAGE, 0
-    };
-    SfxBindings& rBindings = GetViewFrame()->GetBindings();
-    rBindings.Invalidate( aInval );
-    // OD 04.03.2003 #107369# - control invalidation of window
-    if ( bInvalidateWin )
-    {
-        pViewWin->Invalidate();
-    }
-    return 0;
-}
-/*--------------------------------------------------------------------
-	Beschreibung:
- --------------------------------------------------------------------*/
-
-
-Point SwPagePreView::AlignToPixel(const Point &rPt) const
-{
 	return pViewWin->PixelToLogic( pViewWin->LogicToPixel( rPt ) );
 }
 
@@ -1845,18 +1422,6 @@ void SwPagePreView::ScrollViewSzChg()
             aScrollbarRange.Max() += ( nVisPages - 1 );
             pVScrollbar->SetRange( aScrollbarRange );
         }
-        else //vertical scrolling by pixel
-        {
-            const Rectangle& rDocRect = pViewWin->GetPaintedPreviewDocRect();
-            const Size& rPreviewSize =
-                    GetViewShell()->PagePreviewLayout()->GetPrevwDocSize();
-            pVScrollbar->SetRangeMax(rPreviewSize.Height()) ;
-            long nVisHeight = rDocRect.GetHeight();
-            pVScrollbar->SetVisibleSize( nVisHeight );
-            pVScrollbar->SetThumbPos( rDocRect.Top() );
-            pVScrollbar->SetLineSize( nVisHeight / 10 );
-            pVScrollbar->SetPageSize( nVisHeight / 2 );
-        }
     }
     if(pHScrollbar)
     {
@@ -1900,10 +1465,6 @@ void SwPagePreView::ScrollDocSzChg()
 
 // alles zum Thema Drucken
 
-SfxPrinter*  SwPagePreView::GetPrinter( sal_Bool bCreate )
-{
-    return pViewWin->GetViewShell()->getIDocumentDeviceAccess()->getPrinter( bCreate );
-}
 
 /*--------------------------------------------------------------------
 	Beschreibung:
@@ -1969,47 +1530,7 @@ sal_uInt16  SwPagePreView::SetPrinter( SfxPrinter *pNew, sal_uInt16 nDiffFlags, 
  --------------------------------------------------------------------*/
 
 
-SfxTabPage*  SwPagePreView::CreatePrintOptionsPage( Window *pParent,
-												const SfxItemSet &rOptions )
-{
-	return ::CreatePrintOptionsPage( pParent, rOptions, !bNormalPrint );
-}
 
-/*--------------------------------------------------------------------
-	Beschreibung:
- --------------------------------------------------------------------*/
-
-
-// OD 18.12.2002 #103492# - no longer needed ??
-Size  SwPagePreView::GetOptimalSizePixel() const
-{
-    ASSERT( false, "overloaded virtual method <SwPagePreView::GetOptimalSizePixel()> needed ??" )
-    return Size( -1, -1 );
-/*
-    //JP 09.06.99: was wird hier errechnet ?????
-// ALT:
-//   SfxApplicationWindow* pWin = SFX_APPWINDOW ;
-//   Rectangle aRect = pWin->GetClientAreaPixel();
-
-	Window& rWin = GetViewFrame()->GetWindow();
-	Rectangle aRect( Point(0, 0), rWin.GetOutputSizePixel() );
-	Size aMaxSize( aRect.GetWidth(), aRect.GetHeight() );
-	Size aInSize = rWin.GetOutputSizePixel();
-	Size aOutSize = rWin.GetSizePixel();
-	sal_uInt16 nXBorder = sal_uInt16(aOutSize.Width() - aInSize.Width());
-	sal_uInt16 nYBorder = sal_uInt16(aOutSize.Height() - aInSize.Height());
-	aMaxSize.Width() -= nXBorder;
-	//'auf Verdacht' etwas vom Border abziehen (Menue)
-	nYBorder -= (nYBorder - nXBorder) / 2;
-	aMaxSize.Height() -= nYBorder;
-	//mit der max. moeglichen Outputsize guenstigstes Verhaeltnis ausrechnen
-	pViewWin->GetOptimalSize(aMaxSize);
-	// Border wieder dazuzaehlen
-	aMaxSize.Height() += nYBorder;
-	aMaxSize.Width() += nXBorder;
-	return aMaxSize;
-*/
-}
 
 /*--------------------------------------------------------------------
 	Beschreibung:
@@ -2075,15 +1596,6 @@ void SwPagePreViewWin::AdjustPreviewToNewZoom( const sal_uInt16 _nZoomFactor,
         mpPgPrevwLayout->Prepare( 0, aNewPaintStartPos, maPxWinSize,
                                   mnSttPage, maPaintedPreviewDocRect );
     }
-
-}
-/* -----------------04.12.2002 10:46-----------------
- * pixel scrolling - horizontally always or vertically
- * when less than the desired number of rows fits into
- * the view
- * --------------------------------------------------*/
-void SwPagePreViewWin::Scroll(long nXMove, long nYMove, sal_uInt16 /*nFlags*/)
-{
     maPaintedPreviewDocRect.Move(nXMove, nYMove);
     mpPgPrevwLayout->Prepare( 0, maPaintedPreviewDocRect.TopLeft(),
                               maPxWinSize, mnSttPage,
@@ -2143,21 +1655,6 @@ uno::Reference< ::com::sun::star::accessibility::XAccessible >
 		SetAccessible(xAccPreview);
 	}
 	return GetAccessible( sal_False );
-}
-// MT: Removed Windows::SwitchView() introduced with IA2 CWS.
-// There are other notifications for this when the active view has changed, so please update the code to use that event mechanism
-void SwPagePreViewWin::SwitchView()
-{
-#ifdef ACCESSIBLE_LAYOUT
-	if (!Application::IsAccessibilityEnabled())
-	{
-		return ;
-	}
-	if (mpViewShell)
-	{
-		mpViewShell->InvalidateAccessibleFocus();
-	}
-#endif
 }
 
 /* -----------------------------06.05.2002 13:18------------------------------
@@ -2221,4 +1718,3 @@ void SwPagePreView::SetVScrollbarThumbPos( const sal_uInt16 _nNewThumbPos )
     }
 }
 
-/* vim: set noet sw=4 ts=4: */

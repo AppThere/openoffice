@@ -89,33 +89,3 @@ Writer& Out_SfxItemSet( const SwAttrFnTab pTab, Writer& rWrt,
 
 
 
-Writer& Out( const SwNodeFnTab pTab, SwNode& rNode, Writer & rWrt )
-{
-	// es muss ein CntntNode sein!
-	SwCntntNode * pCNd = rNode.GetCntntNode();
-	if( !pCNd )
-		return rWrt;
-
-	sal_uInt16 nId = RES_TXTNODE;
-	switch (pCNd->GetNodeType())
-	{
-		case ND_TEXTNODE:
-			nId = RES_TXTNODE;
-			 break;
-		case ND_GRFNODE:
-			nId = RES_GRFNODE;
-			break;
-		case ND_OLENODE:
-			nId = RES_OLENODE;
-			break;
-		default:
-			ASSERT(false, "was für ein Node ist es denn nun?");
-			break;
-	}
-	FnNodeOut pOut;
-	if( 0 != ( pOut = pTab[ nId - RES_NODE_BEGIN ] ))
-		(*pOut)( rWrt, *pCNd );
-	return rWrt;
-}
-
-/* vim: set noet sw=4 ts=4: */

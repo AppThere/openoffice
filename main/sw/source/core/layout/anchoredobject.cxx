@@ -144,23 +144,6 @@ const SdrObject* SwAnchoredObject::GetDrawObj() const
     return mpDrawObj;
 }
 
-SdrObject* SwAnchoredObject::DrawObj()
-{
-    return mpDrawObj;
-}
-
-// =============================================================================
-// accessors for member <mpAnchorFrm>
-// =============================================================================
-const SwFrm* SwAnchoredObject::GetAnchorFrm() const
-{
-    return mpAnchorFrm;
-}
-
-SwFrm* SwAnchoredObject::AnchorFrm()
-{
-    return mpAnchorFrm;
-}
 
 void SwAnchoredObject::ChgAnchorFrm( SwFrm* _pNewAnchorFrm )
 {
@@ -180,18 +163,6 @@ void SwAnchoredObject::ChgAnchorFrm( SwFrm* _pNewAnchorFrm )
     and the anchor character frame for an at-character and as-character
     anchored object.
 
-    @author OD
-*/
-SwFrm* SwAnchoredObject::GetAnchorFrmContainingAnchPos()
-{
-    SwFrm* pAnchorFrmContainingAnchPos = FindAnchorCharFrm();
-    if ( !pAnchorFrmContainingAnchPos )
-    {
-        pAnchorFrmContainingAnchPos = AnchorFrm();
-    }
-
-    return pAnchorFrmContainingAnchPos;
-}
 
 // =============================================================================
 // OD 2004-06-30 #i28701# accessors for member <mpPageFrm>
@@ -201,24 +172,11 @@ SwPageFrm* SwAnchoredObject::GetPageFrm()
     return mpPageFrm;
 }
 
-const SwPageFrm* SwAnchoredObject::GetPageFrm() const
-{
-    return mpPageFrm;
-}
-
 void SwAnchoredObject::SetPageFrm( SwPageFrm* _pNewPageFrm )
 {
     // --> OD 2006-01-02 #125977#
     if ( mpPageFrm != _pNewPageFrm )
     {
-        // clear member, which denotes the layout frame at which the vertical
-        // position is oriented at, if it doesn't fit to the new page frame.
-        if ( GetVertPosOrientFrm() &&
-             ( !_pNewPageFrm ||
-               _pNewPageFrm != GetVertPosOrientFrm()->FindPageFrm() ) )
-        {
-            ClearVertPosOrientFrm();
-        }
 
         // assign new page frame
         mpPageFrm = _pNewPageFrm;
@@ -816,22 +774,6 @@ bool SwAnchoredObject::InvalidationOfPosAllowed() const
     can be found. Thus, the return type changed to be a pointer and can
     be NULL.
 
-    @author OD
-*/
-SwPageFrm* SwAnchoredObject::FindPageFrmOfAnchor()
-{
-    SwPageFrm* pRetPageFrm = 0L;
-
-    // --> OD 2005-03-08 #i44339# - check, if anchor frame exists.
-    if ( mpAnchorFrm )
-    {
-        // --> OD 2004-10-08 #i26945# - use new method <GetAnchorFrmContainingAnchPos()>
-        pRetPageFrm = GetAnchorFrmContainingAnchPos()->FindPageFrm();
-        // <--
-    }
-
-    return pRetPageFrm;
-}
 
 /** get frame, which contains the anchor character, if the object
     is anchored at-character or as-character.
@@ -840,29 +782,6 @@ SwPageFrm* SwAnchoredObject::FindPageFrmOfAnchor()
 
     @author OD
 
-    @return SwTxtFrm*
-    text frame containing the anchor character. It's NULL, if the object
-    isn't anchored at-character resp. as-character.
-*/
-SwTxtFrm* SwAnchoredObject::FindAnchorCharFrm()
-{
-    SwTxtFrm* pAnchorCharFrm( 0L );
-
-    // --> OD 2005-03-08 #i44339# - check, if anchor frame exists.
-    if ( mpAnchorFrm )
-    {
-        const SwFmtAnchor& rAnch = GetFrmFmt().GetAnchor();
-        if ((rAnch.GetAnchorId() == FLY_AT_CHAR) ||
-            (rAnch.GetAnchorId() == FLY_AS_CHAR))
-        {
-            pAnchorCharFrm = &(static_cast<SwTxtFrm*>(AnchorFrm())->
-                        GetFrmAtOfst( rAnch.GetCntntAnchor()->nContent.GetIndex() ));
-        }
-    }
-    // <--
-
-    return pAnchorCharFrm;
-}
 
 /** method to determine, if a format on the anchored object is possible
 
@@ -870,12 +789,6 @@ SwTxtFrm* SwAnchoredObject::FindAnchorCharFrm()
     A format is possible, if anchored object is in an invisible layer.
     Note: method is virtual to refine the conditions for the sub-classes.
 
-    @author OD
-*/
-bool SwAnchoredObject::IsFormatPossible() const
-{
-    return GetFrmFmt().GetDoc()->IsVisibleLayerId( GetDrawObj()->GetLayer() );
-}
 
 // --> OD 2004-08-25 #i3317#
 void SwAnchoredObject::SetTmpConsiderWrapInfluence( const bool _bTmpConsiderWrapInfluence )
@@ -892,26 +805,6 @@ void SwAnchoredObject::SetTmpConsiderWrapInfluence( const bool _bTmpConsiderWrap
 
 bool SwAnchoredObject::IsTmpConsiderWrapInfluence() const
 {
-    return mbTmpConsiderWrapInfluence;
-}
-// <--
-
-// --> OD 2006-07-24 #b6449874#
-void SwAnchoredObject::SetTmpConsiderWrapInfluenceOfOtherObjs( const bool bTmpConsiderWrapInfluence )
-{
-    const SwSortedObjs* pObjs = GetAnchorFrm()->GetDrawObjs();
-    if ( pObjs->Count() > 1 )
-    {
-        sal_uInt32 i = 0;
-        for ( ; i < pObjs->Count(); ++i )
-        {
-            SwAnchoredObject* pAnchoredObj = (*pObjs)[i];
-            if ( pAnchoredObj != this )
-            {
-                pAnchoredObj->SetTmpConsiderWrapInfluence( bTmpConsiderWrapInfluence );
-            }
-        }
-    }
 }
 // <--
 
@@ -930,21 +823,6 @@ bool SwAnchoredObject::OverlapsPrevColumn() const
 {
     bool bOverlapsPrevColumn( false );
 
-    if ( mpAnchorFrm && mpAnchorFrm->IsTxtFrm() )
-    {
-        const SwFrm* pColFrm = mpAnchorFrm->FindColFrm();
-        if ( pColFrm && pColFrm->GetPrev() )
-        {
-            const SwFrm* pTmpColFrm = pColFrm->GetPrev();
-            SwRect aChkRect;
-            while ( pTmpColFrm )
-            {
-                aChkRect.Union( pTmpColFrm->Frm() );
-                pTmpColFrm = pTmpColFrm->GetPrev();
-            }
-            bOverlapsPrevColumn = GetObjRect().IsOver( aChkRect );
-        }
-    }
 
     return bOverlapsPrevColumn;
 }

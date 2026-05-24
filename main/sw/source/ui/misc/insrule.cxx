@@ -214,8 +214,3 @@ void __EXPORT SwRulerValueSet::UserDraw( const UserDrawEvent& rUDEvt )
 
 --------------------------------------------------*/
 
-IMPL_LINK(SwInsertGrfRulerDlg, DoubleClickHdl, ValueSet*, EMPTYARG)
-{
-	EndDialog(RET_OK);
-	return 0;
-}

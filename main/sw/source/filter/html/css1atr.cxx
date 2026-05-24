@@ -205,116 +205,12 @@ static void GetCSS1Color( const Color& rColor, ByteString& rStr )
 	ConvToHex( rColor.GetBlue(), rStr );
 }
 
-class SwCSS1OutMode
-{
-	SwHTMLWriter& rWrt;
-	sal_uInt16 nOldMode;
-
-public:
-
-	SwCSS1OutMode( SwHTMLWriter& rHWrt, sal_uInt16 nMode, sal_Bool bStartFirst=sal_True,
-				   const String *pSelector=0 ) :
-		rWrt( rHWrt ),
-		nOldMode( rHWrt.nCSS1OutMode )
-	{
-		rWrt.nCSS1OutMode = nMode;
-		if( bStartFirst )
-			rWrt.bFirstCSS1Property = sal_True;
-		if( pSelector )
-			rWrt.aCSS1Selector = *pSelector;
-	}
-
-	~SwCSS1OutMode()
-	{
-		rWrt.nCSS1OutMode = nOldMode;
-	}
-};
-
-
 
 void SwHTMLWriter::OutCSS1_Property( const sal_Char *pProp,
 									 const sal_Char *pVal,
 									 const String *pSVal )
 {
-	ByteString sOut;
 
-	if( bFirstCSS1Rule && (nCSS1OutMode & CSS1_OUTMODE_RULE_ON)!=0 )
-	{
-		bFirstCSS1Rule = sal_False;
-		OutNewLine();
-        ((((sOut += '<') += OOO_STRING_SVTOOLS_HTML_style) += ' ') += OOO_STRING_SVTOOLS_HTML_O_type) += "=\"text/css\">";
-        Strm() << sOut.GetBuffer();
-        sOut.Erase();
-		OutNewLine();
-		Strm() << '<' << OOO_STRING_SVTOOLS_HTML_comment;
-
-		IncIndentLevel();
-	}
-
-	if( bFirstCSS1Property )
-	{
-		switch( nCSS1OutMode & CSS1_OUTMODE_ANY_ON )
-		{
-		case CSS1_OUTMODE_SPAN_TAG_ON:
-		case CSS1_OUTMODE_SPAN_TAG1_ON:
-			if( bTagOn )
-			{
-				((((sOut += '<') += OOO_STRING_SVTOOLS_HTML_span) += ' ') += OOO_STRING_SVTOOLS_HTML_O_style) += "=\"";
-			}
-			else
-			{
-				HTMLOutFuncs::Out_AsciiTag( Strm(), OOO_STRING_SVTOOLS_HTML_span, sal_False );
-				return;
-			}
-			break;
-
-		case CSS1_OUTMODE_RULE_ON:
-			{
-				ByteString sTmp( aCSS1Selector, eDestEnc );
-				OutNewLine();
-				(sOut = sTmp) += " { ";
-			}
-			break;
-
-		case CSS1_OUTMODE_STYLE_OPT_ON:
-			((sOut = ' ') += OOO_STRING_SVTOOLS_HTML_O_style) += "=\"";
-			break;
-		}
-		bFirstCSS1Property = sal_False;
-	}
-	else
-	{
-		sOut += "; ";
-	}
-
-
-	(sOut += pProp) += ": ";
-	if( nCSS1OutMode & CSS1_OUTMODE_ENCODE )
-	{
-		// In STYLE-Optionen den String codieren
-		Strm() << sOut.GetBuffer();
-		sOut.Erase();
-		if( pVal )
-			HTMLOutFuncs::Out_String( Strm(), String::CreateFromAscii(pVal),
-									  eDestEnc, &aNonConvertableCharacters );
-		else if( pSVal )
-			HTMLOutFuncs::Out_String( Strm(), *pSVal, eDestEnc, &aNonConvertableCharacters );
-	}
-	else
-	{
-		// Im STYLE-Tag des String direct ausgeben
-		if( pVal )
-			sOut += pVal;
-		else if( pSVal )
-		{
-			ByteString sTmp( *pSVal, eDestEnc );
-			sOut += sTmp;
-		}
-	}
-
-	if( sOut.Len() )
-		Strm() << sOut.GetBuffer();
-}
 
 static void AddUnitPropertyValue( long nVal, FieldUnit eUnit, ByteString& rOut )
 {
@@ -1112,25 +1008,6 @@ const SwFmt *SwHTMLWriter::GetTemplateFmt( sal_uInt16 nPoolFmtId,
 	return pRefFmt;
 }
 
-const SwFmt *SwHTMLWriter::GetParentFmt( const SwFmt& rFmt, sal_uInt16 nDeep )
-{
-	ASSERT( nDeep != USHRT_MAX, "GetParent fuer HTML-Vorlage aufgerufen!" );
-	const SwFmt *pRefFmt = 0;
-
-	if( nDeep > 0 )
-	{
-		// hier wird die HTML-Tag-Vorlage, von der die Vorlage abgeleitet
-		// ist als Referenz geholt
-		pRefFmt = &rFmt;
-		for( sal_uInt16 i=nDeep; i>0; i-- )
-			pRefFmt = pRefFmt->DerivedFrom();
-
-		if( pRefFmt && pRefFmt->IsDefault() )
-			pRefFmt = 0;
-	}
-
-	return pRefFmt;
-}
 
 sal_Bool lcl_css1atr_equalFontItems( const SfxPoolItem& r1, const SfxPoolItem& r2 )
 {
@@ -1154,73 +1031,6 @@ void SwHTMLWriter::SubtractItemSet( SfxItemSet& rItemSet,
 	// und mit dem Attr-Set der Vorlage vergleichen
 	SfxWhichIter aIter( rItemSet );
 	sal_uInt16 nWhich = aIter.FirstWhich();
-	while( nWhich )
-	{
-		const SfxPoolItem *pRefItem, *pItem;
-		sal_Bool bItemSet = ( SFX_ITEM_SET ==
-				rItemSet.GetItemState( nWhich, sal_False, &pItem) );
-		sal_Bool bRefItemSet;
-
-		if( pRefScriptItemSet )
-		{
-			switch( nWhich )
-			{
-			case RES_CHRATR_FONT:
-			case RES_CHRATR_FONTSIZE:
-			case RES_CHRATR_LANGUAGE:
-			case RES_CHRATR_POSTURE:
-			case RES_CHRATR_WEIGHT:
-			case RES_CHRATR_CJK_FONT:
-			case RES_CHRATR_CJK_FONTSIZE:
-			case RES_CHRATR_CJK_LANGUAGE:
-			case RES_CHRATR_CJK_POSTURE:
-			case RES_CHRATR_CJK_WEIGHT:
-			case RES_CHRATR_CTL_FONT:
-			case RES_CHRATR_CTL_FONTSIZE:
-			case RES_CHRATR_CTL_LANGUAGE:
-			case RES_CHRATR_CTL_POSTURE:
-			case RES_CHRATR_CTL_WEIGHT:
-				bRefItemSet = ( SFX_ITEM_SET ==
-					pRefScriptItemSet->GetItemState( nWhich, sal_True, &pRefItem) );
-				break;
-			default:
-				bRefItemSet = ( SFX_ITEM_SET ==
-					aRefItemSet.GetItemState( nWhich, sal_False, &pRefItem) );
-				break;
-			}
-		}
-		else
-		{
-			bRefItemSet = ( SFX_ITEM_SET ==
-				aRefItemSet.GetItemState( nWhich, sal_False, &pRefItem) );
-		}
-
-		if( bItemSet )
-		{
-			if( (bClearSame || pRefScriptItemSet) && bRefItemSet &&
-				( *pItem == *pRefItem ||
-				  ((RES_CHRATR_FONT == nWhich ||
-					RES_CHRATR_CJK_FONT == nWhich ||
-					RES_CHRATR_CTL_FONT == nWhich)  &&
-				   lcl_css1atr_equalFontItems( *pItem, *pRefItem )) ) )
-			{
-				// das Attribut ist mit dem gleichen Wert in beiden
-				// Vorlagen vorhanden und muss nicht ausgegeben werden
-				rItemSet.ClearItem( nWhich );
-			}
-		}
-		else
-		{
-			if( (bSetDefaults || pRefScriptItemSet) && bRefItemSet )
-			{
-				// das Attribut ist nur in der Referenz vorhanden. Das
-				// Default muss ggf. ausgegeben werden
-				rItemSet.Put( rItemSet.GetPool()->GetDefaultItem(nWhich) );
-			}
-		}
-
-		nWhich = aIter.NextWhich();
-	}
 }
 
 void SwHTMLWriter::PrepareFontList( const SvxFontItem& rFontItem,
@@ -1237,34 +1047,6 @@ void SwHTMLWriter::PrepareFontList( const SvxFontItem& rFontItem,
 		{
 			String aName = rName.GetToken( 0, ';', nStrPos );
 			aName.EraseTrailingChars().EraseLeadingChars();
-			if( !aName.Len() )
-				continue;
-
-			sal_Bool bIsKeyword = sal_False;
-			switch( aName.GetChar( 0 ) )
-			{
-			case 'c':
-			case 'C':
-				bIsKeyword = aName.EqualsIgnoreCaseAscii( sCSS1_PV_cursive );
-				break;
-
-			case 'f':
-			case 'F':
-				bIsKeyword = aName.EqualsIgnoreCaseAscii( sCSS1_PV_fantasy );
-				break;
-
-			case 'm':
-			case 'M':
-				bIsKeyword = aName.EqualsIgnoreCaseAscii( sCSS1_PV_monospace );
-				break;
-
-			case 's':
-			case 'S':
-				bIsKeyword =
-					aName.EqualsIgnoreCaseAscii( sCSS1_PV_serif ) ||
-					aName.EqualsIgnoreCaseAscii( sCSS1_PV_sans_serif );
-				break;
-			}
 
 			bContainsKeyword |= bIsKeyword;
 
@@ -2337,22 +2119,6 @@ void SwHTMLWriter::OutCSS1_SectionFmtOptions( const SwFrmFmt& rFrmFmt )
 		Strm() << '\"';
 }
 
-static sal_Bool OutCSS1_FrmFmtBrush( SwHTMLWriter& rWrt,
-								 const SvxBrushItem& rBrushItem )
-{
-	sal_Bool bWritten = sal_False;
-    /// OD 02.09.2002 #99657#
-    /// output brush of frame format, if its background color is not "no fill"/"auto fill"
-    /// or it has a background graphic.
-    if( rBrushItem.GetColor() != COL_TRANSPARENT ||
-		0 != rBrushItem.GetGraphicLink() ||
-		0 != rBrushItem.GetGraphicPos() )
-	{
-		OutCSS1_SvxBrush( rWrt, rBrushItem, CSS1_BACKGROUND_FLY, 0 );
-		bWritten = sal_True;
-	}
-	return bWritten;
-}
 
 void SwHTMLWriter::OutCSS1_FrmFmtBackground( const SwFrmFmt& rFrmFmt )
 {
@@ -2394,26 +2160,6 @@ void SwHTMLWriter::OutCSS1_FrmFmtBackground( const SwFrmFmt& rFrmFmt )
 				const SwTableLine *pLine = pBox->GetUpper();
 				while( pLine )
 				{
-					if( OutCSS1_FrmFmtBrush( *this,
-							pLine->GetFrmFmt()->GetBackground() ) )
-						return;
-					pBox = pLine->GetUpper();
-					pLine = pBox ? pBox->GetUpper() : 0;
-				}
-
-				// Wenn da auch nichts war den der Tabelle.
-				if( OutCSS1_FrmFmtBrush( *this,
-						pTableNd->GetTable().GetFrmFmt()->GetBackground() ) )
-					return;
-			}
-
-		}
-
-		// Wenn der Anker wieder in einem Fly-Frame steht, dann
-		// wird der Hintergrund des Fly-Frames ausgegeben.
-		const SwFrmFmt *pFrmFmt = rNode.GetFlyFmt();
-		if( pFrmFmt )
-		{
 			OutCSS1_FrmFmtBackground( *pFrmFmt );
 			return;
 		}
@@ -2498,15 +2244,6 @@ static Writer& OutCSS1_SvxTxtLn_SvxCrOut_SvxBlink( Writer& rWrt,
 				// und darf nicht als Hint geschrieben werden
 				ASSERT( !rHTMLWrt.IsCSS1Source(CSS1_OUTMODE_HINT),
 						"Overline als Hint schreiben?" );
-				pOStr = sCSS1_PV_overline;
-			}
-			break;
-		}
-	}
-
-	const sal_Char *pCOStr = 0;
-	if( pCOItem )
-	{
 		switch( pCOItem->GetStrikeout() )
 		{
 		case STRIKEOUT_NONE:
@@ -3663,37 +3400,6 @@ static Writer& OutCSS1_SvxBox( Writer& rWrt, const SfxPoolItem& rHt )
 	return rWrt;
 }
 
-static Writer& OutCSS1_SvxFrameDirection( Writer& rWrt, const SfxPoolItem& rHt )
-{
-	SwHTMLWriter& rHTMLWrt = static_cast< SwHTMLWriter& >( rWrt  );
-
-	// Language will be exported rules only
-	if( !rHTMLWrt.IsCSS1Source( CSS1_OUTMODE_TEMPLATE ) )
-		return rWrt;
-
-	sal_uInt16 nDir =
-		static_cast< const SvxFrameDirectionItem& >( rHt ).GetValue();
-	sal_Char *pStr = 0;
-	switch( nDir )
-	{
-	case FRMDIR_HORI_LEFT_TOP:
-	case FRMDIR_VERT_TOP_LEFT:
-		pStr = sCSS1_PV_ltr;
-		break;
-	case FRMDIR_HORI_RIGHT_TOP:
-	case FRMDIR_VERT_TOP_RIGHT:
-		pStr = sCSS1_PV_rtl;
-		break;
-	case FRMDIR_ENVIRONMENT:
-		pStr = sCSS1_PV_inherit;
-		break;
-	}
-
-	if( pStr )
-		rHTMLWrt.OutCSS1_PropertyAscii( sCSS1_P_direction, pStr );
-
-	return rWrt;
-}
 
 /*
  * lege hier die Tabellen fuer die HTML-Funktions-Pointer auf
@@ -3747,13 +3453,6 @@ SwAttrFnTab aCSS1AttrFnTab = {
 /* RES_CHRATR_BIDIRTL */            0,
 /* RES_CHRATR_IDCTHINT */           0,
 
-/* RES_TXTATR_REFMARK */            0,
-/* RES_TXTATR_TOXMARK */            0,
-/* RES_TXTATR_META */               0,
-/* RES_TXTATR_METAFIELD */          0,
-/* RES_TXTATR_AUTOFMT */            0,
-/* RES_TXTATR_INETFMT */            0,
-/* RES_TXTATR_CHARFMT */            0,
 /* RES_TXTATR_CJK_RUBY */           0,
 /* RES_TXTATR_UNKNOWN_CONTAINER */  0,
 /* RES_TXTATR_INPUTFIELD */         0,

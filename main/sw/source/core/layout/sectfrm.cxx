@@ -617,223 +617,9 @@ void lcl_InvalidateInfFlags( SwFrm* pFrm, sal_Bool bInva )
 }
 
 
-//
-// Works like SwCntntFrm::ImplGetNextCntntFrm, but starts with a LayoutFrm
-//
-SwCntntFrm* lcl_GetNextCntntFrm( const SwLayoutFrm* pLay, bool bFwd )
-{
-    if ( bFwd )
-    {
-        if ( pLay->GetNext() && pLay->GetNext()->IsCntntFrm() )
-            return (SwCntntFrm*)pLay->GetNext();
-    }
-    else
-    {
-        if ( pLay->GetPrev() && pLay->GetPrev()->IsCntntFrm() )
-            return (SwCntntFrm*)pLay->GetPrev();
-    }
-
-    // #100926#
-    const SwFrm* pFrm = pLay;
-    SwCntntFrm *pCntntFrm = 0;
-    sal_Bool bGoingUp = sal_True;
-    do {
-        const SwFrm *p = 0;
-        sal_Bool bGoingFwdOrBwd = sal_False, bGoingDown = sal_False;
-
-        bGoingDown = !bGoingUp && ( 0 !=  ( p = pFrm->IsLayoutFrm() ? ((SwLayoutFrm*)pFrm)->Lower() : 0 ) );
-        if ( !bGoingDown )
-        {
-            bGoingFwdOrBwd = ( 0 != ( p = pFrm->IsFlyFrm() ?
-                                          ( bFwd ? ((SwFlyFrm*)pFrm)->GetNextLink() : ((SwFlyFrm*)pFrm)->GetPrevLink() ) :
-                                          ( bFwd ? pFrm->GetNext() :pFrm->GetPrev() ) ) );
-            if ( !bGoingFwdOrBwd )
-            {
-                bGoingUp = (0 != (p = pFrm->GetUpper() ) );
-                if ( !bGoingUp )
-                    return 0;
-            }
-        }
-
-        bGoingUp = !( bGoingFwdOrBwd || bGoingDown );
-
-        if( !bFwd && bGoingDown && p )
-            while ( p->GetNext() )
-                p = p->GetNext();
-
-        pFrm = p;
-    } while ( 0 == (pCntntFrm = (pFrm->IsCntntFrm() ? (SwCntntFrm*)pFrm:0) ));
-
-    return pCntntFrm;
-}
 
 #define FIRSTLEAF( pLayFrm ) ( ( pLayFrm->Lower() && pLayFrm->Lower()->IsColumnFrm() )\
-					? pLayFrm->GetNextLayoutLeaf() \
-					: pLayFrm )
 
-void SwSectionFrm::MoveCntntAndDelete( SwSectionFrm* pDel, sal_Bool bSave )
-{
-	sal_Bool bSize = pDel->Lower() && pDel->Lower()->IsColumnFrm();
-	SwFrm* pPrv = pDel->GetPrev();
-	SwLayoutFrm* pUp = pDel->GetUpper();
-    // OD 27.03.2003 #i12711# - initialize local pointer variables.
-    SwSectionFrm* pPrvSct = NULL;
-    SwSectionFrm* pNxtSct = NULL;
-    SwSectionFmt* pParent = static_cast<SwSectionFmt*>(pDel->GetFmt())->GetParent();
-	if( pDel->IsInTab() && pParent )
-	{
-		SwTabFrm *pTab = pDel->FindTabFrm();
-		// Wenn wir innerhalb einer Tabelle liegen, koennen wir nur Bereiche
-		// aufgebrochen haben, die ebenfalls innerhalb liegen, nicht etwa
-		// einen Bereich, der die gesamte Tabelle umfasst.
-		if( pTab->IsInSct() && pParent == pTab->FindSctFrm()->GetFmt() )
-			pParent = NULL;
-	}
-	// Wenn unser Format einen Parent besitzt, so haben wir vermutlich
-	// einen anderen SectionFrm aufgebrochen, dies muss geprueft werden,
-	// dazu besorgen wir uns zunaechst den vorhergehende und den nach-
-	// folgenden CntntFrm, mal sehen, ob diese in SectionFrms liegen.
-    // OD 27.03.2003 #i12711# - check, if previous and next section belonging
-    // together and can be joined, *not* only if deleted section contains content.
-    if ( pParent )
-    {
-        SwFrm* pPrvCntnt = lcl_GetNextCntntFrm( pDel, false );
-        pPrvSct = pPrvCntnt ? pPrvCntnt->FindSctFrm() : NULL;
-        SwFrm* pNxtCntnt = lcl_GetNextCntntFrm( pDel, true );
-        pNxtSct = pNxtCntnt ? pNxtCntnt->FindSctFrm() : NULL;
-    }
-    else
-    {
-        pParent = NULL;
-        pPrvSct = pNxtSct = NULL;
-    }
-
-	// Jetzt wird der Inhalt beseite gestellt und der Frame zerstoert
-	SwFrm *pSave = bSave ? ::SaveCntnt( pDel ) : NULL;
-	sal_Bool bOldFtn = sal_True;
-	if( pSave && pUp->IsFtnFrm() )
-	{
-		bOldFtn = ((SwFtnFrm*)pUp)->IsColLocked();
-		((SwFtnFrm*)pUp)->ColLock();
-	}
-	pDel->DelEmpty( sal_True );
-	delete pDel;
-	if( pParent )
-	{	// Hier wird die geeignete Einfuegeposition gesucht
-		if( pNxtSct && pNxtSct->GetFmt() == pParent )
-		{   // Hier koennen wir uns am Anfang einfuegen
-			pUp = FIRSTLEAF( pNxtSct );
-			pPrv = NULL;
-			if( pPrvSct && !( pPrvSct->GetFmt() == pParent ) )
-				pPrvSct = NULL; // damit nicht gemergt wird
-		}
-		else if( pPrvSct && pPrvSct->GetFmt() == pParent )
-		{   // Wunderbar, hier koennen wir uns am Ende einfuegen
-			pUp = pPrvSct;
-			if( pUp->Lower() && pUp->Lower()->IsColumnFrm() )
-			{
-                pUp = static_cast<SwLayoutFrm*>(pUp->GetLastLower());
-                // Der Body der letzten Spalte
-                pUp = static_cast<SwLayoutFrm*>(pUp->Lower());
-			}
-            // damit hinter dem letzten eingefuegt wird
-            pPrv = pUp->GetLastLower();
-            pPrvSct = NULL; // damit nicht gemergt wird
-		}
-		else
-		{
-			if( pSave )
-			{	// Folgende Situationen: Vor und hinter dem zu loeschenden Bereich
-				// ist entweder die Bereichsgrenze des umfassenden Bereichs oder
-				// es schliesst ein anderer (Geschwister-)Bereich direkt an, der
-				// vom gleichen Parent abgeleitet ist.
-				// Dann gibt es (noch) keinen Teil unseres Parents, der den Inhalt
-				// aufnehmen kann,also bauen wir ihn uns.
-                pPrvSct = new SwSectionFrm( *pParent->GetSection(), pUp );
-				pPrvSct->InsertBehind( pUp, pPrv );
-                pPrvSct->Init();
-                SWRECTFN( pUp )
-                (pPrvSct->*fnRect->fnMakePos)( pUp, pPrv, sal_True );
-				pUp = FIRSTLEAF( pPrvSct );
-				pPrv = NULL;
-			}
-			pPrvSct = NULL; // damit nicht gemergt wird
-		}
-	}
-	// Der Inhalt wird eingefuegt..
-	if( pSave )
-	{
-		lcl_InvalidateInfFlags( pSave, bSize );
-        ::RestoreCntnt( pSave, pUp, pPrv, true );
-        pUp->FindPageFrm()->InvalidateCntnt();
-		if( !bOldFtn )
-			((SwFtnFrm*)pUp)->ColUnlock();
-	}
-	// jetzt koennen eventuell zwei Teile des uebergeordneten Bereich verschmelzen
-	if( pPrvSct && !pPrvSct->IsJoinLocked() )
-	{
-		ASSERT( pNxtSct, "MoveCntnt: No Merge" );
-		pPrvSct->MergeNext( pNxtSct );
-	}
-}
-
-void SwSectionFrm::MakeAll()
-{
-	if ( IsJoinLocked() || IsColLocked() || StackHack::IsLocked() || StackHack::Count() > 50 )
-		return;
-	if( !pSection ) // Durch DelEmpty
-	{
-		ASSERT( getRootFrm()->IsInDelList( this ), "SectionFrm without Section" );
-		if( !bValidPos )
-		{
-            if( GetUpper() )
-            {
-                SWRECTFN( GetUpper() )
-                (this->*fnRect->fnMakePos)( GetUpper(), GetPrev(), sal_False );
-			}
-        }
-		bValidSize = bValidPos = bValidPrtArea = sal_True;
-		return;
-	}
-	LockJoin();	//Ich lass mich nicht unterwegs vernichten.
-
-	while( GetNext() && GetNext() == GetFollow() )
-	{
-		const SwFrm* pFoll = GetFollow();
-		MergeNext( (SwSectionFrm*)GetNext() );
-		if( pFoll == GetFollow() )
-			break;
-	}
-
-    // OD 2004-03-15 #116561# - In online layout join the follows, if section
-    // can grow.
-    const ViewShell *pSh = getRootFrm()->GetCurrShell();
-    if( pSh && pSh->GetViewOptions()->getBrowseMode() &&
-         ( Grow( LONG_MAX, true ) > 0 ) )
-    {
-        while( GetFollow() )
-        {
-            const SwFrm* pFoll = GetFollow();
-            MergeNext( GetFollow() );
-            if( pFoll == GetFollow() )
-                break;
-        }
-    }
-
-	// Ein Bereich mit Follow nimmt allen Platz bis zur Unterkante des Uppers
-	// in Anspruch. Bewegt er sich, so kann seine Groesse zu- oder abnehmen...
-	if( !bValidPos && ToMaximize( sal_False ) )
-		bValidSize = sal_False;
-
-#if OSL_DEBUG_LEVEL > 1
-	const SwFmtCol &rCol = GetFmt()->GetCol();
-    (void)rCol;
-#endif
-	SwLayoutFrm::MakeAll();
-	UnlockJoin();
-	if( pSection && IsSuperfluous() )
-		DelEmpty( sal_False );
-}
 
 sal_Bool SwSectionFrm::ShouldBwdMoved( SwLayoutFrm *, sal_Bool , sal_Bool & )
 {
@@ -841,18 +627,6 @@ sal_Bool SwSectionFrm::ShouldBwdMoved( SwLayoutFrm *, sal_Bool , sal_Bool & )
 	return sal_False;
 }
 
-const SwSectionFmt* SwSectionFrm::_GetEndSectFmt() const
-{
-	const SwSectionFmt *pFmt = pSection->GetFmt();
-	while( !pFmt->GetEndAtTxtEnd().IsAtEnd() )
-	{
-		if( pFmt->GetRegisteredIn()->ISA( SwSectionFmt ) )
-			pFmt = (SwSectionFmt*)pFmt->GetRegisteredIn();
-		else
-			return NULL;
-	}
-	return pFmt;
-}
 
 void lcl_FindCntntFrm( SwCntntFrm* &rpCntntFrm, SwFtnFrm* &rpFtnFrm,
 	SwFrm* pFrm, sal_Bool &rbChkFtn )
@@ -884,42 +658,6 @@ void lcl_FindCntntFrm( SwCntntFrm* &rpCntntFrm, SwFtnFrm* &rpFtnFrm,
 	}
 }
 
-SwCntntFrm *SwSectionFrm::FindLastCntnt( sal_uInt8 nMode )
-{
-	SwCntntFrm *pRet = NULL;
-	SwFtnFrm *pFtnFrm = NULL;
-	SwSectionFrm *pSect = this;
-	if( nMode )
-	{
-		const SwSectionFmt *pFmt = IsEndnAtEnd() ? GetEndSectFmt() :
-			  					   pSection->GetFmt();
-		do {
-			while( pSect->HasFollow() )
-				pSect = pSect->GetFollow();
-			SwFrm* pTmp = pSect->FindNext();
-			while( pTmp && pTmp->IsSctFrm() &&
-				   !((SwSectionFrm*)pTmp)->GetSection() )
-				pTmp = pTmp->FindNext();
-			if( pTmp && pTmp->IsSctFrm() &&
-				((SwSectionFrm*)pTmp)->IsDescendantFrom( pFmt ) )
-				pSect = (SwSectionFrm*)pTmp;
-			else
-				break;
-		} while( sal_True );
-	}
-	sal_Bool bFtnFound = nMode == FINDMODE_ENDNOTE;
-	do
-	{
-		lcl_FindCntntFrm( pRet, pFtnFrm, pSect->Lower(), bFtnFound );
-		if( pRet || !pSect->IsFollow() || !nMode ||
-			( FINDMODE_MYLAST == nMode && this == pSect ) )
-			break;
-        pSect = pSect->FindMaster();
-	} while( pSect );
-	if( ( nMode == FINDMODE_ENDNOTE ) && pFtnFrm )
-		pRet = pFtnFrm->ContainsCntnt();
-	return pRet;
-}
 
 sal_Bool SwSectionFrm::CalcMinDiff( SwTwips& rMinDiff ) const
 {
@@ -933,111 +671,6 @@ sal_Bool SwSectionFrm::CalcMinDiff( SwTwips& rMinDiff ) const
 	return sal_False;
 }
 
-/*************************************************************************
- *
- * 	SwSectionFrm::CollectEndnotes(  )
- *
- *	Ersterstellung		AMA 03. Nov 99
- *	Letzte Aenderung	AMA 03. Nov 99
- *
- *  CollectEndnotes looks for endnotes in the sectionfrm and his follows,
- *  the endnotes will cut off the layout and put into the array.
- *  If the first endnote is not a master-SwFtnFrm, the whole sectionfrm
- *  contains only endnotes and it is not necessary to collect them.
- *
- *************************************************************************/
-
-SwFtnFrm* lcl_FindEndnote( SwSectionFrm* &rpSect, sal_Bool &rbEmpty,
-	SwLayouter *pLayouter )
-{
-	// if rEmpty is set, the rpSect is already searched
-	SwSectionFrm* pSect = rbEmpty ? rpSect->GetFollow() : rpSect;
-	while( pSect )
-	{
-       ASSERT( (pSect->Lower() && pSect->Lower()->IsColumnFrm()) || pSect->GetUpper()->IsFtnFrm(),
-                "InsertEndnotes: Where's my column?" );
-
-        // i73332: Columned section in endnote
-        SwColumnFrm* pCol = 0;
-        if(pSect->Lower() && pSect->Lower()->IsColumnFrm())
-            pCol = (SwColumnFrm*)pSect->Lower();
-
-        while( pCol ) // check all columns
-		{
-			SwFtnContFrm* pFtnCont = pCol->FindFtnCont();
-			if( pFtnCont )
-			{
-				SwFtnFrm* pRet = (SwFtnFrm*)pFtnCont->Lower();
-				while( pRet ) // look for endnotes
-				{
-					if( pRet->GetAttr()->GetFtn().IsEndNote() )
-					{
-						if( pRet->GetMaster() )
-						{
-							if( pLayouter )
-								pLayouter->CollectEndnote( pRet );
-							else
-								return 0;
-						}
-						else
-							return pRet; // Found
-					}
-					pRet = (SwFtnFrm*)pRet->GetNext();
-				}
-			}
-			pCol = (SwColumnFrm*)pCol->GetNext();
-        }
-		rpSect = pSect;
-		pSect = pLayouter ? pSect->GetFollow() : NULL;
-		rbEmpty = sal_True;
-	}
-	return NULL;
-}
-
-void lcl_ColumnRefresh( SwSectionFrm* pSect, sal_Bool bFollow )
-{
-	while( pSect )
-	{
-		sal_Bool bOldLock = pSect->IsColLocked();
-		pSect->ColLock();
-		if( pSect->Lower() && pSect->Lower()->IsColumnFrm() )
-		{
-			SwColumnFrm *pCol = (SwColumnFrm*)pSect->Lower();
-			do
-			{	pCol->_InvalidateSize();
-				pCol->_InvalidatePos();
-				((SwLayoutFrm*)pCol)->Lower()->_InvalidateSize();
-				pCol->Calc();   // calculation of column and
-				((SwLayoutFrm*)pCol)->Lower()->Calc();  // body
-				pCol = (SwColumnFrm*)pCol->GetNext();
-			} while ( pCol );
-		}
-		if( !bOldLock )
-			pSect->ColUnlock();
-		if( bFollow )
-			pSect = pSect->GetFollow();
-		else
-			pSect = NULL;
-	}
-}
-
-void SwSectionFrm::CollectEndnotes( SwLayouter* pLayouter )
-{
-	ASSERT( IsColLocked(), "CollectEndnotes: You love the risk?" );
-    // i73332: Section in footnode does not have columns!
-    ASSERT( (Lower() && Lower()->IsColumnFrm()) || GetUpper()->IsFtnFrm(), "Where's my column?" );
-
-	SwSectionFrm* pSect = this;
-	SwFtnFrm* pFtn;
-	sal_Bool bEmpty = sal_False;
-	// pSect is the last sectionfrm without endnotes or the this-pointer
-	// the first sectionfrm with endnotes may be destroyed, when the endnotes
-	// is cutted
-	while( 0 != (pFtn = lcl_FindEndnote( pSect, bEmpty, pLayouter )) )
-		pLayouter->CollectEndnote( pFtn );
-	if( pLayouter->HasEndnotes() )
-		lcl_ColumnRefresh( this, sal_True );
-}
 
 /*************************************************************************
 |*
@@ -1052,99 +685,6 @@ void SwSectionFrm::CollectEndnotes( SwLayouter* pLayouter )
 |*
 |*************************************************************************/
 
-/// OD 18.09.2002 #100522#
-/// perform calculation of content, only if height has changed.
-void SwSectionFrm::_CheckClipping( sal_Bool bGrow, sal_Bool bMaximize )
-{
-    SWRECTFN( this )
-    long nDiff;
-    SwTwips nDeadLine = (GetUpper()->*fnRect->fnGetPrtBottom)();
-	if( bGrow && ( !IsInFly() || !GetUpper()->IsColBodyFrm() ||
-				   !FindFlyFrm()->IsLocked() ) )
-	{
-        nDiff = -(Frm().*fnRect->fnBottomDist)( nDeadLine );
-        if( !bMaximize )
-            nDiff += Undersize();
-        if( nDiff > 0 )
-        {
-            long nAdd = GetUpper()->Grow( nDiff );
-            if( bVert && !bRev )
-                nDeadLine -= nAdd;
-            else
-                nDeadLine += nAdd;
-        }
-	}
-    nDiff = -(Frm().*fnRect->fnBottomDist)( nDeadLine );
-    SetUndersized( !bMaximize && nDiff >= 0 );
-    const bool bCalc = ( IsUndersized() || bMaximize ) &&
-                       ( nDiff ||
-                         (Prt().*fnRect->fnGetTop)() > (Frm().*fnRect->fnGetHeight)() );
-    // OD 03.11.2003 #i19737# - introduce local variable <bExtraCalc> to indicate
-    // that a calculation has to be done beside the value of <bCalc>.
-    bool bExtraCalc = false;
-    if( !bCalc && !bGrow && IsAnyNoteAtEnd() && !IsInFtn() )
-	{
-		SwSectionFrm *pSect = this;
-		sal_Bool bEmpty = sal_False;
-		SwLayoutFrm* pFtn = IsEndnAtEnd() ?
-			lcl_FindEndnote( pSect, bEmpty, NULL ) : NULL;
-		if( pFtn )
-		{
-			pFtn = pFtn->FindFtnBossFrm();
-			SwFrm* pTmp = FindLastCntnt( FINDMODE_LASTCNT );
-            // OD 08.11.2002 #104840# - use <SwLayoutFrm::IsBefore(..)>
-            if ( pTmp && pFtn->IsBefore( pTmp->FindFtnBossFrm() ) )
-                bExtraCalc = true;
-		}
-		else if( GetFollow() && !GetFollow()->ContainsAny() )
-            bExtraCalc = true;
-	}
-    if ( bCalc || bExtraCalc )
-	{
-        nDiff = (*fnRect->fnYDiff)( nDeadLine, (Frm().*fnRect->fnGetTop)() );
-        if( nDiff < 0 )
-        {
-            nDiff = 0;
-            nDeadLine = (Frm().*fnRect->fnGetTop)();
-        }
-        const Size aOldSz( Prt().SSize() );
-        long nTop = (this->*fnRect->fnGetTopMargin)();
-        (Frm().*fnRect->fnSetBottom)( nDeadLine );
-        nDiff = (Frm().*fnRect->fnGetHeight)();
-        if( nTop > nDiff )
-            nTop = nDiff;
-        (this->*fnRect->fnSetYMargins)( nTop, 0 );
-
-        // OD 18.09.2002 #100522#
-        // Determine, if height has changed.
-        // Note: In vertical layout the height equals the width value.
-        bool bHeightChanged = bVert ?
-                            (aOldSz.Width() != Prt().Width()) :
-                            (aOldSz.Height() != Prt().Height());
-        // Wir haben zu guter Letzt noch einmal die Hoehe geaendert,
-		// dann wird das innere Layout (Columns) kalkuliert und
-		// der Inhalt ebenfalls.
-        // OD 18.09.2002 #100522#
-        // calculate content, only if height has changed.
-        // OD 03.11.2003 #i19737# - restriction of content calculation too strong.
-        // If an endnote has an incorrect position or a follow section contains
-        // no content except footnotes/endnotes, the content has also been calculated.
-        if ( ( bHeightChanged || bExtraCalc ) && Lower() )
-		{
-			if( Lower()->IsColumnFrm() )
-			{
-				lcl_ColumnRefresh( this, sal_False );
-                ::CalcCntnt( this );
-			}
-			else
-			{
-				ChgLowersProp( aOldSz );
-				if( !bMaximize && !IsCntntLocked() )
-					::CalcCntnt( this );
-			}
-		}
-	}
-}
 
 void SwSectionFrm::SimpleFormat()
 {
@@ -1163,158 +703,10 @@ void SwSectionFrm::SimpleFormat()
 		bValidPos = sal_True;
 	}
     SwTwips nDeadLine = (GetUpper()->*fnRect->fnGetPrtBottom)();
-    // OD 22.10.2002 #97265# - call always method <lcl_ColumnRefresh(..)>, in
-    // order to get calculated lowers, not only if there space left in its upper.
-    if( (Frm().*fnRect->fnBottomDist)( nDeadLine ) >= 0 )
-	{
-        (Frm().*fnRect->fnSetBottom)( nDeadLine );
-        long nHeight = (Frm().*fnRect->fnGetHeight)();
-        long nTop = CalcUpperSpace();
-        if( nTop > nHeight )
-            nTop = nHeight;
-        (this->*fnRect->fnSetYMargins)( nTop, 0 );
-	}
     lcl_ColumnRefresh( this, sal_False );
 	UnlockJoin();
 }
 
-// --> OD 2005-01-11 #i40147# - helper class to perform extra section format
-// to position anchored objects and to keep the position of whose objects locked.
-class ExtraFormatToPositionObjs
-{
-    private:
-        SwSectionFrm* mpSectFrm;
-        bool mbExtraFormatPerformed;
-
-    public:
-        ExtraFormatToPositionObjs( SwSectionFrm& _rSectFrm)
-            : mpSectFrm( &_rSectFrm ),
-              mbExtraFormatPerformed( false )
-        {}
-
-        ~ExtraFormatToPositionObjs()
-        {
-            if ( mbExtraFormatPerformed )
-            {
-                // release keep locked position of lower floating screen objects
-                SwPageFrm* pPageFrm = mpSectFrm->FindPageFrm();
-                SwSortedObjs* pObjs = pPageFrm ? pPageFrm->GetSortedObjs() : 0L;
-                if ( pObjs )
-                {
-                    sal_uInt32 i = 0;
-                    for ( i = 0; i < pObjs->Count(); ++i )
-                    {
-                        SwAnchoredObject* pAnchoredObj = (*pObjs)[i];
-
-                        if ( mpSectFrm->IsAnLower( pAnchoredObj->GetAnchorFrm() ) )
-                        {
-                            pAnchoredObj->SetKeepPosLocked( false );
-                        }
-                    }
-                }
-            }
-        }
-
-        // --> OD 2008-06-20 #i81555#
-        void InitObjs( SwFrm& rFrm )
-        {
-            SwSortedObjs* pObjs = rFrm.GetDrawObjs();
-            if ( pObjs )
-            {
-                sal_uInt32 i = 0;
-                for ( i = 0; i < pObjs->Count(); ++i )
-                {
-                    SwAnchoredObject* pAnchoredObj = (*pObjs)[i];
-
-                    pAnchoredObj->UnlockPosition();
-                    pAnchoredObj->SetClearedEnvironment( false );
-                }
-            }
-            SwLayoutFrm* pLayoutFrm = dynamic_cast<SwLayoutFrm*>(&rFrm);
-            if ( pLayoutFrm != 0 )
-            {
-                SwFrm* pLowerFrm = pLayoutFrm->GetLower();
-                while ( pLowerFrm != 0 )
-                {
-                    InitObjs( *pLowerFrm );
-
-                    pLowerFrm = pLowerFrm->GetNext();
-                }
-            }
-        }
-        // <--
-
-        void FormatSectionToPositionObjs()
-        {
-            // perform extra format for multi-columned section.
-            if ( mpSectFrm->Lower() && mpSectFrm->Lower()->IsColumnFrm() &&
-                 mpSectFrm->Lower()->GetNext() )
-            {
-                // grow section till bottom of printing area of upper frame
-                SWRECTFN( mpSectFrm );
-                SwTwips nTopMargin = (mpSectFrm->*fnRect->fnGetTopMargin)();
-                Size aOldSectPrtSize( mpSectFrm->Prt().SSize() );
-                SwTwips nDiff = (mpSectFrm->Frm().*fnRect->fnBottomDist)(
-                                        (mpSectFrm->GetUpper()->*fnRect->fnGetPrtBottom)() );
-                (mpSectFrm->Frm().*fnRect->fnAddBottom)( nDiff );
-                (mpSectFrm->*fnRect->fnSetYMargins)( nTopMargin, 0 );
-                // --> OD 2006-05-08 #i59789#
-                // suppress formatting, if printing area of section is too narrow
-                if ( (mpSectFrm->Prt().*fnRect->fnGetHeight)() <= 0 )
-                {
-                    return;
-                }
-                // <--
-                mpSectFrm->ChgLowersProp( aOldSectPrtSize );
-
-                // format column frames and its body and footnote container
-                SwColumnFrm* pColFrm = static_cast<SwColumnFrm*>(mpSectFrm->Lower());
-                while ( pColFrm )
-                {
-                    pColFrm->Calc();
-                    pColFrm->Lower()->Calc();
-                    if ( pColFrm->Lower()->GetNext() )
-                    {
-                        pColFrm->Lower()->GetNext()->Calc();
-                    }
-
-                    pColFrm = static_cast<SwColumnFrm*>(pColFrm->GetNext());
-                }
-
-                // unlock position of lower floating screen objects for the extra format
-                // --> OD 2008-06-20 #i81555#
-                // Section frame can already have changed the page and its content
-                // can still be on the former page.
-                // Thus, initialize objects via lower-relationship
-                InitObjs( *mpSectFrm );
-                // <--
-
-                // format content - first with collecting its foot-/endnotes before content
-                // format, second without collecting its foot-/endnotes.
-                ::CalcCntnt( mpSectFrm );
-                ::CalcCntnt( mpSectFrm, true );
-
-                // keep locked position of lower floating screen objects
-                SwPageFrm* pPageFrm = mpSectFrm->FindPageFrm();
-                SwSortedObjs* pObjs = pPageFrm ? pPageFrm->GetSortedObjs() : 0L;
-                if ( pObjs )
-                {
-                    sal_uInt32 i = 0;
-                    for ( i = 0; i < pObjs->Count(); ++i )
-                    {
-                        SwAnchoredObject* pAnchoredObj = (*pObjs)[i];
-
-                        if ( mpSectFrm->IsAnLower( pAnchoredObj->GetAnchorFrm() ) )
-                        {
-                            pAnchoredObj->SetKeepPosLocked( true );
-                        }
-                    }
-                }
-
-                mbExtraFormatPerformed = true;
-            }
-        }
-};
 
 /*************************************************************************
 |*
@@ -1393,25 +785,6 @@ void SwSectionFrm::Format( const SwBorderAttrs *pAttr )
         if ( bHasColumns && Lower()->GetNext() )
             AdjustColumns( 0, sal_False );
 
-		if( GetUpper() )
-		{
-            long nWidth = (GetUpper()->Prt().*fnRect->fnGetWidth)();
-            (aFrm.*fnRect->fnSetWidth)( nWidth );
-
-            // #109700# LRSpace for sections
-            const SvxLRSpaceItem& rLRSpace = GetFmt()->GetLRSpace();
-            (aPrt.*fnRect->fnSetWidth)( nWidth - rLRSpace.GetLeft() -
-                                        rLRSpace.GetRight() );
-
-            // OD 15.10.2002 #103517# - allow grow in online layout
-            // Thus, set <..IsBrowseMode()> as parameter <bGrow> on calling
-            // method <_CheckClipping(..)>.
-            const ViewShell *pSh = getRootFrm()->GetCurrShell();
-            _CheckClipping( pSh && pSh->GetViewOptions()->getBrowseMode(), bMaximize );
-			bMaximize = ToMaximize( sal_False );
-			bValidSize = sal_True;
-		}
-
         //Breite der Spalten pruefen und ggf. einstellen.
         if ( bHasColumns && ! Lower()->GetNext() && bMaximize )
             ((SwColumnFrm*)Lower())->Lower()->Calc();
@@ -1430,18 +803,6 @@ void SwSectionFrm::Format( const SwBorderAttrs *pAttr )
                     {
                         FormatWidthCols( *pAttr, nRemaining, MINLAY );
                     }
-                    // <--
-                    // --> OD 2006-01-04 #126020# - adjust check for empty section
-                    // --> OD 2006-02-01 #130797# - correct fix #126020#
-                    while( HasFollow() && !GetFollow()->ContainsCntnt() &&
-                           !GetFollow()->ContainsAny( true ) )
-                    // <--
-					{
-						SwFrm* pOld = GetFollow();
-						GetFollow()->DelEmpty( sal_False );
-						if( pOld == GetFollow() )
-							break;
-					}
 					bMaximize = ToMaximize( sal_False );
                     nRemaining += (pFrm->Frm().*fnRect->fnGetHeight)();
 				}
@@ -1486,44 +847,6 @@ void SwSectionFrm::Format( const SwBorderAttrs *pAttr )
 					}
 				}
 			}
-			if( nDiff )
-			{
-                long nTmp = nRemaining - (Frm().*fnRect->fnGetHeight)();
-                long nTop = (this->*fnRect->fnGetTopMargin)();
-                (Frm().*fnRect->fnAddBottom)( nTmp );
-                (this->*fnRect->fnSetYMargins)( nTop, 0 );
-				InvalidateNextPos();
-				if( pLower && ( !pLower->IsColumnFrm() || !pLower->GetNext() ) )
-				{
-					// Wenn ein einspaltiger Bereich gerade den Platz geschaffen
-					// hat, den sich die "undersized" Absaetze gewuenscht haben,
-					// muessen diese invalidiert und kalkuliert werden, damit
-					// sie diesen ausfuellen.
-					pFrm = pLower;
-					if( pFrm->IsColumnFrm() )
-					{
-						pFrm->_InvalidateSize();
-						pFrm->_InvalidatePos();
-						pFrm->Calc();
-						pFrm = ((SwColumnFrm*)pFrm)->Lower();
-						pFrm->Calc();
-						pFrm = ((SwLayoutFrm*)pFrm)->Lower();
-						CalcFtnCntnt();
-					}
-					sal_Bool bUnderSz = sal_False;
-					while( pFrm )
-					{
-						if( pFrm->IsTxtFrm() && ((SwTxtFrm*)pFrm)->IsUndersized() )
-						{
-							pFrm->Prepare( PREP_ADJUST_FRM );
-							bUnderSz = sal_True;
-						}
-						pFrm = pFrm->GetNext();
-					}
-					if( bUnderSz && !IsCntntLocked() )
-						::CalcCntnt( this );
-				}
-			}
 		}
 
 		//Unterkante des Uppers nicht ueberschreiten. Fuer Sections mit
@@ -1535,31 +858,6 @@ void SwSectionFrm::Format( const SwBorderAttrs *pAttr )
         long nDiff = nOldHeight - (Frm().*fnRect->fnGetHeight)();
         if( nDiff > 0 )
 		{
-			if( !GetNext() )
-				SetRetouche(); // Dann muessen wir die Retusche selbst uebernehmen
-            if( GetUpper() && !GetUpper()->IsFooterFrm() )
-                GetUpper()->Shrink( nDiff );
-		}
-		if( IsUndersized() )
-			bValidPrtArea = sal_True;
-    }
-}
-
-/*************************************************************************
-|*
-|*	SwFrm::GetNextSctLeaf()
-|*
-|*	Beschreibung		Liefert das naechste Layoutblatt in das der	Frame
-|* 		gemoved werden kann.
-|* 		Neue Seiten werden nur dann erzeugt, wenn der Parameter sal_True ist.
-|*	Ersterstellung		AMA 07. Jan. 98
-|*	Letzte Aenderung	AMA 07. Jan. 98
-|*
-|*************************************************************************/
-
-
-SwLayoutFrm *SwFrm::GetNextSctLeaf( MakePageType eMakePage )
-{
 	//Achtung: Geschachtelte Bereiche werden zur Zeit nicht unterstuetzt.
 
 	PROTOCOL_ENTER( this, PROT_LEAF, ACT_NEXT_SECT, GetUpper()->FindSctFrm() )
@@ -1583,51 +881,6 @@ SwLayoutFrm *SwFrm::GetNextSctLeaf( MakePageType eMakePage )
 	sal_Bool bWrongPage = sal_False;
 	ASSERT( pSect, "GetNextSctLeaf: Missing SectionFrm" );
 
-	// Hier eine Abkuerzung fuer Bereiche mit Follows,
-	// dieser kann akzeptiert werden, wenn keine Spalten oder Seiten (ausser Dummyseiten)
-	// dazwischen liegen.
-	// Bei verketteten Rahmen und ind Fussnoten wuerde die Abkuerzung noch aufwendiger
-	if( pSect->HasFollow() && pSect->IsInDocBody() )
-	{
-		if( pSect->GetFollow() == pSect->GetNext() )
-		{
-			SwPageFrm *pPg = pSect->GetFollow()->FindPageFrm();
-			if( WrongPageDesc( pPg ) )
-				bWrongPage = sal_True;
-			else
-				return FIRSTLEAF( pSect->GetFollow() );
-		}
-		else
-		{
-			SwFrm* pTmp;
-			if( !pSect->GetUpper()->IsColBodyFrm() ||
-				0 == ( pTmp = pSect->GetUpper()->GetUpper()->GetNext() ) )
-				pTmp = pSect->FindPageFrm()->GetNext();
-			if( pTmp ) // ist jetzt die naechste Spalte oder Seite
-			{
-				SwFrm* pTmpX = pTmp;
-				if( pTmp->IsPageFrm() && ((SwPageFrm*)pTmp)->IsEmptyPage() )
-					pTmp = pTmp->GetNext(); // Dummyseiten ueberspringen
-				SwFrm *pUp = pSect->GetFollow()->GetUpper();
-				// pUp wird die Spalte, wenn der Follow in einer "nicht ersten" Spalte
-				// liegt, ansonsten die Seite:
-				if( !pUp->IsColBodyFrm() ||
-					!( pUp = pUp->GetUpper() )->GetPrev() )
-					pUp = pUp->FindPageFrm();
-				// Jetzt muessen pUp und pTmp die gleiche Seite/Spalte sein,
-				// sonst liegen Seiten oder Spalten zwischen Master und Follow.
-				if( pUp == pTmp || pUp->GetNext() == pTmpX )
-				{
-					SwPageFrm* pNxtPg = pUp->IsPageFrm() ?
-										(SwPageFrm*)pUp : pUp->FindPageFrm();
-					if( WrongPageDesc( pNxtPg ) )
-						bWrongPage = sal_True;
-					else
-						return FIRSTLEAF( pSect->GetFollow() );
-				}
-			}
-		}
-	}
 
 	// Immer im gleichen Bereich landen: Body wieder in Body etc.
 	const sal_Bool bBody = IsInDocBody();
@@ -1768,228 +1021,6 @@ SwLayoutFrm *SwFrm::GetNextSctLeaf( MakePageType eMakePage )
 					{
 						SwSaveFtnHeight aHeight( pOldBoss,
 							pOldBoss->Frm().Top() + pOldBoss->Frm().Height() );
-						pSect->GetUpper()->MoveLowerFtns( pNxtCntnt, pOldBoss,
-									pLayLeaf->FindFtnBossFrm( sal_True ), sal_False );
-					}
-				}
-				((SwFlowFrm*)pNxt)->MoveSubTree( pLayLeaf, pNew->GetNext() );
-			}
-			if( pNew->GetFollow() )
-				pNew->SimpleFormat();
-		}
-		// Das gesuchte Layoutblatt ist jetzt das erste des ermittelten SctFrms:
-		pLayLeaf = FIRSTLEAF( pNew );
-	}
-	return pLayLeaf;
-}
-
-/*************************************************************************
-|*
-|*	SwFrm::GetPrevSctLeaf()
-|*
-|*	Beschreibung		Liefert das vorhergehende LayoutBlatt in das der
-|* 		Frame gemoved werden kann.
-|*	Ersterstellung		AMA 07. Jan. 98
-|*	Letzte Aenderung	AMA 07. Jan. 98
-|*
-|*************************************************************************/
-
-
-SwLayoutFrm *SwFrm::GetPrevSctLeaf( MakePageType )
-{
-	PROTOCOL_ENTER( this, PROT_LEAF, ACT_PREV_SECT, GetUpper()->FindSctFrm() )
-
-	SwLayoutFrm* pCol;
-	// ColumnFrm beinhalten jetzt stets einen BodyFrm
-	if( IsColBodyFrm() )
-		pCol = GetUpper();
-	else if( GetUpper()->IsColBodyFrm() )
-		pCol = GetUpper()->GetUpper();
-	else
-		pCol = NULL;
-	sal_Bool bJump = sal_False;
-	if( pCol )
-	{
-		if( pCol->GetPrev() )
-		{
-			do
-			{
-				pCol = (SwLayoutFrm*)pCol->GetPrev();
-				// Gibt es dort Inhalt?
-				if( ((SwLayoutFrm*)pCol->Lower())->Lower() )
-				{
-					if( bJump )		// Haben wir eine leere Spalte uebersprungen?
-						SwFlowFrm::SetMoveBwdJump( sal_True );
-					return (SwLayoutFrm*)pCol->Lower();  // Der Spaltenbody
-				}
-				bJump = sal_True;
-			} while( pCol->GetPrev() );
-
-			// Hier landen wir, wenn alle Spalten leer sind,
-			// pCol ist jetzt die erste Spalte, wir brauchen aber den Body:
-			pCol = (SwLayoutFrm*)pCol->Lower();
-		}
-		else
-			pCol = NULL;
-	}
-
-	if( bJump )		// Haben wir eine leere Spalte uebersprungen?
-		SwFlowFrm::SetMoveBwdJump( sal_True );
-
-	// Innerhalb von Bereichen in Tabellen oder Bereichen in Kopf/Fusszeilen kann
-	// nur ein Spaltenwechsel erfolgen, eine der oberen Abkuerzungen haette
-	// zuschlagen muessen, ebenso wenn der Bereich einen pPrev hat.
-	// Jetzt ziehen wir sogar eine leere Spalte in Betracht...
-	ASSERT( FindSctFrm(), "GetNextSctLeaf: Missing SectionFrm" );
-	if( ( IsInTab() && !IsTabFrm() ) || FindFooterOrHeader() )
-		return pCol;
-
-    // === IMPORTANT ===
-    // Precondition, which needs to be hold, is that the <this> frame can be
-    // inside a table, but then the found section frame <pSect> is also inside
-    // this table.
-    SwSectionFrm *pSect = FindSctFrm();
-
-    // --> OD 2009-01-16 #i95698#
-    // A table cell containing directly a section does not break - see lcl_FindSectionsInRow(..)
-    // Thus, a table inside a section, which is inside another table can only
-    // flow backward in the columns of its section.
-    // Note: The table cell, which contains the section, can not have a master table cell.
-    if ( IsTabFrm() && pSect->IsInTab() )
-    {
-        return pCol;
-    }
-    // <--
-
-    {
-        SwFrm *pPrv;
-        if( 0 != ( pPrv = pSect->GetIndPrev() ) )
-        {
-            // Herumlungernde, halbtote SectionFrms sollen uns nicht beirren
-            while( pPrv && pPrv->IsSctFrm() && !((SwSectionFrm*)pPrv)->GetSection() )
-                pPrv = pPrv->GetPrev();
-            if( pPrv )
-                return pCol;
-        }
-    }
-
-	const sal_Bool bBody = IsInDocBody();
-	const sal_Bool bFly  = IsInFly();
-
-	SwLayoutFrm *pLayLeaf = GetPrevLayoutLeaf();
-	SwLayoutFrm *pPrevLeaf = 0;
-
-	while ( pLayLeaf )
-    {
-        //In Tabellen oder Bereiche geht's niemals hinein.
-        if ( pLayLeaf->IsInTab() || pLayLeaf->IsInSct() )
-        {
-            pLayLeaf = pLayLeaf->GetPrevLayoutLeaf();
-        }
-		else if ( bBody && pLayLeaf->IsInDocBody() )
-		{
-            // If there is a pLayLeaf has a lower pLayLeaf is the frame we are looking for.
-            // Exception: pLayLeaf->Lower() is a zombie section frame
-            const SwFrm* pTmp = pLayLeaf->Lower();
-            // OD 11.04.2003 #108824# - consider, that the zombie section frame
-            // can have frame below it in the found layout leaf.
-            // Thus, skipping zombie section frame, if possible.
-            while ( pTmp && pTmp->IsSctFrm() &&
-                    !( static_cast<const SwSectionFrm*>(pTmp)->GetSection() ) &&
-                    pTmp->GetNext()
-                  )
-            {
-                pTmp = pTmp->GetNext();
-            }
-            if ( pTmp &&
-                 ( !pTmp->IsSctFrm() ||
-                   ( static_cast<const SwSectionFrm*>(pTmp)->GetSection() )
-                 )
-               )
-            {
-        	    break;
-            }
-			pPrevLeaf = pLayLeaf;
-			pLayLeaf = pLayLeaf->GetPrevLayoutLeaf();
-			if ( pLayLeaf )
-				SwFlowFrm::SetMoveBwdJump( sal_True );
-		}
-		else if ( bFly )
-			break;	//Cntnts in Flys sollte jedes Layout-Blatt recht sein. Warum?
-		else
-			pLayLeaf = pLayLeaf->GetPrevLayoutLeaf();
-	}
-	if( !pLayLeaf )
-	{
-		if( !pPrevLeaf )
-			return pCol;
-		pLayLeaf = pPrevLeaf;
-	}
-
-	SwSectionFrm* pNew = NULL;
-	// Zunaechst einmal an das Ende des Layoutblatts gehen
-	SwFrm *pTmp = pLayLeaf->Lower();
-	if( pTmp )
-	{
-		while( pTmp->GetNext() )
-			pTmp = pTmp->GetNext();
-		if( pTmp->IsSctFrm() )
-		{
-			// Halbtote stoeren hier nur...
-			while( !((SwSectionFrm*)pTmp)->GetSection() && pTmp->GetPrev() &&
-					pTmp->GetPrev()->IsSctFrm() )
-				pTmp = pTmp->GetPrev();
-			if( ((SwSectionFrm*)pTmp)->GetFollow() == pSect )
-				pNew = (SwSectionFrm*)pTmp;
-		}
-	}
-	if( !pNew )
-	{
-        pNew = new SwSectionFrm( *pSect, sal_True );
-		pNew->InsertBefore( pLayLeaf, NULL );
-        pNew->Init();
-        SWRECTFN( pNew )
-        (pNew->*fnRect->fnMakePos)( pLayLeaf, pNew->GetPrev(), sal_True );
-
-		pLayLeaf = FIRSTLEAF( pNew );
-		if( !pNew->Lower() )    // einspaltige Bereiche formatieren
-		{
-			pNew->MakePos();
-			pLayLeaf->Format(); // damit die PrtArea fuers MoveBwd stimmt
-		}
-		else
-			pNew->SimpleFormat();
-	}
-	else
-	{
-		pLayLeaf = FIRSTLEAF( pNew );
-		if( pLayLeaf->IsColBodyFrm() )
-        {
-            // In existent section columns we're looking for the last not empty
-            // column.
-            SwLayoutFrm *pTmpLay = pLayLeaf;
-			while( pLayLeaf->GetUpper()->GetNext() )
-            {
-				pLayLeaf = (SwLayoutFrm*)((SwLayoutFrm*)pLayLeaf->GetUpper()->GetNext())->Lower();
-                if( pLayLeaf->Lower() )
-                    pTmpLay = pLayLeaf;
-            }
-            // If we skipped an empty column, we've to set the jump-flag
-            if( pLayLeaf != pTmpLay )
-            {
-                pLayLeaf = pTmpLay;
-                SwFlowFrm::SetMoveBwdJump( sal_True );
-            }
-		}
-	}
-	return pLayLeaf;
-}
-
-SwTwips lcl_DeadLine( const SwFrm* pFrm )
-{
-	const SwLayoutFrm* pUp = pFrm->GetUpper();
-	while( pUp && pUp->IsInSct() )
-	{
 		if( pUp->IsSctFrm() )
 			pUp = pUp->GetUpper();
 		// Spalten jetzt mit BodyFrm
@@ -2289,27 +1320,6 @@ sal_Bool SwSectionFrm::MoveAllowed( const SwFrm* pFrm) const
 				return sal_True;
 		}
 	}
-	// Oder kann der Bereich noch wachsen?
-	if(	!IsColLocked() && Growable() )
-		return sal_False;
-	// Jetzt muss untersucht werden, ob es ein Layoutblatt gibt, in dem
-	// ein Bereichsfollow erzeugt werden kann.
-	if( IsInTab() || ( !IsInDocBody() && FindFooterOrHeader() ) )
-		return sal_False; // In Tabellen/Kopf/Fusszeilen geht es nicht
-	if( IsInFly() ) // Bei spaltigen oder verketteten Rahmen
-		return 0 != ((SwFrm*)GetUpper())->GetNextLeaf( MAKEPAGE_NONE );
-	return sal_True;
-}
-
-/** Called for a frame inside a section with no direct previous frame (or only
-    previous empty section frames) the previous frame of the outer section is
-    returned, if the frame is the first flowing content of this section.
-
-    Note: For a frame inside a table frame, which is inside a section frame,
-          NULL is returned.
-*/
-SwFrm* SwFrm::_GetIndPrev() const
-{
 	SwFrm *pRet = NULL;
     // --> OD 2007-09-04 #i79774#, #b659654#
     // Do not assert, if the frame has a direct previous frame, because it
@@ -2346,31 +1356,6 @@ SwFrm* SwFrm::_GetIndPrev() const
 	return pRet;
 }
 
-SwFrm* SwFrm::_GetIndNext()
-{
-	ASSERT( !pNext && IsInSct(), "Why?" );
-	SwFrm* pSct = GetUpper();
-	if( !pSct )
-		return NULL;
-	if( pSct->IsSctFrm() )
-		return pSct->GetIndNext();
-	if( pSct->IsColBodyFrm() && (pSct = pSct->GetUpper()->GetUpper())->IsSctFrm() )
-	{	// Wir duerfen nur den Nachfolger des SectionFrms zurueckliefern,
-		// wenn in keiner folgenden Spalte mehr Inhalt ist
-		SwFrm* pCol = GetUpper()->GetUpper()->GetNext();
-		while( pCol )
-		{
-			ASSERT( pCol->IsColumnFrm(), "GetIndNext(): ColumnFrm expected" );
-			ASSERT( pCol->GetLower() && pCol->GetLower()->IsBodyFrm(),
-					"GetIndNext(): Where's the body?");
-			if( ((SwLayoutFrm*)((SwLayoutFrm*)pCol)->Lower())->Lower() )
-				return NULL;
-			pCol = pCol->GetNext();
-		}
-		return pSct->GetIndNext();
-	}
-	return NULL;
-}
 
 sal_Bool SwSectionFrm::IsDescendantFrom( const SwSectionFmt* pFmt ) const
 {
@@ -2619,16 +1604,6 @@ sal_Bool SwSectionFrm::ToMaximize( sal_Bool bCheckFollow ) const
 	if( IsFtnAtEnd() )
 		return sal_False;
 	const SwFtnContFrm* pCont = ContainsFtnCont();
-	if( !IsEndnAtEnd() )
-		return 0 != pCont;
-	sal_Bool bRet = sal_False;
-	while( pCont && !bRet )
-	{
-		if( pCont->FindFootNote() )
-			bRet = sal_True;
-		else
-			pCont = ContainsFtnCont( pCont );
-	}
 	return bRet;
 }
 
@@ -2637,34 +1612,6 @@ sal_Bool SwSectionFrm::ToMaximize( sal_Bool bCheckFollow ) const
  * checks every Column for FtnContFrms.
  * --------------------------------------------------*/
 
-SwFtnContFrm* SwSectionFrm::ContainsFtnCont( const SwFtnContFrm* pCont ) const
-{
-	SwFtnContFrm* pRet = NULL;
-	const SwLayoutFrm* pLay;
-	if( pCont )
-	{
-		pLay = pCont->FindFtnBossFrm( 0 );
-		ASSERT( IsAnLower( pLay ), "ContainsFtnCont: Wrong FtnContainer" );
-		pLay = (SwLayoutFrm*)pLay->GetNext();
-	}
-	else if( Lower() && Lower()->IsColumnFrm() )
-		pLay = (SwLayoutFrm*)Lower();
-	else
-		pLay = NULL;
-	while ( !pRet && pLay )
-	{
-		if( pLay->Lower() && pLay->Lower()->GetNext() )
-		{
-			ASSERT( pLay->Lower()->GetNext()->IsFtnContFrm(),
-					"ToMaximize: Unexpected Frame" );
-			pRet = (SwFtnContFrm*)pLay->Lower()->GetNext();
-		}
-		ASSERT( !pLay->GetNext() || pLay->GetNext()->IsLayoutFrm(),
-				"ToMaximize: ColFrm expected" );
-		pLay = (SwLayoutFrm*)pLay->GetNext();
-	}
-	return pRet;
-}
 
 void SwSectionFrm::InvalidateFtnPos()
 {

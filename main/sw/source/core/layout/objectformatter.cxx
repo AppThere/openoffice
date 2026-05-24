@@ -39,183 +39,10 @@
 
 #include <vector>
 
-// =============================================================================
-// helper class <SwPageNumAndTypeOfAnchors>
-// --> OD 2004-10-04 #i26945# - Additionally the type of the anchor text frame
-// is collected - by type is meant 'master' or 'follow'.
-// =============================================================================
-class SwPageNumAndTypeOfAnchors
-{
-    private:
-        struct tEntry
-        {
-            SwAnchoredObject* mpAnchoredObj;
-            sal_uInt32 mnPageNumOfAnchor;
-            bool mbAnchoredAtMaster;
-        };
 
-        std::vector< tEntry* > maObjList;
 
-    public:
-        inline SwPageNumAndTypeOfAnchors()
-        {
-        }
-        inline ~SwPageNumAndTypeOfAnchors()
-        {
-            for ( std::vector< tEntry* >::iterator aIter = maObjList.begin();
-                  aIter != maObjList.end(); ++aIter )
-            {
-                delete (*aIter);
-            }
-            maObjList.clear();
-        }
 
-        inline void Collect( SwAnchoredObject& _rAnchoredObj )
-        {
-            tEntry* pNewEntry = new tEntry();
-            pNewEntry->mpAnchoredObj = &_rAnchoredObj;
-            // --> OD 2004-09-23 #i33751#, #i34060# - method <GetPageFrmOfAnchor()>
-            // is replaced by method <FindPageFrmOfAnchor()>. It's return value
-            // have to be checked.
-            SwPageFrm* pPageFrmOfAnchor = _rAnchoredObj.FindPageFrmOfAnchor();
-            if ( pPageFrmOfAnchor )
-            {
-                pNewEntry->mnPageNumOfAnchor = pPageFrmOfAnchor->GetPhyPageNum();
-            }
-            else
-            {
-                pNewEntry->mnPageNumOfAnchor = 0;
-            }
-            // <--
-            // --> OD 2004-10-04 #i26945# - collect type of anchor
-            SwTxtFrm* pAnchorCharFrm = _rAnchoredObj.FindAnchorCharFrm();
-            if ( pAnchorCharFrm )
-            {
-                pNewEntry->mbAnchoredAtMaster = !pAnchorCharFrm->IsFollow();
-            }
-            else
-            {
-                pNewEntry->mbAnchoredAtMaster = true;
-            }
-            // <--
-            maObjList.push_back( pNewEntry );
-        }
 
-        inline SwAnchoredObject* operator[]( sal_uInt32 _nIndex )
-        {
-            SwAnchoredObject* bRetObj = 0L;
-
-            if ( _nIndex < Count())
-            {
-                bRetObj = maObjList[_nIndex]->mpAnchoredObj;
-            }
-
-            return bRetObj;
-        }
-
-        inline sal_uInt32 GetPageNum( sal_uInt32 _nIndex )
-        {
-            sal_uInt32 nRetPgNum = 0L;
-
-            if ( _nIndex < Count())
-            {
-                nRetPgNum = maObjList[_nIndex]->mnPageNumOfAnchor;
-            }
-
-            return nRetPgNum;
-        }
-
-        // --> OD 2004-10-04 #i26945#
-        inline bool AnchoredAtMaster( sal_uInt32 _nIndex )
-        {
-            bool bAnchoredAtMaster( true );
-
-            if ( _nIndex < Count())
-            {
-                bAnchoredAtMaster = maObjList[_nIndex]->mbAnchoredAtMaster;
-            }
-
-            return bAnchoredAtMaster;
-        }
-        // <--
-
-        inline sal_uInt32 Count() const
-        {
-            return maObjList.size();
-        }
-};
-
-// =============================================================================
-// implementation of class <SwObjectFormatter>
-// =============================================================================
-SwObjectFormatter::SwObjectFormatter( const SwPageFrm& _rPageFrm,
-                                      SwLayAction* _pLayAction,
-                                      const bool _bCollectPgNumOfAnchors )
-    : mrPageFrm( _rPageFrm ),
-      mbFormatOnlyAsCharAnchored( false ),
-      mbConsiderWrapOnObjPos( _rPageFrm.GetFmt()->getIDocumentSettingAccess()->get(IDocumentSettingAccess::CONSIDER_WRAP_ON_OBJECT_POSITION) ),
-      mpLayAction( _pLayAction ),
-      // --> OD 2004-10-04 #i26945#
-      mpPgNumAndTypeOfAnchors( _bCollectPgNumOfAnchors ? new SwPageNumAndTypeOfAnchors() : 0L )
-      // <--
-{
-}
-
-SwObjectFormatter::~SwObjectFormatter()
-{
-    delete mpPgNumAndTypeOfAnchors;
-}
-
-SwObjectFormatter* SwObjectFormatter::CreateObjFormatter(
-                                                      SwFrm& _rAnchorFrm,
-                                                      const SwPageFrm& _rPageFrm,
-                                                      SwLayAction* _pLayAction )
-{
-    SwObjectFormatter* pObjFormatter = 0L;
-    if ( _rAnchorFrm.IsTxtFrm() )
-    {
-        pObjFormatter = SwObjectFormatterTxtFrm::CreateObjFormatter(
-                                            static_cast<SwTxtFrm&>(_rAnchorFrm),
-                                            _rPageFrm, _pLayAction );
-    }
-    else if ( _rAnchorFrm.IsLayoutFrm() )
-    {
-        pObjFormatter = SwObjectFormatterLayFrm::CreateObjFormatter(
-                                        static_cast<SwLayoutFrm&>(_rAnchorFrm),
-                                        _rPageFrm, _pLayAction );
-    }
-    else
-    {
-        ASSERT( false,
-                "<SwObjectFormatter::CreateObjFormatter(..)> - unexcepted type of anchor frame" );
-    }
-
-    return pObjFormatter;
-}
-
-/** method to format all floating screen objects at the given anchor frame
-
-    @author OD
-*/
-bool SwObjectFormatter::FormatObjsAtFrm( SwFrm& _rAnchorFrm,
-                                         const SwPageFrm& _rPageFrm,
-                                         SwLayAction* _pLayAction )
-{
-    bool bSuccess( true );
-
-    // create corresponding object formatter
-    SwObjectFormatter* pObjFormatter =
-        SwObjectFormatter::CreateObjFormatter( _rAnchorFrm, _rPageFrm, _pLayAction );
-
-    if ( pObjFormatter )
-    {
-        // format anchored floating screen objects
-        bSuccess = pObjFormatter->DoFormatObjs();
-    }
-    delete pObjFormatter;
-
-    return bSuccess;
-}
 
 /** method to format a given floating screen object
 
@@ -232,21 +59,6 @@ bool SwObjectFormatter::FormatObj( SwAnchoredObject& _rAnchoredObj,
             "<SwObjectFormatter::FormatObj(..)> - missing anchor frame" );
     SwFrm& rAnchorFrm = _pAnchorFrm ? *(_pAnchorFrm) : *(_rAnchoredObj.AnchorFrm());
 
-    ASSERT( _pPageFrm || rAnchorFrm.FindPageFrm(),
-            "<SwObjectFormatter::FormatObj(..)> - missing page frame" );
-    const SwPageFrm& rPageFrm = _pPageFrm ? *(_pPageFrm) : *(rAnchorFrm.FindPageFrm());
-
-    // create corresponding object formatter
-    SwObjectFormatter* pObjFormatter =
-        SwObjectFormatter::CreateObjFormatter( rAnchorFrm, rPageFrm, _pLayAction );
-
-    if ( pObjFormatter )
-    {
-        // format given floating screen object
-        // --> OD 2005-01-10 #i40147# - check for moved forward anchor frame
-        bSuccess = pObjFormatter->DoFormatObj( _rAnchoredObj, true );
-        // <--
-    }
     delete pObjFormatter;
 
     return bSuccess;
@@ -266,16 +78,6 @@ bool SwObjectFormatter::FormatObj( SwAnchoredObject& _rAnchoredObj,
 void SwObjectFormatter::_FormatLayout( SwLayoutFrm& _rLayoutFrm )
 {
     _rLayoutFrm.Calc();
-
-    SwFrm* pLowerFrm = _rLayoutFrm.Lower();
-    while ( pLowerFrm )
-    {
-        if ( pLowerFrm->IsLayoutFrm() )
-        {
-            _FormatLayout( *(static_cast<SwLayoutFrm*>(pLowerFrm)) );
-        }
-        pLowerFrm = pLowerFrm->GetNext();
-    }
 }
 
 /** helper method for method <_FormatObj(..)> - performs the intrinsic
@@ -296,28 +98,6 @@ void SwObjectFormatter::_FormatObjCntnt( SwAnchoredObject& _rAnchoredObj )
     SwFlyFrm& rFlyFrm = static_cast<SwFlyFrm&>(_rAnchoredObj);
     SwCntntFrm* pCntnt = rFlyFrm.ContainsCntnt();
 
-    while ( pCntnt )
-    {
-        // format content
-        pCntnt->OptCalc();
-
-        // format floating screen objects at content text frame
-        // --> OD 2004-11-01 #i23129#, #i36347# - pass correct page frame to
-        // the object formatter
-        if ( pCntnt->IsTxtFrm() &&
-             !SwObjectFormatter::FormatObjsAtFrm( *pCntnt,
-                                                  *(pCntnt->FindPageFrm()),
-                                                  GetLayAction() ) )
-        // <--
-        {
-            // restart format with first content
-            pCntnt = rFlyFrm.ContainsCntnt();
-            continue;
-        }
-
-        // continue with next content
-        pCntnt = pCntnt->GetNextCntntFrm();
-    }
 }
 
 /** performs the intrinsic format of a given floating screen object and its content.
@@ -352,67 +132,6 @@ void SwObjectFormatter::_FormatObj( SwAnchoredObject& _rAnchoredObj )
         }
         // <--
 
-        // FME 2007-08-30 #i81146# new loop control
-        sal_uInt16 nLoopControlRuns = 0;
-        const sal_uInt16 nLoopControlMax = 15;
-
-        do {
-            if ( mpLayAction )
-            {
-                mpLayAction->FormatLayoutFly( &rFlyFrm );
-                // --> OD 2005-07-13 #124218# - consider, if the layout action
-                // has to be restarted due to a delete of a page frame.
-                if ( mpLayAction->IsAgain() )
-                {
-                    break;
-                }
-                // <--
-            }
-            else
-            {
-                _FormatLayout( rFlyFrm );
-            }
-            // --> OD 2004-11-15 #i34753# - prevent further positioning, if
-            // to-page|to-fly anchored Writer fly frame is already clipped.
-            if ( rFlyFrm.IsFlyLayFrm() && rFlyFrm.IsClipped() )
-            {
-                static_cast<SwFlyLayFrm&>(rFlyFrm).SetNoMakePos( true );
-            }
-            // <--
-            // --> OD 2004-11-02 #i23129#, #i36347# - pass correct page frame
-            // to the object formatter
-            SwObjectFormatter::FormatObjsAtFrm( rFlyFrm,
-                                                *(rFlyFrm.FindPageFrm()),
-                                                mpLayAction );
-            // <--
-            if ( mpLayAction )
-            {
-                mpLayAction->_FormatFlyCntnt( &rFlyFrm );
-                // --> OD 2005-07-13 #124218# - consider, if the layout action
-                // has to be restarted due to a delete of a page frame.
-                if ( mpLayAction->IsAgain() )
-                {
-                    break;
-                }
-                // <--
-            }
-            else
-            {
-                _FormatObjCntnt( rFlyFrm );
-            }
-
-            if ( ++nLoopControlRuns >= nLoopControlMax )
-            {
-#if OSL_DEBUG_LEVEL > 1
-                ASSERT( false, "LoopControl in SwObjectFormatter::_FormatObj: Stage 3!!!" );
-#endif
-                rFlyFrm.ValidateThisAndAllLowers( 2 );
-                nLoopControlRuns = 0;
-            }
-
-        // --> OD 2006-02-02 #i57917#
-        // stop formatting of anchored object, if restart of layout process is requested.
-        } while ( !rFlyFrm.IsValid() &&
                   !_rAnchoredObj.RestartLayoutProcess() &&
                   rFlyFrm.GetAnchorFrm() == &GetAnchorFrm() );
         // <--
@@ -531,12 +250,6 @@ bool SwObjectFormatter::_FormatObjsAtFrm( SwTxtFrm* _pMasterTxtFrm )
 
     OD 2004-07-05 #i28701#
 
-    @author OD
-*/
-SwAnchoredObject* SwObjectFormatter::GetCollectedObj( const sal_uInt32 _nIndex )
-{
-    return mpPgNumAndTypeOfAnchors ? (*mpPgNumAndTypeOfAnchors)[_nIndex] : 0L;
-}
 
 /** accessor to 'anchor' page number of collected anchored object
 

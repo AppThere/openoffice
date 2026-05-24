@@ -235,63 +235,6 @@ void SwAuthorityFieldType::GetAllEntryIdentifiers(
 	}
 }
 
-const SwAuthEntry* 	SwAuthorityFieldType::GetEntryByIdentifier(
-								const String& rIdentifier)const
-{
-	const SwAuthEntry* pRet = 0;
-	for( sal_uInt16 j = 0; j < m_pDataArr->Count(); ++j )
-	{
-		const SwAuthEntry* pTemp = m_pDataArr->GetObject(j);
-		if( rIdentifier == pTemp->GetAuthorField( AUTH_FIELD_IDENTIFIER ))
-		{
-			pRet = pTemp;
-			break;
-		}
-	}
-	return pRet;
-}
-
-bool SwAuthorityFieldType::ChangeEntryContent(const SwAuthEntry* pNewEntry)
-{
-    bool bChanged = false;
-	for( sal_uInt16 j = 0; j < m_pDataArr->Count(); ++j )
-	{
-		SwAuthEntry* pTemp = m_pDataArr->GetObject(j);
-		if(pTemp->GetAuthorField(AUTH_FIELD_IDENTIFIER) ==
-					pNewEntry->GetAuthorField(AUTH_FIELD_IDENTIFIER))
-		{
-			for(sal_uInt16 i = 0; i < AUTH_FIELD_END; i++)
-				pTemp->SetAuthorField((ToxAuthorityField) i,
-					pNewEntry->GetAuthorField((ToxAuthorityField)i));
-            bChanged = true;
-			break;
-		}
-	}
-    return bChanged;
-}
-
-/*-------------------------------------------------------------------------
-  appends a new entry (if new) and returns the array position
-  -----------------------------------------------------------------------*/
-sal_uInt16	SwAuthorityFieldType::AppendField( const SwAuthEntry& rInsert )
-{
-	sal_uInt16 nRet = 0;
-	for( nRet = 0; nRet < m_pDataArr->Count(); ++nRet )
-	{
-		SwAuthEntry* pTemp = m_pDataArr->GetObject( nRet );
-		if( *pTemp == rInsert )
-		{
-			break;
-			//ref count unchanged
-		}
-	}
-
-	//if it is a new Entry - insert
-	if( nRet == m_pDataArr->Count() )
-		m_pDataArr->Insert( new SwAuthEntry( rInsert ), nRet );
-
-	return nRet;
-}
 
 long	SwAuthorityFieldType::GetHandle(sal_uInt16 nPos)
 {
@@ -540,14 +483,6 @@ sal_uInt16 SwAuthorityFieldType::GetSortKeyCount() const
 	return m_pSortKeyArr->Count();
 }
 
-const SwTOXSortKey*  SwAuthorityFieldType::GetSortKey(sal_uInt16 nIdx) const
-{
-	SwTOXSortKey* pRet = 0;
-	if(m_pSortKeyArr->Count() > nIdx)
-		pRet = (*m_pSortKeyArr)[nIdx];
-	DBG_ASSERT(pRet, "Sort key not found");
-	return pRet;
-}
 
 void SwAuthorityFieldType::SetSortKeys(sal_uInt16 nKeyCount, SwTOXSortKey aKeys[])
 {
@@ -561,15 +496,6 @@ void SwAuthorityFieldType::SetSortKeys(sal_uInt16 nKeyCount, SwTOXSortKey aKeys[
 SwAuthorityField::SwAuthorityField( SwAuthorityFieldType* pInitType,
 									const String& rFieldContents )
     : SwField(pInitType),
-    m_nTempSequencePos( -1 )
-{
-    m_nHandle = pInitType->AddField( rFieldContents );
-}
-
-SwAuthorityField::SwAuthorityField( SwAuthorityFieldType* pInitType,
-												long nSetHandle )
-	: SwField( pInitType ),
-    m_nHandle( nSetHandle ),
     m_nTempSequencePos( -1 )
 {
     pInitType->AddField( m_nHandle );
@@ -591,11 +517,6 @@ String	SwAuthorityField::Expand() const
 	{
        if(!pAuthType->GetDoc()->IsExpFldsLocked())
            m_nTempSequencePos = pAuthType->GetSequencePos( m_nHandle );
-       if( m_nTempSequencePos >= 0 )
-           sRet += String::CreateFromInt32( m_nTempSequencePos );
-	}
-	else
-	{
         const SwAuthEntry* pEntry = pAuthType->GetEntryByHandle(m_nHandle);
 		//TODO: Expand to: identifier, number sequence, ...
 		if(pEntry)
@@ -606,11 +527,6 @@ String	SwAuthorityField::Expand() const
 	return sRet;
 }
 
-SwField* SwAuthorityField::Copy() const
-{
-	SwAuthorityFieldType* pAuthType = (SwAuthorityFieldType*)GetTyp();
-    return new SwAuthorityField(pAuthType, m_nHandle);
-}
 
 const String&	SwAuthorityField::GetFieldText(ToxAuthorityField eField) const
 {
@@ -633,41 +549,6 @@ String SwAuthorityField::GetDescription() const
 
 
 const char* aFieldNames[] =
-{
-	"Identifier",
-	"BibiliographicType",
-	"Address",
-	"Annote",
-	"Author",
-	"Booktitle",
-	"Chapter",
-	"Edition",
-	"Editor",
-	"Howpublished",
-	"Institution",
-	"Journal",
-	"Month",
-	"Note",
-	"Number",
-	"Organizations",
-	"Pages",
-	"Publisher",
-	"School",
-	"Series",
-	"Title",
-	"Report_Type",
-	"Volume",
-	"Year",
-	"URL",
-	"Custom1",
-	"Custom2",
-	"Custom3",
-	"Custom4",
-	"Custom5",
-	"ISBN"
-};
-
-sal_Bool    SwAuthorityField::QueryValue( Any& rAny, sal_uInt16 /*nWhichId*/ ) const
 {
 	if(!GetTyp())
 		return sal_False;
@@ -696,56 +577,4 @@ sal_Int16 lcl_Find(const OUString& rFieldName)
 			return i;
 	return -1;
 }
-//----------------------------------------------------------------------------
-sal_Bool    SwAuthorityField::PutValue( const Any& rAny, sal_uInt16 /*nWhichId*/ )
-{
-    if(!GetTyp() || !((SwAuthorityFieldType*)GetTyp())->GetEntryByHandle(m_nHandle))
-		return sal_False;
 
-	Sequence <PropertyValue> aParam;
-	if(!(rAny >>= aParam))
-		return sal_False;
-
-	String sToSet;
-	sToSet.Fill(AUTH_FIELD_ISBN, TOX_STYLE_DELIMITER);
-	const PropertyValue* pParam = aParam.getConstArray();
-	for(sal_Int32 i = 0; i < aParam.getLength(); i++)
-	{
-		sal_Int16 nFound = lcl_Find(pParam[i].Name);
-		if(nFound >= 0)
-		{
-			OUString sContent;
-			if(AUTH_FIELD_AUTHORITY_TYPE == nFound)
-			{
-				sal_Int16 nVal = 0;
-				pParam[i].Value >>= nVal;
-				sContent = OUString::valueOf((sal_Int32)nVal);
-			}
-			else
-				pParam[i].Value >>= sContent;
-			sToSet.SetToken(nFound, TOX_STYLE_DELIMITER, sContent);
-		}
-	}
-
-    ((SwAuthorityFieldType*)GetTyp())->RemoveField(m_nHandle);
-    m_nHandle = ((SwAuthorityFieldType*)GetTyp())->AddField(sToSet);
-
-	return sal_False;
-}
-
-SwFieldType* SwAuthorityField::ChgTyp( SwFieldType* pFldTyp )
-{
-	SwAuthorityFieldType* pSrcTyp = (SwAuthorityFieldType*)GetTyp(),
-						* pDstTyp = (SwAuthorityFieldType*)pFldTyp;
-	if( pSrcTyp != pDstTyp )
-	{
-
-        const SwAuthEntry* pEntry = pSrcTyp->GetEntryByHandle( m_nHandle );
-		sal_uInt16 nHdlPos = pDstTyp->AppendField( *pEntry );
-        pSrcTyp->RemoveField( m_nHandle );
-        m_nHandle = pDstTyp->GetHandle( nHdlPos );
-        pDstTyp->AddField( m_nHandle );
-		SwField::ChgTyp( pFldTyp );
-	}
-	return pSrcTyp;
-}

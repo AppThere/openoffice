@@ -485,96 +485,6 @@ SwPageFrm* SwFrm::FindPageFrm()
 	return (SwPageFrm*)pRet;
 }
 
-SwFtnBossFrm* SwFrm::FindFtnBossFrm( sal_Bool bFootnotes )
-{
-	SwFrm *pRet = this;
-	// Innerhalb einer Tabelle gibt es keine Fussnotenbosse, auch spaltige
-	// Bereiche enthalten dort keine Fussnotentexte
-	if( pRet->IsInTab() )
-		pRet = pRet->FindTabFrm();
-	while ( pRet && !pRet->IsFtnBossFrm() )
-	{
-		if ( pRet->GetUpper() )
-			pRet = pRet->GetUpper();
-		else if ( pRet->IsFlyFrm() )
-		{
-            // --> OD 2004-06-30 #i28701# - use new method <GetPageFrm()>
-            if ( static_cast<SwFlyFrm*>(pRet)->GetPageFrm() )
-                pRet = static_cast<SwFlyFrm*>(pRet)->GetPageFrm();
-            else
-                pRet = static_cast<SwFlyFrm*>(pRet)->AnchorFrm();
-		}
-		else
-			return 0;
-	}
-	if( bFootnotes && pRet && pRet->IsColumnFrm() &&
-		!pRet->GetNext() && !pRet->GetPrev() )
-	{
-		SwSectionFrm* pSct = pRet->FindSctFrm();
-		ASSERT( pSct, "FindFtnBossFrm: Single column outside section?" );
-		if( !pSct->IsFtnAtEnd() )
-			return pSct->FindFtnBossFrm( sal_True );
-	}
-	return (SwFtnBossFrm*)pRet;
-}
-
-SwTabFrm* SwFrm::ImplFindTabFrm()
-{
-	SwFrm *pRet = this;
-	while ( !pRet->IsTabFrm() )
-	{
-		pRet = pRet->GetUpper();
-		if ( !pRet )
-			return 0;
-	}
-	return (SwTabFrm*)pRet;
-}
-
-SwSectionFrm* SwFrm::ImplFindSctFrm()
-{
-	SwFrm *pRet = this;
-	while ( !pRet->IsSctFrm() )
-	{
-		pRet = pRet->GetUpper();
-		if ( !pRet )
-			return 0;
-	}
-	return (SwSectionFrm*)pRet;
-}
-
-SwFtnFrm *SwFrm::ImplFindFtnFrm()
-{
-	SwFrm *pRet = this;
-	while ( !pRet->IsFtnFrm() )
-	{
-		pRet = pRet->GetUpper();
-		if ( !pRet )
-			return 0;
-	}
-	return (SwFtnFrm*)pRet;
-}
-
-SwFlyFrm *SwFrm::ImplFindFlyFrm()
-{
-	const SwFrm *pRet = this;
-	do
-	{
-		if ( pRet->IsFlyFrm() )
-			return (SwFlyFrm*)pRet;
-		else
-			pRet = pRet->GetUpper();
-	} while ( pRet );
-	return 0;
-}
-
-SwFrm *SwFrm::FindColFrm()
-{
-	SwFrm *pFrm = this;
-	do
-	{	pFrm = pFrm->GetUpper();
-	} while ( pFrm && !pFrm->IsColumnFrm() );
-	return pFrm;
-}
 
 SwFrm* SwFrm::FindFooterOrHeader()
 {
@@ -584,120 +494,6 @@ SwFrm* SwFrm::FindFooterOrHeader()
 			return pRet;
 		else if ( pRet->GetUpper() )
 			pRet = pRet->GetUpper();
-		else if ( pRet->IsFlyFrm() )
-            pRet = ((SwFlyFrm*)pRet)->AnchorFrm();
-		else
-			return 0;
-	} while ( pRet );
-	return pRet;
-}
-
-const SwFtnFrm* SwFtnContFrm::FindFootNote() const
-{
-	const SwFtnFrm* pRet = (SwFtnFrm*)Lower();
-	if( pRet && !pRet->GetAttr()->GetFtn().IsEndNote() )
-		return pRet;
-	return NULL;
-}
-
-const SwPageFrm* SwRootFrm::GetPageAtPos( const Point& rPt, const Size* pSize, bool bExtend ) const
-{
-    const SwPageFrm* pRet = 0;
-
-    SwRect aRect;
-    if ( pSize )
-    {
-        aRect.Pos()  = rPt;
-        aRect.SSize() = *pSize;
-    }
-
-    const SwFrm* pPage = Lower();
-
-    if ( !bExtend )
-    {
-        if( !Frm().IsInside( rPt ) )
-            return 0;
-
-        // skip pages above point:
-        while( pPage && rPt.Y() > pPage->Frm().Bottom() )
-            pPage = pPage->GetNext();
-    }
-
-    ASSERT( GetPageNum() <= maPageRects.size(), "number of pages differes from page rect array size" )
-    sal_uInt16 nPageIdx = 0;
-
-    while ( pPage && !pRet )
-    {
-        const SwRect& rBoundRect = bExtend ? maPageRects[ nPageIdx++ ] : pPage->Frm();
-
-        if ( (!pSize && rBoundRect.IsInside(rPt)) ||
-              (pSize && rBoundRect.IsOver(aRect)) )
-        {
-            pRet = static_cast<const SwPageFrm*>(pPage);
-        }
-
-        pPage = pPage->GetNext();
-    }
-
-    return pRet;
-}
-
-/*************************************************************************
-|*
-|*	SwFrmFrm::GetAttrSet()
-|*
-|*	Ersterstellung		MA 02. Aug. 93
-|*	Letzte Aenderung	MA 02. Aug. 93
-|*
-|*************************************************************************/
-const SwAttrSet* SwFrm::GetAttrSet() const
-{
-	if ( IsCntntFrm() )
-		return &((const SwCntntFrm*)this)->GetNode()->GetSwAttrSet();
-	else
-		return &((const SwLayoutFrm*)this)->GetFmt()->GetAttrSet();
-}
-
-//UUUU
-drawinglayer::attribute::SdrAllFillAttributesHelperPtr SwFrm::getSdrAllFillAttributesHelper() const
-{
-    if(IsCntntFrm())
-    {
-        return static_cast< const SwCntntFrm* >(this)->GetNode()->getSdrAllFillAttributesHelper();
-    }
-    else
-    {
-        return static_cast< const SwLayoutFrm* >(this)->GetFmt()->getSdrAllFillAttributesHelper();
-    }
-}
-
-/*************************************************************************
-|*
-|*	SwFrm::_FindNext(), _FindPrev(), InvalidateNextPos()
-|* 		   _FindNextCnt() geht in Tabellen und Bereiche hineinund liefert
-|*         nur SwCntntFrms.
-|*
-|*	Beschreibung		Invalidiert die Position des Naechsten Frames.
-|*		Dies ist der direkte Nachfolger, oder bei CntntFrm's der naechste
-|*		CntntFrm der im gleichen Fluss liegt wie ich:
-|* 		- Body,
-|* 		- Fussnoten,
-|* 		- Bei Kopf-/Fussbereichen ist die Benachrichtigung nur innerhalb des
-|* 		  Bereiches weiterzuleiten.
-|* 		- dito fuer Flys.
-|* 		- Cntnts in Tabs halten sich ausschliesslich innerhalb ihrer Zelle
-|* 		  auf.
-|* 		- Tabellen verhalten sich prinzipiell analog zu den Cntnts
-|* 		- Bereiche ebenfalls
-|*	Ersterstellung		AK 14-Feb-1991
-|*	Letzte Aenderung	AMA 10. Mar. 99
-|*
-|*************************************************************************/
-
-// Diese Hilfsfunktion ist ein Aequivalent zur ImplGetNextCntntFrm()-Methode,
-// sie liefert allerdings neben ContentFrames auch TabFrms und SectionFrms.
-SwFrm* lcl_NextFrm( SwFrm* pFrm )
-{
 	SwFrm *pRet = 0;
 	sal_Bool bGoingUp = sal_False;
 	do {
@@ -712,49 +508,13 @@ SwFrm* lcl_NextFrm( SwFrm* pFrm )
             if ( !bGoingFwd )
             {
                 bGoingUp = (0 != (p = pFrm->GetUpper()));
-                if ( !bGoingUp )
-                {
-                    return 0;
-                }
             }
         }
 		bGoingUp = !(bGoingFwd || bGoingDown);
 		pFrm = p;
-	} while ( 0 == (pRet = ( ( pFrm->IsCntntFrm() || ( !bGoingUp &&
-			( pFrm->IsTabFrm() || pFrm->IsSctFrm() ) ) )? pFrm : 0 ) ) );
-	return pRet;
-}
-
-SwFrm *SwFrm::_FindNext()
-{
 	sal_Bool bIgnoreTab = sal_False;
 	SwFrm *pThis = this;
-
-	if ( IsTabFrm() )
-	{
-		//Der letzte Cntnt der Tabelle wird
-		//gegriffen und dessen Nachfolger geliefert. Um die Spezialbeh.
-		//Fuer Tabellen (s.u.) auszuschalten wird bIgnoreTab gesetzt.
-		if ( ((SwTabFrm*)this)->GetFollow() )
-			return ((SwTabFrm*)this)->GetFollow();
-
-		pThis = ((SwTabFrm*)this)->FindLastCntnt();
-		if ( !pThis )
-			pThis = this;
-		bIgnoreTab = sal_True;
-	}
 	else if ( IsSctFrm() )
-	{
-		//Der letzte Cntnt des Bereichs wird gegriffen und dessen Nachfolger
-		// geliefert.
-		if ( ((SwSectionFrm*)this)->GetFollow() )
-			return ((SwSectionFrm*)this)->GetFollow();
-
-		pThis = ((SwSectionFrm*)this)->FindLastCntnt();
-		if ( !pThis )
-			pThis = this;
-	}
-	else if ( IsCntntFrm() )
 	{
 		if( ((SwCntntFrm*)this)->GetFollow() )
 			return ((SwCntntFrm*)this)->GetFollow();
@@ -769,26 +529,6 @@ SwFrm *SwFrm::_FindNext()
     else
 		return NULL;
 
-	SwFrm* pRet = NULL;
-	const sal_Bool bFtn  = pThis->IsInFtn();
-	if ( !bIgnoreTab && pThis->IsInTab() )
-	{
-		SwLayoutFrm *pUp = pThis->GetUpper();
-		while ( !pUp->IsCellFrm() )
-			pUp = pUp->GetUpper();
-		ASSERT( pUp, "Cntnt in Tabelle aber nicht in Zelle." );
-        SwFrm* pNxt = ((SwCellFrm*)pUp)->GetFollowCell();
-        if ( pNxt )
-            pNxt = ((SwCellFrm*)pNxt)->ContainsCntnt();
-        if ( !pNxt )
-        {
-		    pNxt = lcl_NextFrm( pThis );
-            if ( pUp->IsAnLower( pNxt ) )
-	    		pRet = pNxt;
-        }
-        else
-            pRet = pNxt;
-    }
 	else
 	{
 		const sal_Bool bBody = pThis->IsInDocBody();
@@ -814,20 +554,6 @@ SwFrm *SwFrm::_FindNext()
                          )
                        )
 					{
-						pRet = pNxtCnt->IsInTab() ? pNxtCnt->FindTabFrm()
-													: (SwFrm*)pNxtCnt;
-						break;
-					}
-					pNxtCnt = lcl_NextFrm( pNxtCnt );
-				}
-			}
-			else if ( pThis->IsInFly() )
-			{
-				pRet = pNxtCnt->IsInTab() ? pNxtCnt->FindTabFrm()
-											: (SwFrm*)pNxtCnt;
-			}
-			else	//Fuss-/oder Kopfbereich
-			{
 				const SwFrm *pUp = pThis->GetUpper();
 				const SwFrm *pCntUp = pNxtCnt->GetUpper();
 				while ( pUp && pUp->GetUpper() &&
@@ -870,18 +596,6 @@ SwCntntFrm *SwFrm::_FindNextCnt( const bool _bInSameFtn )
 				return (SwCntntFrm*)pThis;
 		}
 		pThis = ((SwTabFrm*)this)->FindLastCntnt();
-		if ( !pThis )
-			return 0;
-	}
-	else if ( IsSctFrm() )
-	{
-		if ( ((SwSectionFrm*)this)->GetFollow() )
-		{
-			pThis = ((SwSectionFrm*)this)->GetFollow()->ContainsCntnt();
-			if( pThis )
-				return (SwCntntFrm*)pThis;
-		}
-		pThis = ((SwSectionFrm*)this)->FindLastCntnt();
 		if ( !pThis )
 			return 0;
 	}
@@ -970,148 +684,6 @@ SwCntntFrm *SwFrm::_FindNextCnt( const bool _bInSameFtn )
 
     OD 2005-11-30 #i27138#
 
-    @author OD
-*/
-SwCntntFrm* SwFrm::_FindPrevCnt( const bool _bInSameFtn )
-{
-    if ( !IsFlowFrm() )
-    {
-        // nothing to do, if current frame isn't a flow frame.
-        return 0L;
-    }
-
-    SwCntntFrm* pPrevCntntFrm( 0L );
-
-    // Because method <SwCntntFrm::GetPrevCntntFrm()> is used to travel
-    // through the layout, a content frame, at which the travel starts, is needed.
-    SwCntntFrm* pCurrCntntFrm = dynamic_cast<SwCntntFrm*>(this);
-
-    // perform shortcut, if current frame is a follow, and
-    // determine <pCurrCntntFrm>, if current frame is a table or section frame
-    if ( pCurrCntntFrm && pCurrCntntFrm->IsFollow() )
-    {
-        // previous content frame is its master content frame
-        pPrevCntntFrm = pCurrCntntFrm->FindMaster();
-    }
-    else if ( IsTabFrm() )
-    {
-        SwTabFrm* pTabFrm( static_cast<SwTabFrm*>(this) );
-        if ( pTabFrm->IsFollow() )
-        {
-            // previous content frame is the last content of its master table frame
-            pPrevCntntFrm = pTabFrm->FindMaster()->FindLastCntnt();
-        }
-        else
-        {
-            // start content frame for the search is the first content frame of
-            // the table frame.
-            pCurrCntntFrm = pTabFrm->ContainsCntnt();
-        }
-    }
-    else if ( IsSctFrm() )
-    {
-        SwSectionFrm* pSectFrm( static_cast<SwSectionFrm*>(this) );
-        if ( pSectFrm->IsFollow() )
-        {
-            // previous content frame is the last content of its master section frame
-            pPrevCntntFrm = pSectFrm->FindMaster()->FindLastCntnt();
-        }
-        else
-        {
-            // start content frame for the search is the first content frame of
-            // the section frame.
-            pCurrCntntFrm = pSectFrm->ContainsCntnt();
-        }
-    }
-
-    // search for next content frame, depending on the environment, in which
-    // the current frame is in.
-    if ( !pPrevCntntFrm && pCurrCntntFrm )
-    {
-        pPrevCntntFrm = pCurrCntntFrm->GetPrevCntntFrm();
-        if ( pPrevCntntFrm )
-        {
-            if ( pCurrCntntFrm->IsInFly() )
-            {
-                // handling for environments 'unlinked fly frame' and
-                // 'group of linked fly frames':
-                // Nothing to do, <pPrevCntntFrm> is the one
-            }
-            else
-            {
-                const bool bInDocBody = pCurrCntntFrm->IsInDocBody();
-                const bool bInFtn  = pCurrCntntFrm->IsInFtn();
-                if ( bInDocBody || ( bInFtn && !_bInSameFtn ) )
-                {
-                    // handling for environments 'footnotes' and 'document body frames':
-                    // Assure that found previous frame is also in one of these
-                    // environments. Otherwise, travel further
-                    while ( pPrevCntntFrm )
-                    {
-                        if ( ( bInDocBody && pPrevCntntFrm->IsInDocBody() ) ||
-                             ( bInFtn && pPrevCntntFrm->IsInFtn() ) )
-                        {
-                            break;
-                        }
-                        pPrevCntntFrm = pPrevCntntFrm->GetPrevCntntFrm();
-                    }
-                }
-                else if ( bInFtn && _bInSameFtn )
-                {
-                    // handling for environments 'each footnote':
-                    // Assure that found next content frame belongs to the same footnotes
-                    const SwFtnFrm* pFtnFrmOfPrev( pPrevCntntFrm->FindFtnFrm() );
-                    const SwFtnFrm* pFtnFrmOfCurr( pCurrCntntFrm->FindFtnFrm() );
-                    if ( pFtnFrmOfPrev != pFtnFrmOfCurr )
-                    {
-                        if ( pFtnFrmOfCurr->GetMaster() )
-                        {
-                            SwFtnFrm* pMasterFtnFrmOfCurr(
-                                        const_cast<SwFtnFrm*>(pFtnFrmOfCurr) );
-                            pPrevCntntFrm = 0L;
-                            // --> OD 2007-07-05 #146872#
-                            // correct wrong loop-condition
-                            do {
-                                pMasterFtnFrmOfCurr = pMasterFtnFrmOfCurr->GetMaster();
-                                pPrevCntntFrm = pMasterFtnFrmOfCurr->FindLastCntnt();
-                            } while ( !pPrevCntntFrm &&
-                                      pMasterFtnFrmOfCurr->GetMaster() );
-                            // <--
-                        }
-                        else
-                        {
-                            // current content frame is the first content in the
-                            // footnote - no previous content exists.
-                            pPrevCntntFrm = 0L;
-                        }
-                    }
-                }
-                else
-                {
-                    // handling for environments 'page header' and 'page footer':
-                    // Assure that found previous frame is also in the same
-                    // page header respectively page footer as <pCurrCntntFrm>
-                    // Note: At this point its clear, that <pCurrCntntFrm> has
-                    //       to be inside a page header or page footer and that
-                    //       neither <pCurrCntntFrm> nor <pPrevCntntFrm> are
-                    //       inside a fly frame.
-                    //       Thus, method <FindFooterOrHeader()> can be used.
-                    ASSERT( pCurrCntntFrm->FindFooterOrHeader(),
-                            "<SwFrm::_FindPrevCnt()> - unknown layout situation: current frame should be in page header or page footer" );
-                    ASSERT( !pPrevCntntFrm->IsInFly(),
-                            "<SwFrm::_FindPrevCnt()> - unknown layout situation: found previous frame should *not* be inside a fly frame." );
-                    if ( pPrevCntntFrm->FindFooterOrHeader() !=
-                                            pCurrCntntFrm->FindFooterOrHeader() )
-                    {
-                        pPrevCntntFrm = 0L;
-                    }
-                }
-            }
-        }
-    }
-
-    return pPrevCntntFrm;
-}
 
 SwFrm *SwFrm::_FindPrev()
 {
@@ -1242,19 +814,6 @@ void SwFrm::ImplInvalidateNextPos( sal_Bool bNoFtn )
 */
 void SwFrm::InvalidateNextPrtArea()
 {
-    // determine next frame
-    SwFrm* pNextFrm = FindNext();
-    // skip empty section frames and hidden text frames
-    {
-        while ( pNextFrm &&
-                ( ( pNextFrm->IsSctFrm() &&
-                    !static_cast<SwSectionFrm*>(pNextFrm)->GetSection() ) ||
-                  ( pNextFrm->IsTxtFrm() &&
-                    static_cast<SwTxtFrm*>(pNextFrm)->IsHiddenNow() ) ) )
-        {
-            pNextFrm = pNextFrm->FindNext();
-        }
-    }
 
     // Invalidate printing area of found next frame
     if ( pNextFrm )
@@ -1293,21 +852,6 @@ void SwFrm::InvalidateNextPrtArea()
 |*
 |*************************************************************************/
 
-sal_Bool lcl_IsInColSct( const SwFrm *pUp )
-{
-	sal_Bool bRet = sal_False;
-	while( pUp )
-	{
-		if( pUp->IsColumnFrm() )
-			bRet = sal_True;
-		else if( pUp->IsSctFrm() )
-			return bRet;
-		else if( pUp->IsTabFrm() )
-			return sal_False;
-		pUp = pUp->GetUpper();
-	}
-	return sal_False;
-}
 
 /*************************************************************************
 |*
@@ -1364,14 +908,6 @@ bool SwFrm::IsMoveable( const SwLayoutFrm* _pLayoutFrm ) const
                     }
                     else
                     {
-                        // if environment is columned, frame is moveable, if
-                        // it isn't in last column.
-                        // search for column frame
-                        const SwFrm* pCol = _pLayoutFrm;
-                        while ( pCol && !pCol->IsColumnFrm() )
-                        {
-                            pCol = pCol->GetUpper();
-                        }
                         // frame is moveable, if found column frame isn't last one.
                         if ( pCol && pCol->GetNext() )
                         {
@@ -1494,15 +1030,6 @@ SwLayoutFrm* SwFrm::GetNextCellLeaf( MakePageType )
     return ((SwCellFrm*)pTmpFrm)->GetFollowCell();
 }
 
-SwLayoutFrm* SwFrm::GetPrevCellLeaf( MakePageType )
-{
-    SwFrm* pTmpFrm = this;
-    while ( !pTmpFrm->IsCellFrm() )
-        pTmpFrm = pTmpFrm->GetUpper();
-
-    ASSERT( pTmpFrm, "SwFrm::GetNextPreviousLeaf() without cell" )
-    return ((SwCellFrm*)pTmpFrm)->GetPreviousCell();
-}
 
 SwCellFrm* lcl_FindCorrespondingCellFrm( const SwRowFrm& rOrigRow,
                                          const SwCellFrm& rOrigCell,
@@ -1588,21 +1115,6 @@ SwCellFrm* SwCellFrm::GetFollowCell() const
         {
             pThisCell = &pThisCell->FindStartEndOfRowSpanCell( false, true );
             pRow = pThisCell->GetUpper();
-        }
-    }
-
-    const SwRowFrm* pFollowRow = NULL;
-    if ( !pRow->GetNext() &&
-         NULL != ( pFollowRow = pRow->IsInSplitTableRow() ) &&
-         ( !pFollowRow->IsRowSpanLine() || nRowSpan > 1 ) )
-         pRet = lcl_FindCorrespondingCellFrm( *((SwRowFrm*)pRow), *pThisCell, *pFollowRow, true );
-
-    return pRet;
-}
-
-// VERSION OF GetPreviousCell() THAT ASSUMES THAT WE ALWAYS HAVE A FFL
-SwCellFrm* SwCellFrm::GetPreviousCell() const
-{
     SwCellFrm* pRet = NULL;
 
     // NEW TABLES
@@ -1641,94 +1153,6 @@ SwCellFrm* SwCellFrm::GetPreviousCell() const
     return pRet;
 }
 
-// --> NEW TABLES
-const SwCellFrm& SwCellFrm::FindStartEndOfRowSpanCell( bool bStart, bool bCurrentTableOnly ) const
-{
-    const SwCellFrm* pRet = 0;
-
-    const SwTabFrm* pTableFrm = dynamic_cast<const SwTabFrm*>(GetUpper()->GetUpper());
-
-    if ( !bStart && pTableFrm->IsFollow() && pTableFrm->IsInHeadline( *this ) )
-        return *this;
-
-    ASSERT( pTableFrm &&
-            (  bStart && GetTabBox()->getRowSpan() < 1 ||
-              !bStart && GetLayoutRowSpan() > 1 ),
-            "SwCellFrm::FindStartRowSpanCell: No rowspan, no table, no cookies" )
-
-    if ( pTableFrm )
-    {
-        const SwTable* pTable = pTableFrm->GetTable();
-
-        sal_uInt16 nMax = USHRT_MAX;
-        if ( bCurrentTableOnly )
-        {
-            const SwFrm* pCurrentRow = GetUpper();
-            const bool bDoNotEnterHeadline = bStart && pTableFrm->IsFollow() &&
-                                        !pTableFrm->IsInHeadline( *pCurrentRow );
-
-            // check how many rows we are allowed to go up or down until we reach the end of
-            // the current table frame:
-            nMax = 0;
-            while ( bStart ? pCurrentRow->GetPrev() : pCurrentRow->GetNext() )
-            {
-                if ( bStart )
-                {
-                    // do not enter a repeated headline:
-                    if ( bDoNotEnterHeadline && pTableFrm->IsFollow() &&
-                         pTableFrm->IsInHeadline( *pCurrentRow->GetPrev() ) )
-                        break;
-
-                    pCurrentRow = pCurrentRow->GetPrev();
-                }
-                else
-                    pCurrentRow = pCurrentRow->GetNext();
-
-                ++nMax;
-            }
-        }
-
-        // By passing the nMax value for Find*OfRowSpan (in case of bCurrentTableOnly
-        // is set) we assure that we find a rMasterBox that has a SwCellFrm in
-        // the current table frame:
-        const SwTableBox& rMasterBox = bStart ?
-                                       GetTabBox()->FindStartOfRowSpan( *pTable, nMax ) :
-                                       GetTabBox()->FindEndOfRowSpan( *pTable, nMax );
-
-        SwIterator<SwCellFrm,SwFmt> aIter( *rMasterBox.GetFrmFmt() );
-
-        for ( SwCellFrm* pMasterCell = aIter.First(); pMasterCell; pMasterCell = aIter.Next() )
-        {
-            if ( pMasterCell->GetTabBox() == &rMasterBox )
-            {
-                const SwTabFrm* pMasterTable = static_cast<const SwTabFrm*>(pMasterCell->GetUpper()->GetUpper());
-
-                if ( bCurrentTableOnly )
-                {
-                    if ( pMasterTable == pTableFrm )
-                    {
-                        pRet = pMasterCell;
-                        break;
-                    }
-                }
-                else
-                {
-                    if ( pMasterTable == pTableFrm ||
-                         (  (bStart && pMasterTable->IsAnFollow(pTableFrm)) ||
-                           (!bStart && pTableFrm->IsAnFollow(pMasterTable)) ) )
-                    {
-                        pRet = pMasterCell;
-                        break;
-                    }
-                }
-            }
-        }
-    }
-
-    ASSERT( pRet, "SwCellFrm::FindStartRowSpanCell: No result" )
-
-    return *pRet;
-}
 // <-- NEW TABLES
 
 const SwRowFrm* SwFrm::IsInSplitTableRow() const
@@ -1765,35 +1189,6 @@ const SwRowFrm* SwFrm::IsInSplitTableRow() const
     return pFollowRow;
 }
 
-const SwRowFrm* SwFrm::IsInFollowFlowRow() const
-{
-    ASSERT( IsInTab(), "IsInSplitTableRow should only be called for frames in tables" )
-
-    // find most upper row frame
-    const SwFrm* pRow = this;
-    while( pRow && ( !pRow->IsRowFrm() || !pRow->GetUpper()->IsTabFrm() ) )
-        pRow = pRow->GetUpper();
-
-    if ( !pRow ) return NULL;
-
-    ASSERT( pRow->GetUpper()->IsTabFrm(), "Confusion in table layout" )
-
-    const SwTabFrm* pTab = (SwTabFrm*)pRow->GetUpper();
-
-    const SwTabFrm* pMaster = pTab->IsFollow() ? pTab->FindMaster() : 0;
-
-    if ( !pMaster || !pMaster->HasFollowFlowLine() )
-        return NULL;
-
-    const SwFrm* pTmp = pTab->GetFirstNonHeadlineRow();
-    const bool bIsInFirstLine = ( pTmp == pRow );
-
-    if ( !bIsInFirstLine )
-        return NULL;
-
-    const SwRowFrm* pMasterRow = static_cast<const SwRowFrm*>(pMaster->GetLastLower());
-    return pMasterRow;
-}
 
 bool SwFrm::IsInBalancedSection() const
 {
@@ -1808,15 +1203,3 @@ bool SwFrm::IsInBalancedSection() const
     return bRet;
 }
 
-/*
- * SwLayoutFrm::GetLastLower()
- */
-const SwFrm* SwLayoutFrm::GetLastLower() const
-{
-    const SwFrm* pRet = Lower();
-    if ( !pRet )
-        return 0;
-    while ( pRet->GetNext() )
-        pRet = pRet->GetNext();
-    return pRet;
-}

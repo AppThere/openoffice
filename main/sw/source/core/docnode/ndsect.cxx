@@ -133,380 +133,7 @@ bool lcl_IsInSameTblBox( SwNodes& _rNds,
     return true;
 }
 
-void lcl_CheckEmptyLayFrm( SwNodes& rNds, SwSectionData& rSectionData,
-						const SwNode& rStt, const SwNode& rEnd )
-{
-	SwNodeIndex aIdx( rStt );
-	if( !rNds.GoPrevSection( &aIdx, sal_True, sal_False ) ||
-		!CheckNodesRange( rStt, aIdx, sal_True ) ||
-        // OD 04.11.2003 #i21457#
-        !lcl_IsInSameTblBox( rNds, rStt, true ))
-	{
-		aIdx = rEnd;
-		if( !rNds.GoNextSection( &aIdx, sal_True, sal_False ) ||
-			!CheckNodesRange( rEnd, aIdx, sal_True ) ||
-            // OD 04.11.2003 #i21457#
-            !lcl_IsInSameTblBox( rNds, rEnd, false ))
-        {
-            rSectionData.SetHidden( false );
-        }
-    }
-}
 
-SwSection *
-SwDoc::InsertSwSection(SwPaM const& rRange, SwSectionData & rNewData,
-                       SwTOXBase const*const pTOXBase,
-                       SfxItemSet const*const pAttr, bool const bUpdate)
-{
-	const SwNode* pPrvNd = 0;
-	sal_uInt16 nRegionRet = 0;
-	if( rRange.HasMark() &&
-		0 == ( nRegionRet = IsInsRegionAvailable( rRange, &pPrvNd ) ))
-	{
-		ASSERT( sal_False, "Selection over different sections" );
-		return 0;
-	}
-
-	// Teste ob das gesamte Dokument versteckt werden soll,
-	// koennen wir zur Zeit nicht !!!!
-    if (rNewData.IsHidden() && rRange.HasMark())
-    {
-		const SwPosition *pStt = rRange.Start(), *pEnd = rRange.End();
-		if( !pStt->nContent.GetIndex() &&
-			pEnd->nNode.GetNode().GetCntntNode()->Len() ==
-			pEnd->nContent.GetIndex() )
-        {
-            ::lcl_CheckEmptyLayFrm( GetNodes(),
-                                    rNewData,
-									pStt->nNode.GetNode(),
-									pEnd->nNode.GetNode() );
-        }
-	}
-
-	SwUndoInsSection* pUndoInsSect = 0;
-    bool const bUndo(GetIDocumentUndoRedo().DoesUndo());
-    if (bUndo)
-    {
-        pUndoInsSect = new SwUndoInsSection(rRange, rNewData, pAttr, pTOXBase);
-        GetIDocumentUndoRedo().AppendUndo( pUndoInsSect );
-        GetIDocumentUndoRedo().DoUndo(false);
-    }
-
-    SwSectionFmt* const pFmt = MakeSectionFmt( 0 );
-    if ( pAttr )
-    {
-        pFmt->SetFmtAttr( *pAttr );
-    }
-
-	SwSectionNode* pNewSectNode = 0;
-
-	RedlineMode_t eOld = GetRedlineMode();
-	SetRedlineMode_intern( (RedlineMode_t)((eOld & ~nsRedlineMode_t::REDLINE_SHOW_MASK) | nsRedlineMode_t::REDLINE_IGNORE));
-
-	if( rRange.HasMark() )
-	{
-		SwPosition *pSttPos = (SwPosition*)rRange.Start(),
-					*pEndPos = (SwPosition*)rRange.End();
-		if( pPrvNd && 3 == nRegionRet )
-		{
-			ASSERT( pPrvNd, "der SectionNode fehlt" );
-			SwNodeIndex aStt( pSttPos->nNode ), aEnd( pEndPos->nNode, +1 );
-            while( pPrvNd != aStt.GetNode().StartOfSectionNode() )
-				aStt--;
-            while( pPrvNd != aEnd.GetNode().StartOfSectionNode() )
-				aEnd++;
-
-			--aEnd;		// im InsertSection ist Ende inclusive
-            pNewSectNode = GetNodes().InsertTextSection(
-                        aStt, *pFmt, rNewData, pTOXBase, & aEnd);
-        }
-		else
-		{
-			if( pUndoInsSect )
-			{
-				if( !( pPrvNd && 1 == nRegionRet ) &&
-					pSttPos->nContent.GetIndex() )
-                {
-                    SwTxtNode* const pTNd =
-                        pSttPos->nNode.GetNode().GetTxtNode();
-                    if (pTNd)
-                    {
-                        pUndoInsSect->SaveSplitNode( pTNd, sal_True );
-                    }
-                }
-
-                if ( !( pPrvNd && 2 == nRegionRet ) )
-                {
-                    SwTxtNode *const pTNd =
-                        pEndPos->nNode.GetNode().GetTxtNode();
-                    if (pTNd &&
-                        (pTNd->GetTxt().Len() != pEndPos->nContent.GetIndex()))
-                    {
-                        pUndoInsSect->SaveSplitNode( pTNd, sal_False );
-                    }
-                }
-			}
-
-			const SwCntntNode* pCNd;
-			if( pPrvNd && 1 == nRegionRet )
-			{
-				pSttPos->nNode.Assign( *pPrvNd );
-				pSttPos->nContent.Assign( pSttPos->nNode.GetNode().GetCntntNode(), 0 );
-			}
-			else if( pSttPos->nContent.GetIndex() )
-            {
-				SplitNode( *pSttPos, false );
-            }
-
-			if( pPrvNd && 2 == nRegionRet )
-			{
-				pEndPos->nNode.Assign( *pPrvNd );
-				pEndPos->nContent.Assign( pEndPos->nNode.GetNode().GetCntntNode(), 0 );
-			}
-			else
-			{
-				pCNd = pEndPos->nNode.GetNode().GetCntntNode();
-				if( pCNd && pCNd->Len() != pEndPos->nContent.GetIndex() )
-				{
-					xub_StrLen nCntnt = pSttPos->nContent.GetIndex();
-					SplitNode( *pEndPos, false );
-
-					SwTxtNode* pTNd;
-					if( pEndPos->nNode.GetIndex() == pSttPos->nNode.GetIndex() )
-					{
-						pSttPos->nNode--;
-						pEndPos->nNode--;
-						pTNd = pSttPos->nNode.GetNode().GetTxtNode();
-						pSttPos->nContent.Assign( pTNd, nCntnt );
-					}
-					else
-					{
-						// wieder ans Ende vom vorherigen setzen
-						pEndPos->nNode--;
-						pTNd = pEndPos->nNode.GetNode().GetTxtNode();
-					}
-					if( pTNd ) nCntnt = pTNd->GetTxt().Len(); else nCntnt = 0;
-					pEndPos->nContent.Assign( pTNd, nCntnt );
-                }
-            }
-            pNewSectNode = GetNodes().InsertTextSection(
-                pSttPos->nNode, *pFmt, rNewData, pTOXBase, &pEndPos->nNode);
-        }
-    }
-	else
-	{
-		const SwPosition* pPos = rRange.GetPoint();
-		const SwCntntNode* pCNd = pPos->nNode.GetNode().GetCntntNode();
-		if( !pPos->nContent.GetIndex() )
-        {
-            pNewSectNode = GetNodes().InsertTextSection(
-                pPos->nNode, *pFmt, rNewData, pTOXBase, 0, true);
-        }
-		else if( pPos->nContent.GetIndex() == pCNd->Len() )
-        {
-            pNewSectNode = GetNodes().InsertTextSection(
-                pPos->nNode, *pFmt, rNewData, pTOXBase, 0, false);
-        }
-		else
-		{
-			if( pUndoInsSect && pCNd->IsTxtNode() )
-            {
-				pUndoInsSect->SaveSplitNode( (SwTxtNode*)pCNd, sal_True );
-            }
-			SplitNode( *pPos, false );
-            pNewSectNode = GetNodes().InsertTextSection(
-                pPos->nNode, *pFmt, rNewData, pTOXBase, 0, true);
-        }
-    }
-
-//FEATURE::CONDCOLL
-	pNewSectNode->CheckSectionCondColl();
-//FEATURE::CONDCOLL
-
-	SetRedlineMode_intern( eOld );
-
-	if( IsRedlineOn() || (!IsIgnoreRedline() && pRedlineTbl->Count() ))
-	{
-		SwPaM aPam( *pNewSectNode->EndOfSectionNode(), *pNewSectNode, 1 );
-		if( IsRedlineOn() )
-        {
-			AppendRedline( new SwRedline( nsRedlineType_t::REDLINE_INSERT, aPam ), true);
-        }
-		else
-        {
-			SplitRedline( aPam );
-        }
-	}
-
-	// ist eine Condition gesetzt
-    if (rNewData.IsHidden() && rNewData.GetCondition().Len())
-    {
-		// dann berechne bis zu dieser Position
-		SwCalc aCalc( *this );
-        if( ! IsInReading() )
-        {
-            FldsToCalc( aCalc, pNewSectNode->GetIndex(), USHRT_MAX );
-        }
-		SwSection& rNewSect = pNewSectNode->GetSection();
-		rNewSect.SetCondHidden( aCalc.Calculate( rNewSect.GetCondition() ).GetBool() );
-	}
-
-	sal_Bool bUpdateFtn = sal_False;
-	if( GetFtnIdxs().Count() && pAttr )
-	{
-		sal_uInt16 nVal = ((SwFmtFtnAtTxtEnd&)pAttr->Get(
-											RES_FTN_AT_TXTEND )).GetValue();
-	   	if( ( FTNEND_ATTXTEND_OWNNUMSEQ == nVal ||
-			  FTNEND_ATTXTEND_OWNNUMANDFMT == nVal ) ||
-			( FTNEND_ATTXTEND_OWNNUMSEQ == ( nVal = ((SwFmtEndAtTxtEnd&)
-							pAttr->Get( RES_END_AT_TXTEND )).GetValue() ) ||
-			  FTNEND_ATTXTEND_OWNNUMANDFMT == nVal ))
-        {
-			bUpdateFtn = sal_True;
-        }
-	}
-
-	if( pUndoInsSect )
-	{
-		pUndoInsSect->SetSectNdPos( pNewSectNode->GetIndex() );
-		pUndoInsSect->SetUpdtFtnFlag( bUpdateFtn );
-        GetIDocumentUndoRedo().DoUndo(bUndo);
-    }
-
-    if (rNewData.IsLinkType())
-    {
-		pNewSectNode->GetSection().CreateLink( bUpdate ? CREATE_UPDATE : CREATE_CONNECT );
-    }
-
-	if( bUpdateFtn )
-    {
-		GetFtnIdxs().UpdateFtn( SwNodeIndex( *pNewSectNode ));
-    }
-
-	SetModified();
-	return &pNewSectNode->GetSection();
-}
-
-sal_uInt16 SwDoc::IsInsRegionAvailable( const SwPaM& rRange,
-								const SwNode** ppSttNd ) const
-{
-	sal_uInt16 nRet = 1;
-	if( rRange.HasMark() )
-	{
-		// teste ob es sich um eine gueltige Selektion handelt
-		const SwPosition* pStt = rRange.Start(),
-						* pEnd = rRange.End();
-
-		const SwCntntNode* pCNd = pEnd->nNode.GetNode().GetCntntNode();
-		const SwNode* pNd = &pStt->nNode.GetNode();
-		const SwSectionNode* pSectNd = pNd->FindSectionNode();
-        const SwSectionNode* pEndSectNd = pCNd ? pCNd->FindSectionNode() : 0;
-		if( pSectNd && pEndSectNd && pSectNd != pEndSectNd )
-		{
-			// versuche eine umschliessende Section zu erzeugen
-			// Aber, nur wenn der Start am Sectionanfang und das Ende am
-			// Section Ende liegt!
-			nRet = 0;
-			if( !pStt->nContent.GetIndex() && pSectNd->GetIndex()
-				== pStt->nNode.GetIndex() - 1 && pEnd->nContent.GetIndex() ==
-				pCNd->Len() )
-			{
-				SwNodeIndex aIdx( pStt->nNode, -1 );
-				sal_uLong nCmp = pEnd->nNode.GetIndex();
-				const SwStartNode* pPrvNd;
-				const SwEndNode* pNxtNd;
-				while( 0 != ( pPrvNd = (pNd = &aIdx.GetNode())->GetSectionNode() ) &&
-					!( aIdx.GetIndex() < nCmp &&
-						nCmp < pPrvNd->EndOfSectionIndex() ) )
-				{
-					aIdx--;
-				}
-				if( !pPrvNd )
-					pPrvNd = pNd->IsStartNode() ? (SwStartNode*)pNd
-                                                : pNd->StartOfSectionNode();
-
-				aIdx = pEnd->nNode.GetIndex() + 1;
-				nCmp = pStt->nNode.GetIndex();
-				while( 0 != ( pNxtNd = (pNd = &aIdx.GetNode())->GetEndNode() ) &&
-                    pNxtNd->StartOfSectionNode()->IsSectionNode() &&
-					!( pNxtNd->StartOfSectionIndex() < nCmp &&
-						nCmp < aIdx.GetIndex() ) )
-				{
-					aIdx++;
-				}
-				if( !pNxtNd )
-					pNxtNd = pNd->EndOfSectionNode();
-
-                if( pPrvNd && pNxtNd && pPrvNd == pNxtNd->StartOfSectionNode() )
-				{
-					nRet = 3;
-
-					if( ppSttNd )
-						*ppSttNd = pPrvNd;
-				}
-			}
-		}
-		else if( !pSectNd && pEndSectNd )
-		{
-			// try to create a section enclosing it if the end is at the section end
-			nRet = 0;
-			if( pEnd->nContent.GetIndex() == pCNd->Len() )
-			{
-				SwNodeIndex aIdx( pEnd->nNode, 1 );
-				if( aIdx.GetNode().IsEndNode() &&
-						0 != aIdx.GetNode().FindSectionNode() )
-				{
-					do {
-						aIdx++;
-					} while( aIdx.GetNode().IsEndNode() &&
-								0 != aIdx.GetNode().FindSectionNode() );
-//					if( !aIdx.GetNode().IsEndNode() )
-					{
-						nRet = 2;
-						if( ppSttNd )
-						{
-							aIdx--;
-							*ppSttNd = &aIdx.GetNode();
-						}
-					}
-				}
-			}
-		}
-		else if( pSectNd && !pEndSectNd )
-		{
-			// try to create a section enclosing it if the start is at the section start
-			nRet = 0;
-			if( !pStt->nContent.GetIndex() )
-			{
-				SwNodeIndex aIdx( pStt->nNode, -1 );
-				if( aIdx.GetNode().IsSectionNode() )
-				{
-					do {
-						aIdx--;
-					} while( aIdx.GetNode().IsSectionNode() );
-					if( !aIdx.GetNode().IsSectionNode() )
-					{
-						nRet = 1;
-						if( ppSttNd )
-						{
-							aIdx++;
-							*ppSttNd = &aIdx.GetNode();
-						}
-					}
-				}
-			}
-		}
-	}
-	return nRet;
-}
-
-SwSection* SwDoc::GetCurrSection( const SwPosition& rPos ) const
-{
-	const SwSectionNode* pSectNd = rPos.nNode.GetNode().FindSectionNode();
-	if( pSectNd )
-		return (SwSection*)&pSectNd->GetSection();
-	return 0;
-}
 
 SwSectionFmt* SwDoc::MakeSectionFmt( SwSectionFmt *pDerivedFrom )
 {
@@ -526,32 +153,6 @@ void SwDoc::DelSectionFmt( SwSectionFmt *pFmt, sal_Bool bDelNodes )
 	if( USHRT_MAX != nPos )
 	{
 		const SwNodeIndex* pIdx = pFmt->GetCntnt( sal_False ).GetCntntIdx();
-		const SfxPoolItem* pFtnEndAtTxtEnd;
-		if( SFX_ITEM_SET != pFmt->GetItemState(
-							RES_FTN_AT_TXTEND, sal_True, &pFtnEndAtTxtEnd ) ||
-			SFX_ITEM_SET != pFmt->GetItemState(
-							RES_END_AT_TXTEND, sal_True, &pFtnEndAtTxtEnd ))
-			pFtnEndAtTxtEnd = 0;
-
-		const SwSectionNode* pSectNd;
-
-        if( GetIDocumentUndoRedo().DoesUndo() )
-        {
-			if( bDelNodes && pIdx && &GetNodes() == &pIdx->GetNodes() &&
-				0 != (pSectNd = pIdx->GetNode().GetSectionNode() ))
-			{
-				SwNodeIndex aUpdIdx( *pIdx );
-				SwPaM aPaM( *pSectNd->EndOfSectionNode(), *pSectNd );
-                GetIDocumentUndoRedo().AppendUndo( new SwUndoDelete( aPaM ));
-				if( pFtnEndAtTxtEnd )
-					GetFtnIdxs().UpdateFtn( aUpdIdx );
-				SetModified();
-                //#126178# start/end undo have to be pairs!
-                GetIDocumentUndoRedo().EndUndo(UNDO_DELSECTION, NULL);
-                return ;
-			}
-            GetIDocumentUndoRedo().AppendUndo( MakeUndoDelSection( *pFmt ) );
-		}
 		else if( bDelNodes && pIdx && &GetNodes() == &pIdx->GetNodes() &&
 				0 != (pSectNd = pIdx->GetNode().GetSectionNode() ))
 		{
@@ -784,14 +385,6 @@ void lcl_DeleteFtn( SwSectionNode *pNd, sal_uLong nStt, sal_uLong nEnd )
 			++nPos;
 		}
 
-		while( nPos-- &&
-			_SwTxtFtn_GetIndex( (pSrch = rFtnArr[ nPos ]) ) >= nStt )
-		{
-			// Werden die Nodes nicht geloescht mussen sie bei den Seiten
-			// abmeldet (Frms loeschen) werden, denn sonst bleiben sie
-			// stehen (Undo loescht sie nicht!)
-			pSrch->DelFrms(0);
-		}
 	}
 }
 
@@ -999,19 +592,6 @@ SwSectionNode* SwNode::FindSectionNode()
 // SwSectionNode
 //---------
 
-// ugly hack to make m_pSection const
-static SwSectionFmt &
-lcl_initParent(SwSectionNode & rThis, SwSectionFmt & rFmt)
-{
-    SwSectionNode *const pParent =
-        rThis.StartOfSectionNode()->FindSectionNode();
-	if( pParent )
-	{
-		// das Format beim richtigen Parent anmelden.
-		rFmt.SetDerivedFrom( pParent->GetSection().GetFmt() );
-	}
-    return rFmt;
-}
 
 SwSectionNode::SwSectionNode(SwNodeIndex const& rIdx,
         SwSectionFmt & rFmt, SwTOXBase const*const pTOXBase)
@@ -1029,33 +609,6 @@ SwSectionNode::SwSectionNode(SwNodeIndex const& rIdx,
 }
 
 #if OSL_DEBUG_LEVEL > 1
-//Hier werden ueberfluessige SectionFrms entfernt
-SwFrm* SwClearDummies( SwFrm* pFrm )
-{
-	SwFrm* pTmp = pFrm;
-	while( pTmp )
-	{
-		ASSERT( !pTmp->GetUpper(), "SwClearDummies: No Upper allowed!" );
-		if( pTmp->IsSctFrm() )
-		{
-			SwSectionFrm* pSectFrm = (SwSectionFrm*)pFrm;
-			pTmp = pTmp->GetNext();
-			if( !pSectFrm->GetLower() )
-			{
-				if( pSectFrm->GetPrev() )
-					pSectFrm->GetPrev()->pNext = pTmp;
-				else
-					pFrm = pTmp;
-				if( pTmp )
-					pTmp->pPrev = pSectFrm->GetPrev();
-				delete pSectFrm;
-			}
-		}
-		else
-			pTmp = pTmp->GetNext();
-	}
-	return pFrm;
-}
 #endif
 
 SwSectionNode::~SwSectionNode()
@@ -1066,22 +619,9 @@ SwSectionNode::~SwSectionNode()
     m_pSection->GetFmt()->CallSwClientNotify( SwSectionFrmMoveAndDeleteHint( sal_True ) );
     // <--
     SwSectionFmt* pFmt = m_pSection->GetFmt();
-	if( pFmt )
-	{
-		// das Attribut entfernen, weil die Section ihr Format loescht
-		// und falls das Cntnt-Attribut vorhanden ist, die Section aufhebt.
-		pFmt->LockModify();
-        pFmt->ResetFmtAttr( RES_CNTNT );
-		pFmt->UnlockModify();
-	}
 }
 
 
-SwFrm *SwSectionNode::MakeFrm( SwFrm *pSib )
-{
-    m_pSection->m_Data.SetHiddenFlag(false);
-    return new SwSectionFrm( *m_pSection, pSib );
-}
 
 //Methode erzeugt fuer den vorhergehenden Node alle Ansichten vom
 //Dokument. Die erzeugten Contentframes werden in das entsprechende
@@ -1101,12 +641,6 @@ void SwSectionNode::MakeFrms(const SwNodeIndex & rIdx )
 				aIdx = *this;
 				if( 0 == ( pCNd = rNds.GoPrevSection( &aIdx, sal_True, sal_False )) )
 					return ;
-			}
-            pCNd = aIdx.GetNode().GetCntntNode();
-			pCNd->MakeFrms( (SwCntntNode&)rIdx.GetNode() );
-		}
-		else
-		{
 			SwNode2Layout aNode2Layout( *this, rIdx.GetIndex() );
 			SwFrm *pFrm, *pNew;
 			while( 0 != (pFrm = aNode2Layout.NextFrm()) )
@@ -1145,22 +679,6 @@ void SwSectionNode::MakeFrms(const SwNodeIndex & rIdx )
 						pUp = (SwLayoutFrm*)pUp->Lower();
 					}
 					pNew->Paste( pUp, NULL );
-                    // --> OD 2005-12-01 #i27138#
-                    // notify accessibility paragraphs objects about changed
-                    // CONTENT_FLOWS_FROM/_TO relation.
-                    // Relation CONTENT_FLOWS_FROM for next paragraph will change
-                    // and relation CONTENT_FLOWS_TO for previous paragraph will change.
-                    if ( pNew->IsTxtFrm() )
-                    {
-                        ViewShell* pViewShell( pNew->getRootFrm()->GetCurrShell() );
-                        if ( pViewShell && pViewShell->GetLayout() &&
-                             pViewShell->GetLayout()->IsAnyShellAccessible() )
-                        {
-                            pViewShell->InvalidateAccessibleParaFlowRelation(
-                                dynamic_cast<SwTxtFrm*>(pNew->FindNextCnt( true )),
-                                dynamic_cast<SwTxtFrm*>(pNew->FindPrevCnt( true )) );
-                        }
-                    }
                     // <--
                     pNew = pSct;
 				}
@@ -1259,84 +777,6 @@ void SwSectionNode::DelFrms()
     }
 }
 
-SwSectionNode* SwSectionNode::MakeCopy( SwDoc* pDoc, const SwNodeIndex& rIdx ) const
-{
-	// in welchen Array steht ich denn: Nodes, UndoNodes ??
-	const SwNodes& rNds = GetNodes();
-
-	// das SectionFrmFmt kopieren
-	SwSectionFmt* pSectFmt = pDoc->MakeSectionFmt( 0 );
-	pSectFmt->CopyAttrs( *GetSection().GetFmt() );
-
-    ::std::auto_ptr<SwTOXBase> pTOXBase;
-    if (TOX_CONTENT_SECTION == GetSection().GetType())
-    {
-        ASSERT( GetSection().ISA( SwTOXBaseSection ), "no TOXBaseSection!" );
-        SwTOXBaseSection const& rTBS(
-            dynamic_cast<SwTOXBaseSection const&>(GetSection()));
-        pTOXBase.reset( new SwTOXBase(rTBS, pDoc) );
-    }
-
-    SwSectionNode *const pSectNd =
-        new SwSectionNode(rIdx, *pSectFmt, pTOXBase.get());
-	SwEndNode* pEndNd = new SwEndNode( rIdx, *pSectNd );
-	SwNodeIndex aInsPos( *pEndNd );
-
-	// Werte uebertragen
-    SwSection *const pNewSect = pSectNd->m_pSection.get();
-
-    if (TOX_CONTENT_SECTION != GetSection().GetType())
-    {
-		// beim Move den Namen beibehalten
-		if( rNds.GetDoc() == pDoc && pDoc->IsCopyIsMove() )
-        {
-            pNewSect->SetSectionName( GetSection().GetSectionName() );
-        }
-		else
-        {
-            pNewSect->SetSectionName(
-                pDoc->GetUniqueSectionName( &GetSection().GetSectionName() ));
-        }
-    }
-
-
-	pNewSect->SetType( GetSection().GetType() );
-	pNewSect->SetCondition( GetSection().GetCondition() );
-	pNewSect->SetLinkFileName( GetSection().GetLinkFileName() );
-	if( !pNewSect->IsHiddenFlag() && GetSection().IsHidden() )
-		pNewSect->SetHidden( sal_True );
-	if( !pNewSect->IsProtectFlag() && GetSection().IsProtect() )
-        pNewSect->SetProtect( sal_True );
-    // --> FME 2004-06-22 #114856# edit in readonly sections
-    if( !pNewSect->IsEditInReadonlyFlag() && GetSection().IsEditInReadonly() )
-        pNewSect->SetEditInReadonly( sal_True );
-    // <--
-
-	SwNodeRange aRg( *this, +1, *EndOfSectionNode() );	// (wo stehe in denn nun ??)
-	rNds._Copy( aRg, aInsPos, sal_False );
-
-	// loesche alle Frames vom kopierten Bereich, diese werden beim
-	// erzeugen des SectionFrames angelegt !
-	pSectNd->DelFrms();
-
-	// dann kopiere auch noch die Links/Server
-	if( pNewSect->IsLinkType() )		// den Link eintragen
-		pNewSect->CreateLink( pDoc->GetCurrentViewShell() ? CREATE_CONNECT	//swmod 071108//swmod 071225
-												 : CREATE_NONE );
-
-	// falls als Server aus dem Undo kopiert wird, wieder eintragen
-    if (m_pSection->IsServer()
-        && pDoc->GetIDocumentUndoRedo().IsUndoNodes(rNds))
-    {
-        pNewSect->SetRefObject( m_pSection->GetObject() );
-		pDoc->GetLinkManager().InsertServer( pNewSect->GetObject() );
-	}
-
-    // METADATA: copy xml:id; must be done after insertion of node
-    pSectFmt->RegisterAsCopyOf(*GetSection().GetFmt());
-
-	return pSectNd;
-}
 
 sal_Bool SwSectionNode::IsCntntHidden() const
 {
@@ -1408,11 +848,6 @@ void SwSectionNode::NodesArrChgd()
 														 : CREATE_NONE );//swmod 071225
             if (m_pSection->IsServer())
             {
-                pDoc->GetLinkManager().InsertServer( m_pSection->GetObject() );
-            }
-        }
-        else
-        {
             if (CONTENT_SECTION != m_pSection->GetType())
             {
                 pDoc->GetLinkManager().Remove( &m_pSection->GetBaseLink() );
@@ -1444,14 +879,6 @@ String SwDoc::GetUniqueSectionName( const String* pChkStr ) const
 	for( n = 0; n < pSectionFmtTbl->Count(); ++n )
 		if( 0 != ( pSectNd = (*pSectionFmtTbl)[ n ]->GetSectionNode( sal_False ) ))
 		{
-            const String& rNm = pSectNd->GetSection().GetSectionName();
-			if( rNm.Match( aName ) == nNmLen )
-			{
-				// Nummer bestimmen und das Flag setzen
-                nNum = static_cast<sal_uInt16>(rNm.Copy( nNmLen ).ToInt32());
-				if( nNum-- && nNum < pSectionFmtTbl->Count() )
-					pSetFlags[ nNum / 8 ] |= (0x01 << ( nNum & 0x07 ));
-			}
 			if( pChkStr && pChkStr->Equals( rNm ) )
 				pChkStr = 0;
 		}
@@ -1474,5 +901,4 @@ String SwDoc::GetUniqueSectionName( const String* pChkStr ) const
 	delete [] pSetFlags;
 	if( pChkStr )
 		return *pChkStr;
-	return aName += String::CreateFromInt32( ++nNum );
 }

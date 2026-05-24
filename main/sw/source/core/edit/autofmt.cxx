@@ -99,193 +99,6 @@ SvxSwAutoFmtFlags* SwEditShell::pAutoFmtFlags = 0;
 // x erhoeht, die Anzahl Vorlagen aber nicht (Ueberbleibsel aus <= 4.0)
 const sal_uInt16 cnNumBullColls = 4;
 
-class SwAutoFormat
-{
-	SvxSwAutoFmtFlags aFlags;
-	SwPaM aDelPam;				// ein Pam der benutzt werden kann
-	SwNodeIndex aNdIdx;			// der Index auf den akt. TextNode
-	SwNodeIndex aEndNdIdx;		// Index auf das Ende vom Bereich
-
-	SwEditShell* pEditShell;
-	SwDoc* pDoc;
-	SwTxtNode* pAktTxtNd;		// der akt. TextNode
-	SwTxtFrm* pAktTxtFrm;		// Frame vom akt. TextNode
-	CharClass* pCharClass;		// Character classification
-	sal_uLong nEndNdIdx;			// fuer die Prozent-Anzeige
-	LanguageType eCharClassLang;
-
-	sal_uInt16 nLastHeadLvl, nLastCalcHeadLvl;
-	sal_uInt16 nLastEnumLvl, nLastCalcEnumLvl;
-	sal_uInt16 nRedlAutoFmtSeqId;
-
-	enum
-	{
-		NONE = 0,
-		DELIM = 1,
-		DIGIT = 2,
-		CHG = 4,
-		LOWER_ALPHA = 8,
-		UPPER_ALPHA = 16,
-		LOWER_ROMAN = 32,
-		UPPER_ROMAN = 64,
-		NO_DELIM = (DIGIT|LOWER_ALPHA|UPPER_ALPHA|LOWER_ROMAN|UPPER_ROMAN)
-	};
-
-	enum Format_Status
-	{
-		READ_NEXT_PARA,
-		TST_EMPTY_LINE,
-		TST_ALPHA_LINE,
-		GET_ALL_INFO,
-		IS_ONE_LINE,
-		TST_ENUMERIC,
-		TST_IDENT,
-		TST_NEG_IDENT,
-		TST_TXT_BODY,
-		HAS_FMTCOLL,
-		IS_ENDE
-	} eStat;
-
-	sal_Bool bEnde : 1;
-	sal_Bool bEmptyLine : 1;
-	sal_Bool bMoreLines : 1;
-
-    static sal_Bool  m_bAskForCancelUndoWhileBufferOverflow;
-    static short m_nActionWhileAutoformatUndoBufferOverflow;
-
-
-	// ------------- private methods -----------------------------
-	void _GetCharClass( LanguageType eLang );
-	CharClass& GetCharClass( LanguageType eLang ) const
-	{
-		if( !pCharClass || eLang != eCharClassLang )
-		{
-			SwAutoFormat* pThis = (SwAutoFormat*)this;
-			pThis->_GetCharClass( eLang );
-		}
-		return *pCharClass;
-	}
-
-
-	sal_Bool IsSpace( const sal_Unicode c ) const
-		{ return (' ' == c || '\t' == c || 0x0a == c|| 0x3000 == c /* Jap. space */) ? sal_True : sal_False; }
-
-	void SetColl( sal_uInt16 nId, sal_Bool bHdLineOrText = sal_False );
-	String GoNextPara();
-	sal_Bool HasObjects( const SwNode& rNd );
-
-	// TxtNode Methoden
-	const SwTxtNode* GetNextNode() const;
-	sal_Bool IsEmptyLine( const SwTxtNode& rNd ) const
-		{	return 0 == rNd.GetTxt().Len() ||
-				rNd.GetTxt().Len() == GetLeadingBlanks( rNd.GetTxt() ); }
-
-	sal_Bool IsOneLine( const SwTxtNode& ) const;
-	sal_Bool IsFastFullLine( const SwTxtNode& ) const;
-	sal_Bool IsNoAlphaLine( const SwTxtNode&) const;
-	sal_Bool IsEnumericChar( const SwTxtNode&) const;
-	sal_Bool IsBlanksInString( const SwTxtNode&) const;
-	sal_uInt16 CalcLevel( const SwTxtNode&, sal_uInt16 *pDigitLvl = 0 ) const;
-	xub_StrLen GetBigIndent( xub_StrLen& rAktSpacePos ) const;
-
-	String& DelLeadingBlanks( String& rStr ) const;
-	String& DelTrailingBlanks( String& rStr ) const;
-	xub_StrLen GetLeadingBlanks( const String& rStr ) const;
-	xub_StrLen GetTrailingBlanks( const String& rStr ) const;
-
-	sal_Bool IsFirstCharCapital( const SwTxtNode& rNd ) const;
-	sal_uInt16 GetDigitLevel( const SwTxtNode& rTxtNd, xub_StrLen& rPos,
-							String* pPreFix = 0, String* pPostFix = 0,
-							String* pNumTypes = 0 ) const;
-		// hole den FORMATIERTEN TextFrame
-	SwTxtFrm* GetFrm( const SwTxtNode& rTxtNd ) const;
-
-	void BuildIndent();
-	void BuildText();
-	void BuildTextIndent();
-	void BuildEnum( sal_uInt16 nLvl, sal_uInt16 nDigitLevel );
-	void BuildNegIndent( SwTwips nSpaces );
-	void BuildHeadLine( sal_uInt16 nLvl );
-
-	sal_Bool HasSelBlanks( SwPaM& rPam ) const;
-	sal_Bool HasBreakAttr( const SwTxtNode& ) const;
-	void DeleteSel( SwPaM& rPam );
-	sal_Bool DeleteAktNxtPara( const String& rNxtPara );
-	// loesche im Node Anfang oder/und Ende
-	void DeleteAktPara( sal_Bool bStart = sal_True, sal_Bool nEnd = sal_True );
-	void DelEmptyLine( sal_Bool bTstNextPara = sal_True );
-		// loesche bei mehrzeiligen Absaetzen die "linken" und/oder
-		// "rechten" Raender
-	void DelMoreLinesBlanks( sal_Bool bWithLineBreaks = sal_False );
-		// loesche den vorherigen Absatz
-	void DelPrevPara();
-		// dann lasse doch mal das AutoCorrect auf den akt. TextNode los
-	void AutoCorrect( xub_StrLen nSttPos = 0 );
-
-	sal_Bool CanJoin( const SwTxtNode* pTxtNd ) const
-	{
-		return !bEnde && pTxtNd &&
-			 !IsEmptyLine( *pTxtNd ) &&
-			 !IsNoAlphaLine( *pTxtNd) &&
-			 !IsEnumericChar( *pTxtNd ) &&
-			 ((STRING_MAXLEN - 50 - pTxtNd->GetTxt().Len()) >
-					pAktTxtNd->GetTxt().Len()) &&
-			 !HasBreakAttr( *pTxtNd );
-	}
-
-	// ist ein Punkt am Ende ??
-	sal_Bool IsSentenceAtEnd( const SwTxtNode& rTxtNd ) const;
-
-	sal_Bool DoUnderline();
-	sal_Bool DoTable();
-
-	void _SetRedlineTxt( sal_uInt16 nId );
-	sal_Bool SetRedlineTxt( sal_uInt16 nId )
-		{ if( aFlags.bWithRedlining )	_SetRedlineTxt( nId );  return sal_True; }
-	sal_Bool ClearRedlineTxt()
-		{ if( aFlags.bWithRedlining )	pDoc->SetAutoFmtRedlineComment(0);  return sal_True; }
-
-public:
-	SwAutoFormat( SwEditShell* pEdShell, SvxSwAutoFmtFlags& rFlags,
-				SwNodeIndex* pSttNd = 0, SwNodeIndex* pEndNd = 0 );
-	~SwAutoFormat() {
-		delete pCharClass;
-	}
-};
-
-sal_Bool  SwAutoFormat::m_bAskForCancelUndoWhileBufferOverflow     = sal_True;
-short SwAutoFormat::m_nActionWhileAutoformatUndoBufferOverflow = RET_YES;
-
-const sal_Unicode* StrChr( const sal_Unicode* pSrc, sal_Unicode c )
-{
-	while( *pSrc && *pSrc != c )
-		++pSrc;
-	return *pSrc ? pSrc : 0;
-}
-
-SwTxtFrm* SwAutoFormat::GetFrm( const SwTxtNode& rTxtNd ) const
-{
-	// besorge mal den Frame
-	const SwCntntFrm *pFrm = rTxtNd.getLayoutFrm( pEditShell->GetLayout() );
-	ASSERT( pFrm, "zum Autoformat muss das Layout vorhanden sein" );
-	if( aFlags.bAFmtByInput && !pFrm->IsValid() )
-	{
-		SwRect aTmpFrm( pFrm->Frm() );
-		SwRect aTmpPrt( pFrm->Prt() );
-		pFrm->Calc();
-		if( pFrm->Frm() != aTmpFrm || pFrm->Prt() != aTmpPrt ||
-			( pFrm->IsTxtFrm() && !((SwTxtFrm*)pFrm)->Paint().IsEmpty() ) )
-			pFrm->SetCompletePaint();
-	}
-	return ((SwTxtFrm*)pFrm)->GetFormatted();
-}
-
-void SwAutoFormat::_GetCharClass( LanguageType eLang )
-{
-	delete pCharClass;
-	pCharClass = new CharClass( SvxCreateLocale( eLang ));
-	eCharClassLang = eLang;
-}
 
 void SwAutoFormat::_SetRedlineTxt( sal_uInt16 nActionId )
 {
@@ -325,42 +138,6 @@ void SwAutoFormat::_SetRedlineTxt( sal_uInt16 nActionId )
 
 String SwAutoFormat::GoNextPara()
 {
-	SwNode* pNewNd = 0;
-	do {
-		//has to be checed twice before and after incrementation
-		if( aNdIdx.GetIndex() >= aEndNdIdx.GetIndex() )
-		{
-			bEnde = sal_True;
-			return aEmptyStr;
-		}
-
-		aNdIdx++;
-		if( aNdIdx.GetIndex() >= aEndNdIdx.GetIndex() )
-		{
-			bEnde = sal_True;
-			return aEmptyStr;
-		}
-		else
-			pNewNd = &aNdIdx.GetNode();
-
-		// kein TextNode ->
-		// 		TableNode	: Tabelle ueberspringen
-		// 		NoTxtNode	: Nodes ueberspringen
-		// 		EndNode		: Ende erreicht, beenden
-		if( pNewNd->IsEndNode() )
-		{
-			bEnde = sal_True;
-			return aEmptyStr;
-		}
-		else if( pNewNd->IsTableNode() )
-			aNdIdx = *pNewNd->EndOfSectionNode();
-		else if( pNewNd->IsSectionNode() )
-		{
-			const SwSection& rSect = pNewNd->GetSectionNode()->GetSection();
-			if( rSect.IsHiddenFlag() || rSect.IsProtectFlag() )
-				aNdIdx = *pNewNd->EndOfSectionNode();
-		}
-	} while( !pNewNd->IsTxtNode() );
 
 	if( !aFlags.bAFmtByInput )
 		::SetProgressState( aNdIdx.GetIndex() + nEndNdIdx - aEndNdIdx.GetIndex(),
@@ -371,32 +148,7 @@ String SwAutoFormat::GoNextPara()
 	return pAktTxtNd->GetTxt();
 }
 
-sal_Bool SwAutoFormat::HasObjects( const SwNode& rNd )
-{
-	// haengt irgend etwas absatzgebundenes am Absatz?
-	// z.B. Rahmen, DrawObjecte, ..
-	sal_Bool bRet = sal_False;
-	const SwSpzFrmFmts& rFmts = *pDoc->GetSpzFrmFmts();
-	for( sal_uInt16 n = 0; n < rFmts.Count(); ++n )
-	{
-		const SwFmtAnchor& rAnchor = rFmts[ n ]->GetAnchor();
-        if ((FLY_AT_PAGE != rAnchor.GetAnchorId()) &&
-			rAnchor.GetCntntAnchor() &&
-			&rAnchor.GetCntntAnchor()->nNode.GetNode() == &rNd )
-		{
-			bRet = sal_True;
-			break;
-		}
-	}
-	return bRet;
-}
 
-const SwTxtNode* SwAutoFormat::GetNextNode() const
-{
-	if( aNdIdx.GetIndex()+1 >= aEndNdIdx.GetIndex() )
-		return 0;
-	return pDoc->GetNodes()[ aNdIdx.GetIndex() + 1 ]->GetTxtNode();
-}
 
 
 sal_Bool SwAutoFormat::IsOneLine( const SwTxtNode& rNd ) const
@@ -438,13 +190,6 @@ sal_Bool SwAutoFormat::IsEnumericChar( const SwTxtNode& rNd ) const
 			return sal_True;
 	}
 
-	// 1.) / 1. / 1.1.1 / (1). / (1) / ....
-	return USHRT_MAX != GetDigitLevel( rNd, nBlnks );
-}
-
-
-sal_Bool SwAutoFormat::IsBlanksInString( const SwTxtNode& rNd ) const
-{
 	// suche im String mehr als 5 Blanks/Tabs
 	String sTmp( rNd.GetTxt() );
 	DelTrailingBlanks( DelLeadingBlanks( sTmp ));
@@ -491,22 +236,6 @@ sal_uInt16 SwAutoFormat::CalcLevel( const SwTxtNode& rNd, sal_uInt16 *pDigitLvl 
 	}
 
 
-	for( xub_StrLen n = 0, nEnd = rTxt.Len(); n < nEnd; ++n )
-	{
-		switch( rTxt.GetChar( n ) )
-		{
-		case ' ': 	if( 3 == ++nBlnk )
-						++nLvl, nBlnk = 0;
-					break;
-		case '\t':	++nLvl, nBlnk = 0;
-					break;
-		default:
-			if( pDigitLvl )
-				// Teste auf 1.) / 1. / 1.1.1 / (1). / (1) / ....
-				*pDigitLvl = GetDigitLevel( rNd, n );
-			return nLvl;
-		}
-	}
 	return nLvl;
 }
 
@@ -564,27 +293,6 @@ sal_Bool SwAutoFormat::DoUnderline()
 	xub_StrLen nCnt = 0;
 	while( *pStr )
 	{
-//JP 29.03.96: Spaces unterbrechen die Umrandung!
-//		if( !IsSpace( *pStr ) )
-		{
-			int eTmp = 0;
-			switch( *pStr )
-			{
-			case '-': eTmp = 1;	break;
-			case '_': eTmp = 2;	break;
-			case '=': eTmp = 3;	break;
-			case '*': eTmp = 4;	break;
-			case '~': eTmp = 5;	break;
-			case '#': eTmp = 6;	break;
-			default:
-				return sal_False;
-			}
-			if( 0 == eState )
-				eState = eTmp;
-			else if( eState != eTmp )
-				return sal_False;
-			++nCnt;
-		}
 		++pStr;
 	}
 
@@ -640,12 +348,6 @@ sal_Bool SwAutoFormat::DoUnderline()
 
 		aDelPam.DeleteMark();
 	}
-	return 2 < nCnt;
-}
-
-
-sal_Bool SwAutoFormat::DoTable()
-{
 	if( !aFlags.bCreateTable || !aFlags.bAFmtByInput ||
 		pAktTxtNd->FindTableNode() )
 		return sal_False;
@@ -2763,13 +2465,6 @@ void SwEditShell::AutoFmtBySplitNode()
 	}
 }
 
-SvxSwAutoFmtFlags* SwEditShell::GetAutoFmtFlags()
-{
-	if (!pAutoFmtFlags)
-		pAutoFmtFlags = new SvxSwAutoFmtFlags;
-
-	return pAutoFmtFlags;
-}
 
 void SwEditShell::SetAutoFmtFlags(SvxSwAutoFmtFlags * pFlags)
 {

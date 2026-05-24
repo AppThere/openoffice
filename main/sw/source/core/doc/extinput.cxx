@@ -286,9 +286,3 @@ SwExtTextInput* SwDoc::GetExtTextInput( const SwNode& rNd,
 	return pRet;
 }
 
-SwExtTextInput* SwDoc::GetExtTextInput() const
-{
-	ASSERT( !pExtInputRing || pExtInputRing == pExtInputRing->GetNext(),
-			"more than one InputEngine available" );
-	return (SwExtTextInput*)pExtInputRing;
-}

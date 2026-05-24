@@ -412,63 +412,6 @@ void SwAccessibleDocument::Dispose( sal_Bool bRecursive )
 	SwAccessibleContext::Dispose( bRecursive );
 }
 
-IMPL_LINK( SwAccessibleDocument, WindowChildEventListener, VclSimpleEvent*, pEvent )
-{
-	DBG_ASSERT( pEvent && pEvent->ISA( VclWindowEvent ), "Unknown WindowEvent!" );
-	if ( pEvent && pEvent->ISA( VclWindowEvent ) )
-	{
-		VclWindowEvent *pVclEvent = static_cast< VclWindowEvent * >( pEvent );
-		DBG_ASSERT( pVclEvent->GetWindow(), "Window???" );
-		switch ( pVclEvent->GetId() )
-		{
-        case VCLEVENT_WINDOW_SHOW:  // send create on show for direct accessible children
-			{
-				Window* pChildWin = static_cast< Window* >( pVclEvent->GetData() );
-				if( pChildWin && AccessibleRole::EMBEDDED_OBJECT == pChildWin->GetAccessibleRole() )
-				{
-					AddChild( pChildWin );
-				}
-			}
-			break;
-        case VCLEVENT_WINDOW_HIDE:  // send destroy on hide for direct accessible children
-			{
-				Window* pChildWin = static_cast< Window* >( pVclEvent->GetData() );
-				if( pChildWin && AccessibleRole::EMBEDDED_OBJECT == pChildWin->GetAccessibleRole() )
-				{
-					RemoveChild( pChildWin );
-				}
-			}
-			break;
-        case VCLEVENT_OBJECT_DYING:  // send destroy on hide for direct accessible children
-			{
-				Window* pChildWin = pVclEvent->GetWindow();
-				if( pChildWin && AccessibleRole::EMBEDDED_OBJECT == pChildWin->GetAccessibleRole() )
-				{
-					RemoveChild( pChildWin );
-				}
-			}
-			break;
-		}
-	}
-	return 0;
-}
-
-
-OUString SAL_CALL SwAccessibleDocument::getImplementationName()
-        throw( uno::RuntimeException )
-{
-	return OUString(RTL_CONSTASCII_USTRINGPARAM(sImplementationName));
-}
-
-sal_Bool SAL_CALL SwAccessibleDocument::supportsService(
-		const ::rtl::OUString& sTestServiceName)
-	throw (uno::RuntimeException)
-{
-	return sTestServiceName.equalsAsciiL( sServiceName,
-										  sizeof(sServiceName)-1 ) ||
-		   sTestServiceName.equalsAsciiL( sAccessibleServiceName,
-				   						  sizeof(sAccessibleServiceName)-1 );
-}
 
 uno::Sequence< OUString > SAL_CALL SwAccessibleDocument::getSupportedServiceNames()
 		throw( uno::RuntimeException )

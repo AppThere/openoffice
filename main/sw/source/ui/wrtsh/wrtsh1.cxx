@@ -136,33 +136,6 @@ using namespace com::sun::star;
 		mbRetainSelection = sal_False;
 
 
-SvxAutoCorrect* lcl_IsAutoCorr()
-{
-	SvxAutoCorrect* pACorr = SvxAutoCorrCfg::Get()->GetAutoCorrect();
-	if( pACorr && !pACorr->IsAutoCorrFlag( CptlSttSntnc | CptlSttWrd |
-							AddNonBrkSpace | ChgOrdinalNumber |
-							ChgToEnEmDash | SetINetAttr | Autocorrect ))
-		pACorr = 0;
-	return pACorr;
-}
-
-void SwWrtShell::NoEdit(sal_Bool bHideCrsr)
-{
-	if(bHideCrsr)
-		HideCrsr();
-	bNoEdit = sal_True;
-}
-
-
-
-void SwWrtShell::Edit()
-{
-	if (CanInsert())
-	{
-		ShowCrsr();
-		bNoEdit = sal_False;
-	}
-}
 
 
 
@@ -1574,17 +1547,6 @@ SelectionType SwWrtShell::GetSelectionType() const
 ------------------------------------------------------------------------*/
 
 
-SwTxtFmtColl *SwWrtShell::GetParaStyle(const String &rCollName, GetStyle eCreate )
-{
-	SwTxtFmtColl* pColl = FindTxtFmtCollByName( rCollName );
-	if( !pColl && GETSTYLE_NOCREATE != eCreate )
-	{
-		sal_uInt16 nId = SwStyleNameMapper::GetPoolIdFromUIName( rCollName, nsSwGetPoolIdFromName::GET_POOLID_TXTCOLL );
-		if( USHRT_MAX != nId || GETSTYLE_CREATEANY == eCreate )
-			pColl = GetTxtCollFromPool( nId );
-	}
-	return pColl;
-}
 /*------------------------------------------------------------------------
  Beschreibung:	Finden der Zeichenvorlage mit dem Name rCollname
  Return:				Pointer auf die Collection oder 0, wenn keine
@@ -1594,53 +1556,6 @@ SwTxtFmtColl *SwWrtShell::GetParaStyle(const String &rCollName, GetStyle eCreate
 
 
 
-SwCharFmt *SwWrtShell::GetCharStyle(const String &rFmtName, GetStyle eCreate )
-{
-	SwCharFmt* pFmt = FindCharFmtByName( rFmtName );
-	if( !pFmt && GETSTYLE_NOCREATE != eCreate )
-	{
-		sal_uInt16 nId = SwStyleNameMapper::GetPoolIdFromUIName( rFmtName, nsSwGetPoolIdFromName::GET_POOLID_CHRFMT );
-		if( USHRT_MAX != nId || GETSTYLE_CREATEANY == eCreate )
-			pFmt = (SwCharFmt*)GetFmtFromPool( nId );
-	}
-	return pFmt;
-}
-
-/*------------------------------------------------------------------------
- Beschreibung:	Finden des Tabellenformates mit dem Name rFmtname
- Return:				Pointer auf das Format oder 0, wenn kein
-								Rahmenformat mit diesem Namen existiert oder
-								dieses eine Defaultformat oder automatisches Format ist.
-------------------------------------------------------------------------*/
-
-
-
-SwFrmFmt *SwWrtShell::GetTblStyle(const String &rFmtName)
-{
-	SwFrmFmt *pFmt = 0;
-	for( sal_uInt16 i = GetTblFrmFmtCount(); i; )
-		if( !( pFmt = &GetTblFrmFmt( --i ) )->IsDefault() &&
-			pFmt->GetName() == rFmtName && IsUsed( *pFmt ) )
-			return pFmt;
-	return 0;
-}
-
-
-/*------------------------------------------------------------------------
- Beschreibung:	Anwenden der Vorlagen
-------------------------------------------------------------------------*/
-
-
-
-void SwWrtShell::SetPageStyle(const String &rCollName)
-{
-	if( !SwCrsrShell::HasSelection() && !IsSelFrmMode() && !IsObjSelected() )
-	{
-		SwPageDesc* pDesc = FindPageDescByName( rCollName, sal_True );
-		if( pDesc )
-			ChgCurPageDesc( *pDesc );
-	}
-}
 
 /*------------------------------------------------------------------------
  Beschreibung:	Zugriff Vorlagen
@@ -1648,29 +1563,7 @@ void SwWrtShell::SetPageStyle(const String &rCollName)
 
 
 
-String SwWrtShell::GetCurPageStyle( const sal_Bool bCalcFrm ) const
-{
-	return GetPageDesc(GetCurPageDesc( bCalcFrm )).GetName();
-}
 
-/*------------------------------------------------------------------------
- Beschreibung:	Aktuelle Vorlage anhand der geltenden Attribute ändern
-------------------------------------------------------------------------*/
-
-
-void SwWrtShell::QuickUpdateStyle()
-{
-	SwTxtFmtColl *pColl = GetCurTxtFmtColl();
-
-	// Standard kann nicht geändert werden
-	if(pColl && !pColl->IsDefault())
-	{
-		FillByEx(pColl);
-			// Vorlage auch anwenden, um harte Attributierung
-			// zu entfernen
-		SetTxtFmtColl(pColl);
-	}
-}
 
 
 void SwWrtShell::AutoUpdatePara(SwTxtFmtColl* pColl, const SfxItemSet& rStyleSet)
@@ -1686,40 +1579,9 @@ void SwWrtShell::AutoUpdatePara(SwTxtFmtColl* pColl, const SfxItemSet& rStyleSet
 			SID_ATTR_PARA_MODEL,		SID_ATTR_PARA_KEEP,
 			SID_ATTR_PARA_PAGENUM,		SID_ATTR_PARA_PAGENUM,
 			0	);
-	GetCurAttr( aCoreSet );
-	sal_Bool bReset = sal_False;
-	SfxItemIter aParaIter( aCoreSet );
-	const SfxPoolItem* pParaItem = aParaIter.FirstItem();
-	while( pParaItem )
-	{
-		if(!IsInvalidItem(pParaItem))
-		{
-			sal_uInt16 nWhich = pParaItem->Which();
-			if(SFX_ITEM_SET == aCoreSet.GetItemState(nWhich) &&
-			   SFX_ITEM_SET == rStyleSet.GetItemState(nWhich))
-			{
-				aCoreSet.ClearItem(nWhich);
-				bReset = sal_True;
-			}
-		}
-		pParaItem = aParaIter.NextItem();
-	}
 	StartAction();
 	if(bReset)
 	{
-		ResetAttr();
-		SetAttrSet(aCoreSet);
-	}
-	pDoc->ChgFmt(*pColl, rStyleSet );
-	EndAction();
-}
-
-/*-----------------12.03.97 12.24-------------------
-
---------------------------------------------------*/
-
-void SwWrtShell::AutoUpdateFrame( SwFrmFmt* pFmt, const SfxItemSet& rStyleSet )
-{
 	StartAction();
 
 	ResetFlyFrmAttr( 0, &rStyleSet );

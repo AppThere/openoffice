@@ -597,49 +597,6 @@ void ViewShell::MakeVisible( const SwRect &rRect )
 |*
 ******************************************************************************/
 
-Window* ViewShell::CareChildWin(ViewShell& rVSh)
-{
-	if(rVSh.pSfxViewShell)
-	{
-		const sal_uInt16 nId = SvxSearchDialogWrapper::GetChildWindowId();
-		SfxViewFrame* pVFrame = rVSh.pSfxViewShell->GetViewFrame();
-		const SfxChildWindow* pChWin = pVFrame->GetChildWindow( nId );
-		Window *pWin = pChWin ? pChWin->GetWindow() : NULL;
-		if ( pWin && pWin->IsVisible() )
-			return pWin;
-	}
-	return NULL;
-}
-
-/******************************************************************************
-|*
-|*	ViewShell::GetPagePos()
-|*
-|*	Ersterstellung		MA ??
-|*	Letzte Aenderung	MA 04. Aug. 93
-|*
-******************************************************************************/
-
-Point ViewShell::GetPagePos( sal_uInt16 nPageNum ) const
-{
-	return GetLayout()->GetPagePos( nPageNum );
-}
-
-/******************************************************************************
-|*
-|*	ViewShell::GetNumPages()
-|*
-|*	Ersterstellung		MA ??
-|*	Letzte Aenderung	MA 20. Apr. 94
-|*
-******************************************************************************/
-
-sal_uInt16 ViewShell::GetNumPages()
-{
-	//Es kann sein, das noch kein Layout existiert weil die Methode vom
-	//Root-Ctor gerufen wird.
-	return GetLayout() ? GetLayout()->GetPageNum() : 0;
-}
 
 sal_Bool ViewShell::IsDummyPage( sal_uInt16 nPageNum ) const
 {
@@ -784,25 +741,6 @@ void lcl_InvalidateAllCntnt( ViewShell& rSh, sal_uInt8 nInv )
 
     OD 2004-03-16 #i11860#
 
-    @author OD
-*/
-void lcl_InvalidateAllObjPos( ViewShell &_rSh )
-{
-    const bool bIsCrsrShell = _rSh.ISA(SwCrsrShell);
-    if ( bIsCrsrShell )
-        static_cast<SwCrsrShell&>(_rSh).StartAction();
-    else
-        _rSh.StartAction();
-
-    _rSh.GetLayout()->InvalidateAllObjPos();
-
-    if ( bIsCrsrShell )
-        static_cast<SwCrsrShell&>(_rSh).EndAction();
-    else
-        _rSh.EndAction();
-
-    _rSh.GetDoc()->SetModified();
-}
 
 void ViewShell::SetParaSpaceMax( bool bNew )
 {
@@ -818,14 +756,6 @@ void ViewShell::SetParaSpaceMax( bool bNew )
 
 void ViewShell::SetParaSpaceMaxAtPages( bool bNew )
 {
-    IDocumentSettingAccess* pIDSA = getIDocumentSettingAccess();
-    if( pIDSA->get(IDocumentSettingAccess::PARA_SPACE_MAX_AT_PAGES) != bNew )
-    {
-        SwWait aWait( *GetDoc()->GetDocShell(), true );
-        pIDSA->set(IDocumentSettingAccess::PARA_SPACE_MAX_AT_PAGES, bNew );
-        const sal_uInt8 nInv = INV_PRTAREA | INV_TABLE | INV_SECTION;
-        lcl_InvalidateAllCntnt( *this,  nInv );
-    }
 }
 
 void ViewShell::SetTabCompat( bool bNew )
@@ -840,20 +770,6 @@ void ViewShell::SetTabCompat( bool bNew )
     }
 }
 
-void ViewShell::SetAddExtLeading( bool bNew )
-{
-    IDocumentSettingAccess* pIDSA = getIDocumentSettingAccess();
-    if ( pIDSA->get(IDocumentSettingAccess::ADD_EXT_LEADING) != bNew )
-    {
-        SwWait aWait( *GetDoc()->GetDocShell(), true );
-        pIDSA->set(IDocumentSettingAccess::ADD_EXT_LEADING, bNew );
-        SwDrawModel* pTmpDrawModel = getIDocumentDrawModelAccess()->GetDrawModel();
-        if ( pTmpDrawModel )
-            pTmpDrawModel->SetAddExtLeading( bNew );
-        const sal_uInt8 nInv = INV_PRTAREA | INV_SIZE | INV_TABLE | INV_SECTION;
-        lcl_InvalidateAllCntnt( *this, nInv );
-    }
-}
 
 void ViewShell::SetUseVirDev( bool bNewVirtual )
 {
@@ -2135,31 +2051,9 @@ void ViewShell::CheckBrowseView( sal_Bool bBrowseChgd )
 |*
 *************************************************************************/
 
-SwRootFrm *ViewShell::GetLayout() const
-{
-	return pLayout.get();	//swmod 080116
-}
 /***********************************************************************/
 
-OutputDevice& ViewShell::GetRefDev() const
-{
-    OutputDevice* pTmpOut = 0;
-    if (  GetWin() &&
-          GetViewOptions()->getBrowseMode() &&
-         !GetViewOptions()->IsPrtFormat() )
-        pTmpOut = GetWin();
-    else if ( 0 != mpTmpRef )
-        pTmpOut = mpTmpRef;
-    else
-        pTmpOut = GetDoc()->getReferenceDevice( true );
 
-    return *pTmpOut;
-}
-
-const SwNodes& ViewShell::GetNodes() const
-{
-    return pDoc->GetNodes();
-}
 
 
 void ViewShell::DrawSelChanged()
@@ -2178,10 +2072,6 @@ Size ViewShell::GetDocSize() const
 }
 
 
-SfxItemPool& ViewShell::GetAttrPool()
-{
-	return GetDoc()->GetAttrPool();
-}
 
 /******************************************************************************
 |*
@@ -2192,57 +2082,11 @@ SfxItemPool& ViewShell::GetAttrPool()
 |*
 ******************************************************************************/
 
-void ViewShell::ApplyViewOptions( const SwViewOption &rOpt )
-{
-
-	ViewShell *pSh = this;
-	do
-	{	pSh->StartAction();
-		pSh = (ViewShell*)pSh->GetNext();
-	} while ( pSh != this );
-
-	ImplApplyViewOptions( rOpt );
-
-    // swmod 080115
-	// With one layout per view it is not longer necessary
-    // to sync these "layout related" view options
-    // But as long as we have to disable "multiple layout"
-	pSh = (ViewShell*)this->GetNext();
-	while ( pSh != this )
-	{
-		SwViewOption aOpt( *pSh->GetViewOptions() );
-		aOpt.SetFldName( rOpt.IsFldName() );
-        	aOpt.SetShowHiddenField( rOpt.IsShowHiddenField() );
-		aOpt.SetShowHiddenPara( rOpt.IsShowHiddenPara() );
-        	aOpt.SetShowHiddenChar( rOpt.IsShowHiddenChar() );
-        	aOpt.SetViewLayoutBookMode( rOpt.IsViewLayoutBookMode() );
-        	aOpt.SetViewLayoutColumns( rOpt.GetViewLayoutColumns() );
-		aOpt.SetPostIts(rOpt.IsPostIts());
-		if ( !(aOpt == *pSh->GetViewOptions()) )
-			pSh->ImplApplyViewOptions( aOpt );
-		pSh = (ViewShell*)pSh->GetNext();
-	}
-    // End of disabled multiple window
-
-	pSh = this;
-	do
-	{	pSh->EndAction();
-		pSh = (ViewShell*)pSh->GetNext();
-	} while ( pSh != this );
-
-}
 
 void ViewShell::ImplApplyViewOptions( const SwViewOption &rOpt )
 {
     if (*pOpt == rOpt)
         return;
-
-    Window *pMyWin = GetWin();
-    if( !pMyWin )
-	{
-        ASSERT( pMyWin, "ViewShell::ApplyViewOptions: no window" );
-		return;
-	}
 
 	SET_CURR_SHELL( this );
 
@@ -2261,39 +2105,9 @@ void ViewShell::ImplApplyViewOptions( const SwViewOption &rOpt )
 		if( pFldType && pFldType->GetDepends() )
 		{
 			SwMsgPoolItem aHnt( RES_HIDDENPARA_PRINT );
-			pFldType->ModifyNotification( &aHnt, 0);
-		}
-		bReformat = sal_True;
-	}
-    if ( !bReformat && pOpt->IsShowHiddenChar() != rOpt.IsShowHiddenChar() )
-    {
-        bReformat = GetDoc()->ContainsHiddenChars();
-    }
-
-	// bReformat wird sal_True, wenn ...
-	// - Feldnamen anzeigen oder nicht ...
-	// ( - SwEndPortion muessen _nicht_ mehr generiert werden. )
-	// - Das Window ist natuerlich was ganz anderes als der Drucker...
-    bReformat = bReformat || pOpt->IsFldName() != rOpt.IsFldName();
-
-	// Der Mapmode wird veraendert, Minima/Maxima werden von der UI beachtet
-	if( pOpt->GetZoom() != rOpt.GetZoom() && !IsPreView() )
-	{
         MapMode aMode( pMyWin->GetMapMode() );
 		Fraction aNewFactor( rOpt.GetZoom(), 100 );
 		aMode.SetScaleX( aNewFactor );
-		aMode.SetScaleY( aNewFactor );
-        pMyWin->SetMapMode( aMode );
-		// Wenn kein ReferenzDevice (Drucker) zum Formatieren benutzt wird,
-		// sondern der Bildschirm, muss bei Zoomfaktoraenderung neu formatiert
-		// werden.
-        if( pOpt->getBrowseMode() )
-			bReformat = sal_True;
-    }
-
-    bool bBrowseModeChanged = false;
-    if( pOpt->getBrowseMode() != rOpt.getBrowseMode() )
-    {
         bBrowseModeChanged = true;
         bReformat = sal_True;
     }
@@ -2304,45 +2118,6 @@ void ViewShell::ImplApplyViewOptions( const SwViewOption &rOpt )
 	{
 		if ( !HasDrawView() )
 			MakeDrawView();
-
-		SwDrawView *pDView = Imp()->GetDrawView();
-		if ( pDView->IsDragStripes() != rOpt.IsCrossHair() )
-			pDView->SetDragStripes( rOpt.IsCrossHair() );
-
-		if ( pDView->IsGridSnap() != rOpt.IsSnap() )
-			pDView->SetGridSnap( rOpt.IsSnap() );
-
-		if ( pDView->IsGridVisible() != rOpt.IsGridVisible() )
-			pDView->SetGridVisible( rOpt.IsGridVisible() );
-
-		const Size &rSz = rOpt.GetSnapSize();
-		pDView->SetGridCoarse( rSz );
-
-		const Size aFSize
-			( rSz.Width() ? rSz.Width() / (rOpt.GetDivisionX()+1) : 0,
-			  rSz.Height()? rSz.Height()/ (rOpt.GetDivisionY()+1) : 0);
-		pDView->SetGridFine( aFSize );
-		Fraction aSnGrWdtX(rSz.Width(), rOpt.GetDivisionX() + 1);
-		Fraction aSnGrWdtY(rSz.Height(), rOpt.GetDivisionY() + 1);
-		pDView->SetSnapGridWidth( aSnGrWdtX, aSnGrWdtY );
-
-		if ( pOpt->IsSolidMarkHdl() != rOpt.IsSolidMarkHdl() )
-			pDView->SetSolidMarkHdl( rOpt.IsSolidMarkHdl() );
-
-			// it's a JOE interface !
-		if ( pOpt->IsBigMarkHdl() != rOpt.IsBigMarkHdl() )
-			pDView->SetMarkHdlSizePixel(rOpt.IsBigMarkHdl() ? 9 : 7);
-	}
-
-	sal_Bool bOnlineSpellChgd = pOpt->IsOnlineSpell() != rOpt.IsOnlineSpell();
-
-	*pOpt = rOpt;	// Erst jetzt werden die Options uebernommen.
-	pOpt->SetUIOptions(rOpt);
-
-	pDoc->set(IDocumentSettingAccess::HTML_MODE, 0 != ::GetHtmlMode(pDoc->GetDocShell()));
-
-    if( bBrowseModeChanged )
-    {
         // --> FME 2005-03-16 #i44963# Good occasion to check if page sizes in
         // page descriptions are still set to (LONG_MAX, LONG_MAX) (html import)
         pDoc->CheckDefaultPageFmt();
@@ -2593,15 +2368,6 @@ void ViewShell::InvalidateAccessibleParaAttrs( const SwTxtFrm& rTxtFrm )
     }
 }
 
-SwAccessibleMap* ViewShell::GetAccessibleMap()
-{
-    if ( Imp()->IsAccessible() )
-    {
-        return &(Imp()->GetAccessibleMap());
-    }
-
-    return 0;
-}
 /* -----------------------------06.05.2002 13:23------------------------------
 
  ---------------------------------------------------------------------------*/
@@ -2625,10 +2391,6 @@ void ViewShell::ApplyAccessibilityOptions(SvtAccessibilityOptions& rAccessibilit
     }
 }
 
-ShellResource* ViewShell::GetShellRes()
-{
-	return pShellRes;
-}
 
 void ViewShell::SetCareWin( Window* pNew )
 {
@@ -2663,30 +2425,6 @@ const Size ViewShell::GetPageSize( sal_uInt16 nPageNum, bool bSkipEmptyPages ) c
 // --> FME 2004-06-15 #i12836# enhanced pdf export
 sal_Int32 ViewShell::GetPageNumAndSetOffsetForPDF( OutputDevice& rOut, const SwRect& rRect ) const
 {
-    ASSERT( GetLayout(), "GetPageNumAndSetOffsetForPDF assumes presence of layout" )
-
-    sal_Int32 nRet = -1;
-
-    // --> FME 2005-01-07 #i40059# Position out of bounds:
-    SwRect aRect( rRect );
-    aRect.Pos().X() = Max( aRect.Left(), GetLayout()->Frm().Left() );
-    // <--
-
-    const SwPageFrm* pPage = GetLayout()->GetPageAtPos( aRect.Center() );
-    if ( pPage )
-    {
-        ASSERT( pPage, "GetPageNumAndSetOffsetForPDF: No page found" )
-
-        Point aOffset( pPage->Frm().Pos() );
-        aOffset.X() = -aOffset.X();
-        aOffset.Y() = -aOffset.Y();
-
-        MapMode aMapMode( rOut.GetMapMode() );
-        aMapMode.SetOrigin( aOffset );
-        rOut.SetMapMode( aMapMode );
-
-        nRet = pPage->GetPhyPageNum() - 1;
-    }
 
     return nRet;
 }
@@ -2696,13 +2434,6 @@ sal_Int32 ViewShell::GetPageNumAndSetOffsetForPDF( OutputDevice& rOut, const SwR
 const BitmapEx& ViewShell::GetReplacementBitmap( bool bIsErrorState )
 {
     BitmapEx** ppRet;
-    sal_uInt16 nResId = 0, nHCResId = 0;
-    if( bIsErrorState )
-    {
-        ppRet = &pErrorBmp;
-        nResId = RID_GRAPHIC_ERRORBMP;
-        nHCResId = RID_GRAPHIC_ERRORBMP_HC;
-    }
     else
     {
         ppRet = &pReplaceBmp;
@@ -2727,47 +2458,18 @@ void ViewShell::DeleteReplacementBitmaps()
 }
 // <--
 
-SwPostItMgr* ViewShell::GetPostItMgr()
-{
-    SwView* pView = GetDoc()->GetDocShell() ? GetDoc()->GetDocShell()->GetView() : 0;
-    if ( pView )
-        return pView->GetPostItMgr();
-
-    return 0;
-}
 
 /*
  * Document Interface Access
  */
 const IDocumentSettingAccess* ViewShell::getIDocumentSettingAccess() const { return pDoc; }
-IDocumentSettingAccess* ViewShell::getIDocumentSettingAccess() { return pDoc; }
 const IDocumentDeviceAccess* ViewShell::getIDocumentDeviceAccess() const { return pDoc; }
-IDocumentDeviceAccess* ViewShell::getIDocumentDeviceAccess() { return pDoc; }
 const IDocumentMarkAccess* ViewShell::getIDocumentMarkAccess() const { return pDoc->getIDocumentMarkAccess(); }
-IDocumentMarkAccess* ViewShell::getIDocumentMarkAccess() { return pDoc->getIDocumentMarkAccess(); }
 const IDocumentDrawModelAccess* ViewShell::getIDocumentDrawModelAccess() const { return pDoc; }
-IDocumentDrawModelAccess* ViewShell::getIDocumentDrawModelAccess() { return pDoc; }
 const IDocumentRedlineAccess* ViewShell::getIDocumentRedlineAccess() const { return pDoc; }
-IDocumentRedlineAccess* ViewShell::getIDocumentRedlineAccess() { return pDoc; }
 const IDocumentLayoutAccess* ViewShell::getIDocumentLayoutAccess() const { return pDoc; }
-IDocumentLayoutAccess* ViewShell::getIDocumentLayoutAccess() { return pDoc; }
-const IDocumentFieldsAccess* ViewShell::getIDocumentFieldsAccess() const { return pDoc; }
-IDocumentContentOperations* ViewShell::getIDocumentContentOperations() { return pDoc; }
-IDocumentStylePoolAccess* ViewShell::getIDocumentStylePoolAccess() { return pDoc; }
-const IDocumentStatistics* ViewShell::getIDocumentStatistics() const { return pDoc; }
 
 IDocumentUndoRedo      & ViewShell::GetIDocumentUndoRedo()
 { return pDoc->GetIDocumentUndoRedo(); }
-IDocumentUndoRedo const& ViewShell::GetIDocumentUndoRedo() const
-{ return pDoc->GetIDocumentUndoRedo(); }
 
-// --> OD 2007-11-14 #i83479#
-const IDocumentListItems* ViewShell::getIDocumentListItemsAccess() const
-{
-    return pDoc;
-}
-const IDocumentOutlineNodes* ViewShell::getIDocumentOutlineNodesAccess() const
-{
-    return pDoc;
-}
 // <--

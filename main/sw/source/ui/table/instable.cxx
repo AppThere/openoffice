@@ -166,65 +166,6 @@ SwInsTableDlg::~SwInsTableDlg()
 	delete pTAutoFmt;
 }
 
-IMPL_LINK_INLINE_START( SwInsTableDlg, ModifyName, Edit *, pEdit )
-{
-	String sTblName = pEdit->GetText();
-	if(sTblName.Search(' ') != STRING_NOTFOUND)
-	{
-		sTblName.EraseAllChars( );
-		pEdit->SetText(sTblName);
-	}
-
-	aOkBtn.Enable(pShell->GetTblStyle( sTblName ) == 0);
-	return 0;
-}
-IMPL_LINK_INLINE_END( SwInsTableDlg, ModifyName, Edit *, EMPTYARG )
-
-/*-----------------15.04.98 11:36-------------------
-
---------------------------------------------------*/
-IMPL_LINK( SwInsTableDlg, ModifyRowCol, NumericField *, pField )
-{
-	if(pField == &aColEdit)
-	{
-        sal_Int64 nCol = aColEdit.GetValue();
-        if(!nCol)
-            nCol = 1;
-		aRowEdit.SetMax(ROW_COL_PROD/nCol);
-	}
-	else
-	{
-        sal_Int64 nRow = aRowEdit.GetValue();
-        if(!nRow)
-            nRow = 1;
-        aColEdit.SetMax(ROW_COL_PROD/nRow);
-
-		// adjust depending NF for repeated rows
-        sal_Int64 nMax = ( nRow == 1 )? 1 : nRow - 1 ;
-        sal_Int64 nActVal = aRepeatHeaderNF.GetValue();
-
-		aRepeatHeaderNF.SetMax( nMax );
-
-		if( nActVal > nMax )
-			aRepeatHeaderNF.SetValue( nMax );
-		else if( nActVal < nEnteredValRepeatHeaderNF )
-			aRepeatHeaderNF.SetValue( ( nEnteredValRepeatHeaderNF < nMax )? nEnteredValRepeatHeaderNF : nMax );
-	}
-	return 0;
-}
-
-IMPL_LINK( SwInsTableDlg, AutoFmtHdl, PushButton*, pButton )
-{
-    SwAbstractDialogFactory* pFact = swui::GetFactory();
-    DBG_ASSERT(pFact, "SwAbstractDialogFactory fail!");
-
-    AbstractSwAutoFormatDlg* pDlg = pFact->CreateSwAutoFormatDlg(pButton,pShell, DLG_AUTOFMT_TABLE, sal_False, pTAutoFmt );
-    DBG_ASSERT(pDlg, "Dialogdiet fail!");
-    if( RET_OK == pDlg->Execute())
-        pDlg->FillAutoFmtOfIndex( pTAutoFmt );
-    delete pDlg;
-	return 0;
-}
 
 IMPL_LINK(SwInsTableDlg, CheckBoxHdl, CheckBox*, EMPTYARG)
 {
@@ -241,8 +182,3 @@ IMPL_LINK(SwInsTableDlg, ReapeatHeaderCheckBoxHdl, void*, EMPTYARG)
 	return 0;
 }
 
-IMPL_LINK(SwInsTableDlg, ModifyRepeatHeaderNF_Hdl, void*, EMPTYARG)
-{
-	nEnteredValRepeatHeaderNF = aRepeatHeaderNF.GetValue();
-	return 0;
-}

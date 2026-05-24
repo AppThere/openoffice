@@ -124,9 +124,3 @@ uno::Sequence< OUString > SAL_CALL RtfImport_getSupportedServiceNames() throw()
     return aSeq;
 }
 
-uno::Reference< uno::XInterface > SAL_CALL RtfImport_createInstance(const uno::Reference< lang::XMultiServiceFactory > & rSMgr ) throw( uno::Exception )
-{
-    return (cppu::OWeakObject*) new RtfImportFilter( rSMgr );
-}
-
-/* vi:set shiftwidth=4 expandtab: */

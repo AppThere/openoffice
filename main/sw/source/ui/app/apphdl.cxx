@@ -134,127 +134,6 @@ using namespace ::com::sun::star;
 
 #include <shells.hrc>
 
-SFX_IMPL_INTERFACE( SwModule, SfxModule, SW_RES(RID_SW_NAME) )
-{
-	SFX_CHILDWINDOW_REGISTRATION(SvxHyperlinkDlgWrapper::GetChildWindowId());
-	SFX_STATUSBAR_REGISTRATION(SW_RES(CFG_STATUSBAR));
-    SFX_OBJECTBAR_REGISTRATION( SFX_OBJECTBAR_APPLICATION |
-            SFX_VISIBILITY_DESKTOP | SFX_VISIBILITY_STANDARD | SFX_VISIBILITY_CLIENT | SFX_VISIBILITY_VIEWER,
-            SW_RES(RID_MODULE_TOOLBOX) );
-}
-
-
-/*--------------------------------------------------------------------
-	Description: Other States
- --------------------------------------------------------------------*/
-
-
-void SwModule::StateOther(SfxItemSet &rSet)
-{
-	SfxWhichIter aIter(rSet);
-	sal_uInt16 nWhich = aIter.FirstWhich();
-
-	SwView* pActView = ::GetActiveView();
-	sal_Bool bWebView = 0 != PTR_CAST(SwWebView, pActView);
-
-	while(nWhich)
-	{
-		switch(nWhich)
-		{
-			case FN_BUSINESS_CARD:
-			case FN_LABEL:
-			case FN_ENVELOP:
-			{
-				sal_Bool bDisable = sal_False;
-                SfxViewShell* pCurrView = SfxViewShell::Current();
-                if( !pCurrView || (pCurrView && !pCurrView->ISA(SwView)) )
-					bDisable = sal_True;
-				SwDocShell *pDocSh = (SwDocShell*) SfxObjectShell::Current();
-				if ( bDisable ||
-					(pDocSh &&    (pDocSh->IsReadOnly() ||
-								  pDocSh->GetCreateMode() == SFX_CREATE_MODE_EMBEDDED)) )
-					rSet.DisableItem( nWhich );
-
-			}
-			break;
-            case FN_XFORMS_INIT:
-                // slot is always active!
-                break;
-			case FN_EDIT_FORMULA:
-				{
-					SwWrtShell* pSh = 0;
-					int nSelection = 0;
-					if( pActView )
-						pSh = &pActView->GetWrtShell();
-					if( pSh )
-						nSelection = pSh->GetSelectionType();
-
-					if( (pSh && pSh->HasSelection()) ||
-						!(nSelection & (nsSelectionType::SEL_TXT | nsSelectionType::SEL_TBL)))
-						rSet.DisableItem(nWhich);
-				}
-			break;
-			case SID_ATTR_METRIC:
-                rSet.Put( SfxUInt16Item( SID_ATTR_METRIC, static_cast< sal_uInt16 >(::GetDfltMetric(bWebView))));
-			break;
-			case FN_SET_MODOPT_TBLNUMFMT:
-				rSet.Put( SfxBoolItem( nWhich, pModuleConfig->
-											IsInsTblFormatNum( bWebView )));
-			break;
-            default:
-				DBG_ERROR("::StateOther: default");
-		}
-		nWhich = aIter.NextWhich();
-	}
-}
-
-/*-- 2004-04-06 3:21:43 PM---------------------------------------------------
-
-  ---------------------------------------------------------------------------*/
-SwView* lcl_LoadDoc(SwView* pView, const String& rURL)
-{
-    SwView* pNewView = 0;
-    if(rURL.Len())
-    {
-        SfxStringItem aURL(SID_FILE_NAME, rURL);
-        SfxStringItem aTargetFrameName( SID_TARGETNAME, String::CreateFromAscii("_blank") );
-        SfxBoolItem aHidden( SID_HIDDEN, sal_True );
-        SfxStringItem aReferer(SID_REFERER, pView->GetDocShell()->GetTitle());
-        SfxObjectItem* pItem = (SfxObjectItem*)pView->GetViewFrame()->GetDispatcher()->
-                Execute(SID_OPENDOC, SFX_CALLMODE_SYNCHRON,
-                            &aURL, &aHidden, &aReferer, &aTargetFrameName, 0L);
-        SfxShell* pShell = pItem ? pItem->GetShell() : 0;
-
-        if(pShell)
-        {
-            SfxViewShell* pViewShell = pShell->GetViewShell();
-            if(pViewShell)
-            {
-                if( pViewShell->ISA(SwView) )
-                {
-                    pNewView = PTR_CAST(SwView,pViewShell);
-                    pNewView->GetViewFrame()->GetFrame().Appear();
-                }
-                else
-                {
-                    pViewShell->GetViewFrame()->DoClose();
-                }
-            }
-        }
-    }
-    else
-    {
-        SfxStringItem aFactory(SID_NEWDOCDIRECT, SwDocShell::Factory().GetFilterContainer()->GetName());
-        const SfxFrameItem* pItem = (SfxFrameItem*)
-                            pView->GetViewFrame()->GetDispatcher()->Execute(SID_NEWDOCDIRECT,
-                                SFX_CALLMODE_SYNCHRON, &aFactory, 0L);
-        SfxFrame* pFrm = pItem ? pItem->GetFrame() : 0;
-        SfxViewFrame* pFrame = pFrm ? pFrm->GetCurrentViewFrame() : 0;
-        pNewView = pFrame ? PTR_CAST(SwView, pFrame->GetViewShell()) : 0;
-    }
-
-    return pNewView;
-}
 /*--------------------------------------------------------------------
 	Description:	Start Field Dialog
  --------------------------------------------------------------------*/
@@ -264,28 +143,6 @@ void NewXForms( SfxRequest& rReq ); // implementation: below
 namespace
 {
 
-class SwMailMergeWizardExecutor : public salhelper::SimpleReferenceObject
-{
-    SwView*                  m_pView;    	// never owner
-    SwView*                  m_pView2Close; // never owner
-    SwMailMergeConfigItem*   m_pMMConfig; 	// sometimes owner
-    AbstractMailMergeWizard* m_pWizard;   	// always owner
-
-    DECL_LINK( EndDialogHdl, AbstractMailMergeWizard* );
-    DECL_LINK( DestroyDialogHdl, AbstractMailMergeWizard* );
-    DECL_LINK( DestroyWizardHdl, AbstractMailMergeWizard* );
-    DECL_LINK( CancelHdl, AbstractMailMergeWizard* );
-    DECL_LINK( CloseFrameHdl, AbstractMailMergeWizard* );
-
-    void ExecutionFinished( bool bDeleteConfigItem );
-    void ExecuteWizard();
-
-public:
-    SwMailMergeWizardExecutor();
-    ~SwMailMergeWizardExecutor();
-
-    void ExecuteMailMergeWizard( const SfxItemSet * pArgs );
-};
 
 SwMailMergeWizardExecutor::SwMailMergeWizardExecutor()
     : m_pView( 0 ),
@@ -293,12 +150,6 @@ SwMailMergeWizardExecutor::SwMailMergeWizardExecutor()
       m_pMMConfig( 0 ),
       m_pWizard( 0 )
 {
-}
-
-SwMailMergeWizardExecutor::~SwMailMergeWizardExecutor()
-{
-    DBG_ASSERT( m_pWizard == 0, "SwMailMergeWizardExecutor: m_pWizard must be Null!" );
-    DBG_ASSERT( m_pMMConfig == 0, "SwMailMergeWizardExecutor: m_pMMConfig must be Null!" );
 }
 
 void SwMailMergeWizardExecutor::ExecuteMailMergeWizard( const SfxItemSet * pArgs )
@@ -364,16 +215,6 @@ void SwMailMergeWizardExecutor::ExecuteMailMergeWizard( const SfxItemSet * pArgs
                     if ( aDescriptor.has(svx::daConnection) )
                         aDescriptor[svx::daConnection] >>= xConnection;
                     uno::Reference<container::XChild> xChild(xConnection, uno::UNO_QUERY);
-                    if(xChild.is())
-                        xSource = uno::Reference<sdbc::XDataSource>(
-                            xChild->getParent(), uno::UNO_QUERY);
-                    m_pMMConfig->SetCurrentConnection(
-                        xSource, SharedConnection( xConnection, SharedConnection::NoTakeOwnership ),
-                        xColumnsSupplier, aDBData);
-                }
-            }
-            else
-            {
                 SvStringsDtor aDBNameList(5, 1);
                 SvStringsDtor aAllDBNames(5, 5);
                 m_pView->GetWrtShell().GetAllUsedDB( aDBNameList, &aAllDBNames );
@@ -598,16 +439,6 @@ IMPL_LINK( SwMailMergeWizardExecutor, CancelHdl, AbstractMailMergeWizard*, EMPTY
     return 0L;
 }
 
-IMPL_LINK( SwMailMergeWizardExecutor, CloseFrameHdl, AbstractMailMergeWizard*, EMPTYARG )
-{
-    if ( m_pView2Close )
-    {
-        m_pView2Close->GetViewFrame()->DoClose();
-		m_pView2Close = NULL;
-    }
-
-    return 0L;
-}
 
 } // namespace
 
@@ -638,16 +469,6 @@ void SwModule::ExecOther(SfxRequest& rReq)
 			FieldUnit eUnit = (FieldUnit)((const SfxUInt16Item*)pItem)->GetValue();
 			switch( eUnit )
 			{
-				case FUNIT_MM:
-				case FUNIT_CM:
-				case FUNIT_INCH:
-				case FUNIT_PICA:
-				case FUNIT_POINT:
-				{
-					SwView* pActView = ::GetActiveView();
-					sal_Bool bWebView = 0 != PTR_CAST(SwWebView, pActView);
-					::SetDfltMetric(eUnit, bWebView);
-				}
 				break;
                 default:;//prevent warning
 			}
@@ -719,17 +540,6 @@ void SwModule::Notify( SfxBroadcaster& /*rBC*/, const SfxHint& rHint )
                     if(bUpdateFields)
                     {
                         pWrtSh->UpdateInputFlds();
-
-                        // Does it contain database fields?
-                        // Fetch all used databases first
-                        SwDoc *pDoc = pDocSh->GetDoc();
-                        SvStringsDtor aDBNameList;
-                        pDoc->GetAllUsedDB( aDBNameList );
-                        sal_uInt16 nCount = aDBNameList.Count();
-                        if (nCount)
-                        {   // Open database beamer
-                            ShowDBObj(pWrtSh->GetView(), pDoc->GetDBData());
-                        }
                     }
 				}
 				break;
@@ -868,13 +678,6 @@ void SwModule::ConfigurationChanged( utl::ConfigurationBroadcaster* pBrdCst, sal
 
 /* -----------------------------2001-01-02 12:43 PM--------------------------------
 
- ---------------------------------------------------------------------------------- */
-SwDBConfig*	SwModule::GetDBConfig()
-{
-	if(!pDBConfig)
-		pDBConfig = new SwDBConfig;
-	return pDBConfig;
-}
 /* -----------------------------2002-04-11 03:27 PM------------------------------
 
  -------------------------------------------------------------------------------- */
@@ -890,40 +693,10 @@ svtools::ColorConfig& SwModule::GetColorConfig()
 }
 /* -----------------------------2002-05-06 09:42 AM------------------------------
 
- -------------------------------------------------------------------------------- */
-SvtAccessibilityOptions& SwModule::GetAccessibilityOptions()
-{
-    if(!pAccessibilityOptions)
-    {
-        pAccessibilityOptions = new SvtAccessibilityOptions;
-		pAccessibilityOptions->AddListener(this);
-    }
-    return *pAccessibilityOptions;
-}
 /* -----------------2003-05-06 02:52 PM-----------------
 
- ------------------------------------------------------- */
-SvtCTLOptions& SwModule::GetCTLOptions()
-{
-    if(!pCTLOptions)
-    {
-        pCTLOptions = new SvtCTLOptions;
-		pCTLOptions->AddListener(this);
-    }
-    return *pCTLOptions;
-}
 /* -----------------2003-07-07 09:31 AM-----------------
 
- ------------------------------------------------------- */
-SvtUserOptions& SwModule::GetUserOptions()
-{
-    if(!pUserOptions)
-    {
-        pUserOptions = new SvtUserOptions;
-        pUserOptions->AddListener(this);
-    }
-    return *pUserOptions;
-}
 /* -----------------2003-07-18 01:31 PM-----------------
 
  ------------------------------------------------------- */
@@ -938,40 +711,8 @@ SvtUndoOptions& SwModule::GetUndoOptions()
 }
 /*-----------------1997-01-30 08:30 AM-------------------
 
---------------------------------------------------------- */
-const SwMasterUsrPref *SwModule::GetUsrPref(sal_Bool bWeb) const
-{
-	SwModule* pNonConstModule = (SwModule*)this;
-	if(bWeb && !pWebUsrPref)
-	{
-		// Spellchecker is needed in Load of SwMasterUsrPref, but it may not be placed there #58256#
-		pNonConstModule->pWebUsrPref = new SwMasterUsrPref(sal_True);
-	}
-	else if(!bWeb && !pUsrPref)
-	{
-		pNonConstModule->pUsrPref = new SwMasterUsrPref(sal_False);
-	}
-	return  bWeb ? pWebUsrPref : pUsrPref;
-}
 
 
 
-void NewXForms( SfxRequest& rReq )
-{
-    // copied & excerpted from SwModule::InsertLab(..)
-
-    // create new document
-    SfxObjectShellLock xDocSh( new SwDocShell( SFX_CREATE_MODE_STANDARD) );
-    xDocSh->DoInitNew( 0 );
-
-    // initialize XForms
-    static_cast<SwDocShell*>( &xDocSh )->GetDoc()->initXForms( true );
-
-    // load document into frame
-    SfxViewFrame::DisplayNewDocument( *xDocSh, rReq );
-
-    // set return value
-    rReq.SetReturnValue( SfxVoidItem( rReq.GetSlot() ) );
-}
 
 /* vim: set noet sw=4 ts=4: */

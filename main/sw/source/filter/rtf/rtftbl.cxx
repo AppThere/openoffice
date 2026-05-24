@@ -51,89 +51,7 @@ using namespace ::com::sun::star;
 typedef SwTableBoxFmt* SwTableBoxFmtPtr;
 SV_DECL_PTRARR( SwBoxFrmFmts, SwTableBoxFmtPtr, 25, 50 )
 
-class SwShareBoxFmts;
-extern void _DeleteBox( SwTable& rTbl, SwTableBox* pBox, SwUndo* = 0,
-					sal_Bool = sal_True, const sal_Bool = sal_True, SwShareBoxFmts* = 0 );
-
-struct Row
-{
-    bool mbUseLeftRowPad, mbUseRightRowPad, mbUseTopRowPad, mbUseBottomRowPad;
-    long mnLeftRowPad, mnRightRowPad, mnTopRowPad, mnBottomRowPad;
-    sal_uInt16 mnBrdDist;
-    Row() :
-        mbUseLeftRowPad(false), mbUseRightRowPad(false),
-        mbUseTopRowPad(false), mbUseBottomRowPad(false),
-        mnLeftRowPad(0), mnRightRowPad(0), mnTopRowPad(0), mnBottomRowPad(0),
-        mnBrdDist(MIN_BORDER_DIST)
-    {}
-};
-
-static void SetRowBorder(SfxItemSet& rSet, const Row &rRow)
-{
-#if 1
-    SvxBoxItem aBox((const SvxBoxItem&)rSet.Get(RES_BOX, false));
-    aBox.SetDistance( static_cast< sal_uInt16 >(rRow.mbUseLeftRowPad ? rRow.mnLeftRowPad : rRow.mnBrdDist),
-            BOX_LINE_LEFT);
-
-    aBox.SetDistance( static_cast< sal_uInt16 >(rRow.mbUseRightRowPad ? rRow.mnRightRowPad : rRow.mnBrdDist),
-            BOX_LINE_RIGHT);
-
-    aBox.SetDistance( static_cast< sal_uInt16 >(rRow.mbUseTopRowPad ? rRow.mnTopRowPad : 0),
-            BOX_LINE_TOP);
-
-    aBox.SetDistance( static_cast< sal_uInt16 >(rRow.mbUseBottomRowPad ? rRow.mnBottomRowPad : 0),
-            BOX_LINE_BOTTOM);
-
-    rSet.Put(aBox);
-#else
-    const SfxPoolItem* pItem;
-	if (SFX_ITEM_SET == rSet.GetItemState(RES_BOX, sal_False, &pItem))
-	{
-		SvxBoxItem aBox( *(SvxBoxItem*)pItem );
-        aBox.SetDistance(rRow.mbUseLeftRowPad ? rRow.mnLeftRowPad : rRow.mnBrdDist,
-                BOX_LINE_LEFT);
-
-        aBox.SetDistance(rRow.mbUseRightRowPad ? rRow.mnRightRowPad : rRow.mnBrdDist,
-                BOX_LINE_RIGHT);
-
-        aBox.SetDistance(rRow.mbUseTopRowPad ? rRow.mnTopRowPad : 0,
-                BOX_LINE_TOP);
-
-        aBox.SetDistance(rRow.mbUseBottomRowPad ? rRow.mnBottomRowPad : 0,
-                BOX_LINE_BOTTOM);
-
-        rSet.Put(aBox);
-	}
-#endif
-}
-
-void rtfSections::PrependedInlineNode(const SwPosition &rPos,
-    const SwNode &rNode)
-{
-    ASSERT(!mrReader.IsNewDoc() || !maSegments.empty(),
-        "should not be possible, must be at least one segment in a new document");
-    if ((!maSegments.empty()) && (maSegments.back().maStart == rPos.nNode))
-        maSegments.back().maStart = SwNodeIndex(rNode);
-}
-
 bool SwRTFParser::IsBorderToken(int nToken)
-{
-    /*
-        i30222 i28983
-        Our ability to sense border tokens is broken rtftoken.h is
-        organised in a way that ignores some border tokens. ReadBorderAttr
-        still doesn't support the more exotic borders but at least this
-        won't cause the parser to prematuerely exit the table
-    */
-    bool bResult = false;
-
-    bResult =   (nToken >= RTF_BRDRDASHD && nToken <= RTF_BRDRTHTNMG) ||
-                (nToken >=  RTF_BRDRTNTHSG && nToken <= RTF_BRDRWAVY);
-
-    return bResult;
-}
-
-void SwRTFParser::ReadTable( int nToken )
 {
 	nInsTblRow = USHRT_MAX;
 
@@ -149,16 +67,6 @@ void SwRTFParser::ReadTable( int nToken )
 				break;
 			}
 			nToken = GetNextToken();
-		} while( IsParserWorking() );
-		return ;
-	}
-
-	// verhinder Tabelle in Tabelle/Footnote
-	SwTwips nTblSz = 0;
-	int bReadNewCell = sal_False, bChkExistTbl = sal_False;
-
-
-    enum Limits {eMAXCELLS=64000};
 
     SvBools aMergeBackup(aMergeBoxes);
 

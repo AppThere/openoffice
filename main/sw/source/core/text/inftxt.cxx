@@ -229,198 +229,6 @@ SwTxtInfo::SwTxtInfo( const SwTxtInfo &rInf )
  *						ChkOutDev()
  *************************************************************************/
 
-void ChkOutDev( const SwTxtSizeInfo &rInf )
-{
-    if ( !rInf.GetVsh() )
-        return;
-
-    const OutputDevice* pOut = rInf.GetOut();
-    const OutputDevice* pRef = rInf.GetRefDev();
-    ASSERT( pOut && pRef, "ChkOutDev: invalid output devices" )
-}
-#endif	// PRODUCT
-
-
-inline xub_StrLen GetMinLen( const SwTxtSizeInfo &rInf )
-{
-	const xub_StrLen nInfLen = rInf.GetIdx() + rInf.GetLen();
-	return Min( rInf.GetTxt().Len(), nInfLen );
-}
-
-
-SwTxtSizeInfo::SwTxtSizeInfo( const SwTxtSizeInfo &rNew )
-	: SwTxtInfo( rNew ),
-      pKanaComp(((SwTxtSizeInfo&)rNew).GetpKanaComp()),
-      pVsh(((SwTxtSizeInfo&)rNew).GetVsh()),
-      pOut(((SwTxtSizeInfo&)rNew).GetOut()),
-      pRef(((SwTxtSizeInfo&)rNew).GetRefDev()),
-	  pFnt(((SwTxtSizeInfo&)rNew).GetFont()),
-      pUnderFnt(((SwTxtSizeInfo&)rNew).GetUnderFnt()),
-	  pFrm(rNew.pFrm),
-	  pOpt(&rNew.GetOpt()),
-	  pTxt(&rNew.GetTxt()),
-	  nIdx(rNew.GetIdx()),
-	  nLen(rNew.GetLen()),
-      nKanaIdx( rNew.GetKanaIdx() ),
-	  bOnWin( rNew.OnWin() ),
-	  bNotEOL( rNew.NotEOL() ),
-	  bURLNotify( rNew.URLNotify() ),
-	  bStopUnderFlow( rNew.StopUnderFlow() ),
-      bFtnInside( rNew.IsFtnInside() ),
-      bOtherThanFtnInside( rNew.IsOtherThanFtnInside() ),
-	  bMulti( rNew.IsMulti() ),
-	  bFirstMulti( rNew.IsFirstMulti() ),
-	  bRuby( rNew.IsRuby() ),
-	  bHanging( rNew.IsHanging() ),
-	  bScriptSpace( rNew.HasScriptSpace() ),
-	  bForbiddenChars( rNew.HasForbiddenChars() ),
-      bSnapToGrid( rNew.SnapToGrid() ),
-	  nDirection( rNew.GetDirection() )
-{
-#ifdef DBG_UTIL
-	ChkOutDev( *this );
-#endif
-}
-
-void SwTxtSizeInfo::CtorInitTxtSizeInfo( SwTxtFrm *pFrame, SwFont *pNewFnt,
-				   const xub_StrLen nNewIdx, const xub_StrLen nNewLen )
-{
-    pKanaComp = NULL;
-    nKanaIdx = 0;
-	pFrm = pFrame;
-	CtorInitTxtInfo( pFrm );
-    const SwTxtNode *pNd = pFrm->GetTxtNode();
-    pVsh = pFrm->getRootFrm()->GetCurrShell();
-
-    // Get the output and reference device
-    if ( pVsh )
-    {
-        pOut = pVsh->GetOut();
-        pRef = &pVsh->GetRefDev();
-        bOnWin = pVsh->GetWin() || OUTDEV_WINDOW == pOut->GetOutDevType();
-    }
-    else
-    {
-        //Zugriff ueber StarONE, es muss keine Shell existieren oder aktiv sein.
-        if ( pNd->getIDocumentSettingAccess()->get(IDocumentSettingAccess::HTML_MODE) )
-        {
-            //in Ermangelung eines Besseren kann hier ja wohl nur noch das
-            //AppWin genommen werden?
-            pOut = GetpApp()->GetDefaultDevice();
-        }
-        else
-            pOut = pNd->getIDocumentDeviceAccess()->getPrinter( false );
-
-        pRef = pOut;
-    }
-
-#ifdef DBG_UTIL
-    ChkOutDev( *this );
-#endif
-
-    // Set default layout mode ( LTR or RTL ).
-    if ( pFrm->IsRightToLeft() )
-    {
-        pOut->SetLayoutMode( TEXT_LAYOUT_BIDI_STRONG | TEXT_LAYOUT_BIDI_RTL );
-        pRef->SetLayoutMode( TEXT_LAYOUT_BIDI_STRONG | TEXT_LAYOUT_BIDI_RTL );
-        nDirection = DIR_RIGHT2LEFT;
-    }
-    else
-    {
-        pOut->SetLayoutMode( TEXT_LAYOUT_BIDI_STRONG );
-        pRef->SetLayoutMode( TEXT_LAYOUT_BIDI_STRONG );
-        nDirection = DIR_LEFT2RIGHT;
-    }
-
-/*    LanguageType eLang;
-    const SvtCTLOptions& rCTLOptions = SW_MOD()->GetCTLOptions();
-    if ( SvtCTLOptions::NUMERALS_HINDI == rCTLOptions.GetCTLTextNumerals() )
-        eLang = LANGUAGE_ARABIC_SAUDI_ARABIA;
-    else if ( SvtCTLOptions::NUMERALS_ARABIC == rCTLOptions.GetCTLTextNumerals() )
-        eLang = LANGUAGE_ENGLISH;
-    else
-        eLang = (LanguageType)::GetAppLanguage();
-
-    pOut->SetDigitLanguage( eLang );
-    pRef->SetDigitLanguage( eLang );*/
-
-    //
-    // The Options
-    //
-    pOpt = pVsh ?
-           pVsh->GetViewOptions() :
-           SW_MOD()->GetViewOption( pNd->getIDocumentSettingAccess()->get(IDocumentSettingAccess::HTML_MODE) ); //Options vom Module wg. StarONE
-
-    // bURLNotify wird gesetzt, wenn MakeGraphic dies vorbereitet
-    // TODO: Aufdr?seln
-    bURLNotify = pNoteURL && !bOnWin;
-
-    SetSnapToGrid( pNd->GetSwAttrSet().GetParaGrid().GetValue() &&
-                   pFrm->IsInDocBody() );
-
-    pFnt = pNewFnt;
-    pUnderFnt = 0;
-    pTxt = &pNd->GetTxt();
-
-	nIdx = nNewIdx;
-	nLen = nNewLen;
-	bNotEOL = sal_False;
-    bStopUnderFlow = bFtnInside = bOtherThanFtnInside = sal_False;
-	bMulti = bFirstMulti = bRuby = bHanging = bScriptSpace =
-		bForbiddenChars = sal_False;
-
-	SetLen( GetMinLen( *this ) );
-}
-
-SwTxtSizeInfo::SwTxtSizeInfo( const SwTxtSizeInfo &rNew, const XubString &rTxt,
-                              const xub_StrLen nIndex, const xub_StrLen nLength )
-	: SwTxtInfo( rNew ),
-      pKanaComp(((SwTxtSizeInfo&)rNew).GetpKanaComp()),
-	  pVsh(((SwTxtSizeInfo&)rNew).GetVsh()),
-	  pOut(((SwTxtSizeInfo&)rNew).GetOut()),
-      pRef(((SwTxtSizeInfo&)rNew).GetRefDev()),
-	  pFnt(((SwTxtSizeInfo&)rNew).GetFont()),
-      pUnderFnt(((SwTxtSizeInfo&)rNew).GetUnderFnt()),
-	  pFrm( rNew.pFrm ),
-	  pOpt(&rNew.GetOpt()),
-	  pTxt(&rTxt),
-      nIdx(nIndex),
-      nLen(nLength),
-      nKanaIdx( rNew.GetKanaIdx() ),
-	  bOnWin( rNew.OnWin() ),
-	  bNotEOL( rNew.NotEOL() ),
-	  bURLNotify( rNew.URLNotify() ),
-	  bStopUnderFlow( rNew.StopUnderFlow() ),
-      bFtnInside( rNew.IsFtnInside() ),
-      bOtherThanFtnInside( rNew.IsOtherThanFtnInside() ),
-	  bMulti( rNew.IsMulti() ),
-	  bFirstMulti( rNew.IsFirstMulti() ),
-	  bRuby( rNew.IsRuby() ),
-	  bHanging( rNew.IsHanging() ),
-	  bScriptSpace( rNew.HasScriptSpace() ),
-	  bForbiddenChars( rNew.HasForbiddenChars() ),
-      bSnapToGrid( rNew.SnapToGrid() ),
-	  nDirection( rNew.GetDirection() )
-{
-#ifdef DBG_UTIL
-	ChkOutDev( *this );
-#endif
-	SetLen( GetMinLen( *this ) );
-}
-
-/*************************************************************************
- *						SwTxtSizeInfo::SelectFont()
- *************************************************************************/
-
-void SwTxtSizeInfo::SelectFont()
-{
-	// 8731: Der Weg muss ueber ChgPhysFnt gehen, sonst geraet
-	// der FontMetricCache durcheinander. In diesem Fall steht pLastMet
-	// auf dem alten Wert.
-	// Falsch: GetOut()->SetFont( GetFont()->GetFnt() );
-	GetFont()->Invalidate();
-    GetFont()->ChgPhysFnt( pVsh, *GetOut() );
-}
 
 /*************************************************************************
  *                      SwTxtSizeInfo::NoteAnimation()
@@ -459,26 +267,6 @@ SwPosSize SwTxtSizeInfo::GetTxtSize( OutputDevice* pOutDev,
  *                      SwTxtSizeInfo::GetTxtSize()
  *************************************************************************/
 
-SwPosSize SwTxtSizeInfo::GetTxtSize() const
-{
-    const SwScriptInfo& rSI =
-                     ( (SwParaPortion*)GetParaPortion() )->GetScriptInfo();
-
-    // in some cases, compression is not allowed or suppressed for
-    // performance reasons
-    sal_uInt16 nComp =( SW_CJK == GetFont()->GetActual() &&
-                    rSI.CountCompChg() &&
-                    ! IsMulti() ) ?
-                    GetKanaComp() :
-                                0 ;
-
-    SwDrawTextInfo aDrawInf( pVsh, *pOut, &rSI, *pTxt, nIdx, nLen );
-    aDrawInf.SetFrm( pFrm );
-    aDrawInf.SetFont( pFnt );
-    aDrawInf.SetSnapToGrid( SnapToGrid() );
-    aDrawInf.SetKanaComp( nComp );
-    return pFnt->_GetTxtSize( aDrawInf );
-}
 
 /*************************************************************************
  *                      SwTxtSizeInfo::GetTxtSize()
@@ -493,19 +281,6 @@ void SwTxtSizeInfo::GetTxtSize( const SwScriptInfo* pSI, const xub_StrLen nIndex
     aDrawInf.SetFont( pFnt );
     aDrawInf.SetSnapToGrid( SnapToGrid() );
     aDrawInf.SetKanaComp( nComp );
-    SwPosSize aSize = pFnt->_GetTxtSize( aDrawInf );
-    nMaxSizeDiff = (sal_uInt16)aDrawInf.GetKanaDiff();
-    nMinSize = aSize.Width();
-}
-
-/*************************************************************************
- *                      SwTxtSizeInfo::GetTxtBreak()
- *************************************************************************/
-
-xub_StrLen SwTxtSizeInfo::GetTxtBreak( const long nLineWidth,
-                                       const xub_StrLen nMaxLen,
-                                       const sal_uInt16 nComp ) const
-{
     const SwScriptInfo& rScriptInfo =
                      ( (SwParaPortion*)GetParaPortion() )->GetScriptInfo();
 
@@ -601,43 +376,6 @@ extern Color aGlobalRetoucheColor;
  * Returns if the current background color is dark.
  *************************************************************************/
 
-sal_Bool lcl_IsDarkBackground( const SwTxtPaintInfo& rInf )
-{
-    const Color* pCol = rInf.GetFont()->GetBackColor();
-    if( ! pCol || COL_TRANSPARENT == pCol->GetColor() )
-    {
-        const SvxBrushItem* pItem;
-        SwRect aOrigBackRect;
-
-        //UUUU
-        drawinglayer::attribute::SdrAllFillAttributesHelperPtr aFillAttributes;
-
-        /// OD 21.08.2002
-        ///     consider, that [GetBackgroundBrush(...)] can set <pCol>
-        ///     - see implementation in /core/layout/paintfrm.cxx
-        /// OD 21.08.2002 #99657#
-        ///     There is a background color, if there is a background brush and
-        ///     its color is *not* "no fill"/"auto fill".
-        if( rInf.GetTxtFrm()->GetBackgroundBrush( aFillAttributes, pItem, pCol, aOrigBackRect, sal_False ) )
-        {
-            if ( !pCol )
-                pCol = &pItem->GetColor();
-
-            /// OD 30.08.2002 #99657#
-            /// determined color <pCol> can be <COL_TRANSPARENT>. Thus, check it.
-            if ( pCol->GetColor() == COL_TRANSPARENT)
-                pCol = NULL;
-        }
-        else
-            pCol = NULL;
-    }
-
-
-    if( !pCol )
-        pCol = &aGlobalRetoucheColor;
-
-    return pCol->IsDark();
-}
 
 /*************************************************************************
  *					   SwTxtPaintInfo::_DrawText()
@@ -670,51 +408,6 @@ void SwTxtPaintInfo::_DrawText( const XubString &rText, const SwLinePortion &rPo
 			if ( TEXT_LAYOUT_BIDI_STRONG != GetOut()->GetLayoutMode() )
                 aPoint.X() -= rPor.Width();
 
-            if ( GetTxtFrm()->IsVertical() )
-                GetTxtFrm()->SwitchHorizontalToVertical( aPoint );
-
-            pBlink->Insert( aPoint, &rPor, GetTxtFrm(), pFnt->GetOrientation() );
-
-            if( !pBlink->IsVisible() )
-                return;
-        }
-        else
-        {
-            delete pBlink;
-            pBlink = NULL;
-        }
-	}
-
-    // The SwScriptInfo is useless if we are inside a field portion
-    SwScriptInfo* pSI = 0;
-    if ( ! rPor.InFldGrp() )
-        pSI = &GetParaPortion()->GetScriptInfo();
-
-    // in some cases, kana compression is not allowed or suppressed for
-    // performance reasons
-    sal_uInt16 nComp = 0;
-    if ( ! IsMulti() )
-        nComp = GetKanaComp();
-
-    sal_Bool bCfgIsAutoGrammar = sal_False;
-    SvtLinguConfig().GetProperty( C2U( UPN_IS_GRAMMAR_AUTO ) ) >>= bCfgIsAutoGrammar;
-	const sal_Bool bBullet = OnWin() && GetOpt().IsBlank() && IsNoSymbol();
-    const sal_Bool bTmpWrong = bWrong && OnWin() && GetOpt().IsOnlineSpell();
-    const sal_Bool bTmpGrammarCheck = bGrammarCheck && OnWin() && bCfgIsAutoGrammar && GetOpt().IsOnlineSpell();
-    const sal_Bool bTmpSmart = bSmartTag && OnWin() && !GetOpt().IsPagePreview() && SwSmartTagMgr::Get().IsSmartTagsEnabled(); // SMARTTAGS
-
-    ASSERT( GetParaPortion(), "No paragraph!");
-    SwDrawTextInfo aDrawInf( pFrm->getRootFrm()->GetCurrShell(), *pOut, pSI, rText, nStart, nLength,
-                             rPor.Width(), bBullet );
-
-	aDrawInf.SetLeft( GetPaintRect().Left() );
-	aDrawInf.SetRight( GetPaintRect().Right() );
-    aDrawInf.SetUnderFnt( pUnderFnt );
-
-    const long nSpaceAdd = ( rPor.IsBlankPortion() || rPor.IsDropPortion() ||
-                             rPor.InNumberGrp() ) ? 0 : GetSpaceAdd();
-    if ( nSpaceAdd )
-    {
         xub_StrLen nCharCnt;
         // --> FME 2005-04-04 #i41860# Thai justified alignemt needs some
         // additional information:
@@ -820,32 +513,6 @@ void SwTxtPaintInfo::CalcRect( const SwLinePortion& rPor,
     sal_Bool bCounterDir = ( ! bFrmDir && DIR_RIGHT2LEFT == GetDirection() ) ||
                        (   bFrmDir && DIR_LEFT2RIGHT == GetDirection() );
 
-    if ( bCounterDir )
-        aPoint.A() -= aSize.Width();
-
-    SwRect aRect( aPoint, aSize );
-
-    if ( GetTxtFrm()->IsRightToLeft() )
-        GetTxtFrm()->SwitchLTRtoRTL( aRect );
-
-    if ( GetTxtFrm()->IsVertical() )
-        GetTxtFrm()->SwitchHorizontalToVertical( aRect );
-
-    if ( pRect )
-        *pRect = aRect;
-
-    if( aRect.HasArea() && pIntersect )
-	{
-        ::SwAlignRect( aRect, (ViewShell*)GetVsh() );
-
-        if ( GetOut()->IsClipRegion() )
-		{
-            SwRect aClip( GetOut()->GetClipRegion().GetBoundRect() );
-			aRect.Intersection( aClip );
-		}
-
-        *pIntersect = aRect;
-	}
 }
 
 /*************************************************************************
@@ -859,122 +526,6 @@ void SwTxtPaintInfo::CalcRect( const SwLinePortion& rPor,
  * bRotate  - Rotate the character if character rotation is set
  *************************************************************************/
 
-static void lcl_DrawSpecial( const SwTxtPaintInfo& rInf, const SwLinePortion& rPor,
-                      SwRect& rRect, const Color* pCol, sal_Unicode cChar,
-                      sal_uInt8 nOptions )
-{
-    sal_Bool bCenter = 0 != ( nOptions & DRAW_SPECIAL_OPTIONS_CENTER );
-    sal_Bool bRotate = 0 != ( nOptions & DRAW_SPECIAL_OPTIONS_ROTATE );
-
-    // rRect is given in absolute coordinates
-    if ( rInf.GetTxtFrm()->IsRightToLeft() )
-        rInf.GetTxtFrm()->SwitchRTLtoLTR( rRect );
-    if ( rInf.GetTxtFrm()->IsVertical() )
-        rInf.GetTxtFrm()->SwitchVerticalToHorizontal( rRect );
-
-    const SwFont* pOldFnt = rInf.GetFont();
-
-    // Font is generated only once:
-    static SwFont* pFnt = 0;
-    if ( ! pFnt )
-    {
-        pFnt = new SwFont( *pOldFnt );
-        pFnt->SetFamily( FAMILY_DONTKNOW, pFnt->GetActual() );
-        pFnt->SetName( numfunc::GetDefBulletFontname(), pFnt->GetActual() );
-        pFnt->SetStyleName( aEmptyStr, pFnt->GetActual() );
-        pFnt->SetCharSet( RTL_TEXTENCODING_SYMBOL, pFnt->GetActual() );
-    }
-
-    // Some of the current values are set at the font:
-    if ( ! bRotate )
-        pFnt->SetVertical( 0, rInf.GetTxtFrm()->IsVertical() );
-    else
-        pFnt->SetVertical( pOldFnt->GetOrientation() );
-
-    if ( pCol )
-        pFnt->SetColor( *pCol );
-    else
-        pFnt->SetColor( pOldFnt->GetColor() );
-
-    Size aFontSize( 0, SPECIAL_FONT_HEIGHT );
-    pFnt->SetSize( aFontSize, pFnt->GetActual() );
-
-    ((SwTxtPaintInfo&)rInf).SetFont( pFnt );
-
-    // The maximum width depends on the current orientation
-    const sal_uInt16 nDir = pFnt->GetOrientation( rInf.GetTxtFrm()->IsVertical() );
-    SwTwips nMaxWidth = 0;
-    switch ( nDir )
-    {
-    case 0 :
-        nMaxWidth = rRect.Width();
-        break;
-    case 900 :
-    case 2700 :
-        nMaxWidth = rRect.Height();
-        break;
-    default:
-        ASSERT( sal_False, "Unknown direction set at font" )
-        break;
-    }
-
-    // check if char fits into rectangle
-    const XubString aTmp( cChar );
-    aFontSize = rInf.GetTxtSize( aTmp ).SvLSize();
-    while ( aFontSize.Width() > nMaxWidth )
-    {
-        SwTwips nFactor = ( 100 * aFontSize.Width() ) / nMaxWidth;
-        const SwTwips nOldWidth = aFontSize.Width();
-
-        // new height for font
-        const sal_uInt8 nAct = pFnt->GetActual();
-        aFontSize.Height() = ( 100 * pFnt->GetSize( nAct ).Height() ) / nFactor;
-        aFontSize.Width() = ( 100 * pFnt->GetSize( nAct).Width() ) / nFactor;
-
-        if ( !aFontSize.Width() && !aFontSize.Height() )
-            break;
-
-        pFnt->SetSize( aFontSize, nAct );
-
-        aFontSize = rInf.GetTxtSize( aTmp ).SvLSize();
-
-        if ( aFontSize.Width() >= nOldWidth )
-            break;
-    }
-
-    const Point aOldPos( rInf.GetPos() );
-
-    // adjust values so that tab is vertically and horizontally centered
-    SwTwips nX = rRect.Left();
-    SwTwips nY = rRect.Top();
-    switch ( nDir )
-    {
-    case 0 :
-        if ( bCenter )
-            nX += ( rRect.Width() - aFontSize.Width() ) / 2;
-        nY += ( rRect.Height() - aFontSize.Height() ) / 2 + rInf.GetAscent();
-        break;
-    case 900 :
-        if ( bCenter )
-            nX += ( rRect.Width() - aFontSize.Height() ) / 2 + rInf.GetAscent();
-        nY += ( rRect.Height() + aFontSize.Width() ) / 2;
-        break;
-    case 2700 :
-        if ( bCenter )
-            nX += ( rRect.Width() + aFontSize.Height() ) / 2 - rInf.GetAscent();
-        nY += ( rRect.Height() - aFontSize.Width() ) / 2;
-        break;
-    }
-
-    Point aTmpPos( nX, nY );
-    ((SwTxtPaintInfo&)rInf).SetPos( aTmpPos );
-    sal_uInt16 nOldWidth = rPor.Width();
-    ((SwLinePortion&)rPor).Width( (sal_uInt16)aFontSize.Width() );
-    rInf.DrawText( aTmp, rPor );
-    ((SwLinePortion&)rPor).Width( nOldWidth );
-    ((SwTxtPaintInfo&)rInf).SetFont( (SwFont*)pOldFnt );
-    ((SwTxtPaintInfo&)rInf).SetPos( aOldPos );
-}
 
 /*************************************************************************
  *					   SwTxtPaintInfo::DrawRect()
@@ -1046,19 +597,6 @@ void SwTxtPaintInfo::DrawLineBreak( const SwLinePortion &rPor ) const
                                       CHAR_LINEBREAK_RTL : CHAR_LINEBREAK;
             const sal_uInt8 nOptions = 0;
             lcl_DrawSpecial( *this, rPor, aRect, 0, cChar, nOptions );
-        }
-
-        ((SwLinePortion&)rPor).Width( nOldWidth );
-	}
-}
-
-
-/*************************************************************************
- *                     SwTxtPaintInfo::DrawRedArrow()
- *************************************************************************/
-
-void SwTxtPaintInfo::DrawRedArrow( const SwLinePortion &rPor ) const
-{
     Size aSize( SPECIAL_FONT_HEIGHT, SPECIAL_FONT_HEIGHT );
     SwRect aRect( ((SwArrowPortion&)rPor).GetPos(), aSize );
     sal_Unicode cChar;
@@ -1208,41 +746,6 @@ void SwTxtPaintInfo::_DrawBackBrush( const SwLinePortion &rPor ) const
     {
         SwRect aIntersect;
         CalcRect( rPor, &aIntersect, 0 );
-        if(aIntersect.HasArea())
-        {
-            SwTxtNode *pNd = pFrm->GetTxtNode();
-            const ::sw::mark::IMark* pFieldmark = NULL;
-            if(pNd)
-            {
-                const SwDoc *doc=pNd->GetDoc();
-                if(doc)
-                {
-                    SwIndex aIndex(pNd, GetIdx());
-                    SwPosition aPosition(*pNd, aIndex);
-                    pFieldmark=doc->getIDocumentMarkAccess()->getFieldmarkFor(aPosition);
-                }
-            }
-            bool bIsStartMark=(1==GetLen() && CH_TXT_ATR_FIELDSTART==GetTxt().GetChar(GetIdx()));
-            if(pFieldmark) {
-                OSL_TRACE("Found Fieldmark");
-#if DEBUG
-                rtl::OUString str = pFieldmark->ToString( );
-                fprintf( stderr, "%s\n", rtl::OUStringToOString( str, RTL_TEXTENCODING_UTF8 ).getStr( ) );
-#endif
-            }
-            if(bIsStartMark) OSL_TRACE("Found StartMark");
-            if (OnWin() && (pFieldmark!=NULL || bIsStartMark) &&
-                    SwViewOption::IsFieldShadings() &&
-                    !GetOpt().IsPagePreview())
-            {
-                OutputDevice* pOutDev = (OutputDevice*)GetOut();
-                pOutDev->Push( PUSH_LINECOLOR | PUSH_FILLCOLOR );
-                pOutDev->SetFillColor( SwViewOption::GetFieldShadingsColor() );
-                pOutDev->SetLineColor( );
-                pOutDev->DrawRect( aIntersect.SVRect() );
-                pOutDev->Pop();
-            }
-        }
     }
     if( !pFnt->GetBackColor() ) return;
 
@@ -1385,12 +888,6 @@ static void lcl_InitHyphValues( PropertyValues &rVals,
  *					SwTxtFormatInfo::GetHyphValues()
  *************************************************************************/
 
-const PropertyValues & SwTxtFormatInfo::GetHyphValues() const
-{
-	DBG_ASSERT( 2 == aHyphVals.getLength(),
-			"hyphenation values not yet initialized" );
-	return aHyphVals;
-}
 
 /*************************************************************************
  *					SwTxtFormatInfo::InitHyph()
@@ -1484,15 +981,6 @@ sal_Bool SwTxtFormatInfo::IsHyphenate() const
  *					SwTxtFormatInfo::GetDropFmt()
  *************************************************************************/
 
-// Dropcaps vom SwTxtFormatter::CTOR gerufen.
-const SwFmtDrop *SwTxtFormatInfo::GetDropFmt() const
-{
-	const SwFmtDrop *pDrop = &GetTxtFrm()->GetTxtNode()->GetSwAttrSet().GetDrop();
-	if( 1 >= pDrop->GetLines() ||
-		( !pDrop->GetChars() && !pDrop->GetWholeWord() ) )
-		pDrop = 0;
-	return pDrop;
-}
 
 /*************************************************************************
  *						SwTxtFormatInfo::Init()
@@ -1587,23 +1075,6 @@ SwTxtFormatInfo::SwTxtFormatInfo( const SwTxtFormatInfo& rInf,
 	bQuick	= rInf.bQuick;
 	bNoEndHyph	= sal_False;
 	bNoMidHyph	= sal_False;
-	bIgnoreFly = sal_False;
-    bFakeLineStart = sal_False;
-
-	cTabDecimal = 0;
-	cHookChar = 0;
-	nMaxHyph = 0;
-	bTestFormat = rInf.bTestFormat;
-	SetMulti( sal_True );
-    SetFirstMulti( rInf.IsFirstMulti() );
-}
-
-/*************************************************************************
- *				   SwTxtFormatInfo::_CheckFtnPortion()
- *************************************************************************/
-
-sal_Bool SwTxtFormatInfo::_CheckFtnPortion( SwLineLayout* pCurr )
-{
 	KSHORT nHeight = pCurr->GetRealHeight();
 	SwLinePortion *pPor = pCurr->GetPortion();
 	sal_Bool bRet = sal_False;
@@ -1687,17 +1158,6 @@ xub_StrLen SwTxtFormatInfo::ScanPortionEnd( const xub_StrLen nStart,
     				ASSERT( cPos, "Unexpected end of string" );
 				    if( cPos ) // robust
 				    {
-    					cHookChar = cPos;
-					    return i;
-				    }
-			    }
-
-                //
-                // Compatibility: First non-digit character behind a
-                // a digit character becomes the hook character
-                //
-                if ( bTabCompat )
-                {
                     if ( ( 0x2F < cPos && cPos < 0x3A ) ||
                          ( bNumFound && ( cPos == cThousandSep || cPos == cThousandSep2 ) ) )
                     {
@@ -1776,15 +1236,6 @@ SwTxtSlot::SwTxtSlot(
       pTempList( 0 )
 {
 	if( pCh )
-	{
-		aTxt = XubString( pCh, RTL_TEXTENCODING_MS_1252 );
-		bOn = sal_True;
-	}
-	else
-		bOn = pPor->GetExpTxt( *pNew, aTxt );
-
-	// Der Text wird ausgetauscht...
-	if( bOn )
 	{
 		pInf = (SwTxtSizeInfo*)pNew;
 		nIdx = pInf->GetIdx();
@@ -1876,16 +1327,6 @@ SwFontSave::SwFontSave( const SwTxtSizeInfo &rInf, SwFont *pNew,
             ( pNew->GetBackColor() && ! pFnt->GetBackColor() ) ||
             ( pNew->GetBackColor() && pFnt->GetBackColor() &&
               ( *pNew->GetBackColor() != *pFnt->GetBackColor() ) ) )
-		{
-			pNew->SetTransparent( sal_True );
-			pNew->SetAlign( ALIGN_BASELINE );
-			pInf->SetFont( pNew );
-		}
-		else
-			pFnt = 0;
-		pNew->Invalidate();
-        pNew->ChgPhysFnt( pInf->GetVsh(), *pInf->GetOut() );
-		if( pItr && pItr->GetFnt() == pFnt )
 		{
 			pIter = pItr;
 			pIter->SetFnt( pNew );

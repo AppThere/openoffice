@@ -73,272 +73,6 @@
 using namespace ::com::sun::star;
 using ::rtl::OUString;
 
-//-----------------------------------------------------------------------------
-static OUString
-lcl_AnyToString(uno::Any const& rVal) throw (lang::IllegalArgumentException)
-{
-	OUString sRet;
-    if(!(rVal >>= sRet))
-    {
-		throw lang::IllegalArgumentException();
-    }
-	return sRet;
-}
-//-----------------------------------------------------------------------------
-static sal_Int16
-lcl_AnyToInt16(uno::Any const& rVal) throw (lang::IllegalArgumentException)
-{
-	sal_Int16 nRet = 0;
-    if(!(rVal >>= nRet))
-    {
-        throw lang::IllegalArgumentException();
-    }
-    return nRet;
-}
-//-----------------------------------------------------------------------------
-static sal_Bool
-lcl_AnyToBool(uno::Any const& rVal) throw (lang::IllegalArgumentException)
-{
-    sal_Bool bRet = sal_False;
-    if(!(rVal >>= bRet))
-    {
-		throw lang::IllegalArgumentException();
-    }
-    return bRet;
-}
-
-static void
-lcl_AnyToBitMask(uno::Any const& rValue,
-        sal_uInt16 & rBitMask, const sal_uInt16 nBit)
-throw (lang::IllegalArgumentException)
-{
-    rBitMask = lcl_AnyToBool(rValue)
-        ? (rBitMask |  nBit)
-        : (rBitMask & ~nBit);
-}
-static void
-lcl_BitMaskToAny(uno::Any & o_rValue,
-        const sal_uInt16 nBitMask, const sal_uInt16 nBit)
-{
-    const sal_Bool bRet = 0 != (nBitMask & nBit);
-    o_rValue <<= bRet;
-}
-
-//-----------------------------------------------------------------------------
-static void
-lcl_ReAssignTOXType(SwDoc* pDoc, SwTOXBase& rTOXBase, const OUString& rNewName)
-{
-    const sal_uInt16 nUserCount = pDoc->GetTOXTypeCount( TOX_USER );
-    const SwTOXType* pNewType = 0;
-    for(sal_uInt16 nUser = 0; nUser < nUserCount; nUser++)
-    {
-        const SwTOXType* pType = pDoc->GetTOXType( TOX_USER, nUser );
-        if(pType->GetTypeName().Equals((String)rNewName))
-        {
-            pNewType = pType;
-            break;
-        }
-    }
-    if(!pNewType)
-    {
-        SwTOXType aNewType(TOX_USER, rNewName);
-        pNewType = pDoc->InsertTOXType( aNewType );
-    }
-
-    rTOXBase.RegisterToTOXType( *((SwTOXType*)pNewType) );
-}
-//-----------------------------------------------------------------------------
-static const char cUserDefined[] = "User-Defined";
-static const char cUserSuffix[] = " (user)";
-#define USER_LEN 12
-#define USER_AND_SUFFIXLEN 19
-
-void lcl_ConvertTOUNameToProgrammaticName(OUString& rTmp)
-{
-    ShellResource* pShellRes = ViewShell::GetShellRes();
-
-    if(rTmp.equals(pShellRes->aTOXUserName))
-    {
-        rTmp = OUString(C2U(cUserDefined));
-    }
-    // if the version is not English but the alternative index's name is
-    // "User-Defined" a " (user)" is appended
-    else if(rTmp.equalsAscii(cUserDefined))
-    {
-        rTmp += C2U(cUserSuffix);
-    }
-}
-//-----------------------------------------------------------------------------
-static void
-lcl_ConvertTOUNameToUserName(OUString& rTmp)
-{
-    ShellResource* pShellRes = ViewShell::GetShellRes();
-    if(rTmp.equalsAscii(cUserDefined))
-    {
-        rTmp = pShellRes->aTOXUserName;
-    }
-    else if(!pShellRes->aTOXUserName.EqualsAscii(cUserDefined) &&
-        USER_AND_SUFFIXLEN == rTmp.getLength())
-    {
-        //make sure that in non-English versions the " (user)" suffix is removed
-        if (rTmp.matchAsciiL(cUserDefined, sizeof(cUserDefined)) &&
-            rTmp.matchAsciiL(cUserSuffix, sizeof(cUserSuffix), USER_LEN))
-        {
-            rTmp = C2U(cUserDefined);
-        }
-    }
-}
-
-/* -----------------13.09.99 16:39-------------------
-
- --------------------------------------------------*/
-typedef ::cppu::WeakImplHelper2
-<   lang::XServiceInfo
-,   container::XIndexReplace
-> SwXDocumentIndexStyleAccess_Base;
-
-class SwXDocumentIndex::StyleAccess_Impl
-    : public SwXDocumentIndexStyleAccess_Base
-{
-
-private:
-    /// can be destroyed threadsafely, so no UnoImplPtr here
-    ::rtl::Reference<SwXDocumentIndex> m_xParent;
-
-    virtual ~StyleAccess_Impl();
-
-public:
-    StyleAccess_Impl(SwXDocumentIndex& rParentIdx);
-
-    // XServiceInfo
-    virtual ::rtl::OUString SAL_CALL getImplementationName()
-        throw (uno::RuntimeException);
-    virtual sal_Bool SAL_CALL
-        supportsService(const ::rtl::OUString& rServiceName)
-        throw (uno::RuntimeException);
-    virtual uno::Sequence< ::rtl::OUString > SAL_CALL
-        getSupportedServiceNames() throw (uno::RuntimeException);
-
-    // XElementAccess
-    virtual uno::Type SAL_CALL getElementType() throw (uno::RuntimeException);
-    virtual sal_Bool SAL_CALL hasElements() throw (uno::RuntimeException);
-
-    // XIndexAccess
-    virtual sal_Int32 SAL_CALL getCount() throw (uno::RuntimeException);
-    virtual uno::Any SAL_CALL getByIndex(sal_Int32 nIndex)
-        throw (lang::IndexOutOfBoundsException, lang::WrappedTargetException,
-                uno::RuntimeException);
-
-    // XIndexReplace
-    virtual void SAL_CALL
-        replaceByIndex(sal_Int32 Index, const uno::Any& rElement)
-        throw (lang::IllegalArgumentException, lang::IndexOutOfBoundsException,
-                lang::WrappedTargetException, uno::RuntimeException);
-
-};
-
-/* -----------------13.09.99 16:39-------------------
-
- --------------------------------------------------*/
-typedef ::cppu::WeakImplHelper2
-<   lang::XServiceInfo
-,   container::XIndexReplace
-> SwXDocumentIndexTokenAccess_Base;
-
-class SwXDocumentIndex::TokenAccess_Impl
-    : public SwXDocumentIndexTokenAccess_Base
-{
-
-private:
-    /// can be destroyed threadsafely, so no UnoImplPtr here
-    ::rtl::Reference<SwXDocumentIndex> m_xParent;
-
-    virtual ~TokenAccess_Impl();
-
-public:
-
-    TokenAccess_Impl(SwXDocumentIndex& rParentIdx);
-
-    // XServiceInfo
-    virtual ::rtl::OUString SAL_CALL getImplementationName()
-        throw (uno::RuntimeException);
-    virtual sal_Bool SAL_CALL
-        supportsService(const ::rtl::OUString& rServiceName)
-        throw (uno::RuntimeException);
-    virtual uno::Sequence< ::rtl::OUString > SAL_CALL
-        getSupportedServiceNames() throw (uno::RuntimeException);
-
-    // XElementAccess
-    virtual uno::Type SAL_CALL getElementType() throw (uno::RuntimeException);
-    virtual sal_Bool SAL_CALL hasElements() throw (uno::RuntimeException);
-
-    // XIndexAccess
-    virtual sal_Int32 SAL_CALL getCount() throw (uno::RuntimeException);
-    virtual uno::Any SAL_CALL getByIndex(sal_Int32 nIndex)
-        throw (lang::IndexOutOfBoundsException, lang::WrappedTargetException,
-                uno::RuntimeException);
-
-    // XIndexReplace
-    virtual void SAL_CALL
-        replaceByIndex(sal_Int32 Index, const uno::Any& rElement)
-        throw (lang::IllegalArgumentException, lang::IndexOutOfBoundsException,
-                lang::WrappedTargetException, uno::RuntimeException);
-
-};
-
-
-/******************************************************************
- * SwXDocumentIndex
- ******************************************************************/
-
-/* -----------------20.06.98 11:06-------------------
- *
- * --------------------------------------------------*/
-class SwDocIndexDescriptorProperties_Impl
-{
-private:
-    ::std::auto_ptr<SwTOXBase> m_pTOXBase;
-    OUString m_sUserTOXTypeName;
-
-public:
-    SwDocIndexDescriptorProperties_Impl(SwTOXType const*const pType);
-
-    SwTOXBase &     GetTOXBase() { return *m_pTOXBase; }
-    const OUString& GetTypeName() const { return m_sUserTOXTypeName; }
-    void  SetTypeName(const OUString& rSet) { m_sUserTOXTypeName = rSet; }
-};
-/* -----------------20.06.98 11:41-------------------
- *
- * --------------------------------------------------*/
-SwDocIndexDescriptorProperties_Impl::SwDocIndexDescriptorProperties_Impl(
-        SwTOXType const*const pType)
-{
-	SwForm aForm(pType->GetType());
-    m_pTOXBase.reset(new SwTOXBase(pType, aForm,
-                             nsSwTOXElement::TOX_MARK, pType->GetTypeName()));
-    if(pType->GetType() == TOX_CONTENT || pType->GetType() == TOX_USER)
-    {
-        m_pTOXBase->SetLevel(MAXLEVEL);
-    }
-    m_sUserTOXTypeName = pType->GetTypeName();
-}
-
-static sal_uInt16
-lcl_TypeToPropertyMap_Index(const TOXTypes eType)
-{
-    switch (eType)
-    {
-        case TOX_INDEX:         return PROPERTY_MAP_INDEX_IDX;
-        case TOX_CONTENT:       return PROPERTY_MAP_INDEX_CNTNT;
-        case TOX_TABLES:        return PROPERTY_MAP_INDEX_TABLES;
-        case TOX_ILLUSTRATIONS: return PROPERTY_MAP_INDEX_ILLUSTRATIONS;
-        case TOX_OBJECTS:       return PROPERTY_MAP_INDEX_OBJECTS;
-        case TOX_AUTHORITIES:   return PROPERTY_MAP_BIBLIOGRAPHY;
-        //case TOX_USER:
-        default:
-            return PROPERTY_MAP_INDEX_USER;
-    }
-}
 
 class SwXDocumentIndex::Impl
     : public SwClient
@@ -350,99 +84,6 @@ public:
     const TOXTypes              m_eTOXType;
     SwEventListenerContainer    m_ListenerContainer;
     bool                        m_bIsDescriptor;
-    SwDoc *                     m_pDoc;
-    ::std::auto_ptr<SwDocIndexDescriptorProperties_Impl> m_pProps;
-    uno::WeakReference<container::XIndexReplace> m_wStyleAccess;
-    uno::WeakReference<container::XIndexReplace> m_wTokenAccess;
-
-    Impl(   SwXDocumentIndex & rThis,
-            SwDoc & rDoc,
-            const TOXTypes eType,
-            SwTOXBaseSection const*const pBaseSection)
-        : SwClient((pBaseSection) ? pBaseSection->GetFmt() : 0)
-        , m_rPropSet(
-            *aSwMapProvider.GetPropertySet(lcl_TypeToPropertyMap_Index(eType)))
-        , m_eTOXType(eType)
-        , m_ListenerContainer(static_cast< ::cppu::OWeakObject* >(&rThis))
-        // #i111177# unxsols4 (Sun C++ 5.9 SunOS_sparc) may generate wrong code
-        , m_bIsDescriptor((0 == pBaseSection) ? true : false)
-        , m_pDoc(&rDoc)
-        , m_pProps((m_bIsDescriptor)
-            ? new SwDocIndexDescriptorProperties_Impl(rDoc.GetTOXType(eType, 0))
-            : 0)
-    {
-    }
-
-    SwSectionFmt * GetSectionFmt() const {
-        return static_cast<SwSectionFmt *>(
-                const_cast<SwModify *>(GetRegisteredIn()));
-    }
-
-    SwTOXBase & GetTOXSectionOrThrow() const
-    {
-        SwSectionFmt *const pSectionFmt(GetSectionFmt());
-        SwTOXBase *const pTOXSection( (m_bIsDescriptor)
-            ?  &m_pProps->GetTOXBase()
-            : ((pSectionFmt)
-                ? static_cast<SwTOXBaseSection*>(pSectionFmt->GetSection())
-                : 0));
-        if (!pTOXSection)
-        {
-            throw uno::RuntimeException(OUString(RTL_CONSTASCII_USTRINGPARAM(
-                    "SwXDocumentIndex: disposed or invalid")), 0);
-        }
-        return *pTOXSection;
-    }
-
-    sal_Int32 GetFormMax() const
-    {
-        SwTOXBase & rSection( GetTOXSectionOrThrow() );
-        return (m_bIsDescriptor)
-            ? SwForm::GetFormMaxLevel(m_eTOXType)
-            : rSection.GetTOXForm().GetFormMax();
-    }
-protected:
-    // SwClient
-    virtual void Modify(const SfxPoolItem *pOld, const SfxPoolItem *pNew);
-
-};
-
-/*-- 14.12.98 09:35:07---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-void SwXDocumentIndex::Impl::Modify(const SfxPoolItem *pOld, const SfxPoolItem *pNew)
-{
-    ClientModify(this, pOld, pNew);
-
-    if (!GetRegisteredIn())
-    {
-        m_ListenerContainer.Disposing();
-    }
-}
-
-/*-- 14.12.98 09:35:03---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-SwXDocumentIndex::SwXDocumentIndex(
-        SwTOXBaseSection const& rBaseSection, SwDoc & rDoc)
-    : m_pImpl( new SwXDocumentIndex::Impl( *this,
-                rDoc, rBaseSection.SwTOXBase::GetType(), & rBaseSection) )
-{
-}
-/* -----------------15.01.99 14:59-------------------
- *
- * --------------------------------------------------*/
-SwXDocumentIndex::SwXDocumentIndex(const TOXTypes eType, SwDoc& rDoc)
-    : m_pImpl( new SwXDocumentIndex::Impl( *this, rDoc, eType, 0) )
-{
-}
-
-/*-- 14.12.98 09:35:04---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-SwXDocumentIndex::~SwXDocumentIndex()
-{
-}
 
 uno::Reference<text::XDocumentIndex>
 SwXDocumentIndex::CreateXDocumentIndex(
@@ -451,14 +92,6 @@ SwXDocumentIndex::CreateXDocumentIndex(
     // re-use existing SwXDocumentIndex
     // #i105557#: do not iterate over the registered clients: race condition
     SwSectionFmt *const pFmt = rSection.GetFmt();
-    uno::Reference<text::XDocumentIndex> xIndex(pFmt->GetXObject(),
-            uno::UNO_QUERY);
-    if (!xIndex.is())
-    {
-        SwXDocumentIndex *const pIndex(new SwXDocumentIndex(rSection, rDoc));
-        xIndex.set(pIndex);
-        pFmt->SetXObject(uno::Reference<uno::XInterface>(xIndex));
-    }
     return xIndex;
 }
 
@@ -466,16 +99,6 @@ SwXDocumentIndex::CreateXDocumentIndex(
 
  ---------------------------------------------------------------------------*/
 const uno::Sequence< sal_Int8 > & SwXDocumentIndex::getUnoTunnelId()
-{
-    static uno::Sequence< sal_Int8 > aSeq = ::CreateUnoTunnelId();
-	return aSeq;
-}
-/* -----------------------------10.03.00 18:04--------------------------------
-
- ---------------------------------------------------------------------------*/
-sal_Int64 SAL_CALL
-SwXDocumentIndex::getSomething(const uno::Sequence< sal_Int8 >& rId)
-throw (uno::RuntimeException)
 {
     return ::sw::UnoTunnelImpl<SwXDocumentIndex>(rId, this);
 }
@@ -497,57 +120,6 @@ throw (uno::RuntimeException)
 {
     vos::OGuard g(Application::GetSolarMutex());
 
-	return C2U("com.sun.star.text.BaseIndex") == rServiceName
-        || ((TOX_INDEX == m_pImpl->m_eTOXType) &&
-            rServiceName.equalsAscii("com.sun.star.text.DocumentIndex"))
-        || ((TOX_CONTENT == m_pImpl->m_eTOXType) &&
-            rServiceName.equalsAscii("com.sun.star.text.ContentIndex"))
-        || ((TOX_USER == m_pImpl->m_eTOXType) &&
-            rServiceName.equalsAscii("com.sun.star.text.UserDefinedIndex"))
-        || ((TOX_ILLUSTRATIONS == m_pImpl->m_eTOXType) &&
-            rServiceName.equalsAscii("com.sun.star.text.IllustrationsIndex"))
-        || ((TOX_TABLES == m_pImpl->m_eTOXType) &&
-            rServiceName.equalsAscii("com.sun.star.text.TableIndex"))
-        || ((TOX_OBJECTS == m_pImpl->m_eTOXType) &&
-            rServiceName.equalsAscii("com.sun.star.text.ObjectIndex"))
-        || ((TOX_AUTHORITIES == m_pImpl->m_eTOXType) &&
-            rServiceName.equalsAscii("com.sun.star.text.Bibliography"));
-}
-/* -----------------------------06.04.00 15:01--------------------------------
-
- ---------------------------------------------------------------------------*/
-uno::Sequence< OUString > SAL_CALL
-SwXDocumentIndex::getSupportedServiceNames() throw (uno::RuntimeException)
-{
-    vos::OGuard g(Application::GetSolarMutex());
-
-	uno::Sequence< OUString > aRet(2);
-	OUString* pArray = aRet.getArray();
-	pArray[0] = C2U("com.sun.star.text.BaseIndex");
-    switch (m_pImpl->m_eTOXType)
-    {
-        case TOX_INDEX:
-            pArray[1] = C2U("com.sun.star.text.DocumentIndex");
-        break;
-        case TOX_CONTENT:
-            pArray[1] = C2U("com.sun.star.text.ContentIndex");
-        break;
-        case TOX_TABLES:
-            pArray[1] = C2U("com.sun.star.text.TableIndex");
-        break;
-        case TOX_ILLUSTRATIONS:
-            pArray[1] = C2U("com.sun.star.text.IllustrationsIndex");
-        break;
-        case TOX_OBJECTS:
-            pArray[1] = C2U("com.sun.star.text.ObjectIndex");
-        break;
-        case TOX_AUTHORITIES:
-            pArray[1] = C2U("com.sun.star.text.Bibliography");
-        break;
-		//case TOX_USER:
-		default:
-			pArray[1] = C2U("com.sun.star.text.UserDefinedIndex");
-	}
 	return aRet;
 }
 
@@ -583,21 +155,6 @@ throw (uno::RuntimeException)
 
 /*-- 14.12.98 09:35:05---------------------------------------------------
 
-  -----------------------------------------------------------------------*/
-void lcl_CalcLayout(SwDoc *pDoc)
-{
-    ViewShell *pViewShell = 0;
-    SwEditShell* pEditShell = pDoc ? pDoc->GetEditShell(&pViewShell) : 0;
-    if (pEditShell)
-    {
-        pEditShell->CalcLayout();
-    }
-    else if (pViewShell)
-    {
-        pViewShell->CalcLayout();
-    }
-
-}
 
 void SAL_CALL SwXDocumentIndex::update() throw (uno::RuntimeException)
 {
@@ -655,27 +212,6 @@ throw (beans::UnknownPropertyException, beans::PropertyVetoException,
     }
     if (pEntry->nFlags & beans::PropertyAttribute::READONLY)
     {
-        throw beans::PropertyVetoException(
-            OUString(RTL_CONSTASCII_USTRINGPARAM("Property is read-only: " ))
-                + rPropertyName,
-            static_cast<cppu::OWeakObject *>(this));
-    }
-
-    SwSectionFmt *const pSectionFmt(m_pImpl->GetSectionFmt());
-    SwTOXBase & rTOXBase( m_pImpl->GetTOXSectionOrThrow() );
-
-    sal_uInt16 nCreate = rTOXBase.GetCreateType();
-    sal_uInt16 nTOIOptions = 0;
-    sal_uInt16 nOLEOptions = rTOXBase.GetOLEOptions();
-    const TOXTypes eTxBaseType = rTOXBase.GetTOXType()->GetType();
-    if (eTxBaseType == TOX_INDEX)
-    {
-        nTOIOptions = rTOXBase.GetOptions();
-    }
-    SwForm  aForm(rTOXBase.GetTOXForm());
-    sal_Bool bForm = sal_False;
-    switch (pEntry->nWID)
-    {
         case WID_IDX_TITLE:
         {
             OUString sNewName;
@@ -731,83 +267,11 @@ throw (beans::UnknownPropertyException, beans::PropertyVetoException,
             rTOXBase.SetLanguage(SvxLocaleToLanguage(aLocale));
         }
         break;
-        case WID_IDX_SORT_ALGORITHM:
-        {
-            OUString sTmp;
-            if (!(rValue >>= sTmp))
-            {
-                throw lang::IllegalArgumentException();
-            }
-            rTOXBase.SetSortAlgorithm(sTmp);
-        }
-        break;
         case WID_LEVEL:
         {
             rTOXBase.SetLevel(lcl_AnyToInt16(rValue));
         }
         break;
-        case WID_CREATE_FROM_MARKS:
-            lcl_AnyToBitMask(rValue, nCreate, nsSwTOXElement::TOX_MARK);
-        break;
-        case WID_CREATE_FROM_OUTLINE:
-            lcl_AnyToBitMask(rValue, nCreate, nsSwTOXElement::TOX_OUTLINELEVEL);
-        break;
-//          case WID_PARAGRAPH_STYLE_NAMES             :DBG_ERROR("not implemented")
-//          break;
-        case WID_CREATE_FROM_CHAPTER:
-            rTOXBase.SetFromChapter(lcl_AnyToBool(rValue));
-        break;
-        case WID_CREATE_FROM_LABELS:
-            rTOXBase.SetFromObjectNames(! lcl_AnyToBool(rValue));
-        break;
-        case WID_PROTECTED:
-        {
-            sal_Bool bSet = lcl_AnyToBool(rValue);
-            rTOXBase.SetProtected(bSet);
-            if (pSectionFmt)
-            {
-                static_cast<SwTOXBaseSection &>(rTOXBase).SetProtect(bSet);
-            }
-        }
-        break;
-        case WID_USE_ALPHABETICAL_SEPARATORS:
-            lcl_AnyToBitMask(rValue, nTOIOptions,
-                    nsSwTOIOptions::TOI_ALPHA_DELIMITTER);
-        break;
-        case WID_USE_KEY_AS_ENTRY:
-            lcl_AnyToBitMask(rValue, nTOIOptions,
-                    nsSwTOIOptions::TOI_KEY_AS_ENTRY);
-        break;
-        case WID_USE_COMBINED_ENTRIES:
-            lcl_AnyToBitMask(rValue, nTOIOptions,
-                    nsSwTOIOptions::TOI_SAME_ENTRY);
-        break;
-        case WID_IS_CASE_SENSITIVE:
-            lcl_AnyToBitMask(rValue, nTOIOptions,
-                    nsSwTOIOptions::TOI_CASE_SENSITIVE);
-        break;
-        case WID_USE_P_P:
-            lcl_AnyToBitMask(rValue, nTOIOptions, nsSwTOIOptions::TOI_FF);
-        break;
-        case WID_USE_DASH:
-            lcl_AnyToBitMask(rValue, nTOIOptions, nsSwTOIOptions::TOI_DASH);
-        break;
-        case WID_USE_UPPER_CASE:
-            lcl_AnyToBitMask(rValue, nTOIOptions,
-                    nsSwTOIOptions::TOI_INITIAL_CAPS);
-        break;
-        case WID_IS_COMMA_SEPARATED:
-            bForm = sal_True;
-            aForm.SetCommaSeparated(lcl_AnyToBool(rValue));
-        break;
-        case WID_LABEL_CATEGORY:
-        {
-            // convert file-format/API/external programmatic english name
-            // to internal UI name before usage
-            String aName( SwStyleNameMapper::GetSpecialExtraUIName(
-                                lcl_AnyToString(rValue) ) );
-            rTOXBase.SetSequenceName( aName );
-        }
         break;
         case WID_LABEL_DISPLAY_TYPE:
         {
@@ -954,342 +418,6 @@ throw (beans::UnknownPropertyException, beans::PropertyVetoException,
 
 /*-- 14.12.98 09:35:05---------------------------------------------------
 
-  -----------------------------------------------------------------------*/
-uno::Any SAL_CALL
-SwXDocumentIndex::getPropertyValue(const OUString& rPropertyName)
-throw (beans::UnknownPropertyException, lang::WrappedTargetException,
-        uno::RuntimeException)
-{
-	vos::OGuard aGuard(Application::GetSolarMutex());
-
-	uno::Any aRet;
-    SfxItemPropertySimpleEntry const*const pEntry =
-        m_pImpl->m_rPropSet.getPropertyMap()->getByName(rPropertyName);
-    if (!pEntry)
-    {
-        throw beans::UnknownPropertyException(
-            OUString(RTL_CONSTASCII_USTRINGPARAM("Unknown property: "))
-                + rPropertyName,
-            static_cast< cppu::OWeakObject * >(this));
-    }
-
-    SwSectionFmt *const pSectionFmt( m_pImpl->GetSectionFmt() );
-    SwTOXBase* pTOXBase = 0;
-    if (pSectionFmt)
-    {
-        pTOXBase = static_cast<SwTOXBaseSection*>(pSectionFmt->GetSection());
-    }
-    else if (m_pImpl->m_bIsDescriptor)
-    {
-        pTOXBase = &m_pImpl->m_pProps->GetTOXBase();
-    }
-	if(pTOXBase)
-	{
-        const sal_uInt16 nCreate = pTOXBase->GetCreateType();
-        const sal_uInt16 nOLEOptions = pTOXBase->GetOLEOptions();
-        const sal_uInt16 nTOIOptions =
-            (pTOXBase->GetTOXType()->GetType() == TOX_INDEX)
-            ? pTOXBase->GetOptions()
-            : 0U;
-		const SwForm& rForm = pTOXBase->GetTOXForm();
-        switch(pEntry->nWID)
-		{
-			case WID_IDX_CONTENT_SECTION:
-			case WID_IDX_HEADER_SECTION :
-                if(WID_IDX_CONTENT_SECTION == pEntry->nWID)
-				{
-                    const uno::Reference <text::XTextSection> xContentSect =
-                        SwXTextSection::CreateXTextSection( pSectionFmt );
-					aRet <<= xContentSect;
-				}
-				else
-				{
-					SwSections aSectArr;
-                    pSectionFmt->GetChildSections(aSectArr,
-                            SORTSECT_NOT, sal_False);
-					for(sal_uInt16 i = 0; i < aSectArr.Count(); i++)
-					{
-						SwSection* pSect = aSectArr[i];
-						if(pSect->GetType() == TOX_HEADER_SECTION)
-						{
-                            const uno::Reference <text::XTextSection> xHeader =
-                                SwXTextSection::CreateXTextSection(
-                                    pSect->GetFmt() );
-                            aRet <<= xHeader;
-							break;
-						}
-					}
-				}
-			break;
-			case WID_IDX_TITLE	:
-			{
-				OUString uRet(pTOXBase->GetTitle());
-                aRet <<= uRet;
-				break;
-			}
-            case WID_IDX_NAME:
-                aRet <<= OUString(pTOXBase->GetTOXName());
-            break;
-            case WID_USER_IDX_NAME:
-            {
-                OUString sTmp;
-                if (!m_pImpl->m_bIsDescriptor)
-                {
-                    sTmp = pTOXBase->GetTOXType()->GetTypeName();
-                }
-                else
-                {
-                    sTmp = m_pImpl->m_pProps->GetTypeName();
-                }
-                //I18N
-                lcl_ConvertTOUNameToProgrammaticName(sTmp);
-                aRet <<= sTmp;
-            }
-            break;
-            case WID_IDX_LOCALE:
-                aRet <<= SvxCreateLocale(pTOXBase->GetLanguage());
-            break;
-            case WID_IDX_SORT_ALGORITHM:
-                aRet <<= OUString(pTOXBase->GetSortAlgorithm());
-            break;
-			case WID_LEVEL		:
-                aRet <<= static_cast<sal_Int16>(pTOXBase->GetLevel());
-			break;
-            case WID_CREATE_FROM_MARKS:
-                lcl_BitMaskToAny(aRet, nCreate, nsSwTOXElement::TOX_MARK);
-			break;
-            case WID_CREATE_FROM_OUTLINE:
-                lcl_BitMaskToAny(aRet, nCreate,
-                        nsSwTOXElement::TOX_OUTLINELEVEL);
-			break;
-            case WID_CREATE_FROM_CHAPTER:
-            {
-                const sal_Bool bRet = pTOXBase->IsFromChapter();
-                aRet <<= bRet;
-            }
-			break;
-            case WID_CREATE_FROM_LABELS:
-            {
-                const sal_Bool bRet = ! pTOXBase->IsFromObjectNames();
-                aRet <<= bRet;
-            }
-			break;
-            case WID_PROTECTED:
-            {
-                const sal_Bool bRet = pTOXBase->IsProtected();
-                aRet <<= bRet;
-            }
-			break;
-			case WID_USE_ALPHABETICAL_SEPARATORS:
-                lcl_BitMaskToAny(aRet, nTOIOptions,
-                        nsSwTOIOptions::TOI_ALPHA_DELIMITTER);
-			break;
-            case WID_USE_KEY_AS_ENTRY:
-                lcl_BitMaskToAny(aRet, nTOIOptions,
-                        nsSwTOIOptions::TOI_KEY_AS_ENTRY);
-			break;
-            case WID_USE_COMBINED_ENTRIES:
-                lcl_BitMaskToAny(aRet, nTOIOptions,
-                        nsSwTOIOptions::TOI_SAME_ENTRY);
-			break;
-            case WID_IS_CASE_SENSITIVE:
-                lcl_BitMaskToAny(aRet, nTOIOptions,
-                        nsSwTOIOptions::TOI_CASE_SENSITIVE);
-			break;
-			case WID_USE_P_P:
-                lcl_BitMaskToAny(aRet, nTOIOptions, nsSwTOIOptions::TOI_FF);
-			break;
-            case WID_USE_DASH:
-                lcl_BitMaskToAny(aRet, nTOIOptions, nsSwTOIOptions::TOI_DASH);
-			break;
-            case WID_USE_UPPER_CASE:
-                lcl_BitMaskToAny(aRet, nTOIOptions,
-                        nsSwTOIOptions::TOI_INITIAL_CAPS);
-			break;
-			case WID_IS_COMMA_SEPARATED:
-            {
-                const sal_Bool bRet = rForm.IsCommaSeparated();
-                aRet <<= bRet;
-            }
-			break;
-            case WID_LABEL_CATEGORY:
-            {
-                // convert internal UI name to
-                // file-format/API/external programmatic english name
-                // before usage
-                String aName( SwStyleNameMapper::GetSpecialExtraProgName(
-                                    pTOXBase->GetSequenceName() ) );
-                aRet <<= OUString( aName );
-            }
-			break;
-            case WID_LABEL_DISPLAY_TYPE:
-            {
-				sal_Int16 nSet = text::ReferenceFieldPart::TEXT;
-				switch (pTOXBase->GetCaptionDisplay())
-				{
-                    case CAPTION_COMPLETE:
-                        nSet = text::ReferenceFieldPart::TEXT;
-                    break;
-                    case CAPTION_NUMBER:
-                        nSet = text::ReferenceFieldPart::CATEGORY_AND_NUMBER;
-                    break;
-                    case CAPTION_TEXT:
-                        nSet = text::ReferenceFieldPart::ONLY_CAPTION;
-                    break;
-				}
-				aRet <<= nSet;
-			}
-			break;
-            case WID_USE_LEVEL_FROM_SOURCE:
-            {
-                const sal_Bool bRet = pTOXBase->IsLevelFromChapter();
-                aRet <<= bRet;
-            }
-			break;
-            case WID_LEVEL_FORMAT:
-            {
-                uno::Reference< container::XIndexReplace > xTokenAccess(
-                    m_pImpl->m_wTokenAccess);
-                if (!xTokenAccess.is())
-                {
-                    xTokenAccess = new TokenAccess_Impl(*this);
-                    m_pImpl->m_wTokenAccess = xTokenAccess;
-                }
-                aRet <<= xTokenAccess;
-			}
-			break;
-			case WID_LEVEL_PARAGRAPH_STYLES:
-            {
-                uno::Reference< container::XIndexReplace > xStyleAccess(
-                    m_pImpl->m_wStyleAccess);
-                if (!xStyleAccess.is())
-                {
-                    xStyleAccess = new StyleAccess_Impl(*this);
-                    m_pImpl->m_wStyleAccess = xStyleAccess;
-                }
-                aRet <<= xStyleAccess;
-			}
-			break;
-            case WID_MAIN_ENTRY_CHARACTER_STYLE_NAME:
-            {
-				String aString;
-				SwStyleNameMapper::FillProgName(
-						pTOXBase->GetMainEntryCharStyle(),
-						aString,
-						nsSwGetPoolIdFromName::GET_POOLID_CHRFMT,
-						sal_True);
-				aRet <<= OUString( aString );
-			}
-			break;
-            case WID_CREATE_FROM_TABLES:
-                lcl_BitMaskToAny(aRet, nCreate, nsSwTOXElement::TOX_TABLE);
-			break;
-            case WID_CREATE_FROM_TEXT_FRAMES:
-                lcl_BitMaskToAny(aRet, nCreate, nsSwTOXElement::TOX_FRAME);
-			break;
-            case WID_CREATE_FROM_GRAPHIC_OBJECTS:
-                lcl_BitMaskToAny(aRet, nCreate, nsSwTOXElement::TOX_GRAPHIC);
-			break;
-            case WID_CREATE_FROM_EMBEDDED_OBJECTS:
-                lcl_BitMaskToAny(aRet, nCreate, nsSwTOXElement::TOX_OLE);
-			break;
-			case WID_CREATE_FROM_STAR_MATH:
-                lcl_BitMaskToAny(aRet, nOLEOptions, nsSwTOOElements::TOO_MATH);
-			break;
-            case WID_CREATE_FROM_STAR_CHART:
-                lcl_BitMaskToAny(aRet, nOLEOptions, nsSwTOOElements::TOO_CHART);
-			break;
-            case WID_CREATE_FROM_STAR_CALC:
-                lcl_BitMaskToAny(aRet, nOLEOptions, nsSwTOOElements::TOO_CALC);
-			break;
-            case WID_CREATE_FROM_STAR_DRAW:
-                lcl_BitMaskToAny(aRet, nOLEOptions,
-                        nsSwTOOElements::TOO_DRAW_IMPRESS);
-			break;
-			case WID_CREATE_FROM_OTHER_EMBEDDED_OBJECTS:
-                lcl_BitMaskToAny(aRet, nOLEOptions, nsSwTOOElements::TOO_OTHER);
-			break;
-			case WID_CREATE_FROM_PARAGRAPH_STYLES:
-                lcl_BitMaskToAny(aRet, nCreate, nsSwTOXElement::TOX_TEMPLATE);
-			break;
-            case WID_PARA_HEAD:
-			{
-				//Header steht an Pos 0
-				String aString;
-				SwStyleNameMapper::FillProgName(rForm.GetTemplate( 0 ), aString,
-						nsSwGetPoolIdFromName::GET_POOLID_TXTCOLL, sal_True );
-				aRet <<= OUString( aString );
-			}
-			break;
-            case WID_PARA_SEP:
-			{
-				String aString;
-				SwStyleNameMapper::FillProgName(
-						rForm.GetTemplate( 1 ),
-						aString,
-						nsSwGetPoolIdFromName::GET_POOLID_TXTCOLL,
-						sal_True);
-				aRet <<= OUString( aString );
-			}
-			break;
-            case WID_PARA_LEV1:
-            case WID_PARA_LEV2:
-            case WID_PARA_LEV3:
-            case WID_PARA_LEV4:
-            case WID_PARA_LEV5:
-            case WID_PARA_LEV6:
-            case WID_PARA_LEV7:
-            case WID_PARA_LEV8:
-            case WID_PARA_LEV9:
-            case WID_PARA_LEV10:
-            {
-                // in sdbcx::Index Label 1 begins at Pos 2 otherwise at Pos 1
-				sal_uInt16 nLPos = pTOXBase->GetType() == TOX_INDEX ? 2 : 1;
-				String aString;
-				SwStyleNameMapper::FillProgName(
-                        rForm.GetTemplate(nLPos + pEntry->nWID - WID_PARA_LEV1),
-						aString,
-						nsSwGetPoolIdFromName::GET_POOLID_TXTCOLL,
-						sal_True);
-				aRet <<= OUString( aString );
-			}
-			break;
-			case WID_IS_RELATIVE_TABSTOPS:
-            {
-                const sal_Bool bRet = rForm.IsRelTabPos();
-                aRet <<= bRet;
-            }
-			break;
-			case WID_INDEX_MARKS:
-			{
-				SwTOXMarks aMarks;
-                const SwTOXType* pType = pTOXBase->GetTOXType();
-                SwTOXMark::InsertTOXMarks( aMarks, *pType );
-                uno::Sequence< uno::Reference<text::XDocumentIndexMark> > aXMarks(aMarks.Count());
-                uno::Reference<text::XDocumentIndexMark>* pxMarks = aXMarks.getArray();
-				for(sal_uInt16 i = 0; i < aMarks.Count(); i++)
-				{
- 					SwTOXMark* pMark = aMarks.GetObject(i);
-                    pxMarks[i] = SwXDocumentIndexMark::CreateXDocumentIndexMark(
-                        *m_pImpl->m_pDoc,
-                        *const_cast<SwTOXType*>(pType), *pMark);
-				}
-                aRet <<= aXMarks;
-			}
-			break;
-			default:
-				//this is for items only
-                if(WID_PRIMARY_KEY > pEntry->nWID)
-				{
-                    const SwAttrSet& rSet =
-                        m_pImpl->m_pDoc->GetTOXBaseAttrSet(*pTOXBase);
-                    aRet = m_pImpl->m_rPropSet.getPropertyValue(
-                            rPropertyName, rSet);
-				}
-		}
-	}
-	return aRet;
-}
 
 /*-- 14.12.98 09:35:06---------------------------------------------------
 
@@ -1620,31 +748,7 @@ public:
     OUString                    m_sSecondaryKeyReading;
     OUString                    m_sUserIndexName;
 
-    Impl(   SwXDocumentIndexMark & rThis,
-            SwDoc *const pDoc,
-            const enum TOXTypes eType,
-            SwTOXType *const pType, SwTOXMark const*const pMark)
-        : SwClient(const_cast<SwTOXMark*>(pMark))
-        , m_bInReplaceMark(false)
-        , m_rPropSet(
-            *aSwMapProvider.GetPropertySet(lcl_TypeToPropertyMap_Mark(eType)))
-        , m_eTOXType(eType)
-        , m_ListenerContainer(static_cast< ::cppu::OWeakObject* >(&rThis))
-// #i112513#: unxsols4 (Sun C++ 5.9 SunOS_sparc) generates wrong code for this
-//        , m_bIsDescriptor(0 == pMark)
-        , m_bIsDescriptor((0 == pMark) ? true : false)
-        , m_TypeDepend(this, pType)
-        , m_pTOXMark(pMark)
-        , m_pDoc(pDoc)
-        , m_bMainEntry(sal_False)
-        , m_nLevel(0)
-    {
-    }
 
-    SwTOXType * GetTOXType() const {
-        return static_cast<SwTOXType*>(
-                const_cast<SwModify *>(m_TypeDepend.GetRegisteredIn()));
-    }
 
     void DeleteTOXMark()
     {
@@ -1786,24 +890,6 @@ SwXDocumentIndexMark::getImplementationName() throw (uno::RuntimeException)
 }
 /* -----------------------------06.04.00 15:07--------------------------------
 
- ---------------------------------------------------------------------------*/
-sal_Bool SAL_CALL
-SwXDocumentIndexMark::supportsService(const OUString& rServiceName)
-throw (uno::RuntimeException)
-{
-    vos::OGuard g(Application::GetSolarMutex());
-
-    return rServiceName.equalsAscii(cBaseMark)
-        || rServiceName.equalsAscii(cTextContent)
-        || ((m_pImpl->m_eTOXType == TOX_USER)
-                && rServiceName.equalsAscii(cUserMark))
-        || ((m_pImpl->m_eTOXType == TOX_CONTENT)
-                && rServiceName.equalsAscii(cContentMark))
-        || ((m_pImpl->m_eTOXType == TOX_INDEX)
-                && rServiceName.equalsAscii(cIdxMark))
-        || ((m_pImpl->m_eTOXType == TOX_INDEX)
-                && rServiceName.equalsAscii(cIdxMarkAsian));
-}
 /* -----------------------------06.04.00 15:07--------------------------------
 
  ---------------------------------------------------------------------------*/
@@ -1811,28 +897,6 @@ uno::Sequence< OUString > SAL_CALL
 SwXDocumentIndexMark::getSupportedServiceNames() throw (uno::RuntimeException)
 {
     vos::OGuard g(Application::GetSolarMutex());
-
-    const sal_Int32 nCnt = (m_pImpl->m_eTOXType == TOX_INDEX) ? 4 : 3;
-    uno::Sequence< OUString > aRet(nCnt);
-	OUString* pArray = aRet.getArray();
-	pArray[0] = C2U(cBaseMark);
-	pArray[1] = C2U(cTextContent);
-    switch (m_pImpl->m_eTOXType)
-	{
-        case TOX_USER:
-            pArray[2] = C2U(cUserMark);
-        break;
-        case TOX_CONTENT:
-            pArray[2] = C2U(cContentMark);
-        break;
-        case TOX_INDEX:
-            pArray[2] = C2U(cIdxMark);
-            pArray[3] = C2U(cIdxMarkAsian);
-        break;
-
-		default:
-			;
-	}
 	return aRet;
 }
 
@@ -2020,16 +1084,6 @@ throw (lang::IllegalArgumentException, uno::RuntimeException)
     m_pImpl->m_bIsDescriptor = sal_False;
 }
 
-template<typename T> struct NotContainedIn
-{
-    ::std::vector<T> const& m_rVector;
-    explicit NotContainedIn(::std::vector<T> const& rVector)
-        : m_rVector(rVector) { }
-    bool operator() (T const& rT) {
-        return ::std::find(m_rVector.begin(), m_rVector.end(), rT)
-                    == m_rVector.end();
-    }
-};
 
 void SwXDocumentIndexMark::Impl::InsertTOXMark(
         SwTOXType & rTOXType, SwTOXMark & rMark, SwPaM & rPam,
@@ -2067,10 +1121,6 @@ void SwXDocumentIndexMark::Impl::InsertTOXMark(
     }
 
     pDoc->InsertPoolItem(rPam, rMark, nInsertFlags);
-    if (bMark && *rPam.GetPoint() > *rPam.GetMark())
-    {
-        rPam.Exchange();
-    }
 
     // rMark was copied into the document pool; now retrieve real format...
     SwTxtAttr * pTxtAttr(0);
@@ -2089,9 +1139,6 @@ void SwXDocumentIndexMark::Impl::InsertTOXMark(
         {
             pTxtAttr = *iter;
         }
-    }
-    else
-    {
         pTxtAttr = rPam.GetNode()->GetTxtNode()->GetTxtAttrForCharAt(
             rPam.GetPoint()->nContent.GetIndex()-1, RES_TXTATR_TOXMARK );
     }
@@ -2200,28 +1247,6 @@ uno::Reference< beans::XPropertySetInfo > SAL_CALL
 SwXDocumentIndexMark::getPropertySetInfo() throw (uno::RuntimeException)
 {
     vos::OGuard g(Application::GetSolarMutex());
-
-    static uno::Reference< beans::XPropertySetInfo >  xInfos[3];
-    int nPos = 0;
-    switch (m_pImpl->m_eTOXType)
-    {
-        case TOX_INDEX:     nPos = 0; break;
-        case TOX_CONTENT:   nPos = 1; break;
-        case TOX_USER:      nPos = 2; break;
-		default:
-			;
-    }
-    if(!xInfos[nPos].is())
-    {
-        const uno::Reference< beans::XPropertySetInfo > xInfo =
-            m_pImpl->m_rPropSet.getPropertySetInfo();
-        // extend PropertySetInfo!
-        const uno::Sequence<beans::Property> aPropSeq = xInfo->getProperties();
-        xInfos[nPos] = new SfxExtItemPropertySetInfo(
-            aSwMapProvider.GetPropertyMapEntries(
-                PROPERTY_MAP_PARAGRAPH_EXTENSIONS),
-            aPropSeq );
-    }
     return xInfos[nPos];
 }
 
@@ -2489,27 +1514,6 @@ throw (beans::UnknownPropertyException, lang::WrappedTargetException,
     "SwXDocumentIndexMark::removePropertyChangeListener(): not implemented");
 }
 
-void SAL_CALL
-SwXDocumentIndexMark::addVetoableChangeListener(
-        const ::rtl::OUString& /*rPropertyName*/,
-        const uno::Reference< beans::XVetoableChangeListener >& /*xListener*/)
-throw (beans::UnknownPropertyException, lang::WrappedTargetException,
-    uno::RuntimeException)
-{
-    OSL_ENSURE(false,
-        "SwXDocumentIndexMark::addVetoableChangeListener(): not implemented");
-}
-
-void SAL_CALL
-SwXDocumentIndexMark::removeVetoableChangeListener(
-        const ::rtl::OUString& /*rPropertyName*/,
-        const uno::Reference< beans::XVetoableChangeListener >& /*xListener*/)
-throw (beans::UnknownPropertyException, lang::WrappedTargetException,
-        uno::RuntimeException)
-{
-    OSL_ENSURE(false,
-    "SwXDocumentIndexMark::removeVetoableChangeListener(): not implemented");
-}
 
 
 /******************************************************************

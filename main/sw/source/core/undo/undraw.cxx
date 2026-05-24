@@ -55,149 +55,17 @@
 #include <viewsh.hxx>
 
 
-struct SwUndoGroupObjImpl
-{
-	SwDrawFrmFmt* pFmt;
-	SdrObject* pObj;
-	sal_uLong nNodeIdx;
-};
-
-
-// Draw-Objecte
-
-IMPL_LINK( SwDoc, AddDrawUndo, SdrUndoAction *, pUndo )
-{
-#if OSL_DEBUG_LEVEL > 1
-	sal_uInt16 nId = pUndo->GetId();
-    (void)nId;
-	String sComment( pUndo->GetComment() );
-#endif
-
-    if (GetIDocumentUndoRedo().DoesUndo() &&
-        GetIDocumentUndoRedo().DoesDrawUndo())
-    {
-		const SdrMarkList* pMarkList = 0;
-		ViewShell* pSh = GetCurrentViewShell();
-		if( pSh && pSh->HasDrawView() )
-			pMarkList = &pSh->GetDrawView()->GetMarkedObjectList();
-
-        GetIDocumentUndoRedo().AppendUndo( new SwSdrUndo(pUndo, pMarkList) );
-	}
-	else
-		delete pUndo;
-	return 0;
-}
-
-SwSdrUndo::SwSdrUndo( SdrUndoAction* pUndo, const SdrMarkList* pMrkLst )
-	: SwUndo( UNDO_DRAWUNDO ), pSdrUndo( pUndo )
-{
-	if( pMrkLst && pMrkLst->GetMarkCount() )
-		pMarkList = new SdrMarkList( *pMrkLst );
-	else
-		pMarkList = 0;
-}
-
-SwSdrUndo::~SwSdrUndo()
-{
-	delete pSdrUndo;
-	delete pMarkList;
-}
-
-void SwSdrUndo::UndoImpl(::sw::UndoRedoContext & rContext)
-{
-	pSdrUndo->Undo();
-    rContext.SetSelections(0, pMarkList);
-}
 
 void SwSdrUndo::RedoImpl(::sw::UndoRedoContext & rContext)
 {
 	pSdrUndo->Redo();
-    rContext.SetSelections(0, pMarkList);
-}
-
-String SwSdrUndo::GetComment() const
-{
 	return pSdrUndo->GetComment();
 }
 
 //--------------------------------------------
 
-void lcl_SendRemoveToUno( SwFmt& rFmt )
-{
-	SwPtrMsgPoolItem aMsgHint( RES_REMOVE_UNO_OBJECT, &rFmt );
-	rFmt.ModifyNotification( &aMsgHint, &aMsgHint );
-}
 
-void lcl_SaveAnchor( SwFrmFmt* pFmt, sal_uLong& rNodePos )
-{
-	const SwFmtAnchor& rAnchor = pFmt->GetAnchor();
-    if ((FLY_AT_PARA == rAnchor.GetAnchorId()) ||
-        (FLY_AT_CHAR == rAnchor.GetAnchorId()) ||
-        (FLY_AT_FLY  == rAnchor.GetAnchorId()) ||
-        (FLY_AS_CHAR == rAnchor.GetAnchorId()))
-    {
-		rNodePos = rAnchor.GetCntntAnchor()->nNode.GetIndex();
-		xub_StrLen nCntntPos = 0;
 
-        if (FLY_AS_CHAR == rAnchor.GetAnchorId())
-        {
-			nCntntPos = rAnchor.GetCntntAnchor()->nContent.GetIndex();
-
-			// destroy TextAttribute
-			SwTxtNode *pTxtNd = pFmt->GetDoc()->GetNodes()[ rNodePos ]->GetTxtNode();
-			ASSERT( pTxtNd, "No text node found!" );
-            SwTxtFlyCnt* pAttr = static_cast<SwTxtFlyCnt*>(
-                pTxtNd->GetTxtAttrForCharAt( nCntntPos, RES_TXTATR_FLYCNT ));
-			// attribute still in text node, delete
-			if( pAttr && pAttr->GetFlyCnt().GetFrmFmt() == pFmt )
-			{
-				// just set pointer to 0, don't delete
-				((SwFmtFlyCnt&)pAttr->GetFlyCnt()).SetFlyFmt();
-				SwIndex aIdx( pTxtNd, nCntntPos );
-                pTxtNd->EraseText( aIdx, 1 );
-            }
-        }
-        else if (FLY_AT_CHAR == rAnchor.GetAnchorId())
-        {
-			nCntntPos = rAnchor.GetCntntAnchor()->nContent.GetIndex();
-        }
-
-        pFmt->SetFmtAttr( SwFmtAnchor( rAnchor.GetAnchorId(), nCntntPos ) );
-	}
-}
-
-void lcl_RestoreAnchor( SwFrmFmt* pFmt, sal_uLong& rNodePos )
-{
-	const SwFmtAnchor& rAnchor = pFmt->GetAnchor();
-    if ((FLY_AT_PARA == rAnchor.GetAnchorId()) ||
-        (FLY_AT_CHAR == rAnchor.GetAnchorId()) ||
-        (FLY_AT_FLY  == rAnchor.GetAnchorId()) ||
-        (FLY_AS_CHAR == rAnchor.GetAnchorId()))
-    {
-		xub_StrLen nCntntPos = rAnchor.GetPageNum();
-		SwNodes& rNds = pFmt->GetDoc()->GetNodes();
-
-		SwNodeIndex aIdx( rNds, rNodePos );
-		SwPosition aPos( aIdx );
-
-		SwFmtAnchor aTmp( rAnchor.GetAnchorId() );
-        if ((FLY_AS_CHAR == rAnchor.GetAnchorId()) ||
-            (FLY_AT_CHAR == rAnchor.GetAnchorId()))
-        {
-			aPos.nContent.Assign( aIdx.GetNode().GetCntntNode(), nCntntPos );
-        }
-		aTmp.SetAnchor( &aPos );
-        pFmt->SetFmtAttr( aTmp );
-
-        if (FLY_AS_CHAR == rAnchor.GetAnchorId())
-        {
-			SwTxtNode *pTxtNd = aIdx.GetNode().GetTxtNode();
-            ASSERT( pTxtNd, "no Text Node" );
-            SwFmtFlyCnt aFmt( pFmt );
-            pTxtNd->InsertItem( aFmt, nCntntPos, nCntntPos );
-        }
-    }
-}
 
 SwUndoDrawGroup::SwUndoDrawGroup( sal_uInt16 nCnt )
 	: SwUndo( UNDO_DRAWGROUP ), nSize( nCnt + 1 ), bDelFmt( sal_True )
@@ -223,77 +91,6 @@ void SwUndoDrawGroup::UndoImpl(::sw::UndoRedoContext &)
 {
 	bDelFmt = sal_False;
 
-	// save group object
-	SwDrawFrmFmt* pFmt = pObjArr->pFmt;
-	SwDrawContact* pDrawContact = (SwDrawContact*)pFmt->FindContactObj();
-	SdrObject* pObj	= pDrawContact->GetMaster();
-	pObjArr->pObj = pObj;
-
-	// object will destroy itself
-	pDrawContact->Changed( *pObj, SDRUSERCALL_DELETE, pObj->GetLastBoundRect() );
-	pObj->SetUserCall( 0 );
-
-	::lcl_SaveAnchor( pFmt, pObjArr->nNodeIdx );
-
-	// notify UNO objects to decouple
-	::lcl_SendRemoveToUno( *pFmt );
-
-	// remove from array
-	SwDoc* pDoc = pFmt->GetDoc();
-	SwSpzFrmFmts& rFlyFmts = *(SwSpzFrmFmts*)pDoc->GetSpzFrmFmts();
-	rFlyFmts.Remove( rFlyFmts.GetPos( pFmt ));
-
-	for( sal_uInt16 n = 1; n < nSize; ++n )
-	{
-		SwUndoGroupObjImpl& rSave = *( pObjArr + n );
-
-		::lcl_RestoreAnchor( rSave.pFmt, rSave.nNodeIdx );
-		rFlyFmts.Insert( rSave.pFmt, rFlyFmts.Count() );
-
-		pObj = rSave.pObj;
-
-		SwDrawContact *pContact = new SwDrawContact( rSave.pFmt, pObj );
-		pContact->ConnectToLayout();
-        // #i45718# - follow-up of #i35635# move object to visible layer
-        pContact->MoveObjToVisibleLayer( pObj );
-        // #i45952# - notify that position attributes are already set
-        ASSERT( rSave.pFmt->ISA(SwDrawFrmFmt),
-                "<SwUndoDrawGroup::Undo(..)> - wrong type of frame format for drawing object" );
-        if ( rSave.pFmt->ISA(SwDrawFrmFmt) )
-        {
-            static_cast<SwDrawFrmFmt*>(rSave.pFmt)->PosAttrSet();
-        }
-	}
-}
-
-void SwUndoDrawGroup::RedoImpl(::sw::UndoRedoContext &)
-{
-	bDelFmt = sal_True;
-
-	// remove from array
-	SwDoc* pDoc = pObjArr->pFmt->GetDoc();
-	SwSpzFrmFmts& rFlyFmts = *(SwSpzFrmFmts*)pDoc->GetSpzFrmFmts();
-	SdrObject* pObj;
-
-	for( sal_uInt16 n = 1; n < nSize; ++n )
-	{
-		SwUndoGroupObjImpl& rSave = *( pObjArr + n );
-
-		pObj = rSave.pObj;
-
-		SwDrawContact *pContact = (SwDrawContact*)GetUserCall(pObj);
-
-	    // object will destroy itself
-		pContact->Changed( *pObj, SDRUSERCALL_DELETE, pObj->GetLastBoundRect() );
-		pObj->SetUserCall( 0 );
-
-		::lcl_SaveAnchor( rSave.pFmt, rSave.nNodeIdx );
-
-    	// notify UNO objects to decouple
-		::lcl_SendRemoveToUno( *rSave.pFmt );
-
-		rFlyFmts.Remove( rFlyFmts.GetPos( rSave.pFmt ));
-	}
 
 	// re-insert group object
 	::lcl_RestoreAnchor( pObjArr->pFmt, pObjArr->nNodeIdx );
@@ -313,26 +110,6 @@ void SwUndoDrawGroup::RedoImpl(::sw::UndoRedoContext &)
     }
 }
 
-void SwUndoDrawGroup::AddObj( sal_uInt16 nPos, SwDrawFrmFmt* pFmt, SdrObject* pObj )
-{
-	SwUndoGroupObjImpl& rSave = *( pObjArr + nPos + 1 );
-	rSave.pObj = pObj;
-	rSave.pFmt = pFmt;
-	::lcl_SaveAnchor( pFmt, rSave.nNodeIdx );
-
-   	// notify UNO objects to decouple
-	::lcl_SendRemoveToUno( *pFmt );
-
-	// remove from array
-	SwSpzFrmFmts& rFlyFmts = *(SwSpzFrmFmts*)pFmt->GetDoc()->GetSpzFrmFmts();
-	rFlyFmts.Remove( rFlyFmts.GetPos( pFmt ));
-}
-
-void SwUndoDrawGroup::SetGroupFmt( SwDrawFrmFmt* pFmt )
-{
-	pObjArr->pObj = 0;
-	pObjArr->pFmt = pFmt;
-}
 
 
 // ------------------------------
@@ -358,13 +135,6 @@ SwUndoDrawUnGroup::SwUndoDrawUnGroup( SdrObjGroup* pObj )
    	// notify UNO objects to decouple
 	::lcl_SendRemoveToUno( *pFmt );
 
-	// remove from array
-	SwSpzFrmFmts& rFlyFmts = *(SwSpzFrmFmts*)pFmt->GetDoc()->GetSpzFrmFmts();
-	rFlyFmts.Remove( rFlyFmts.GetPos( pFmt ));
-}
-
-SwUndoDrawUnGroup::~SwUndoDrawUnGroup()
-{
 	if( bDelFmt )
 	{
 		SwUndoGroupObjImpl* pTmp = pObjArr + 1;

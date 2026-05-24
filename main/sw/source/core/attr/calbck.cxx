@@ -543,17 +543,3 @@ SwClient* SwClientIter::Last( TypeId nType )
 	return pAct;
 }
 
-SwClient* SwClientIter::Previous()
-{
-	do {
-	    if( pDelNext == pAct )
-		    pAct = pAct->pLeft;
-	    else
-		    pAct = pDelNext->pLeft;
-	    pDelNext = pAct;
-
-		if( pAct && pAct->IsA( aSrchId ) )
-			break;
-	} while( pAct );
-	return pAct;
-}

@@ -58,76 +58,7 @@ PrintMonitor::PrintMonitor( Window *pParent, PrintMonitorType eType )
 }
 /*---------------------------------------------------------------------
 
----------------------------------------------------------------------*/
-void lcl_ResizeControl( Window* pWin, long nDiff )
-{
-    Size aSize( pWin->GetSizePixel() );
-    aSize.Width() += nDiff;
-    pWin->SetSizePixel( aSize );
-}
-void lcl_RePosControl( Window* pWin, long nDiff )
-{
-    Point aPos( pWin->GetPosPixel() );
-    aPos.X()  += nDiff;
-    pWin->SetPosPixel( aPos );
-}
 
-void PrintMonitor::ResizeControls()
-{
-    Size aDlgSize( GetSizePixel() );
-    Size aPrinterSize( aPrinter.GetSizePixel() );
-    long nPrinterTextWidth = aPrinter.GetTextWidth( aPrinter.GetText() );
-    if( nPrinterTextWidth > aPrinterSize.Width() )
-    {
-        //increase control and dialog width if printer text is too long
-        //do not increase dialog width more than three times
-        long nDiff = nPrinterTextWidth - aPrinterSize.Width();
-        if( nDiff > 2 * aDlgSize.Width() )
-        {
-            aPrinter.SetStyle( WB_RIGHT | aPrinter.GetStyle() );
-            nDiff = 2 * aDlgSize.Width();
-        }
-        aDlgSize.Width() += nDiff;
-        SetSizePixel(aDlgSize);
-        lcl_ResizeControl( &aPrinter, nDiff );
-
-        nDiff /= 2;
-        lcl_RePosControl( &aDocName, nDiff );
-        lcl_RePosControl( &aPrinting, nDiff );
-        lcl_RePosControl( &aPrintInfo, nDiff );
-        lcl_RePosControl( &aCancel, nDiff );
-    }
-}
-/*---------------------------------------------------------------------
-	Progress Indicator for Creation of personalized Mail Merge documents:
----------------------------------------------------------------------*/
-
-CreateMonitor::CreateMonitor( Window *pParent )
-:	ModelessDialog( pParent, SW_RES(DLG_MM_CREATIONMONITOR) ),
-	m_aStatus	        (this, SW_RES( FT_STATUS )),
-    m_aProgress	        (this, SW_RES( FT_PROGRESS )),
-    m_aCreateDocuments	(this, SW_RES( FT_CREATEDOCUMENTS )),
-    m_aCounting	        (this, SW_RES( FT_COUNTING )),
-	m_aCancelButton		(this, SW_RES( PB_CANCELPRNMON	)),
-    m_sCountingPattern(),
-    m_sVariable_Total( String::CreateFromAscii("%Y") ),
-    m_sVariable_Position( String::CreateFromAscii("%X") ),
-    m_nTotalCount(0),
-    m_nCurrentPosition(0)
-{
-	FreeResource();
-
-    m_sCountingPattern = m_aCounting.GetText();
-    m_aCounting.SetText(String::CreateFromAscii("..."));
-}
-
-void CreateMonitor::UpdateCountingText()
-{
-    String sText(m_sCountingPattern);
-    sText.SearchAndReplaceAll( m_sVariable_Total, String::CreateFromInt32( m_nTotalCount ) );
-    sText.SearchAndReplaceAll( m_sVariable_Position, String::CreateFromInt32( m_nCurrentPosition ) );
-    m_aCounting.SetText(sText);
-}
 
 void CreateMonitor::SetTotalCount( sal_Int32 nTotal )
 {

@@ -63,111 +63,12 @@
 sal_Bool SwTxtCursor::bRightMargin = sal_False;
 
 
-/*************************************************************************
- *                    lcl_GetCharRectInsideField
- *
- * After calculating the position of a character during GetCharRect
- * this function allows to find the coordinates of a position (defined
- * in pCMS->pSpecialPos) inside a special portion (e.g., a field)
- *************************************************************************/
-void lcl_GetCharRectInsideField( SwTxtSizeInfo& rInf, SwRect& rOrig,
-                                 const SwCrsrMoveState& rCMS,
-                                 const SwLinePortion& rPor )
-{
-    ASSERT( rCMS.pSpecialPos, "Information about special pos missing" )
-
-    if ( rPor.InFldGrp() && ((SwFldPortion&)rPor).GetExp().Len() )
-    {
-        const sal_uInt16 nCharOfst = rCMS.pSpecialPos->nCharOfst;
-        sal_uInt16 nFldIdx = 0;
-        sal_uInt16 nFldLen = 0;
-
-        const XubString* pString = 0;
-        const SwLinePortion* pPor = &rPor;
-        do
-        {
-            if ( pPor->InFldGrp() )
-            {
-                pString = &((SwFldPortion*)pPor)->GetExp();
-                nFldLen = pString->Len();
-            }
-            else
-            {
-                pString = 0;
-                nFldLen = 0;
-            }
-
-            if ( ! pPor->GetPortion() || nFldIdx + nFldLen > nCharOfst )
-                break;
-
-            nFldIdx = nFldIdx + nFldLen;
-            rOrig.Pos().X() += pPor->Width();
-            pPor = pPor->GetPortion();
-
-        } while ( sal_True );
-
-        ASSERT( nCharOfst >= nFldIdx, "Request of position inside field failed" )
-        sal_uInt16 nLen = nCharOfst - nFldIdx + 1;
-
-        if ( pString )
-        {
-            // get script for field portion
-            rInf.GetFont()->SetActual( SwScriptInfo::WhichFont( 0, pString, 0 ) );
-
-            xub_StrLen nOldLen = pPor->GetLen();
-            ((SwLinePortion*)pPor)->SetLen( nLen - 1 );
-            const SwTwips nX1 = pPor->GetLen() ?
-                                pPor->GetTxtSize( rInf ).Width() :
-                                0;
-
-            SwTwips nX2 = 0;
-            if ( rCMS.bRealWidth )
-            {
-                ((SwLinePortion*)pPor)->SetLen( nLen );
-                nX2 = pPor->GetTxtSize( rInf ).Width();
-            }
-
-            ((SwLinePortion*)pPor)->SetLen( nOldLen );
-
-            rOrig.Pos().X() += nX1;
-            rOrig.Width( ( nX2 > nX1 ) ?
-                         ( nX2 - nX1 ) :
-                           1 );
-        }
-    }
-    else
-    {
-        // special cases: no common fields, e.g., graphic number portion,
-        // FlyInCntPortions, Notes
-        rOrig.Width( rCMS.bRealWidth && rPor.Width() ? rPor.Width() : 1 );
-    }
-}
 
 // --> OD 2010-05-05 #i111284#
 namespace {
-    bool AreListLevelIndentsApplicableAndLabelAlignmentActive( const SwTxtNode& rTxtNode )
-    {
-        bool bRet( false );
-
-        if ( rTxtNode.AreListLevelIndentsApplicable() )
-        {
-            const SwNumFmt& rNumFmt =
-                    rTxtNode.GetNumRule()->Get( static_cast<sal_uInt16>(rTxtNode.GetActualListLevel()) );
-            if ( rNumFmt.GetPositionAndSpaceMode() == SvxNumberFormat::LABEL_ALIGNMENT )
-            {
-                bRet = true;
-            }
-        }
-
-        return bRet;
-    }
 } // end of anonymous namespace
 // <--
 
-/*************************************************************************
- *				  SwTxtMargin::CtorInitTxtMargin()
- *************************************************************************/
-void SwTxtMargin::CtorInitTxtMargin( SwTxtFrm *pNewFrm, SwTxtSizeInfo *pNewInf )
 {
 	CtorInitTxtIter( pNewFrm, pNewInf );
 
@@ -240,28 +141,7 @@ void SwTxtMargin::CtorInitTxtMargin( SwTxtFrm *pNewFrm, SwTxtSizeInfo *pNewInf )
             nLeft = pFrm->Frm().Left() +
                     Max( long( rSpace.GetTxtLeft() + nLMWithNum ),
                          pFrm->Prt().Left() );
-        }
-    }
-
-    nRight = pFrm->Frm().Left() + pFrm->Prt().Left() + pFrm->Prt().Width();
-
-	if( nLeft >= nRight &&
-         // --> FME 2005-08-10 #i53066# Omit adjustment of nLeft for numbered
-         // paras inside cells inside new documents:
-        ( pNode->getIDocumentSettingAccess()->get(IDocumentSettingAccess::IGNORE_FIRST_LINE_INDENT_IN_NUMBERING) ||
-          !pFrm->IsInTab() ||
-          !nLMWithNum ) )
-         // <--
-    {
 		nLeft = pFrm->Prt().Left() + pFrm->Frm().Left();
-	    if( nLeft >= nRight )   // z.B. bei grossen Absatzeinzuegen in schmalen Tabellenspalten
-		    nRight = nLeft + 1; // einen goennen wir uns immer
-    }
-
-	if( pFrm->IsFollow() && pFrm->GetOfst() )
-		nFirst = nLeft;
-	else
-	{
         short nFLOfst = 0;
         long nFirstLineOfs = 0;
 		if( !pNode->GetFirstLineOfsWithNum( nFLOfst ) &&

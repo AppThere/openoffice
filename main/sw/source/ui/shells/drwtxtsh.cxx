@@ -96,14 +96,6 @@ using namespace ::com::sun::star::i18n;
 
 
 
-SFX_IMPL_INTERFACE(SwDrawTextShell, SfxShell, SW_RES(STR_SHELLNAME_DRAW_TEXT))
-{
-	SFX_POPUPMENU_REGISTRATION(SW_RES(MN_DRWTXT_POPUPMENU));
-	SFX_OBJECTBAR_REGISTRATION(SFX_OBJECTBAR_OBJECT, SW_RES(RID_DRAW_TEXT_TOOLBOX));
-	SFX_CHILDWINDOW_REGISTRATION(SvxFontWorkChildWindow::GetChildWindowId());
-}
-
-TYPEINIT1(SwDrawTextShell,SfxShell)
 
 /*--------------------------------------------------------------------
 	Beschreibung:
@@ -111,87 +103,9 @@ TYPEINIT1(SwDrawTextShell,SfxShell)
 
 
 
-void SwDrawTextShell::Init()
-{
-	SwWrtShell &rSh = GetShell();
-	pSdrView = rSh.GetDrawView();
-    SdrOutliner * pOutliner = pSdrView->GetTextEditOutliner();
-    //#97471# mouse click _and_ key input at the same time
-    if( !pOutliner )
-        return ;
-    OutlinerView* pOLV = pSdrView->GetTextEditOutlinerView();
-	sal_uLong nCtrl = pOutliner->GetControlWord();
-	nCtrl |= EE_CNTRL_AUTOCORRECT;
-
-	SetUndoManager(&pOutliner->GetUndoManager());
-
-	// jetzt versuchen wir mal ein AutoSpell
-
-	const SwViewOption* pVOpt = rSh.GetViewOptions();
-	if(pVOpt->IsOnlineSpell())
-	{
-		nCtrl |= EE_CNTRL_ONLINESPELLING|EE_CNTRL_ALLOWBIGOBJS;
-	}
-	else
-        nCtrl &= ~(EE_CNTRL_ONLINESPELLING);
-
-	pOutliner->SetControlWord(nCtrl);
-    pOLV->ShowCursor();
-}
-
-/*--------------------------------------------------------------------
-	Beschreibung:
- --------------------------------------------------------------------*/
-
-
-SwDrawTextShell::SwDrawTextShell(SwView &rV) :
-	SfxShell(&rV),
-	rView(rV)
-{
-	SwWrtShell &rSh = GetShell();
-	SetPool(rSh.GetAttrPool().GetSecondaryPool());
-
-	Init();
-
-	rSh.NoEdit(sal_True);
-	SetName(String::CreateFromAscii("ObjectText"));
-	SetHelpId(SW_DRWTXTSHELL);
-    SfxShell::SetContextName(sfx2::sidebar::EnumContext::GetContextName(sfx2::sidebar::EnumContext::Context_DrawText));
-}
-
-/*--------------------------------------------------------------------
-	Beschreibung:
- --------------------------------------------------------------------*/
 
 
 
-__EXPORT SwDrawTextShell::~SwDrawTextShell()
-{
-    if ( GetView().GetCurShell() == this )
-        rView.ResetSubShell();
-}
-
-SwWrtShell& SwDrawTextShell::GetShell()
-{
-	return rView.GetWrtShell();
-}
-
-
-/*--------------------------------------------------------------------
-	Beschreibung:	Slots mit dieser Statusmethode disablen
- --------------------------------------------------------------------*/
-
-void SwDrawTextShell::StateDisableItems( SfxItemSet &rSet )
-{
-	SfxWhichIter aIter(rSet);
-	sal_uInt16 nWhich = aIter.FirstWhich();
-
-	while (nWhich)
-	{
-		rSet.DisableItem( nWhich );
-		nWhich = aIter.NextWhich();
-	}
-}
 
 
 /*************************************************************************
@@ -231,24 +145,6 @@ sal_Bool SwDrawTextShell::IsTextEdit()
  --------------------------------------------------------------------*/
 
 
-
-void SwDrawTextShell::ExecFontWork(SfxRequest& rReq)
-{
-    SwWrtShell &rSh = GetShell();
-    FieldUnit eMetric = ::GetDfltMetric(0 != PTR_CAST(SwWebView, &rSh.GetView()));
-    SW_MOD()->PutItem(SfxUInt16Item(SID_ATTR_METRIC, static_cast< sal_uInt16 >(eMetric)) );
-    SfxViewFrame* pVFrame = GetView().GetViewFrame();
-	if ( rReq.GetArgs() )
-	{
-		pVFrame->SetChildWindow(SvxFontWorkChildWindow::GetChildWindowId(),
-								((const SfxBoolItem&) (rReq.GetArgs()->
-								Get(SID_FONTWORK))).GetValue());
-	}
-	else
-		pVFrame->ToggleChildWindow(SvxFontWorkChildWindow::GetChildWindowId());
-
-	pVFrame->GetBindings().Invalidate(SID_FONTWORK);
-}
 
 /*--------------------------------------------------------------------
 	Beschreibung:

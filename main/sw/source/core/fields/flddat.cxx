@@ -46,83 +46,16 @@ SwDateTimeFieldType::SwDateTimeFieldType(SwDoc* pInitDoc)
 	Beschreibung:
  --------------------------------------------------------------------*/
 
-SwFieldType* SwDateTimeFieldType::Copy() const
-{
-	SwDateTimeFieldType *pTmp = new SwDateTimeFieldType(GetDoc());
-	return pTmp;
-}
-
-/*--------------------------------------------------------------------
-	Beschreibung: Datum/Zeit-Feld
- --------------------------------------------------------------------*/
-
-SwDateTimeField::SwDateTimeField(SwDateTimeFieldType* pInitType, sal_uInt16 nSub, sal_uLong nFmt, sal_uInt16 nLng)
-	: SwValueField(pInitType, nFmt, nLng, 0.0),
-	nSubType(nSub),
-	nOffset(0)
-{
-	if (!nFmt)
-	{
-		SvNumberFormatter* pFormatter = GetDoc()->GetNumberFormatter();
-		if (nSubType & DATEFLD)
-			ChangeFormat(pFormatter->GetFormatIndex(NF_DATE_SYSTEM_SHORT, GetLanguage()));
-		else
-			ChangeFormat(pFormatter->GetFormatIndex(NF_TIME_HHMMSS, GetLanguage()));
-	}
-	if (IsFixed())
-	{
-        DateTime aDateTime;
-        SetDateTime(aDateTime);
-	}
-}
 
 /*--------------------------------------------------------------------
 	Beschreibung:
  --------------------------------------------------------------------*/
 
-String SwDateTimeField::Expand() const
-{
-	double fVal;
-
-	if (!(IsFixed()))
-	{
-        DateTime aDateTime;
-        fVal = GetDateTime(GetDoc(), aDateTime);
-	}
-	else
-		fVal = GetValue();
-
-	if (nOffset)
-		fVal += (double)(nOffset * 60L) / 86400.0;
-
-	return ExpandValue(fVal, GetFormat(), GetLanguage());
-}
 
 /*--------------------------------------------------------------------
 	Beschreibung:
  --------------------------------------------------------------------*/
 
-SwField* SwDateTimeField::Copy() const
-{
-	SwDateTimeField *pTmp =
-		new SwDateTimeField((SwDateTimeFieldType*)GetTyp(), nSubType,
-											GetFormat(), GetLanguage());
-
-	pTmp->SetValue(GetValue());
-	pTmp->SetOffset(nOffset);
-    pTmp->SetAutomaticLanguage(IsAutomaticLanguage());
-
-	return pTmp;
-}
-
-/*--------------------------------------------------------------------
-	Beschreibung:
- --------------------------------------------------------------------*/
-
-sal_uInt16 SwDateTimeField::GetSubType() const
-{
-	return nSubType;
-}
 
 /*--------------------------------------------------------------------
 	Beschreibung:
@@ -146,18 +79,6 @@ void SwDateTimeField::SetPar2(const String& rStr)
  --------------------------------------------------------------------*/
 
 String SwDateTimeField::GetPar2() const
-{
-	if (nOffset)
-		return String::CreateFromInt32(nOffset);
-	else
-		return aEmptyStr;
-}
-
-/*--------------------------------------------------------------------
-	Beschreibung:
- --------------------------------------------------------------------*/
-
-void SwDateTimeField::SetDateTime(const DateTime& rDT)
 {
     SetValue(GetDateTime(GetDoc(), rDT));
 }

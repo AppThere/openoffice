@@ -82,65 +82,7 @@ void lcl_swcss1_setEncoding( SwFmt& rFmt, rtl_TextEncoding eEnc );
 
 /* */
 
-// Implementierung des SwCSS1Parsers (eigentlich swcss1.cxx)
-static struct SwCSS1ItemIds
-{
-	sal_uInt16 nFmtBreak;
-	sal_uInt16 nFmtPageDesc;
-	sal_uInt16 nFmtKeep;
 
-	SwCSS1ItemIds() :
-		nFmtBreak( RES_BREAK ),
-		nFmtPageDesc( RES_PAGEDESC ),
-		nFmtKeep( RES_KEEP )
-	{}
-
-} aItemIds;
-
-void SwCSS1Parser::ChgPageDesc( const SwPageDesc *pPageDesc,
-								const SwPageDesc& rNewPageDesc )
-{
-	sal_uInt16 nPageDescs = pDoc->GetPageDescCnt();
-    sal_uInt16 i;
-	for( i=0; i<nPageDescs; i++ )
-		if( pPageDesc == &(const_cast<const SwDoc *>(pDoc)->GetPageDesc(i)) )
-		{
-			pDoc->ChgPageDesc( i, rNewPageDesc );
-			return;
-		}
-
-	ASSERT( i<nPageDescs, "Seitenvorlage nicht gefunden" );
-}
-
-SwCSS1Parser::SwCSS1Parser( SwDoc *pD, sal_uInt32 aFHeights[7], const String& rBaseURL, sal_Bool bNewDoc ) :
-    SvxCSS1Parser( pD->GetAttrPool(), rBaseURL, MM50/2,
-				   (sal_uInt16*)&aItemIds, sizeof(aItemIds) / sizeof(sal_uInt16) ),
-	pDoc( pD ),
-	nDropCapCnt( 0 ),
-	bIsNewDoc( bNewDoc ),
-	bBodyBGColorSet( sal_False ),
-	bBodyBackgroundSet( sal_False ),
-	bBodyTextSet( sal_False ),
-	bBodyLinkSet( sal_False ),
-	bBodyVLinkSet( sal_False ),
-	bSetFirstPageDesc( sal_False ),
-	bSetRightPageDesc( sal_False ),
-	bTableHeaderTxtCollSet( sal_False ),
-	bTableTxtCollSet( sal_False ),
-	bLinkCharFmtsSet( sal_False )
-{
-	aFontHeights[0] = aFHeights[0];
-	aFontHeights[1] = aFHeights[1];
-	aFontHeights[2] = aFHeights[2];
-	aFontHeights[3] = aFHeights[3];
-	aFontHeights[4] = aFHeights[4];
-	aFontHeights[5] = aFHeights[5];
-	aFontHeights[6] = aFHeights[6];
-}
-
-SwCSS1Parser::~SwCSS1Parser()
-{
-}
 
 
 /* */
@@ -1161,20 +1103,6 @@ sal_uInt32 SwCSS1Parser::GetFontHeight( sal_uInt16 nSize ) const
 	return aFontHeights[ nSize>6 ? 6 : nSize ];
 }
 
-const FontList *SwCSS1Parser::GetFontList() const
-{
-	const FontList *pFList = 0;
-	SwDocShell *pDocSh = pDoc->GetDocShell();
-	if( pDocSh )
-	{
-		const SvxFontListItem *pFListItem =
-			(const SvxFontListItem *)pDocSh->GetItem(SID_ATTR_CHAR_FONTLIST);
-		if( pFListItem )
-			pFList = pFListItem->GetFontList();
-	}
-
-	return pFList;
-}
 
 /* */
 
@@ -1189,30 +1117,6 @@ SwCharFmt* SwCSS1Parser::GetChrFmt( sal_uInt16 nToken2, const String& rClass ) c
 	case HTML_CITIATION_ON: 	nPoolId = RES_POOLCHR_HTML_CITIATION;   break;
 	case HTML_STRONG_ON:		nPoolId = RES_POOLCHR_HTML_STRONG;      break;
 	case HTML_CODE_ON:			nPoolId = RES_POOLCHR_HTML_CODE;        break;
-	case HTML_SAMPLE_ON:		nPoolId = RES_POOLCHR_HTML_SAMPLE;      break;
-	case HTML_KEYBOARD_ON:		nPoolId = RES_POOLCHR_HTML_KEYBOARD;    break;
-	case HTML_VARIABLE_ON:		nPoolId = RES_POOLCHR_HTML_VARIABLE;    break;
-	case HTML_DEFINSTANCE_ON:	nPoolId = RES_POOLCHR_HTML_DEFINSTANCE; break;
-	case HTML_TELETYPE_ON:		nPoolId = RES_POOLCHR_HTML_TELETYPE;    break;
-
-	case HTML_SHORTQUOTE_ON:	sName = OOO_STRING_SVTOOLS_HTML_shortquote; 	break;
-	case HTML_LANGUAGE_ON:		sName = OOO_STRING_SVTOOLS_HTML_language; 	break;
-	case HTML_AUTHOR_ON:		sName = OOO_STRING_SVTOOLS_HTML_author; 		break;
-	case HTML_PERSON_ON:		sName = OOO_STRING_SVTOOLS_HTML_person; 		break;
-	case HTML_ACRONYM_ON:		sName = OOO_STRING_SVTOOLS_HTML_acronym; 		break;
-	case HTML_ABBREVIATION_ON:	sName = OOO_STRING_SVTOOLS_HTML_abbreviation;	break;
-	case HTML_INSERTEDTEXT_ON:	sName = OOO_STRING_SVTOOLS_HTML_insertedtext;	break;
-	case HTML_DELETEDTEXT_ON:	sName = OOO_STRING_SVTOOLS_HTML_deletedtext; 	break;
-	}
-
-	// die Vorlage suchen oder anlegen (geht nur mit Namen)
-	if( !nPoolId && !sName )
-		return 0;
-
-	// Die Vorlage (ohne Class) suchen oder anlegen
-	SwCharFmt *pCFmt = 0;
-	if( nPoolId )
-	{
 		pCFmt = GetCharFmtFromPool( nPoolId );
 	}
 	else
@@ -1227,32 +1131,6 @@ SwCharFmt* SwCSS1Parser::GetChrFmt( sal_uInt16 nToken2, const String& rClass ) c
 	}
 
 	ASSERT( pCFmt, "Keine Zeichen-Vorlage???" );
-
-	// Wenn es eine Klasse gibt, die Klassen-Vorlage suchen aber nicht
-	// neu anlegen.
-	String aClass( rClass );
-	GetScriptFromClass( aClass, sal_False );
-	if( aClass.Len() )
-	{
-		String aTmp( pCFmt->GetName() );
-		AddClassName( aTmp, aClass );
-		SwCharFmt *pClassCFmt = pDoc->FindCharFmtByName( aTmp );
-		if( pClassCFmt )
-		{
-			pCFmt = pClassCFmt;
-		}
-		else
-		{
-			SvxCSS1MapEntry *pClass = GetClass( aClass );
-			if( pClass )
-			{
-				pCFmt = pDoc->MakeCharFmt( aTmp, pCFmt );
-				pCFmt->SetAuto( sal_False );
-				SfxItemSet aItemSet( pClass->GetItemSet() );
-				SetCharFmtAttrs( pCFmt, aItemSet );
-			}
-		}
-	}
 
 	return pCFmt;
 }
@@ -1277,106 +1155,7 @@ SwTxtFmtColl *SwCSS1Parser::GetTxtCollFromPool( sal_uInt16 nPoolId ) const
 	return pColl;
 }
 
-SwCharFmt *SwCSS1Parser::GetCharFmtFromPool( sal_uInt16 nPoolId ) const
-{
-	sal_uInt16 nOldArrLen = pDoc->GetCharFmts()->Count();
 
-	SwCharFmt *pCharFmt = pDoc->GetCharFmtFromPool( nPoolId );
-
-	if( bIsNewDoc )
-	{
-		sal_uInt16 nArrLen = pDoc->GetCharFmts()->Count();
-
-		for( sal_uInt16 i=nOldArrLen; i<nArrLen; i++ )
-			lcl_swcss1_setEncoding( *(*pDoc->GetCharFmts())[i],
-									GetDfltEncoding() );
-	}
-
-	return pCharFmt;
-}
-
-SwTxtFmtColl *SwCSS1Parser::GetTxtFmtColl( sal_uInt16 nTxtColl,
-										   const String& rClass )
-{
-	SwTxtFmtColl* pColl = 0;
-
-	String aClass( rClass );
-	GetScriptFromClass( aClass, sal_False );
-	if( RES_POOLCOLL_TEXT == nTxtColl && aClass.Len() >= 9 &&
-		('s' == aClass.GetChar(0) || 'S' == aClass.GetChar(0) ) )
-	{
-		if( aClass.EqualsIgnoreCaseAscii(OOO_STRING_SVTOOLS_HTML_sdendnote) )
-		{
-			nTxtColl = RES_POOLCOLL_ENDNOTE;
-			aClass = aEmptyStr;
-		}
-		else if( aClass.EqualsIgnoreCaseAscii(OOO_STRING_SVTOOLS_HTML_sdfootnote) )
-		{
-			nTxtColl = RES_POOLCOLL_FOOTNOTE;
-			aClass = aEmptyStr;
-		}
-	}
-
-	String sName;
-	if( USER_FMT & nTxtColl )		// eine vom Reader angelegte
-	{
-		ASSERT( sal_False, "Where does the user template come from?" );
-		pColl = GetTxtCollFromPool( RES_POOLCOLL_STANDARD );
-	}
-	else
-	{
-		pColl = GetTxtCollFromPool( nTxtColl );
-	}
-
-	ASSERT( pColl, "Keine Absatz-Vorlage???" );
-	if( aClass.Len() )
-	{
-		String aTmp( pColl->GetName() );
-		AddClassName( aTmp, aClass );
-		SwTxtFmtColl* pClassColl = pDoc->FindTxtFmtCollByName( aTmp );
-
-		if( !pClassColl &&
-			(nTxtColl==RES_POOLCOLL_TABLE ||
-			 nTxtColl==RES_POOLCOLL_TABLE_HDLN) )
-		{
-			// Wenn dieser Fall eintritt, dann wurde ein <TD><P CLASS=foo>
-			// gelesen, aber die TD.foo Vorlage nicht gefunden. Dann muessen
-			// wir P.foo nehmen, wenn es sie gibt.
-			SwTxtFmtColl* pCollText =
-				GetTxtCollFromPool( RES_POOLCOLL_TEXT );
-			aTmp = pCollText->GetName();
-			AddClassName( aTmp, aClass );
-			pClassColl = pDoc->FindTxtFmtCollByName( aTmp );
-		}
-
-		if( pClassColl )
-		{
-			pColl = pClassColl;
-		}
-		else
-		{
-			const SvxCSS1MapEntry *pClass = GetClass( aClass );
-			if( pClass )
-			{
-				pColl = pDoc->MakeTxtFmtColl( aTmp, pColl );
-				SfxItemSet aItemSet( pClass->GetItemSet() );
-				SvxCSS1PropertyInfo aPropInfo( pClass->GetPropertyInfo() );
-				aPropInfo.SetBoxItem( aItemSet, MIN_BORDER_DIST );
-				sal_Bool bPositioned = MayBePositioned( pClass->GetPropertyInfo() );
-				if( bPositioned )
-					aItemSet.ClearItem( RES_BACKGROUND );
-				SetTxtCollAttrs( pColl, aItemSet, aPropInfo,
-								 this );
-			}
-		}
-
-	}
-
-	if( pColl )
-		lcl_swcss1_setEncoding( *pColl, GetDfltEncoding() );
-
-	return pColl;
-}
 
 SwPageDesc *SwCSS1Parser::GetMasterPageDesc()
 {
@@ -1394,137 +1173,10 @@ static SwPageDesc *FindPageDesc( SwDoc *pDoc, sal_uInt16 nPoolId, sal_uInt16& rP
 	return rPage < nPageDescs ? &pDoc->_GetPageDesc( rPage ) : 0;
 }
 
-const SwPageDesc *SwCSS1Parser::GetPageDesc( sal_uInt16 nPoolId, sal_Bool bCreate )
-{
-	if( RES_POOLPAGE_HTML == nPoolId )
-        return pDoc->GetPageDescFromPool( RES_POOLPAGE_HTML, false );
-
-	sal_uInt16 nPage;
-	const SwPageDesc *pPageDesc = FindPageDesc( pDoc, nPoolId, nPage );
-	if( !pPageDesc && bCreate )
-	{
-		// Die erste Seite wird aus der rechten Seite erzeugt, wenn es die
-		// gibt.
-		SwPageDesc *pMasterPageDesc = 0;
-		if( RES_POOLPAGE_FIRST == nPoolId )
-			pMasterPageDesc = FindPageDesc( pDoc, RES_POOLPAGE_RIGHT, nPage );
-		if( !pMasterPageDesc )
-            pMasterPageDesc = pDoc->GetPageDescFromPool( RES_POOLPAGE_HTML, false );
-
-		// Die neue Seitenvorlage entsteht aus dem Master durch kopieren.
-		SwPageDesc *pNewPageDesc = pDoc->
-            GetPageDescFromPool( nPoolId, false );
-
-		// dazu brauchen wir auch die Nummer der neuen Vorlage
-		pPageDesc = FindPageDesc( pDoc, nPoolId, nPage );
-		ASSERT( pPageDesc==pNewPageDesc, "Seitenvorlage nicht gefunden" );
-
-		pDoc->CopyPageDesc( *pMasterPageDesc, *pNewPageDesc, sal_False );
-
-		// Die Vorlagen an ihren neuen Zweck anpassen.
-		const SwPageDesc *pFollow = 0;
-		sal_Bool bSetFollowFollow = sal_False;
-		switch( nPoolId )
-		{
-		case RES_POOLPAGE_FIRST:
-			// Wenn es schon eine linke Seite gibt, dann ist das die
-			// Folge-Vorlage, sonst ist es die HTML-Vorlage.
-			pFollow = GetLeftPageDesc();
-			if( !pFollow )
-				pFollow = pMasterPageDesc;
-			break;
-
-		case RES_POOLPAGE_RIGHT:
-			// Wenn die linke Vorlage schon angelegt ist, passiert hier gar
-			// nichts. Sonst wird die linke Vorlage angelegt und sorgt auch
-			// fuer die richtige Verkettung mit der rechten Voralge.
-			GetLeftPageDesc( sal_True );
-			break;
-
-		case RES_POOLPAGE_LEFT:
-			// Die rechte Vorlage wird angelegt, wenn sie noch nicht existiert.
-			// Es findet aber keine Verkettung statt.
-			// Wenn schon eine erste Seitenvorlage existiert, wird die linke
-			// Vorlage die Folge-Vorlage der ersten Seite.
-			pFollow = GetRightPageDesc( sal_True );
-			bSetFollowFollow = sal_True;
-			{
-				const SwPageDesc *pFirstPageDesc = GetFirstPageDesc();
-				if( pFirstPageDesc )
-				{
-					SwPageDesc aNewFirstPageDesc( *pFirstPageDesc );
-					aNewFirstPageDesc.SetFollow( pNewPageDesc );
-					ChgPageDesc( pFirstPageDesc, aNewFirstPageDesc );
-				}
-			}
-			break;
-		}
-
-		if( pFollow )
-		{
-			SwPageDesc aNewPageDesc( *pNewPageDesc );
-			aNewPageDesc.SetFollow( pFollow );
-			ChgPageDesc( pNewPageDesc, aNewPageDesc );
-
-			if( bSetFollowFollow )
-			{
-				SwPageDesc aNewFollowPageDesc( *pFollow );
-				aNewFollowPageDesc.SetFollow( pNewPageDesc );
-				ChgPageDesc( pFollow, aNewFollowPageDesc );
-			}
-		}
-		pPageDesc = pNewPageDesc;
-	}
-
-	return pPageDesc;
-}
 
 
 sal_Bool SwCSS1Parser::MayBePositioned( const SvxCSS1PropertyInfo& rPropInfo,
 									sal_Bool bAutoWidth )
-{
-	// abs-pos
-	// left/top	none	auto	twip	perc
-	//
-	// none		Z		Z		-		-
-	// auto		Z		Z		-		-
-	// twip		Z		Z		S/R		-
-	// perc		-		-		-		-
-	//
-	// - das Tag wird absolut positioniert und left/top sind beide
-	//   gegeben und enthalten auch keine %-Angabe, oder
-	// - das Tag soll fliessen, und
-	// - es wurde eine Breite angegeben (in beiden Faellen noetig)
-	return ( ( SVX_CSS1_POS_ABSOLUTE     == rPropInfo.ePosition &&
-			   SVX_CSS1_LTYPE_PERCENTAGE != rPropInfo.eLeftType &&
-			   SVX_CSS1_LTYPE_PERCENTAGE != rPropInfo.eTopType &&
-			  (SVX_CSS1_LTYPE_TWIP		 == rPropInfo.eLeftType ||
-			   SVX_CSS1_LTYPE_TWIP		 != rPropInfo.eTopType) ) ||
-			 ( SVX_ADJUST_END        	 != rPropInfo.eFloat  ) ) &&
-		   ( bAutoWidth ||
-			 SVX_CSS1_LTYPE_TWIP         == rPropInfo.eWidthType ||
-			 SVX_CSS1_LTYPE_PERCENTAGE   == rPropInfo.eWidthType );
-}
-
-
-/* */
-
-void SwCSS1Parser::AddClassName( String& rFmtName, const String& rClass )
-{
-	ASSERT( rClass.Len(), "Style-Klasse ohne Laenge?" );
-
-// ??????????
-//	String aTmp( rClass );
-//	GetpApp()->GetAppInternational().ToLower( aTmp );
-
-	(rFmtName += '.') += rClass;
-}
-
-/* */
-
-void SwCSS1Parser::FillDropCap( SwFmtDrop& rDrop,
-								SfxItemSet& rItemSet,
-								const String *pName )
 {
 	// die Anzahl der Zeilen entspricht in etwa einer %-Angabe
 	// fuer die Hoehe (was passiert mit absoluten Hoehen???)
@@ -1568,185 +1220,7 @@ void SwCSS1Parser::FillDropCap( SwFmtDrop& rDrop,
 		rItemSet.ClearItem( RES_LR_SPACE );
 	}
 
-	// Fuer alle anderen Attribute eine Zeichen-Vorlage anlegen
-	if( rItemSet.Count() )
-	{
-		SwCharFmt *pCFmt = 0;
-		String aName;
-		if( pName )
-		{
-			aName = *pName;
-			AddFirstLetterExt( aName );
-			pCFmt = pDoc->FindCharFmtByName( aName );
-		}
-		else
-		{
-			do
-			{
-				aName.AssignAscii( sCSS1_first_letter );
-				aName.Append( ' ' );
-				aName.Append(
-					String::CreateFromInt32( (sal_Int32)(++nDropCapCnt) ) );
-			}
-			while( pDoc->FindCharFmtByName(aName) );
-		}
 
-		if( !pCFmt )
-		{
-			pCFmt = pDoc->MakeCharFmt( aName, pDoc->GetDfltCharFmt() );
-			pCFmt->SetAuto( sal_False );
-		}
-		SetCharFmtAttrs( pCFmt, rItemSet );
-
-		// Die Zeichenvorlage braucht nur im Attribut gesetzt werden, wenn
-		// auch das Attribut gesetzt wird.
-		if( nLines > 1 )
-			rDrop.SetCharFmt( pCFmt );
-	}
-}
-
-/* */
-
-// CSS1-sezifisches des SwHTMLParsers
-
-_HTMLAttr **SwHTMLParser::GetAttrTabEntry( sal_uInt16 nWhich )
-{
-	// den zu dem Item gehoehrenden Tabellen-Eintrag ermitteln ...
-	_HTMLAttr **ppAttr = 0;
-	switch( nWhich )
-	{
-	case RES_CHRATR_BLINK:
-		ppAttr = &aAttrTab.pBlink;
-		break;
-	case RES_CHRATR_CASEMAP:
-		ppAttr = &aAttrTab.pCaseMap;
-		break;
-	case RES_CHRATR_COLOR:
-		ppAttr = &aAttrTab.pFontColor;
-		break;
-	case RES_CHRATR_CROSSEDOUT:
-		ppAttr = &aAttrTab.pStrike;
-		break;
-	case RES_CHRATR_ESCAPEMENT:
-		ppAttr = &aAttrTab.pEscapement;
-		break;
-	case RES_CHRATR_FONT:
-		ppAttr = &aAttrTab.pFont;
-		break;
-	case RES_CHRATR_CJK_FONT:
-		ppAttr = &aAttrTab.pFontCJK;
-		break;
-	case RES_CHRATR_CTL_FONT:
-		ppAttr = &aAttrTab.pFontCTL;
-		break;
-	case RES_CHRATR_FONTSIZE:
-		ppAttr = &aAttrTab.pFontHeight;
-		break;
-	case RES_CHRATR_CJK_FONTSIZE:
-		ppAttr = &aAttrTab.pFontHeightCJK;
-		break;
-	case RES_CHRATR_CTL_FONTSIZE:
-		ppAttr = &aAttrTab.pFontHeightCTL;
-		break;
-	case RES_CHRATR_KERNING:
-		ppAttr = &aAttrTab.pKerning;
-		break;
-	case RES_CHRATR_POSTURE:
-		ppAttr = &aAttrTab.pItalic;
-		break;
-	case RES_CHRATR_CJK_POSTURE:
-		ppAttr = &aAttrTab.pItalicCJK;
-		break;
-	case RES_CHRATR_CTL_POSTURE:
-		ppAttr = &aAttrTab.pItalicCTL;
-		break;
-	case RES_CHRATR_UNDERLINE:
-		ppAttr = &aAttrTab.pUnderline;
-		break;
-	case RES_CHRATR_WEIGHT:
-		ppAttr = &aAttrTab.pBold;
-		break;
-	case RES_CHRATR_CJK_WEIGHT:
-		ppAttr = &aAttrTab.pBoldCJK;
-		break;
-	case RES_CHRATR_CTL_WEIGHT:
-		ppAttr = &aAttrTab.pBoldCTL;
-		break;
-	case RES_CHRATR_BACKGROUND:
-		ppAttr = &aAttrTab.pCharBrush;
-		break;
-
-	case RES_PARATR_LINESPACING:
-		ppAttr = &aAttrTab.pLineSpacing;
-		break;
-	case RES_PARATR_ADJUST:
-		ppAttr = &aAttrTab.pAdjust;
-		break;
-
-	case RES_LR_SPACE:
-		ppAttr = &aAttrTab.pLRSpace;
-		break;
-	case RES_UL_SPACE:
-		ppAttr = &aAttrTab.pULSpace;
-		break;
-	case RES_BOX:
-		ppAttr = &aAttrTab.pBox;
-		break;
-	case RES_BACKGROUND:
-		ppAttr = &aAttrTab.pBrush;
-		break;
-	case RES_BREAK:
-		ppAttr = &aAttrTab.pBreak;
-		break;
-	case RES_PAGEDESC:
-		ppAttr = &aAttrTab.pPageDesc;
-		break;
-	case RES_PARATR_SPLIT:
-		ppAttr = &aAttrTab.pSplit;
-		break;
-	case RES_PARATR_WIDOWS:
-		ppAttr = &aAttrTab.pWidows;
-		break;
-	case RES_PARATR_ORPHANS:
-		ppAttr = &aAttrTab.pOrphans;
-		break;
-	case RES_KEEP:
-		ppAttr = &aAttrTab.pKeep;
-		break;
-
-	case RES_CHRATR_LANGUAGE:
-		ppAttr = &aAttrTab.pLanguage;
-		break;
-	case RES_CHRATR_CJK_LANGUAGE:
-		ppAttr = &aAttrTab.pLanguageCJK;
-		break;
-	case RES_CHRATR_CTL_LANGUAGE:
-		ppAttr = &aAttrTab.pLanguageCTL;
-		break;
-
-	case RES_FRAMEDIR:
-		ppAttr = &aAttrTab.pDirection;
-		break;
-	}
-
-	return ppAttr;
-}
-
-void SwHTMLParser::NewStyle()
-{
-	String sType;
-
-	const HTMLOptions *pOptions2 = GetOptions();
-	for( sal_uInt16 i = pOptions2->Count(); i; )
-	{
-		const HTMLOption *pOption = (*pOptions2)[--i];
-		if( HTML_O_TYPE==pOption->GetToken() )
-			sType = pOption->GetString();
-	}
-
-	bIgnoreRawData = sType.Len() &&
-					 !sType.GetToken(0,';').EqualsAscii(sCSS_mimetype);
-}
 
 void SwHTMLParser::EndStyle()
 {
@@ -1827,59 +1301,6 @@ void SwHTMLParser::InsertLink()
 
 		bFinishDownload = sal_True;
 	}
-	else
-	{
-		String sRel, sHRef, sType;
-
-		const HTMLOptions *pOptions2 = GetOptions();
-		for( sal_uInt16 i = pOptions2->Count(); i; )
-		{
-			const HTMLOption *pOption = (*pOptions2)[--i];
-			switch( pOption->GetToken() )
-			{
-				case HTML_O_REL:
-					sRel = pOption->GetString();
-					break;
-				case HTML_O_HREF:
-                    sHRef = URIHelper::SmartRel2Abs( INetURLObject( sBaseURL ), pOption->GetString(), Link(), false );
-					break;
-				case HTML_O_TYPE:
-					sType = pOption->GetString();
-					break;
-			}
-		}
-
-		if( sHRef.Len() && sRel.EqualsIgnoreCaseAscii( "STYLESHEET" ) &&
-			( !sType.Len() ||
-			  sType.GetToken(0,';').EqualsAscii(sCSS_mimetype) ) )
-		{
-			if( GetMedium() )
-			{
-				// Download des Style-Source starten
-				StartFileDownload( sHRef, 0, pDoc->GetDocShell() );
-				if( IsParserWorking() )
-				{
-					// Der Style wurde synchron geladen und wir koennen
-					// es direkt aufrufen.
-					bFinishDownload = sal_True;
-				}
-				else
-				{
-					// Der Style wird asynchron geladen und ist erst beim
-					// naechsten Continue-Aufruf da. Wir muessen deshalb einen
-					// Pending-Stack anlegen, damit wir hierher zurueckkehren
-					pPendStack = new SwPendingStack( HTML_LINK, pPendStack );
-				}
-			}
-			else
-			{
-				// File synchron holen
-				String sSource;
-				if( FileDownload( sHRef, sSource ) )
-					pCSS1Parser->ParseStyleSheet( sSource );
-			}
-		}
-	}
 
 	if( bFinishDownload )
 	{
@@ -1941,32 +1362,6 @@ sal_Bool SwCSS1Parser::ParseStyleSheet( const String& rIn )
 	}
 
 	pPageEntry = GetPage( String::CreateFromAscii(sCSS1_left), sal_True );
-	if( pPageEntry )
-		SetPageDescAttrs( GetLeftPageDesc(sal_True), pPageEntry->GetItemSet(),
-						  pPageEntry->GetPropertyInfo() );
-
-	// und jetzt noch die benannten Vorlagen
-//	for( sal_uInt16 i=0; i < GetPageCount(); i++ )
-//	{
-//		pPageEntry = GetPage( i );
-//		const String& rKey = pPageEntry->GetKey();
-//		if( !rKey.Len() || rKey.GetChar(0) == ':' )
-//			continue;
-//
-//		String aName( rKey );
-//		GetpApp()->GetAppInternational().ToLower( aName );
-//		sal_uInt16 nPage = pDoc->MakePageDesc( aName );
-//		SwPageDesc *pPageDesc = &pDoc->_GetPageDesc( nPage );
-//
-//		// Die neue Seitenvorlage entsteht aus dem Master durch kopieren.
-//		pDoc->CopyPageDesc( *pMasterPageDesc, *pPageDesc );
-//		SetPageDescAttrs( pPageDesc, pPageEntry->GetItemSet(),
-//						  pPageEntry->GetPropertyInfo() );
-//
-//		if( !pNamedPageDescs )
-//			pNamedPageDescs = new SwHTMLPageDescs;
-//		pNamedPageDescs->Insert( pPageDesc, pNamedPageDescs->Count() );
-//	}
 
 	return sal_True;
 }
@@ -2069,17 +1464,6 @@ void SwHTMLParser::SetAnchorAndAdjustment( const SfxItemSet & /*rItemSet*/,
 		if( SVX_CSS1_LTYPE_TWIP == rPropInfo.eLeftType &&
 			SVX_CSS1_LTYPE_TWIP == rPropInfo.eTopType )
 		{
-			// Absolut positionierte Objekte sind seitengebunden, wenn
-			// sie nicht schon in einem Rahmen stehen und sonst
-			// Rahmengebunden.
-			const SwStartNode *pFlySttNd =
-                pPam->GetPoint()->nNode.GetNode().FindFlyStartNode();
-			if( pFlySttNd )
-			{
-				aAnchor.SetType( FLY_AT_FLY );
-				SwPosition aPos( *pFlySttNd );
-				aAnchor.SetAnchor( &aPos );
-			}
 			else
 			{
                 aAnchor.SetType( FLY_AT_PAGE );
@@ -2240,46 +1624,6 @@ void SwHTMLParser::SetFrmFmtAttrs( SfxItemSet &rItemSet,
 
 /* */
 
-_HTMLAttrContext *SwHTMLParser::PopContext( sal_uInt16 nToken, sal_uInt16 nLimit,
-											sal_Bool bRemove )
-{
-	sal_uInt16 nPos = aContexts.Count();
-	if( nPos <= nContextStMin )
-		return 0;
-
-	sal_Bool bFound = 0==nToken;
-	if( nToken )
-	{
-		// Stack-Eintrag zu dem Token suchen
-		while( nPos > nContextStMin )
-		{
-			sal_uInt16 nCntxtToken = aContexts[--nPos]->GetToken();
-			if( nCntxtToken == nToken )
-			{
-				bFound = sal_True;
-				break;
-			}
-			else if( nCntxtToken == nLimit ) // 0 als Token kommt nicht vor
-			{
-				break;
-			}
-		}
-	}
-	else
-	{
-		nPos--;
-	}
-
-	_HTMLAttrContext *pCntxt = 0;
-	if( bFound )
-	{
-		pCntxt = aContexts[nPos];
-		if( bRemove )
-			aContexts.Remove( nPos, 1 );
-	}
-
-	return pCntxt;
-}
 
 sal_Bool SwHTMLParser::GetMarginsFromContext( sal_uInt16& nLeft,
 										  sal_uInt16& nRight,

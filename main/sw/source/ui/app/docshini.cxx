@@ -797,9 +797,3 @@ void SwDocShell::SubInitNew()
 	mpDoc->ResetModified();
 }
 
-/*
- * Document Interface Access
- */
-IDocumentDeviceAccess* SwDocShell::getIDocumentDeviceAccess() { return mpDoc; }
-const IDocumentSettingAccess* SwDocShell::getIDocumentSettingAccess() const { return mpDoc; }
-IDocumentChartDataProviderAccess* SwDocShell::getIDocumentChartDataProviderAccess() { return mpDoc; }

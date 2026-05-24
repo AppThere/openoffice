@@ -64,84 +64,9 @@ using namespace ::com::sun::star::i18n;
 
 static const sal_uInt16 coSrchRplcThreshold = 60000;
 
-struct _PercentHdl
-{
-	SwDocShell* pDSh;
-	sal_uLong nActPos;
-	sal_Bool bBack, bNodeIdx;
-
-	_PercentHdl( sal_uLong nStt, sal_uLong nEnd, SwDocShell* pSh )
-		: pDSh( pSh )
-	{
-		nActPos = nStt;
-		if( 0 != ( bBack = (nStt > nEnd )) )
-		{
-			sal_uLong n = nStt; nStt = nEnd; nEnd = n;
-		}
-		::StartProgress( STR_STATSTR_SEARCH, nStt, nEnd, 0 );
-	}
-
-	_PercentHdl( const SwPaM& rPam )
-		: pDSh( (SwDocShell*)rPam.GetDoc()->GetDocShell() )
-	{
-		sal_uLong nStt, nEnd;
-		if( rPam.GetPoint()->nNode == rPam.GetMark()->nNode )
-		{
-			bNodeIdx = sal_False;
-			nStt = rPam.GetMark()->nContent.GetIndex();
-			nEnd = rPam.GetPoint()->nContent.GetIndex();
-		}
-		else
-		{
-            bNodeIdx = sal_True;
-            nStt = rPam.GetMark()->nNode.GetIndex();
-			nEnd = rPam.GetPoint()->nNode.GetIndex();
-		}
-		nActPos = nStt;
-		if( 0 != ( bBack = (nStt > nEnd )) )
-		{
-			sal_uLong n = nStt; nStt = nEnd; nEnd = n;
-		}
-		::StartProgress( STR_STATSTR_SEARCH, nStt, nEnd, pDSh );
-	}
-
-	~_PercentHdl()  					{ ::EndProgress( pDSh ); }
-
-	void NextPos( sal_uLong nPos ) const
-		{ ::SetProgressState( bBack ? nActPos - nPos : nPos, pDSh ); }
-
-	void NextPos( SwPosition& rPos ) const
-		{
-			sal_uLong nPos;
-			if( bNodeIdx )
-				nPos = rPos.nNode.GetIndex();
-			else
-				nPos = rPos.nContent.GetIndex();
-			::SetProgressState( bBack ? nActPos - nPos : nPos, pDSh );
-		}
-};
-
-SwCursor::SwCursor( const SwPosition &rPos, SwPaM* pRing, bool bColumnSel )
-    : SwPaM( rPos, pRing ), pSavePos( 0 ), mnRowSpanOffset( 0 ), nCursorBidiLevel( 0 ),
-    mbColumnSelection( bColumnSel )
-{
-}
-
-// @@@ semantic: no copy ctor.
-SwCursor::SwCursor( SwCursor& rCpy )
-    : SwPaM( rCpy ), pSavePos( 0 ), mnRowSpanOffset( rCpy.mnRowSpanOffset ),
-    nCursorBidiLevel( rCpy.nCursorBidiLevel ), mbColumnSelection( rCpy.mbColumnSelection )
-{
-}
 
 SwCursor::~SwCursor()
 {
-	while( pSavePos )
-	{
-        _SwCursor_SavePos* pNxt = pSavePos->pNext;
-		delete pSavePos;
-        pSavePos = pNxt;
-	}
 }
 
 SwCursor* SwCursor::Create( SwPaM* pRing ) const
@@ -149,10 +74,6 @@ SwCursor* SwCursor::Create( SwPaM* pRing ) const
 	return new SwCursor( *GetPoint(), pRing, false );
 }
 
-bool SwCursor::IsReadOnlyAvailable() const
-{
-    return false;
-}
 
 sal_Bool SwCursor::IsSkipOverHiddenSections() const
 {
@@ -189,10 +110,6 @@ void SwCursor::RestoreState()
     }
 }
 
-_SwCursor_SavePos* SwCursor::CreateNewSavePos() const
-{
-	return new _SwCursor_SavePos( *this );
-}
 
 // stelle fest, ob sich der Point ausserhalb des Content-Bereichs
 // vom Nodes-Array befindet
@@ -246,59 +163,6 @@ sal_Bool SwCursor::IsSelOvr( int eFlags )
         // teste doch mal die neuen Sections:
         SwNodeIndex& rPtIdx = GetPoint()->nNode;
         const SwSectionNode* pSectNd = rPtIdx.GetNode().FindSectionNode();
-        if( pSectNd &&
-            ((bSkipOverHiddenSections && pSectNd->GetSection().IsHiddenFlag() ) ||
-            (bSkipOverProtectSections && pSectNd->GetSection().IsProtectFlag() )))
-        {
-            if( 0 == ( nsSwCursorSelOverFlags::SELOVER_CHANGEPOS & eFlags ) )
-            {
-                // dann wars das schon
-                RestoreSavePos();
-                return sal_True;
-            }
-
-            // dann setze den Cursor auf die neue Position:
-            SwNodeIndex aIdx( rPtIdx );
-            xub_StrLen nCntntPos = pSavePos->nCntnt;
-            int bGoNxt = pSavePos->nNode < rPtIdx.GetIndex();
-            SwCntntNode* pCNd = bGoNxt
-                ? rNds.GoNextSection( &rPtIdx, bSkipOverHiddenSections, bSkipOverProtectSections)
-                : rNds.GoPrevSection( &rPtIdx, bSkipOverHiddenSections, bSkipOverProtectSections);
-            if( !pCNd && ( nsSwCursorSelOverFlags::SELOVER_ENABLEREVDIREKTION & eFlags ))
-            {
-                bGoNxt = !bGoNxt;
-                pCNd = bGoNxt ? rNds.GoNextSection( &rPtIdx, bSkipOverHiddenSections, bSkipOverProtectSections)
-                    : rNds.GoPrevSection( &rPtIdx, bSkipOverHiddenSections, bSkipOverProtectSections);
-            }
-
-            int bIsValidPos = 0 != pCNd;
-            sal_Bool bValidNodesRange = bIsValidPos &&
-                ::CheckNodesRange( rPtIdx, aIdx, sal_True );
-            if( !bValidNodesRange )
-            {
-                rPtIdx = pSavePos->nNode;
-                if( 0 == ( pCNd = rPtIdx.GetNode().GetCntntNode() ) )
-                {
-                    bIsValidPos = sal_False;
-                    nCntntPos = 0;
-                    rPtIdx = aIdx;
-                    if( 0 == ( pCNd = rPtIdx.GetNode().GetCntntNode() ) )
-                    {
-                        // dann auf den Anfang vom Doc
-                        rPtIdx = rNds.GetEndOfExtras();
-                        pCNd = rNds.GoNext( &rPtIdx );
-                    }
-                }
-            }
-
-            // ContentIndex noch anmelden:
-            xub_StrLen nTmpPos = bIsValidPos ? (bGoNxt ? 0 : pCNd->Len()) : nCntntPos;
-            GetPoint()->nContent.Assign( pCNd, nTmpPos );
-            if( !bIsValidPos || !bValidNodesRange ||
-                // sollten wir in einer Tabelle gelandet sein?
-                    IsInProtectTable( sal_True ) )
-                    return sal_True;
-        }
 
         // oder sollte eine geschuetzte Section innerhalb der Selektion liegen?
         if( HasMark() && bSkipOverProtectSections)
@@ -313,28 +177,6 @@ sal_Bool SwCursor::IsSelOvr( int eFlags )
             }
 
             const SwSectionFmts& rFmts = pDoc->GetSections();
-            for( sal_uInt16 n = 0; n < rFmts.Count(); ++n )
-            {
-                const SwSectionFmt* pFmt = rFmts[n];
-                const SvxProtectItem& rProtect = pFmt->GetProtect();
-                if( rProtect.IsCntntProtected() )
-                {
-                    const SwFmtCntnt& rCntnt = pFmt->GetCntnt(sal_False);
-                    ASSERT( rCntnt.GetCntntIdx(), "wo ist der SectionNode?" );
-                    sal_uLong nIdx = rCntnt.GetCntntIdx()->GetIndex();
-                    if( nSttIdx <= nIdx && nEndIdx >= nIdx )
-                    {
-                        // ist es keine gelinkte Section, dann kann sie auch
-                        // nicht mitselektiert werden
-                        const SwSection& rSect = *pFmt->GetSection();
-                        if( CONTENT_SECTION == rSect.GetType() )
-                        {
-                            RestoreSavePos();
-                            return sal_True;
-                        }
-                    }
-                }
-            }
         }
 
     }
@@ -773,21 +615,6 @@ sal_Bool SwCursor::IsAtValidPos( sal_Bool bPoint ) const
 
 void SwCursor::SaveTblBoxCntnt( const SwPosition* )	{}
 
-// setze den SRange fuer das Suchen im Dokument
-SwMoveFnCollection* SwCursor::MakeFindRange( SwDocPositions nStart,
-								SwDocPositions nEnd, SwPaM* pRange ) const
-{
-	pRange->SetMark();
-	FillFindPos( nStart, *pRange->GetMark() );
-	FillFindPos( nEnd, *pRange->GetPoint() );
-
-	// bestimme die Richtung, in der zu suchen ist
-	// ( GetPoint > GetMark -> vorwaerts, sonst rueckwaerts )
-	return ( DOCPOS_START == nStart || DOCPOS_OTHERSTART == nStart ||
-			  (DOCPOS_CURR == nStart &&
-				(DOCPOS_END == nEnd || DOCPOS_OTHEREND == nEnd ) ))
-				? fnMoveForward : fnMoveBackward;
-}
 
 
 sal_uLong lcl_FindSelection( SwFindParas& rParas, SwCursor* pCurCrsr,
@@ -849,12 +676,6 @@ sal_uLong lcl_FindSelection( SwFindParas& rParas, SwCursor* pCurCrsr,
 
 				pNew->SetMark();
 				*pNew->GetMark() = *pCurCrsr->GetMark();
-			}
-
-			++nFound;
-
-			if( !( eFndRngs & FND_IN_SELALL) )
-			{
 				bEnde = sal_True;
 				break;
 			}
@@ -920,20 +741,6 @@ sal_uLong lcl_FindSelection( SwFindParas& rParas, SwCursor* pCurCrsr,
 int lcl_MakeSelFwrd( const SwNode& rSttNd, const SwNode& rEndNd,
 						SwPaM& rPam, int bFirst )
 {
-	if( rSttNd.GetIndex() + 1 == rEndNd.GetIndex() )
-		return sal_False;
-
-	SwNodes& rNds = rPam.GetDoc()->GetNodes();
-	rPam.DeleteMark();
-	SwCntntNode* pCNd;
-	if( !bFirst )
-	{
-		rPam.GetPoint()->nNode = rSttNd;
-		pCNd = rNds.GoNext( &rPam.GetPoint()->nNode );
-		if( !pCNd )
-			return sal_False;
-		pCNd->MakeStartIndex( &rPam.GetPoint()->nContent );
-	}
 	else if( rSttNd.GetIndex() > rPam.GetPoint()->nNode.GetIndex() ||
 			 rPam.GetPoint()->nNode.GetIndex() >= rEndNd.GetIndex() )
 		return sal_False;		// steht nicht in dieser Section
@@ -1601,55 +1408,6 @@ sal_Bool SwTableCursor::LeftRight( sal_Bool bLeft, sal_uInt16 nCnt, sal_uInt16 /
 }
 
 
-// calculate cursor bidi level: extracted from LeftRight()
-const SwCntntFrm*
-SwCursor::DoSetBidiLevelLeftRight(
-    sal_Bool & io_rbLeft, sal_Bool bVisualAllowed, sal_Bool bInsertCrsr)
-{
-    // calculate cursor bidi level
-    const SwCntntFrm* pSttFrm = NULL;
-    SwNode& rNode = GetPoint()->nNode.GetNode();
-
-    if( rNode.IsTxtNode() )
-    {
-        const SwTxtNode& rTNd = *rNode.GetTxtNode();
-        SwIndex& rIdx = GetPoint()->nContent;
-        xub_StrLen nPos = rIdx.GetIndex();
-
-        const SvtCTLOptions& rCTLOptions = SW_MOD()->GetCTLOptions();
-        if ( bVisualAllowed && rCTLOptions.IsCTLFontEnabled() &&
-             SvtCTLOptions::MOVEMENT_VISUAL ==
-             rCTLOptions.GetCTLCursorMovement() )
-        {
-            // for visual cursor travelling (used in bidi layout)
-            // we first have to convert the logic to a visual position
-            Point aPt;
-            pSttFrm = rTNd.getLayoutFrm( GetDoc()->GetCurrentLayout(), &aPt, GetPoint() );
-            if( pSttFrm )
-            {
-                sal_uInt8 nCrsrLevel = GetCrsrBidiLevel();
-                sal_Bool bForward = ! io_rbLeft;
-                ((SwTxtFrm*)pSttFrm)->PrepareVisualMove( nPos, nCrsrLevel,
-                                                         bForward, bInsertCrsr );
-                rIdx = nPos;
-                SetCrsrBidiLevel( nCrsrLevel );
-                io_rbLeft = ! bForward;
-            }
-        }
-        else
-        {
-            const SwScriptInfo* pSI = SwScriptInfo::GetScriptInfo( rTNd );
-            if ( pSI )
-            {
-                const xub_StrLen nMoveOverPos = io_rbLeft ?
-                                               ( nPos ? nPos - 1 : 0 ) :
-                                                nPos;
-                SetCrsrBidiLevel( pSI->DirType( nMoveOverPos ) );
-            }
-        }
-    }
-    return pSttFrm;
-}
 
 sal_Bool SwCursor::LeftRight( sal_Bool bLeft, sal_uInt16 nCnt, sal_uInt16 nMode,
                           sal_Bool bVisualAllowed,sal_Bool bSkipHidden, sal_Bool bInsertCrsr )
@@ -1725,33 +1483,6 @@ sal_Bool SwCursor::LeftRight( sal_Bool bLeft, sal_uInt16 nCnt, sal_uInt16 nMode,
             }
         }
 
-        // Check if I'm inside a covered cell. Correct cursor if necessary and
-        // store covered cell:
-        const SwNode* pTableBoxStartNode = GetPoint()->nNode.GetNode().FindTableBoxStartNode();
-        if ( pTableBoxStartNode )
-        {
-            const SwTableBox* pTableBox = pTableBoxStartNode->GetTblBox();
-            if ( pTableBox->getRowSpan() < 1 )
-            {
-                // Store the row span offset:
-                mnRowSpanOffset = pTableBox->getRowSpan();
-
-                // Move cursor to non-covered cell:
-                const SwTableNode* pTblNd = pTableBoxStartNode->FindTableNode();
-                pTableBox = & pTableBox->FindStartOfRowSpan( pTblNd->GetTable(), USHRT_MAX );
-         	    SwNodeIndex& rPtIdx = GetPoint()->nNode;
-                SwNodeIndex aNewIdx( *pTableBox->GetSttNd() );
-                rPtIdx = aNewIdx;
-
-                GetDoc()->GetNodes().GoNextSection( &rPtIdx, sal_False, sal_False );
-                SwCntntNode* pCntntNode = GetCntntNode();
-                if ( pCntntNode )
-                {
-                    const xub_StrLen nTmpPos = bLeft ? pCntntNode->Len() : 0;
-               		GetPoint()->nContent.Assign( pCntntNode, nTmpPos );
-                }
-            }
-        }
 
         --nCnt;
     }
@@ -1823,19 +1554,6 @@ sal_Bool SwCursor::UpDown( sal_Bool bUp, sal_uInt16 nCnt,
     if( pTblCrsr && GetNode( sal_True )->StartOfSectionNode() ==
                     GetNode( sal_False )->StartOfSectionNode() )
     {
-        if ( End() != GetPoint() )
-            Exchange();
-        bAdjustTableCrsr = sal_True;
-    }
-
-	sal_Bool bRet = sal_False;
-	Point aPt;
-	if( pPt )
-		aPt = *pPt;
-	SwCntntFrm* pFrm = GetCntntNode()->getLayoutFrm( GetDoc()->GetCurrentLayout(), &aPt, GetPoint() );
-
-	if( pFrm )
-	{
 		SwCrsrSaveState aSave( *this );
 
 		if( !pPt )
@@ -2184,126 +1902,6 @@ sal_Bool lcl_SeekEntry( const SwSelBoxes& rTmp, const SwStartNode* pSrch, sal_uI
 }
 
 
-SwCursor* SwTableCursor::MakeBoxSels( SwCursor* pAktCrsr )
-{
-	if( bChg )		// ???
-	{
-		if( bParked )
-		{
-			// wieder in den Inhalt schieben
-			Exchange();
-			Move( fnMoveForward );
-			Exchange();
-			Move( fnMoveForward );
-			bParked = sal_False;
-		}
-
-		bChg = sal_False;
-
-		// temp Kopie anlegen, damit alle Boxen, fuer die schon Cursor
-		// existieren, entfernt werden koennen.
-		SwSelBoxes aTmp;
-		aTmp.Insert( &aSelBoxes );
-
-		//Jetzt die Alten und die neuen abgleichen.
-		SwNodes& rNds = pAktCrsr->GetDoc()->GetNodes();
-		sal_uInt16 nPos;
-		const SwStartNode* pSttNd;
-		SwPaM* pCur = pAktCrsr;
-		do {
-			sal_Bool bDel = sal_False;
-			pSttNd = pCur->GetPoint()->nNode.GetNode().FindTableBoxStartNode();
-			if( !pCur->HasMark() || !pSttNd ||
-				pSttNd != pCur->GetMark()->nNode.GetNode().FindTableBoxStartNode() )
-				bDel = sal_True;
-
-			else if( lcl_SeekEntry( aTmp, pSttNd, nPos ))
-			{
-				SwNodeIndex aIdx( *pSttNd, 1 );
-				const SwNode* pNd = &aIdx.GetNode();
-				if( !pNd->IsCntntNode() )
-					pNd = rNds.GoNextSection( &aIdx, sal_True, sal_False );
-
-				SwPosition* pPos = pCur->GetMark();
-				if( pNd != &pPos->nNode.GetNode() )
-					pPos->nNode = *pNd;
-				pPos->nContent.Assign( (SwCntntNode*)pNd, 0 );
-
-				aIdx.Assign( *pSttNd->EndOfSectionNode(), - 1 );
-				if( !( pNd = &aIdx.GetNode())->IsCntntNode() )
-					pNd = rNds.GoPrevSection( &aIdx, sal_True, sal_False );
-
-				pPos = pCur->GetPoint();
-				if( pNd != &pPos->nNode.GetNode() )
-					pPos->nNode = *pNd;
-				pPos->nContent.Assign( (SwCntntNode*)pNd, ((SwCntntNode*)pNd)->Len() );
-
-				aTmp.Remove( nPos );
-			}
-			else
-				bDel = sal_True;
-
-			pCur = (SwPaM*)pCur->GetNext();
-			if( bDel )
-			{
-				SwPaM* pDel = (SwPaM*)pCur->GetPrev();
-/*
-JP 20.07.98: der alte Code geht mit dem UNO-TableCrsr nicht
-				if( pDel == pAktCrsr )
-				{
-					if( pAktCrsr->GetNext() == pAktCrsr )
-					{
-						pAktCrsr->DeleteMark();
-						break;		// es gibt nichts mehr zu loeschen!
-					}
-					pAktCrsr = (SwCursor*)pDel->GetPrev();
-				}
-				delete pDel;
-*/
-
-				if( pDel == pAktCrsr )
-					pAktCrsr->DeleteMark();
-				else
-					delete pDel;
-			}
-		} while ( pAktCrsr != pCur );
-
-		for( nPos = 0; nPos < aTmp.Count(); ++nPos )
-		{
-			pSttNd = aTmp[ nPos ]->GetSttNd();
-
-			SwNodeIndex aIdx( *pSttNd, 1 );
-            if( &aIdx.GetNodes() != &rNds )
-                break;
-			const SwNode* pNd = &aIdx.GetNode();
-			if( !pNd->IsCntntNode() )
-				pNd = rNds.GoNextSection( &aIdx, sal_True, sal_False );
-
-			SwPaM* pNew;
-			if( pAktCrsr->GetNext() == pAktCrsr && !pAktCrsr->HasMark() )
-			{
-				pNew = pAktCrsr;
-				pNew->GetPoint()->nNode = *pNd;
-				pNew->GetPoint()->nContent.Assign( (SwCntntNode*)pNd, 0 );
-			}
-			else
-			{
-				pNew = pAktCrsr->Create( pAktCrsr );
-				pNew->GetPoint()->nNode = *pNd;
-				pNew->GetPoint()->nContent.Assign( (SwCntntNode*)pNd, 0 );
-			}
-			pNew->SetMark();
-
-			SwPosition* pPos = pNew->GetPoint();
-			pPos->nNode.Assign( *pSttNd->EndOfSectionNode(), - 1 );
-			if( !( pNd = &pPos->nNode.GetNode())->IsCntntNode() )
-				pNd = rNds.GoPrevSection( &pPos->nNode, sal_True, sal_False );
-
-			pPos->nContent.Assign( (SwCntntNode*)pNd, ((SwCntntNode*)pNd)->Len() );
-		}
-	}
-	return pAktCrsr;
-}
 
 
 void SwTableCursor::InsertBox( const SwTableBox& rTblBox )

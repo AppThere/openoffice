@@ -81,186 +81,11 @@
 using namespace sw::util;
 using namespace nsHdFtFlags;
 
-/// For the output of sections.
-struct WW8_PdAttrDesc
-{
-    ::boost::scoped_array<sal_uInt8> m_pData;
-    sal_uInt16 m_nLen;
-    WW8_FC m_nSepxFcPos;
-    WW8_PdAttrDesc() : m_nLen(0), m_nSepxFcPos(0xffffffff) /*default: none*/
-        { }
-};
-
-struct WW8_SED
-{
-    SVBT16 aBits1;      // orientation change + internal, Default: 6
-    SVBT32 fcSepx;      //  FC  file offset to beginning of SEPX for section.
-                        //  0xFFFFFFFF for no Sprms
-    SVBT16 fnMpr;       //  used internally by Windows Word, Default: 0
-    SVBT32 fcMpr;       //  FC, points to offset in FC space for MacWord
-                        // Default: 0xffffffff ( nothing )
-                        //  cbSED is 12 (decimal)), C (hex).
-};
-
-SV_IMPL_VARARR( WW8_WrSepInfoPtrs, WW8_SepInfo )
-
-// class WW8_WrPlc0 ist erstmal nur fuer Header / Footer-Positionen, d.h. es
-// gibt keine inhaltstragende Struktur.
-class WW8_WrPlc0
-{
-private:
-    SvULongs aPos;      // PTRARR von CPs / FCs
-    sal_uLong nOfs;
-
-    //No copying
-    WW8_WrPlc0(const WW8_WrPlc0&);
-    WW8_WrPlc0 &operator=(const WW8_WrPlc0&);
-public:
-    WW8_WrPlc0( sal_uLong nOffset );
-    sal_uInt16 Count() const                { return aPos.Count(); }
-    void Append( sal_uLong nStartCpOrFc );
-    void Write( SvStream& rStrm );
-};
-
-//------------------------------------------------------------
-//  Styles
-//------------------------------------------------------------
-
-#define WW8_RESERVED_SLOTS 15
-
-// GetId( SwCharFmt ) zur Benutzung im Text -> nil verboten,
-// "Default Char Style" stattdessen
-sal_uInt16 MSWordExportBase::GetId( const SwCharFmt& rFmt ) const
-{
-    sal_uInt16 nRet = pStyles->GetSlot( rFmt );
-    return ( nRet != 0x0fff ) ? nRet : 10;      // Default Char Style
-}
-
-// GetId( SwTxtFmtColl ) zur Benutzung an TextNodes -> nil verboten,
-// "Standard" stattdessen
-sal_uInt16 MSWordExportBase::GetId( const SwTxtFmtColl& rColl ) const
-{
-    sal_uInt16 nRet = pStyles->GetSlot( rColl );
-    return ( nRet != 0xfff ) ? nRet : 0;        // Default TxtFmtColl
-}
-
-
-
-//typedef pFmtT
-MSWordStyles::MSWordStyles( MSWordExportBase& rExport )
-    : m_rExport( rExport )
-{
-    // if exist any Foot-/End-Notes then get from the EndNoteInfo struct
-    // the CharFormats. They will create it!
-    if ( m_rExport.pDoc->GetFtnIdxs().Count() )
-    {
-        m_rExport.pDoc->GetEndNoteInfo().GetAnchorCharFmt( *m_rExport.pDoc );
-        m_rExport.pDoc->GetEndNoteInfo().GetCharFmt( *m_rExport.pDoc );
-        m_rExport.pDoc->GetFtnInfo().GetAnchorCharFmt( *m_rExport.pDoc );
-        m_rExport.pDoc->GetFtnInfo().GetCharFmt( *m_rExport.pDoc );
-    }
-    sal_uInt16 nAlloc = WW8_RESERVED_SLOTS + m_rExport.pDoc->GetCharFmts()->Count() - 1 +
-                                         m_rExport.pDoc->GetTxtFmtColls()->Count() - 1;
-
-    // etwas grosszuegig ( bis zu 15 frei )
-    pFmtA = new SwFmt*[ nAlloc ];
-    memset( pFmtA, 0, nAlloc * sizeof( SwFmt* ) );
-
-    BuildStylesTable();
-}
-
-MSWordStyles::~MSWordStyles()
-{
-    delete[] pFmtA;
-}
 
 // Sty_SetWWSlot() fuer Abhaengigkeiten der Styles -> nil ist erlaubt
 sal_uInt16 MSWordStyles::GetSlot( const SwFmt& rFmt ) const
 {
     sal_uInt16 n;
-    for ( n = 0; n < nUsedSlots; n++ )
-        if ( pFmtA[n] == &rFmt )
-            return n;
-    return 0xfff;                   // 0xfff: WW: nil
-}
-
-sal_uInt16 MSWordStyles::BuildGetSlot( const SwFmt& rFmt )
-{
-    sal_uInt16 nRet;
-    switch ( nRet = rFmt.GetPoolFmtId() )
-    {
-        case RES_POOLCOLL_STANDARD:
-            nRet = 0;
-            break;
-
-        case RES_POOLCOLL_HEADLINE1:
-        case RES_POOLCOLL_HEADLINE2:
-        case RES_POOLCOLL_HEADLINE3:
-        case RES_POOLCOLL_HEADLINE4:
-        case RES_POOLCOLL_HEADLINE5:
-        case RES_POOLCOLL_HEADLINE6:
-        case RES_POOLCOLL_HEADLINE7:
-        case RES_POOLCOLL_HEADLINE8:
-        case RES_POOLCOLL_HEADLINE9:
-            nRet -= RES_POOLCOLL_HEADLINE1-1;
-            break;
-
-        //case RES_POOLCHR_FOOTNOTE_ANCHOR:   nRet =
-        //case RES_POOLCHR_ENDNOTE_ANCHOR:
-        default:
-            nRet = nUsedSlots++;
-            break;
-    }
-    return nRet;
-}
-
-sal_uInt16 MSWordStyles::GetWWId( const SwFmt& rFmt ) const
-{
-    sal_uInt16 nRet = ww::stiUser;    // User-Style als default
-    sal_uInt16 nPoolId = rFmt.GetPoolFmtId();
-    if( nPoolId == RES_POOLCOLL_STANDARD )
-        nRet = 0;
-    else if( nPoolId >= RES_POOLCOLL_HEADLINE1 &&
-             nPoolId <= RES_POOLCOLL_HEADLINE9 )
-        nRet = static_cast< sal_uInt16 >(nPoolId + 1 - RES_POOLCOLL_HEADLINE1);
-    else if( nPoolId >= RES_POOLCOLL_TOX_IDX1 &&
-             nPoolId <= RES_POOLCOLL_TOX_IDX3 )
-        nRet = static_cast< sal_uInt16 >(nPoolId + 10 - RES_POOLCOLL_TOX_IDX1);
-    else if( nPoolId >= RES_POOLCOLL_TOX_CNTNT1 &&
-             nPoolId <= RES_POOLCOLL_TOX_CNTNT5 )
-        nRet = static_cast< sal_uInt16 >(nPoolId + 19 - RES_POOLCOLL_TOX_CNTNT1);
-    else if( nPoolId >= RES_POOLCOLL_TOX_CNTNT6 &&
-             nPoolId <= RES_POOLCOLL_TOX_CNTNT9 )
-        nRet = static_cast< sal_uInt16 >(nPoolId + 24 - RES_POOLCOLL_TOX_CNTNT6);
-    else
-        switch( nPoolId )
-        {
-        case RES_POOLCOLL_FOOTNOTE:         nRet = 29;  break;
-        case RES_POOLCOLL_HEADER:           nRet = 31;  break;
-        case RES_POOLCOLL_FOOTER:           nRet = 32;  break;
-        case RES_POOLCOLL_TOX_IDXH:         nRet = 33;  break;
-        case RES_POOLCOLL_JAKETADRESS:      nRet = 36;  break;
-        case RES_POOLCOLL_SENDADRESS:       nRet = 37;  break;
-        case RES_POOLCOLL_ENDNOTE:          nRet = 43;  break;
-        case RES_POOLCOLL_LISTS_BEGIN:      nRet = 47;  break;
-        case RES_POOLCOLL_DOC_TITEL:        nRet = 62;  break;
-        case RES_POOLCOLL_SIGNATURE:        nRet = 64;  break;
-        case RES_POOLCOLL_TEXT:             nRet = 66;  break;
-        case RES_POOLCOLL_TEXT_MOVE:        nRet = 67;  break;
-        case RES_POOLCOLL_DOC_SUBTITEL:     nRet = 74;  break;
-        case RES_POOLCOLL_TEXT_IDENT:       nRet = 77;  break;
-
-        case RES_POOLCHR_FOOTNOTE_ANCHOR:   nRet = 38;  break;
-        case RES_POOLCHR_ENDNOTE_ANCHOR:    nRet = 42;  break;
-        case RES_POOLCHR_INET_NORMAL:       nRet = 85;  break;
-        case RES_POOLCHR_INET_VISIT:        nRet = 86;  break;
-        case RES_POOLCHR_HTML_STRONG:       nRet = 87;  break;
-        case RES_POOLCHR_HTML_EMPHASIS:     nRet = 88;  break;
-        case RES_POOLCHR_LINENUM:           nRet = 40;  break;
-        case RES_POOLCHR_PAGENO:            nRet = 41;  break;
-        }
-    return nRet;
-}
 
 void MSWordStyles::BuildStylesTable()
 {
@@ -285,12 +110,6 @@ void MSWordStyles::BuildStylesTable()
     }
 }
 
-/// For WW8 only - extend pO so that the size of pTableStrm is even.
-static void impl_SkipOdd( WW8Bytes* pO, sal_Size nTableStrmTell )
-{
-    if ( ( nTableStrmTell + pO->Count() ) & 1 )     // Start auf gerader
-        pO->Insert( (sal_uInt8)0, pO->Count() );         // Adresse
-}
 
 void WW8AttributeOutput::EndStyle()
 {
@@ -327,15 +146,6 @@ void WW8AttributeOutput::StartStyle( const String& rName, bool bPapFmt, sal_uInt
 
     pData += sizeof( sal_uInt16 );      // bchUpe
 
-    if( m_rWW8Export.bWrtWW8 )
-    {
-        //-------- jetzt neu:
-        // ab Ver8 gibts zwei Felder mehr:
-        //sal_uInt16    fAutoRedef : 1;    /* auto redefine style when appropriate */
-        //sal_uInt16    fHidden : 1;       /* hidden from UI? */
-        //sal_uInt16    : 14;              /* unused bits */
-        pData += sizeof( sal_uInt16 );
-    }
 
 
     sal_uInt16 nLen = static_cast< sal_uInt16 >( ( pData - aWW8_STD ) + 1 +
@@ -392,23 +202,6 @@ void MSWordStyles::SetStyleDefaults( const SwFmt& rFmt, bool bPap )
     }
 
     const SfxItemSet* pOldI = m_rExport.GetCurItemSet();
-    m_rExport.SetCurItemSet( &rFmt.GetAttrSet() );
-
-    const bool* pFlags = aFlags + ( nStt - RES_CHRATR_BEGIN );
-    for ( n = nStt; n < nEnd; ++n, ++pFlags )
-    {
-        if ( *pFlags && SFX_ITEM_SET != rFmt.GetItemState(n, false))
-        {
-            //If we are a character property then see if it is one of the
-            //western/asian ones that must be collapsed together for export to
-            //word. If so default to the western variant.
-            if ( bPap || m_rExport.CollapseScriptsforWordOk(
-                i18n::ScriptType::LATIN, n) )
-            {
-                m_rExport.AttrOutput().OutputItem( rFmt.GetFmtAttr( n, true ) );
-            }
-        }
-    }
 
     m_rExport.SetCurItemSet( pOldI );
     m_rExport.pOutFmtNode = pOldMod;
@@ -1018,13 +811,6 @@ sal_uInt16 MSWordSections::NumberOfColumns( const SwDoc &rDoc, const WW8_SepInfo
     return rColumns.Count();
 }
 
-const WW8_SepInfo* MSWordSections::CurrentSectionInfo()
-{
-    if ( aSects.Count() > 0 )
-        return &aSects[aSects.Count() - 1];
-
-    return NULL;
-}
 
 void MSWordSections::AppendSection( const SwPageDesc* pPd,
     const SwSectionFmt* pSectionFmt, sal_uLong nLnNumRestartNo )
@@ -1067,16 +853,6 @@ void WW8_WrPlcSepx::AppendSep( WW8_CP nStartCp, const SwFmtPageDesc& rPD,
         return; // #i117955# prevent new sections in endnotes
     }
     aCps.Insert(nStartCp, aCps.Count());
-
-    AppendSection( rPD, rNd, pSectionFmt, nLnNumRestartNo );
-}
-
-// MSWordSections::SetNum() setzt in jeder Section beim 1. Aufruf den
-// Num-Pointer, alle folgenden Aufrufe werden ignoriert. Damit wird
-// die erste Aufzaehlung einer Section uebernommen.
-
-void MSWordSections::SetNum( const SwTxtNode* pNumNd )
-{
     WW8_SepInfo& rInfo = aSects[ aSects.Count() - 1 ];
     if ( !rInfo.pNumNd ) // noch nicht belegt
         rInfo.pNumNd = pNumNd;
@@ -1141,13 +917,6 @@ void WW8_WrPlcSepx::WriteFtnEndTxt( WW8Export& rWrt, sal_uLong nCpStt )
     rDop.rncEdn = 0;                        // rncEdn: Don't Restart
     const SwEndNoteInfo& rEndInfo = rWrt.pDoc->GetEndNoteInfo();
     rDop.nfcEdnRef = WW8Export::GetNumId( rEndInfo.aFmt.GetNumberingType() );
-    rDop.nEdn = rEndInfo.nFtnOffset + 1;
-    rDop.epc = rWrt.bEndAtTxtEnd ? 3 : 0;
-}
-
-void MSWordSections::SetHeaderFlag( sal_uInt8& rHeadFootFlags, const SwFmt& rFmt,
-    sal_uInt8 nFlag )
-{
     const SfxPoolItem* pItem;
     if( SFX_ITEM_SET == rFmt.GetItemState(RES_HEADER, true, &pItem)
         && ((SwFmtHeader*)pItem)->IsActive() &&
@@ -2350,9 +2119,5 @@ void WW8_WrPlcSubDoc::WriteGenericPlc( WW8Export& rWrt, sal_uInt8 nTTyp,
     rTxtCount = rWrt.pTableStrm->Tell() - nFcStart;
 }
 
-const SvULongs* WW8_WrPlcSubDoc::GetShapeIdArr() const
-{
-    return 0;
-}
 
 /* vi:set tabstop=4 shiftwidth=4 expandtab: */

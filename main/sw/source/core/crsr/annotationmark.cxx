@@ -86,33 +86,3 @@ namespace sw { namespace mark
     }
 
 
-    const SwFmtFld* AnnotationMark::GetAnnotationFmtFld() const
-    {
-        SwDoc* pDoc = GetMarkPos().GetDoc();
-        if ( pDoc == NULL )
-        {
-            ASSERT( false, "<AnnotationMark::GetAnnotationFmtFld()> - missing document at annotation mark" );
-            return NULL;
-        }
-
-        SwFmtFld* pAnnotationFmtFld = NULL;
-
-        SwFieldType* pType = pDoc->GetFldType( RES_POSTITFLD, String(), false );
-        SwIterator<SwFmtFld,SwFieldType> aIter( *pType );
-        for( SwFmtFld* pFmtFld = aIter.First(); pFmtFld != NULL; pFmtFld = aIter.Next() )
-        {
-            if ( pFmtFld->IsFldInDoc() )
-            {
-                const SwPostItField* pPostItField = dynamic_cast< const SwPostItField* >(pFmtFld->GetField());
-                if ( pPostItField != NULL
-                     && rtl::OUString( pPostItField->GetName() ) == GetName() )
-                {
-                    pAnnotationFmtFld = pFmtFld;
-                    break;
-                }
-            }
-        }
-
-        return pAnnotationFmtFld;
-    }
-}}

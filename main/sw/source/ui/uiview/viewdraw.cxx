@@ -640,35 +640,6 @@ sal_Bool SwView::IsTextTool() const
 
 
 
-SdrView* SwView::GetDrawView() const
-{
-	return GetWrtShell().GetDrawView();
-}
-
-/*--------------------------------------------------------------------
-	Beschreibung:
- --------------------------------------------------------------------*/
-
-
-
-sal_Bool SwView::IsBezierEditMode()
-{
-	return (!IsDrawSelMode() && GetWrtShell().GetDrawView()->HasMarkablePoints());
-}
-
-/*--------------------------------------------------------------------
-	Beschreibung:
- --------------------------------------------------------------------*/
-
-sal_Bool SwView::IsFormMode() const
-{
-	if (GetDrawFuncPtr() && GetDrawFuncPtr()->IsCreateObj())
-	{
-        return (GetDrawFuncPtr()->IsInsertForm());
-	}
-
-	return AreOnlyFormsSelected();
-}
 
 /*--------------------------------------------------------------------
 	Beschreibung:
@@ -776,32 +747,7 @@ sal_Bool SwView::HasOnlyObj(SdrObject *pSdrObj, sal_uInt32 eObjInventor) const
 }
 
 
-//#i87414# mod
-IMPL_LINK(SwView, OnlineSpellCallback, SpellCallbackInfo*, pInfo)
-{
-	if (pInfo->nCommand == SPELLCMD_STARTSPELLDLG)
-        GetViewFrame()->GetDispatcher()->Execute( FN_SPELL_GRAMMAR_DIALOG, SFX_CALLMODE_ASYNCHRON);
-	return 0;
-}
 
-/*--------------------------------------------------------------------
-	Beschreibung:
- --------------------------------------------------------------------*/
-sal_Bool SwView::ExecDrwTxtSpellPopup(const Point& rPt)
-{
-	sal_Bool bRet = sal_False;
-	SdrView *pSdrView = pWrtShell->GetDrawView();
-	OutlinerView* pOLV = pSdrView->GetTextEditOutlinerView();
-	Point aPos( GetEditWin().LogicToPixel( rPt ) );
-
-	if (pOLV->IsWrongSpelledWordAtPos( aPos ))
-	{
-		bRet = sal_True;
-		Link aLink = LINK(this, SwView, OnlineSpellCallback);
-		pOLV->ExecuteSpellPopup( aPos,&aLink );
-	}
-	return bRet;
-}
 
 /*--------------------------------------------------------------------
 	Beschreibung:
@@ -816,22 +762,6 @@ sal_Bool SwView::IsDrawTextHyphenate()
 
 	SfxItemSet aNewAttr( pSdrView->GetModel()->GetItemPool(),
 							EE_PARA_HYPHENATE, EE_PARA_HYPHENATE );
-	if( pSdrView->GetAttributes( aNewAttr ) &&
-		aNewAttr.GetItemState( EE_PARA_HYPHENATE ) >= SFX_ITEM_AVAILABLE )
-		bHyphenate = ((const SfxBoolItem&)aNewAttr.Get( EE_PARA_HYPHENATE )).
-						GetValue();
-
-	return bHyphenate;
-}
-
-/*--------------------------------------------------------------------
-	Beschreibung:
- --------------------------------------------------------------------*/
-
-
-
-void SwView::HyphenateDrawText()
-{
 	SdrView *pSdrView = pWrtShell->GetDrawView();
 	sal_Bool bHyphenate = IsDrawTextHyphenate();
 

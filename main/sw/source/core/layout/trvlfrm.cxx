@@ -60,80 +60,7 @@
 #include <cfloat>
 #include <swselectionlist.hxx>
 
-//Fuer SwFlyFrm::GetCrsrOfst
-class SwCrsrOszControl
-{
-public:
-	// damit schon der Compiler die Klasse initialisieren kann, keinen
-	// DTOR und member als publics:
-	const SwFlyFrm *pEntry;
-	const SwFlyFrm *pStk1;
-	const SwFlyFrm *pStk2;
 
-//public:
-//    SwCrsrOszControl() : pStk1( 0 ), pStk2( 0 ) {}; // ; <- ????
-
-	sal_Bool ChkOsz( const SwFlyFrm *pFly )
-		{
-			sal_Bool bRet = sal_True;
-			if ( pFly != pStk1 && pFly != pStk2 )
-			{
-				pStk1 = pStk2;
-				pStk2 = pFly;
-				bRet  = sal_False;
-			}
-			return bRet;
-		}
-	void Entry( const SwFlyFrm *pFly )
-		{
-			if ( !pEntry )
-				pEntry = pStk1 = pFly;
-		}
-	void Exit( const SwFlyFrm *pFly )
-		{
-			if ( pFly == pEntry )
-				pEntry = pStk1 = pStk2 = 0;
-		}
-};
-
-static SwCrsrOszControl aOszCtrl = { 0, 0, 0 };
-
-/*************************************************************************
-|*
-|*	SwLayoutFrm::GetCrsrOfst()
-|*
-|*	Beschreibung:		Sucht denjenigen CntntFrm, innerhalb dessen
-|* 						PrtArea der Point liegt.
-|*	Ersterstellung		MA 20. Jul. 92
-|*	Letzte Aenderung	MA 23. May. 95
-|*
-|*************************************************************************/
-sal_Bool SwLayoutFrm::GetCrsrOfst( SwPosition *pPos, Point &rPoint,
-                               SwCrsrMoveState* pCMS ) const
-{
-	sal_Bool bRet = sal_False;
-	const SwFrm *pFrm = Lower();
-	while ( !bRet && pFrm )
-    {
-        pFrm->Calc();
-
-        // --> FME 2005-05-13 #i43742# New function: SW_CONTENT_CHECK
-        const bool bCntntCheck = pFrm->IsTxtFrm() && pCMS && pCMS->bCntntCheck;
-        const SwRect aPaintRect( bCntntCheck ?
-                                 pFrm->UnionFrm() :
-                                 pFrm->PaintArea() );
-        // <--
-
-        if ( aPaintRect.IsInside( rPoint ) &&
-             ( bCntntCheck || pFrm->GetCrsrOfst( pPos, rPoint, pCMS ) ) )
-			bRet = sal_True;
-		else
-			pFrm = pFrm->GetNext();
-		if ( pCMS && pCMS->bStop )
-			return sal_False;
-	}
-	return bRet;
-}
 
 /*************************************************************************
 |*
@@ -533,15 +460,7 @@ sal_Bool SwCntntFrm::RightMargin(SwPaM *pPam, sal_Bool) const
 	return sal_True;
 }
 
-const SwCntntFrm *lcl_GetNxtCnt( const SwCntntFrm* pCnt )
-{
-	return pCnt->GetNextCntntFrm();
-}
 
-const SwCntntFrm *lcl_GetPrvCnt( const SwCntntFrm* pCnt )
-{
-	return pCnt->GetPrevCntntFrm();
-}
 
 typedef const SwCntntFrm *(*GetNxtPrvCnt)( const SwCntntFrm* );
 
@@ -574,279 +493,9 @@ const SwCntntFrm * MA_FASTCALL lcl_MissProtectedFrames( const SwCntntFrm *pCnt,
 			const SwLayoutFrm *pCell = pCnt->GetUpper();
 			while ( pCell && !pCell->IsCellFrm() )
 				pCell = pCell->GetUpper();
-            if ( !pCell ||
-					( ( bInReadOnly || !pCell->GetFmt()->GetProtect().IsCntntProtected() ) &&
-					  ( !bMissHeadline || !lcl_IsInRepeatedHeadline( pCell ) ) &&
-                      ( !bMissFollowFlowLine || !pCell->IsInFollowFlowRow() ) &&
-                        !pCell->IsCoveredCell() ) )
-                bProtect = sal_False;
-			else
-				pCnt = (*fnNxtPrv)( pCnt );
-		}
-	}
-	else if ( !bInReadOnly )
-		while ( pCnt && pCnt->IsProtected() )
-			pCnt = (*fnNxtPrv)( pCnt );
-
-	return pCnt;
-}
-
-sal_Bool MA_FASTCALL lcl_UpDown( SwPaM *pPam, const SwCntntFrm *pStart,
-					GetNxtPrvCnt fnNxtPrv, sal_Bool bInReadOnly )
-{
-	ASSERT( pPam->GetNode() == (SwCntntNode*)pStart->GetNode(),
-			"lcl_UpDown arbeitet nicht fuer andere." );
-
-	const SwCntntFrm *pCnt = 0;
-
-	//Wenn gerade eine Tabellenselection laeuft muss ein bischen getricktst
-	//werden: Beim hochlaufen an den Anfang der Zelle gehen, beim runterlaufen
-	//an das Ende der Zelle gehen.
-    sal_Bool bTblSel = false;
-	if ( pStart->IsInTab() &&
-		pPam->GetNode( sal_True )->StartOfSectionNode() !=
-		pPam->GetNode( sal_False )->StartOfSectionNode() )
-	{
-        bTblSel = true;
-		const SwLayoutFrm  *pCell = pStart->GetUpper();
-		while ( !pCell->IsCellFrm() )
-			pCell = pCell->GetUpper();
-
-        //
-        // Check, if cell has a Prev/Follow cell:
-        //
-        const bool bFwd = ( fnNxtPrv == lcl_GetNxtCnt );
-        const SwLayoutFrm* pTmpCell = bFwd ?
-            ((SwCellFrm*)pCell)->GetFollowCell() :
-            ((SwCellFrm*)pCell)->GetPreviousCell();
-
-        const SwCntntFrm* pTmpStart = pStart;
-        while ( pTmpCell && 0 != ( pTmpStart = pTmpCell->ContainsCntnt() ) )
-        {
-			pCell = pTmpCell;
-            pTmpCell = bFwd ?
-                ((SwCellFrm*)pCell)->GetFollowCell() :
-                ((SwCellFrm*)pCell)->GetPreviousCell();
-        }
-		const SwCntntFrm *pNxt = pCnt = pTmpStart;
-
-		while ( pCell->IsAnLower( pNxt ) )
-		{
-            pCnt = pNxt;
-			pNxt = (*fnNxtPrv)( pNxt );
-		}
-	}
 
 	pCnt = (*fnNxtPrv)( pCnt ? pCnt : pStart );
 	pCnt = ::lcl_MissProtectedFrames( pCnt, fnNxtPrv, sal_True, bInReadOnly, bTblSel );
-
-
-	const SwTabFrm *pStTab = pStart->FindTabFrm();
-    const SwTabFrm *pTable = 0;
-	const sal_Bool bTab = pStTab || (pCnt && pCnt->IsInTab()) ? sal_True : sal_False;
-	sal_Bool bEnd = bTab ? sal_False : sal_True;
-
-    const SwFrm* pVertRefFrm = pStart;
-    if ( bTblSel && pStTab )
-        pVertRefFrm = pStTab;
-    SWRECTFN( pVertRefFrm )
-
-    SwTwips nX = 0;
-	if ( bTab )
-	{
-        //
-        // pStart or pCnt is inside a table. nX will be used for travelling:
-        //
-		SwRect aRect( pStart->Frm() );
-		pStart->GetCharRect( aRect, *pPam->GetPoint() );
-        Point aCenter = aRect.Center();
-        nX = bVert ? aCenter.Y() : aCenter.X();
-
-		pTable = pCnt ? pCnt->FindTabFrm() : 0;
-		if ( !pTable )
-			pTable = pStTab;
-
-		if ( pStTab &&
-            !pStTab->GetUpper()->IsInTab() &&
-            !pTable->GetUpper()->IsInTab() )
-		{
-			const SwFrm *pCell = pStart->GetUpper();
-			while ( pCell && !pCell->IsCellFrm() )
-				pCell = pCell->GetUpper();
-			ASSERT( pCell, "Zelle nicht gefunden." );
-			nX =  (pCell->Frm().*fnRect->fnGetLeft)() +
-				  (pCell->Frm().*fnRect->fnGetWidth)() / 2;
-
-            //Der Fluss fuehrt von einer Tabelle in die nachste. Der X-Wert
-			//muss ausgehend von der Mitte der Startzelle um die Verschiebung
-			//der Tabellen korrigiert werden.
-            if ( pStTab != pTable )
-            {
-			    nX += (pTable->Frm().*fnRect->fnGetLeft)() -
-                      (pStTab->Frm().*fnRect->fnGetLeft)();
-            }
-		}
-
-        //
-        // Restrict nX to the left and right borders of pTab:
-        // (is this really necessary?)
-        //
-        if ( !pTable->GetUpper()->IsInTab() )
-        {
-    		const sal_Bool bRTL = pTable->IsRightToLeft();
-            const long nPrtLeft = bRTL ?
-                                (pTable->*fnRect->fnGetPrtRight)() :
-							    (pTable->*fnRect->fnGetPrtLeft)();
-		    if ( (bRTL != (nX < nPrtLeft)) )
-    			nX = nPrtLeft;
-		    else
-		    {
-       			const long nPrtRight = bRTL ?
-                                    (pTable->*fnRect->fnGetPrtLeft)() :
-                                    (pTable->*fnRect->fnGetPrtRight)();
-                if ( (bRTL != (nX > nPrtRight)) )
-        		    nX = nPrtRight;
-		    }
-        }
-    }
-
-    do
-	{
-		//Wenn ich im DokumentBody bin, so will ich da auch bleiben
-		if ( pStart->IsInDocBody() )
-        {
-			while ( pCnt && (!pCnt->IsInDocBody() ||
-							 (pCnt->IsTxtFrm() && ((SwTxtFrm*)pCnt)->IsHiddenNow())))
-			{
-				pCnt = (*fnNxtPrv)( pCnt );
-				pCnt = ::lcl_MissProtectedFrames( pCnt, fnNxtPrv, sal_True, bInReadOnly, bTblSel );
-			}
-        }
-
-		//Wenn ich im Fussnotenbereich bin, so versuche ich notfalls den naechsten
-		//Fussnotenbereich zu erreichen.
-		else if ( pStart->IsInFtn() )
-        {
-            while ( pCnt && (!pCnt->IsInFtn() ||
-                            (pCnt->IsTxtFrm() && ((SwTxtFrm*)pCnt)->IsHiddenNow())))
-            {
-				pCnt = (*fnNxtPrv)( pCnt );
-				pCnt = ::lcl_MissProtectedFrames( pCnt, fnNxtPrv, sal_True, bInReadOnly, bTblSel );
-			}
-        }
-
-		//In Flys kann es Blind weitergehen solange ein Cntnt
-		//gefunden wird.
-		else if ( pStart->IsInFly() )
-		{
-			if ( pCnt && pCnt->IsTxtFrm() && ((SwTxtFrm*)pCnt)->IsHiddenNow() )
-			{
-				pCnt = (*fnNxtPrv)( pCnt );
-				pCnt = ::lcl_MissProtectedFrames( pCnt, fnNxtPrv, sal_True, bInReadOnly, bTblSel );
-			}
-		}
-
-		//Andernfalls weigere ich mich einfach den derzeitigen Bereich zu
-		//verlassen.
-		else if ( pCnt )
-		{
-			const SwFrm *pUp = pStart->GetUpper();				 //Head/Foot
-			while ( pUp && pUp->GetUpper() && !(pUp->GetType() & 0x0018 ) )
-				pUp = pUp->GetUpper();
-			sal_Bool bSame = sal_False;
-			const SwFrm *pCntUp = pCnt->GetUpper();
-			while ( pCntUp && !bSame )
-			{	if ( pUp == pCntUp )
-					bSame = sal_True;
-				else
-					pCntUp = pCntUp->GetUpper();
-			}
-			if ( !bSame )
-				pCnt = 0;
-            else if ( pCnt && pCnt->IsTxtFrm() && ((SwTxtFrm*)pCnt)->IsHiddenNow() ) // i73332
-            {
-                pCnt = (*fnNxtPrv)( pCnt );
-                pCnt = ::lcl_MissProtectedFrames( pCnt, fnNxtPrv, sal_True, bInReadOnly, bTblSel );
-            }
-        }
-
-		if ( bTab )
-		{
-			if ( !pCnt )
-				bEnd = sal_True;
-			else
-			{	const SwTabFrm *pTab = pCnt->FindTabFrm();
-				if( !pTab )
-					bEnd = sal_True;
-				else
-				{
-					if ( pTab != pTable )
-					{
-                        //Der Fluss fuehrt von einer Tabelle in die nachste. Der
-						//X-Wert muss um die Verschiebung der Tabellen korrigiert
-						//werden.
- 						if ( pTable &&
-                              !pTab->GetUpper()->IsInTab() &&
-                            !pTable->GetUpper()->IsInTab() )
-							nX += pTab->Frm().Left() - pTable->Frm().Left();
-						pTable = pTab;
-					}
-					const SwLayoutFrm *pCell = pTable ? pCnt->GetUpper() : 0;
-					while ( pCell && !pCell->IsCellFrm() )
-						pCell = pCell->GetUpper();
-
-                    Point aInsideCell;
-                    Point aInsideCnt;
-                    if ( pCell )
-                    {
-                        long nTmpTop = (pCell->Frm().*fnRect->fnGetTop)();
-                        if ( bVert )
-                        {
-                            if ( nTmpTop )
-                                --nTmpTop;
-
-                            aInsideCell = Point( nTmpTop, nX );
-                        }
-                        else
-                            aInsideCell = Point( nX, nTmpTop );
-                    }
-
-                    long nTmpTop = (pCnt->Frm().*fnRect->fnGetTop)();
-                    if ( bVert )
-                    {
-                        if ( nTmpTop )
-                            --nTmpTop;
-
-                        aInsideCnt = Point( nTmpTop, nX );
-                    }
-                    else
-                        aInsideCnt = Point( nX, nTmpTop );
-
-					if ( pCell && pCell->Frm().IsInside( aInsideCell ) )
-					{
-						bEnd = sal_True;
-						//Jetzt noch schnell den richtigen Cntnt in der Zelle
-						//greifen.
-						if ( !pCnt->Frm().IsInside( aInsideCnt ) )
-						{
-							pCnt = pCell->ContainsCntnt();
-							if ( fnNxtPrv == lcl_GetPrvCnt )
-								while ( pCell->IsAnLower(pCnt->GetNextCntntFrm()) )
-									pCnt = pCnt->GetNextCntntFrm();
-						}
-					}
-					else if ( pCnt->Frm().IsInside( aInsideCnt ) )
-						bEnd = sal_True;
-				}
-			}
-			if ( !bEnd )
-			{
-				pCnt = (*fnNxtPrv)( pCnt );
-				pCnt = ::lcl_MissProtectedFrames( pCnt, fnNxtPrv, sal_True, bInReadOnly, bTblSel );
-			}
-		}
-
-	} while ( !bEnd ||
 			  (pCnt && pCnt->IsTxtFrm() && ((SwTxtFrm*)pCnt)->IsHiddenNow()));
 
 	if( pCnt )
@@ -966,59 +615,10 @@ sal_uInt16 SwRootFrm::SetCurrPage( SwCursor* pToSet, sal_uInt16 nPageNum )
 	return 0;
 }
 
-/*************************************************************************
-|*
-|*	  SwCntntFrm::StartxxPage(), EndxxPage()
-|*
-|*	  Beschreibung		Cursor an Anfang/Ende der aktuellen/vorherigen/
-|*		naechsten Seite. Alle sechs Methoden rufen GetFrmInPage() mit der
-|*		entsprechenden Parametrisierung.
-|*		Zwei Parameter steuern die Richtung: einer bestimmt die Seite, der
-|*		andere Anfang/Ende.
-|*		Fuer die Bestimmung der Seite und des Cntnt (Anfang/Ende) werden
-|*		die im folgenden definierten Funktionen benutzt.
-|*	  Ersterstellung	MA 15. Oct. 92
-|*	  Letzte Aenderung	MA 28. Feb. 93
-|*
-|*************************************************************************/
-SwCntntFrm *GetFirstSub( const SwLayoutFrm *pLayout )
-{
-	return ((SwPageFrm*)pLayout)->FindFirstBodyCntnt();
-}
 
-SwCntntFrm *GetLastSub( const SwLayoutFrm *pLayout )
-{
-	return ((SwPageFrm*)pLayout)->FindLastBodyCntnt();
-}
 
-SwLayoutFrm *GetNextFrm( const SwLayoutFrm *pFrm )
-{
-	SwLayoutFrm *pNext =
-	    (pFrm->GetNext() && pFrm->GetNext()->IsLayoutFrm()) ?
-											(SwLayoutFrm*)pFrm->GetNext() : 0;
-    // #i39402# in case of an empty page
-    if(pNext && !pNext->ContainsCntnt())
-        pNext = (pNext->GetNext() && pNext->GetNext()->IsLayoutFrm()) ?
-											(SwLayoutFrm*)pNext->GetNext() : 0;
-    return pNext;
-}
 
-SwLayoutFrm *GetThisFrm( const SwLayoutFrm *pFrm )
-{
-	return (SwLayoutFrm*)pFrm;
-}
 
-SwLayoutFrm *GetPrevFrm( const SwLayoutFrm *pFrm )
-{
-	SwLayoutFrm *pPrev =
-	    (pFrm->GetPrev() && pFrm->GetPrev()->IsLayoutFrm()) ?
-											(SwLayoutFrm*)pFrm->GetPrev() : 0;
-    // #i39402# in case of an empty page
-    if(pPrev && !pPrev->ContainsCntnt())
-        pPrev = (pPrev->GetPrev() && pPrev->GetPrev()->IsLayoutFrm()) ?
-											(SwLayoutFrm*)pPrev->GetPrev() : 0;
-    return pPrev;
-}
 
 //Jetzt koennen auch die Funktionspointer initialisiert werden;
 //sie sind in cshtyp.hxx declariert.
@@ -1072,372 +672,13 @@ sal_Bool GetFrmInPage( const SwCntntFrm *pCnt, SwWhichPage fnWhichPage,
 		SwCntntNode *pCNd = (SwCntntNode*)pCnt->GetNode();
 		pPam->GetPoint()->nNode = *pCNd;
 		xub_StrLen nIdx;
-		if( fnPosPage == GetFirstSub )
-			nIdx = ((SwTxtFrm*)pCnt)->GetOfst();
 		else
 			nIdx = pCnt->GetFollow() ?
 					((SwTxtFrm*)pCnt)->GetFollow()->GetOfst()-1 : pCNd->Len();
 		pPam->GetPoint()->nContent.Assign( pCNd, nIdx );
-		return sal_True;
-	}
-}
-
-/*************************************************************************
-|*
-|*	SwLayoutFrm::GetCntntPos()
-|*
-|*	Beschreibung		Es wird der nachstliegende Cntnt zum uebergebenen
-|* 						gesucht. Betrachtet werden die vorhergehende, die
-|* 						aktuelle und die folgende Seite.
-|* 						Wenn kein Inhalt gefunden wird, so wird der Bereich
- * 						erweitert bis einer gefunden wird.
-|* 						Zurueckgegeben wird die 'Semantisch richtige' Position
-|* 						innerhalb der PrtArea des gefundenen CntntFrm
-|*	Ersterstellung		MA 15. Jul. 92
-|*	Letzte Aenderung	MA 09. Jan. 97
-|*
-|*************************************************************************/
-sal_uLong CalcDiff( const Point &rPt1, const Point &rPt2 )
-{
-	//Jetzt die Entfernung zwischen den beiden Punkten berechnen.
-	//'Delta' X^2 + 'Delta'Y^2 = 'Entfernung'^2
-	sal_uInt32 dX = Max( rPt1.X(), rPt2.X() ) -
-			   Min( rPt1.X(), rPt2.X() ),
-		  dY = Max( rPt1.Y(), rPt2.Y() ) -
-			   Min( rPt1.Y(), rPt2.Y() );
-	BigInt dX1( dX ), dY1( dY );
-	dX1 *= dX1; dY1 *= dY1;
-	return ::SqRt( dX1 + dY1 );
-}
-
-// lcl_Inside ueberprueft, ob der Punkt innerhalb des Seitenteils liegt, in dem
-// auch der CntntFrame liegt. Als Seitenteile gelten in diesem Zusammenhang
-// Kopfzeile, Seitenbody, Fusszeile und FussnotenContainer.
-// Dies dient dazu, dass ein CntntFrm, der im "richtigen" Seitenteil liegt,
-// eher akzeptiert wird als ein anderer, der nicht dort liegt, auch wenn
-// dessen Abstand zum Punkt geringer ist.
-
-const SwLayoutFrm* lcl_Inside( const SwCntntFrm *pCnt, Point& rPt )
-{
 	const SwLayoutFrm* pUp = pCnt->GetUpper();
 	while( pUp )
 	{
-		if( pUp->IsPageBodyFrm() || pUp->IsFooterFrm() || pUp->IsHeaderFrm() )
-		{
-			if( rPt.Y() >= pUp->Frm().Top() && rPt.Y() <= pUp->Frm().Bottom() )
-				return pUp;
-			return NULL;
-		}
-		if( pUp->IsFtnContFrm() )
-			return pUp->Frm().IsInside( rPt ) ? pUp : NULL;
-		pUp = pUp->GetUpper();
-	}
-	return NULL;
-}
-
-const SwCntntFrm *SwLayoutFrm::GetCntntPos( Point& rPoint,
-											const sal_Bool bDontLeave,
-											const sal_Bool bBodyOnly,
-											const sal_Bool bCalc,
-											const SwCrsrMoveState *pCMS,
-											const sal_Bool bDefaultExpand ) const
-{
-	//Ersten CntntFrm ermitteln.
-	const SwLayoutFrm *pStart = (!bDontLeave && bDefaultExpand && GetPrev()) ?
-									(SwLayoutFrm*)GetPrev() : this;
-	const SwCntntFrm *pCntnt = pStart->ContainsCntnt();
-
-	if ( !pCntnt && (GetPrev() && !bDontLeave) )
-		pCntnt = ContainsCntnt();
-
-	if ( bBodyOnly && pCntnt && !pCntnt->IsInDocBody() )
-		while ( pCntnt && !pCntnt->IsInDocBody() )
-			pCntnt = pCntnt->GetNextCntntFrm();
-
-	const SwCntntFrm *pActual= pCntnt;
-	const SwLayoutFrm *pInside = NULL;
-	sal_uInt16 nMaxPage = GetPhyPageNum() + (bDefaultExpand ? 1 : 0);
-	Point aPoint = rPoint;
-	sal_uLong nDistance = ULONG_MAX;
-
-	while ( sal_True ) 	//Sicherheitsschleifchen, damit immer einer gefunden wird.
-	{
-		while ( pCntnt &&
-				((!bDontLeave || IsAnLower( pCntnt )) &&
-				(pCntnt->GetPhyPageNum() <= nMaxPage)) )
-		{
-			if ( ( bCalc || pCntnt->Frm().Width() ) &&
-				 ( !bBodyOnly || pCntnt->IsInDocBody() ) )
-			{
-				//Wenn der Cntnt in einem geschuetzen Bereich (Zelle, Ftn, Section)
-				//liegt, wird der nachste Cntnt der nicht geschuetzt ist gesucht.
-				const SwCntntFrm *pComp = pCntnt;
-				pCntnt = ::lcl_MissProtectedFrames( pCntnt, lcl_GetNxtCnt, sal_False,
-										pCMS ? pCMS->bSetInReadOnly : sal_False, sal_False );
-				if ( pComp != pCntnt )
-					continue;
-
-				if ( !pCntnt->IsTxtFrm() || !((SwTxtFrm*)pCntnt)->IsHiddenNow() )
-				{
-					if ( bCalc )
-						pCntnt->Calc();
-
-					SwRect aCntFrm( pCntnt->UnionFrm() );
-					if ( aCntFrm.IsInside( rPoint ) )
-					{
-						pActual = pCntnt;
-						aPoint = rPoint;
-						break;
-					}
-					//Die Strecke von rPoint zum dichtesten Punkt von pCntnt wird
-					//jetzt berechnet.
-					Point aCntntPoint( rPoint );
-
-					//Erst die Vertikale Position einstellen
-					if ( aCntFrm.Top() > aCntntPoint.Y() )
-						aCntntPoint.Y() = aCntFrm.Top();
-					else if ( aCntFrm.Bottom() < aCntntPoint.Y() )
-						aCntntPoint.Y() = aCntFrm.Bottom();
-
-					//Jetzt die Horizontale Position
-					if ( aCntFrm.Left() > aCntntPoint.X() )
-						aCntntPoint.X() = aCntFrm.Left();
-					else if ( aCntFrm.Right() < aCntntPoint.X() )
-						aCntntPoint.X() = aCntFrm.Right();
-
-					// pInside ist ein Seitenbereich, in dem der Punkt liegt,
-					// sobald pInside!=0 ist, werden nur noch Frames akzeptiert,
-					// die innerhalb liegen.
-					if( !pInside || ( pInside->IsAnLower( pCntnt ) &&
-						( !pCntnt->IsInFtn() || pInside->IsFtnContFrm() ) ) )
-					{
-						const sal_uLong nDiff = ::CalcDiff( aCntntPoint, rPoint );
-						sal_Bool bBetter = nDiff < nDistance;  // Dichter dran
-						if( !pInside )
-						{
-							pInside = lcl_Inside( pCntnt, rPoint );
-							if( pInside )  // Im "richtigen" Seitenteil
-								bBetter = sal_True;
-						}
-						if( bBetter )
-						{
-							aPoint = aCntntPoint;
-							nDistance = nDiff;
-							pActual = pCntnt;
-						}
-					}
-				}
-			}
-			pCntnt = pCntnt->GetNextCntntFrm();
-			if ( bBodyOnly )
-				while ( pCntnt && !pCntnt->IsInDocBody() )
-					pCntnt = pCntnt->GetNextCntntFrm();
-		}
-		if ( !pActual )
-		{	//Wenn noch keiner gefunden wurde muss der Suchbereich erweitert
-			//werden, irgenwann muessen wir einen Finden!
-			//MA 09. Jan. 97: Opt fuer viele leere Seiten, wenn wir nur im
-			//Body suchen, koennen wir den Suchbereich gleich in einem
-			//Schritt hinreichend erweitern.
-			if ( bBodyOnly )
-			{
-				while ( !pCntnt && pStart->GetPrev() )
-				{
-					++nMaxPage;
-					if( !pStart->GetPrev()->IsLayoutFrm() )
-						return 0;
-					pStart = (SwLayoutFrm*)pStart->GetPrev();
-					pCntnt = pStart->IsInDocBody()
-								? pStart->ContainsCntnt()
-								: pStart->FindPageFrm()->FindFirstBodyCntnt();
-				}
-				if ( !pCntnt )	//irgendwann muessen wir mit irgendeinem Anfangen!
-				{
-					pCntnt = pStart->FindPageFrm()->GetUpper()->ContainsCntnt();
-					while ( pCntnt && !pCntnt->IsInDocBody() )
-						pCntnt = pCntnt->GetNextCntntFrm();
-					if ( !pCntnt )
-						return 0;	//Es gibt noch keine Dokumentinhalt!
-				}
-			}
-			else
-			{
-				++nMaxPage;
-				if ( pStart->GetPrev() )
-				{
-					if( !pStart->GetPrev()->IsLayoutFrm() )
-						return 0;
-					pStart = (SwLayoutFrm*)pStart->GetPrev();
-					pCntnt = pStart->ContainsCntnt();
-				}
-				else //irgendwann muessen wir mit irgendeinem Anfangen!
-					pCntnt = pStart->FindPageFrm()->GetUpper()->ContainsCntnt();
-			}
-			pActual = pCntnt;
-		}
-		else
-			break;
-	}
-
-#ifdef DBG_UTIL
-	ASSERT( pActual, "Keinen Cntnt gefunden." );
-	if ( bBodyOnly )
-		ASSERT( pActual->IsInDocBody(), "Cnt nicht im Body." );
-#endif
-
-	//Spezialfall fuer das selektieren von Tabellen, nicht in wiederholte
-	//TblHedlines.
-	if ( pActual->IsInTab() && pCMS && pCMS->eState == MV_TBLSEL )
-	{
-        const SwTabFrm *pTab = pActual->FindTabFrm();
-        if ( pTab->IsFollow() && pTab->IsInHeadline( *pActual ) )
-        {
-            ((SwCrsrMoveState*)pCMS)->bStop = sal_True;
-            return 0;
-        }
-    }
-
-	//Jetzt noch eine kleine Korrektur beim ersten/letzten
-	Size aActualSize( pActual->Prt().SSize() );
-	if ( aActualSize.Height() > pActual->GetUpper()->Prt().Height() )
-		aActualSize.Height() = pActual->GetUpper()->Prt().Height();
-
-    SWRECTFN( pActual )
-	if ( !pActual->GetPrev() &&
-		 (*fnRect->fnYDiff)( (pActual->*fnRect->fnGetPrtTop)(),
-                              bVert ? rPoint.X() : rPoint.Y() ) > 0 )
-    {
-        aPoint.Y() = pActual->Frm().Top() + pActual->Prt().Top();
-        aPoint.X() = pActual->Frm().Left() +
-                        ( pActual->IsRightToLeft() || bVert ?
-                          pActual->Prt().Right() :
-                          pActual->Prt().Left() );
-    }
-	else if ( !pActual->GetNext() &&
-              (*fnRect->fnYDiff)( (pActual->*fnRect->fnGetPrtBottom)(),
-                                   bVert ? rPoint.X() : rPoint.Y() ) < 0 )
-    {
-        aPoint.Y() = pActual->Frm().Top() + pActual->Prt().Bottom();
-        aPoint.X() = pActual->Frm().Left() +
-                        ( pActual->IsRightToLeft() || bVert ?
-                          pActual->Prt().Left() :
-                          pActual->Prt().Right() );
-	}
-
-	//Und den Point in die PrtArea bringen
-	if ( bCalc )
-		pActual->Calc();
-	const SwRect aRect( pActual->Frm().Pos() + pActual->Prt().Pos(),
-						aActualSize );
-	if ( aPoint.Y() < aRect.Top() )
-		aPoint.Y() = aRect.Top();
-	else if ( aPoint.Y() > aRect.Bottom() )
-		aPoint.Y() = aRect.Bottom();
-	if ( aPoint.X() < aRect.Left() )
-		aPoint.X() = aRect.Left();
-	else if ( aPoint.X() > aRect.Right() )
-		aPoint.X() = aRect.Right();
-	rPoint = aPoint;
-	return pActual;
-}
-
-/*************************************************************************
-|*
-|*	SwPageFrm::GetCntntPosition()
-|*
-|*	Beschreibung		Analog zu SwLayoutFrm::GetCntntPos().
-|* 						Spezialisiert fuer Felder in Rahmen.
-|*
-|*	Ersterstellung		MA 22. Mar. 95
-|*	Letzte Aenderung	MA 07. Nov. 95
-|*
-|*************************************************************************/
-void SwPageFrm::GetCntntPosition( const Point &rPt, SwPosition &rPos ) const
-{
-	//Ersten CntntFrm ermitteln.
-	const SwCntntFrm *pCntnt = ContainsCntnt();
-	if ( pCntnt )
-	{
-		//Einen weiter zurueck schauen (falls moeglich).
-		const SwCntntFrm *pTmp = pCntnt->GetPrevCntntFrm();
-		while ( pTmp && !pTmp->IsInDocBody() )
-			pTmp = pTmp->GetPrevCntntFrm();
-		if ( pTmp )
-			pCntnt = pTmp;
-	}
-	else
-		pCntnt = GetUpper()->ContainsCntnt();
-
-	const SwCntntFrm *pAct = pCntnt;
-	Point aAct 		 = rPt;
-	sal_uLong nDist		 = ULONG_MAX;
-
-	while ( pCntnt )
-	{
-		SwRect aCntFrm( pCntnt->UnionFrm() );
-		if ( aCntFrm.IsInside( rPt ) )
-		{
-			//dichter gehts nimmer.
-			pAct = pCntnt;
-			break;
-		}
-
-		//Die Strecke von rPt zum dichtesten Punkt von pCntnt berechnen.
-		Point aPoint( rPt );
-
-		//Erst die vertikale Position einstellen
-		if ( aCntFrm.Top() > rPt.Y() )
-			aPoint.Y() = aCntFrm.Top();
-		else if ( aCntFrm.Bottom() < rPt.Y() )
-			aPoint.Y() = aCntFrm.Bottom();
-
-		//Jetzt die horizontale Position
-		if ( aCntFrm.Left() > rPt.X() )
-			aPoint.X() = aCntFrm.Left();
-		else if ( aCntFrm.Right() < rPt.X() )
-			aPoint.X() = aCntFrm.Right();
-
-		const sal_uLong nDiff = ::CalcDiff( aPoint, rPt );
-		if ( nDiff < nDist )
-		{
-			aAct	= aPoint;
-			nDist	= nDiff;
-			pAct	= pCntnt;
-		}
-		else if ( aCntFrm.Top() > Frm().Bottom() )
-			//Dichter wirds im Sinne der Felder nicht mehr!
-			break;
-
-		pCntnt = pCntnt->GetNextCntntFrm();
-		while ( pCntnt && !pCntnt->IsInDocBody() )
-			pCntnt = pCntnt->GetNextCntntFrm();
-	}
-
-	//Und den Point in die PrtArea bringen
-	const SwRect aRect( pAct->Frm().Pos() + pAct->Prt().Pos(), pAct->Prt().SSize() );
-	if ( aAct.Y() < aRect.Top() )
-		aAct.Y() = aRect.Top();
-	else if ( aAct.Y() > aRect.Bottom() )
-		aAct.Y() = aRect.Bottom();
-	if ( aAct.X() < aRect.Left() )
-		aAct.X() = aRect.Left();
-	else if ( aAct.X() > aRect.Right() )
-		aAct.X() = aRect.Right();
-
-	if( !pAct->IsValid() )
-	{
-		// CntntFrm nicht formatiert -> immer auf Node-Anfang
-		SwCntntNode* pCNd = (SwCntntNode*)pAct->GetNode();
-		ASSERT( pCNd, "Wo ist mein CntntNode?" );
-		rPos.nNode = *pCNd;
-		rPos.nContent.Assign( pCNd, 0 );
-	}
-	else
-	{
-		SwCrsrMoveState aTmpState( MV_SETONLYTEXT );
-		pAct->GetCrsrOfst( &rPos, aAct, &aTmpState );
-	}
-}
 
 /*************************************************************************
 |*
@@ -1450,73 +691,12 @@ void SwPageFrm::GetCntntPosition( const Point &rPt, SwPosition &rPos ) const
 |*
 |*************************************************************************/
 
-// --> OD 2005-05-25 #123110# - helper class to disable creation of an action
-// by a callback event - e.g., change event from a drawing object
-class DisableCallbackAction
-{
-    private:
-        SwRootFrm& mrRootFrm;
-        sal_Bool mbOldCallbackActionState;
-
-    public:
-        DisableCallbackAction( const SwRootFrm& _rRootFrm ) :
-            mrRootFrm( const_cast<SwRootFrm&>(_rRootFrm) ),
-            mbOldCallbackActionState( _rRootFrm.IsCallbackActionEnabled() )
-        {
-            mrRootFrm.SetCallbackActionEnabled( sal_False );
-        }
-
-        ~DisableCallbackAction()
-        {
-            mrRootFrm.SetCallbackActionEnabled( mbOldCallbackActionState );
-        }
-};
 // <--
 
 //!!!!! Es wird nur der vertikal naechstliegende gesucht.
 //JP 11.10.2001: only in tables we try to find the right column - Bug 72294
 Point SwRootFrm::GetNextPrevCntntPos( const Point& rPoint, sal_Bool bNext ) const
 {
-    // --> OD 2005-05-25 #123110# - disable creation of an action by a callback
-    // event during processing of this method. Needed because formatting is
-    // triggered by this method.
-    DisableCallbackAction aDisableCallbackAction( *this );
-    // <--
-	//Ersten CntntFrm und seinen Nachfolger im Body-Bereich suchen
-	//Damit wir uns nicht tot suchen (und vor allem nicht zuviel formatieren)
-	//gehen wir schon mal von der richtigen Seite aus.
-	SwLayoutFrm *pPage = (SwLayoutFrm*)Lower();
-    if( pPage )
-        while( pPage->GetNext() && pPage->Frm().Bottom() < rPoint.Y() )
-            pPage = (SwLayoutFrm*)pPage->GetNext();
-
-	const SwCntntFrm *pCnt = pPage ? pPage->ContainsCntnt() : ContainsCntnt();
-	while ( pCnt && !pCnt->IsInDocBody() )
-		pCnt = pCnt->GetNextCntntFrm();
-
-	if ( !pCnt )
-		return Point( 0, 0 );
-
-	pCnt->Calc();
-	if( !bNext )
-	{
-		// Solange der Point vor dem ersten CntntFrm liegt und es noch
-		// vorhergehende Seiten gibt gehe ich jeweils eine Seite nach vorn.
-		while ( rPoint.Y() < pCnt->Frm().Top() && pPage->GetPrev() )
-		{
-			pPage = (SwLayoutFrm*)pPage->GetPrev();
-			pCnt = pPage->ContainsCntnt();
-			while ( !pCnt )
-			{
-				pPage = (SwLayoutFrm*)pPage->GetPrev();
-				if ( pPage )
-					pCnt = pPage->ContainsCntnt();
-				else
-					return ContainsCntnt()->UnionFrm().Pos();
-			}
-			pCnt->Calc();
-		}
-	}
 
 	//Liegt der Point ueber dem ersten CntntFrm?
 	if ( rPoint.Y() < pCnt->Frm().Top() && !lcl_IsInRepeatedHeadline( pCnt ) )
@@ -1556,17 +736,6 @@ Point SwRootFrm::GetNextPrevCntntPos( const Point& rPoint, sal_Bool bNext ) cons
 	}
 	return Point( 0, 0 );
 }
-
-/*************************************************************************
-|*
-|*	SwRootFrm::GetPagePos()
-|*
-|*	Beschreibung:	Liefert die absolute Dokumentpositon der gewuenschten
-|*			Seite.
-|*			Formatiert wird nur soweit notwendig und nur dann wenn bFormat=sal_True
-|*			Liefert Null, wenn die Operation nicht moeglich ist.
-|*			Die Pos ist die der letzten Seite, wenn die Seitenzahl zu gross
-|*			gewaehlt wurde.
 |*	Ersterstellung		MA 01. Jun. 92
 |*	Letzte Aenderung	MA 09. Oct. 97
 |*
@@ -1578,70 +747,6 @@ Point SwRootFrm::GetPagePos( sal_uInt16 nPageNum ) const
 	const SwPageFrm *pPage = (const SwPageFrm*)Lower();
 	while ( sal_True )
 	{
-		if ( pPage->GetPhyPageNum() >= nPageNum || !pPage->GetNext() )
-			break;
-		pPage = (const SwPageFrm*)pPage->GetNext();
-	}
-	return pPage->Frm().Pos();
-}
-
-/** get page frame by physical page number
-
-    OD 14.01.2003 #103492#
-
-    @return pointer to the page frame with the given physical page number
-*/
-SwPageFrm* SwRootFrm::GetPageByPageNum( sal_uInt16 _nPageNum ) const
-{
-    const SwPageFrm* pPageFrm = static_cast<const SwPageFrm*>( Lower() );
-    while ( pPageFrm && pPageFrm->GetPhyPageNum() < _nPageNum )
-    {
-          pPageFrm = static_cast<const SwPageFrm*>( pPageFrm->GetNext() );
-    }
-
-    if ( pPageFrm && pPageFrm->GetPhyPageNum() == _nPageNum )
-    {
-        return const_cast<SwPageFrm*>( pPageFrm );
-    }
-    else
-    {
-        return 0;
-    }
-}
-
-/*************************************************************************
-|*
-|*  SwRootFrm::IsDummyPage(sal_uInt16)
-|*
-|*  Description: Returns sal_True, when the given physical pagenumber does't exist
-|*               or this page is an empty page.
-|*************************************************************************/
-sal_Bool SwRootFrm::IsDummyPage( sal_uInt16 nPageNum ) const
-{
-    if( !Lower() || !nPageNum || nPageNum > GetPageNum() )
-        return sal_True;
-
-	const SwPageFrm *pPage = (const SwPageFrm*)Lower();
-    while( pPage && nPageNum < pPage->GetPhyPageNum() )
-		pPage = (const SwPageFrm*)pPage->GetNext();
-    return pPage ? pPage->IsEmptyPage() : sal_True;
-}
-
-
-/*************************************************************************
-|*
-|*	  SwFrm::IsProtected()
-|*
-|*	  Beschreibung		Ist der Frm bzw. die Section in der er steht
-|* 						geschuetzt?
-|* 						Auch Fly in Fly in ... und Fussnoten
-|*
-|*	  Ersterstellung	MA 28. Jul. 93
-|*	  Letzte Aenderung	MA 06. Nov. 97
-|*
-|*************************************************************************/
-sal_Bool SwFrm::IsProtected() const
-{
     if (this->IsCntntFrm() && ((SwCntntFrm*)this)->GetNode())
     {
         const SwDoc *pDoc=((SwCntntFrm*)this)->GetNode()->GetDoc();
@@ -1691,22 +796,6 @@ sal_Bool SwFrm::IsProtected() const
         else
             pFrm = pFrm->GetUpper();
 
-    } while ( pFrm );
-
-    return sal_False;
-}
-
-/*************************************************************************
-|*
-|*	  SwFrm::GetPhyPageNum()
-|*	  Beschreibung:		Liefert die physikalische Seitennummer
-|*
-|*	  Ersterstellung	OK 06.07.93 08:35
-|*	  Letzte Aenderung	MA 30. Nov. 94
-|*
-|*************************************************************************/
-sal_uInt16 SwFrm::GetPhyPageNum() const
-{
 	const SwPageFrm *pPage = FindPageFrm();
 	return pPage ? pPage->GetPhyPageNum() : 0;
 }
@@ -1728,24 +817,6 @@ sal_uInt16 SwFrm::GetPhyPageNum() const
 sal_Bool SwFrm::WannaRightPage() const
 {
 	const SwPageFrm *pPage = FindPageFrm();
-	if ( !pPage || !pPage->GetUpper() )
-		return sal_True;
-
-	const SwFrm *pFlow = pPage->FindFirstBodyCntnt();
-	SwPageDesc *pDesc = 0;
-	sal_uInt16 nPgNum = 0;
-	if ( pFlow )
-	{
-		if ( pFlow->IsInTab() )
-			pFlow = pFlow->FindTabFrm();
-		const SwFlowFrm *pTmp = SwFlowFrm::CastFlowFrm( pFlow );
-		if ( !pTmp->IsFollow() )
-		{
-			const SwFmtPageDesc& rPgDesc = pFlow->GetAttrSet()->GetPageDesc();
-			pDesc = (SwPageDesc*)rPgDesc.GetPageDesc();
-			nPgNum = rPgDesc.GetNumOffset();
-		}
-	}
 	if ( !pDesc )
 	{
 		SwPageFrm *pPrv = (SwPageFrm*)pPage->GetPrev();
@@ -1816,18 +887,6 @@ sal_uInt16 SwFrm::GetVirtPageNum() const
 		const SwFmtPageDesc *pDesc = (SwFmtPageDesc*)pItem;
 		if ( pDesc->GetNumOffset() && pDesc->GetDefinedIn() )
 		{
-			const SwModify *pMod = pDesc->GetDefinedIn();
-			SwVirtPageNumInfo aInfo( pPage );
-			pMod->GetInfo( aInfo );
-			if ( aInfo.GetPage() )
-			{
-				if( !pVirtPage || ( pVirtPage && aInfo.GetPage()->
-					GetPhyPageNum() > pVirtPage->GetPhyPageNum() ) )
-				{
-					pVirtPage = aInfo.GetPage();
-					pFrm = aInfo.GetFrm();
-				}
-			}
 		}
 	}
 	if ( pFrm )
@@ -1955,48 +1014,6 @@ bool SwRootFrm::MakeTblCrsrs( SwTableCursor& rTblCrsr )
         bRet = true;
     }
 
-    return bRet;
-}
-
-
-/*************************************************************************
-|*
-|*	SwRootFrm::CalcFrmRects
-|*
-|*	Ersterstellung		MA 24. Aug. 92
-|*	Letzte Aenderung	MA 24. Aug. 93
-|*
-|*************************************************************************/
-
-/*
- * nun koennen folgende Situationen auftreten:
- *	1. Start und Ende liegen in einer Bildschirm - Zeile und im
- * 	   gleichen Node
- *		-> aus Start und End ein Rectangle, dann Ok
- *	2. Start und Ende liegen in einem Frame (dadurch im gleichen Node!)
- *		-> Start nach rechts, End nach links erweitern,
- *		   und bei mehr als 2 Bildschirm - Zeilen, das dazwischen
- *		   liegende berechnen
- * 	3. Start und Ende liegen in verschiedenen Frames
- *		-> Start nach rechts erweitern, bis Frame-Ende Rect berechnen
- *		   Ende nach links erweitern, bis Frame-Start Rect berechnen
- *		   und bei mehr als 2 Frames von allen dazwischen liegenden
- * 		   Frames die PrtArea dazu.
- *
- * Grosser Umbau wg. der FlyFrm; denn diese muessen ausgespart werden.
- * Ausnahmen: - Der Fly in dem die Selektion stattfindet (wenn sie in einem Fly
- *				stattfindet).
- * 			  - Die Flys, die vom Text unterlaufen werden.
- * Arbeitsweise: Zuerst wird eine SwRegion mit der Root initialisiert.
- * 				 Aus der Region werden die zu invertierenden Bereiche
- * 				 ausgestantzt. Die Region wird Komprimiert und letztlich
- * 				 invertiert. Damit liegen dann die zu invertierenden
- * 				 Rechtecke vor.
- * 				 Am Ende werden die Flys aus der Region ausgestanzt.
- */
-
-inline void Sub( SwRegionRects& rRegion, const SwRect& rRect )
-{
 	if( rRect.Width() > 1 && rRect.Height() > 1 &&
 		rRect.IsOver( rRegion.GetOrigin() ))
 		rRegion -= rRect;
@@ -2099,49 +1116,6 @@ void SwRootFrm::CalcFrmRects(
                  && ( lcl_IsInRepeatedHeadline( pStartFrm )
                       || lcl_IsInRepeatedHeadline( pEndFrm ) ) )
             {
-                // End- auf den Start-CntntFrame setzen
-                if ( pStartPos == rCrsr.GetPoint() )
-                    pEndFrm = pStartFrm;
-                else
-                    pStartFrm = pEndFrm;
-            }
-        }
-            break;
-        }
-    } while ( sal_False);
-
-    SwCrsrMoveState aTmpState( MV_NONE );
-    aTmpState.b2Lines = sal_True;
-    aTmpState.bNoScroll = sal_True;
-    aTmpState.nCursorBidiLevel = pStartFrm->IsRightToLeft() ? 1 : 0;
-
-    //CntntRects zu Start- und EndFrms.
-    SwRect aStRect, aEndRect;
-    pStartFrm->GetCharRect( aStRect, *pStartPos, &aTmpState );
-    Sw2LinesPos *pSt2Pos = aTmpState.p2Lines;
-    aTmpState.p2Lines = NULL;
-    aTmpState.nCursorBidiLevel = pEndFrm->IsRightToLeft() ? 1 : 0;
-
-    pEndFrm->GetCharRect( aEndRect, *pEndPos, &aTmpState );
-    Sw2LinesPos *pEnd2Pos = aTmpState.p2Lines;
-
-    SwRect aStFrm( pStartFrm->UnionFrm( sal_True ) );
-    aStFrm.Intersection( pStartFrm->PaintArea() );
-    SwRect aEndFrm( pStartFrm == pEndFrm ? aStFrm : pEndFrm->UnionFrm( sal_True ) );
-    if ( pStartFrm != pEndFrm )
-    {
-        aEndFrm.Intersection( pEndFrm->PaintArea() );
-    }
-    SWRECTFN( pStartFrm )
-    const sal_Bool bR2L = pStartFrm->IsRightToLeft();
-    const sal_Bool bEndR2L = pEndFrm->IsRightToLeft();
-
-    // If there's no doubleline portion involved or start and end are both
-    // in the same doubleline portion, all works fine, but otherwise
-    // we need the following...
-    if ( pSt2Pos != pEnd2Pos
-         && ( !pSt2Pos || !pEnd2Pos || pSt2Pos->aPortion != pEnd2Pos->aPortion ) )
-    {
         // If we have a start(end) position inside a doubleline portion
         // the surrounded part of the doubleline portion is subtracted
         // from the region and the aStRect(aEndRect) is set to the
@@ -2239,13 +1213,6 @@ void SwRootFrm::CalcFrmRects(
 
                 ( aTmp.*fnRectX->fnSetLeft )( nLeftAbs );
 
-                if ( !pSt2Pos || pSt2Pos->aPortion != pEnd2Pos->aPortion )
-                {
-                    SwRect aTmp2( pEnd2Pos->aPortion );
-                    ( aTmp2.*fnRectX->fnSetLeft )( nRightAbs );
-                    aTmp2.Intersection( aEndFrm );
-                    Sub( aRegion, aTmp2 );
-                }
             }
             else
             {

@@ -180,19 +180,9 @@ class SwAnchorMarker
     Point aHdlPos;
     Point aLastPos;
     bool bTopRightHandle;
-public:
-    SwAnchorMarker( SdrHdl* pH )
-        : pHdl( pH )
-        , aHdlPos( pH->GetPos() )
-        , aLastPos( pH->GetPos() )
-        , bTopRightHandle( pH->GetKind() == HDL_ANCHOR_TR )
-    {}
     const Point& GetLastPos() const { return aLastPos; }
-    void SetLastPos( const Point& rNew ) { aLastPos = rNew; }
-    void SetPos( const Point& rNew ) { pHdl->SetPos( rNew ); }
     const Point& GetPos() { return pHdl->GetPos(); }
     const Point& GetHdlPos() { return aHdlPos; }
-    SdrHdl* GetHdl() const { return pHdl; }
     void ChgHdl( SdrHdl* pNew )
     {
         pHdl = pNew;
@@ -200,15 +190,7 @@ public:
         {
             bTopRightHandle = (pHdl->GetKind() == HDL_ANCHOR_TR);
         }
-    }
-    const Point GetPosForHitTest( const OutputDevice& rOut )
-    {
         Point aHitTestPos( GetPos() );
-        aHitTestPos = rOut.LogicToPixel( aHitTestPos );
-        if ( bTopRightHandle )
-        {
-            aHitTestPos += Point( -1, 1 );
-        }
         else
         {
             aHitTestPos += Point( 1, 1 );
@@ -219,36 +201,6 @@ public:
     }
 };
 
-struct QuickHelpData
-{
-    SvStringsISortDtor aArr;
-    sal_uInt16* pAttrs;
-    CommandExtTextInputData* pCETID;
-    sal_uLong nTipId;
-    sal_uInt16 nLen, nCurArrPos;
-    sal_Bool bClear : 1, bChkInsBlank : 1, bIsTip : 1, bIsAutoText : 1;
-
-    QuickHelpData() : pAttrs( 0 ), pCETID( 0 )  { ClearCntnt(); }
-
-    void Move( QuickHelpData& rCpy );
-    void ClearCntnt();
-    void Start( SwWrtShell& rSh, sal_uInt16 nWrdLen );
-    void Stop( SwWrtShell& rSh );
-
-    sal_Bool HasCntnt() const       { return aArr.Count() && 0 != nLen; }
-
-    void Inc( sal_Bool bEndLess )
-        {
-            if( ++nCurArrPos >= aArr.Count() )
-                nCurArrPos = (bEndLess && !bIsAutoText )? 0 : nCurArrPos-1;
-        }
-    void Dec( sal_Bool bEndLess )
-        {
-            if( 0 == nCurArrPos-- )
-                nCurArrPos = (bEndLess && !bIsAutoText ) ? aArr.Count()-1 : 0;
-        }
-    void FillStrArr( SwWrtShell& rSh, const String& rWord );
-};
 
 
 /*--------------------------------------------------------------------
@@ -258,53 +210,15 @@ struct QuickHelpData
 #define HIT_PIX  2 /* Hit-Toleranz in Pixel */
 #define MIN_MOVE 4
 
-inline sal_Bool IsMinMove(const Point &rStartPos, const Point &rLPt)
-{
-    return Abs(rStartPos.X() - rLPt.X()) > MIN_MOVE ||
-           Abs(rStartPos.Y() - rLPt.Y()) > MIN_MOVE;
-}
-
-/*--------------------------------------------------------------------
-    JP 30.07.98: für MouseButtonDown - feststellen, ob ein DrawObject
-                und KEIN SwgFrame getroffen wurde! Shift/Ctrl sollen
-                nur bei DrawObjecte zum Selektieren führen, bei SwgFlys
-                ggfs. zum auslösen von Hyperlinks (DownLoad/NewWindow!)
- --------------------------------------------------------------------*/
-inline sal_Bool IsDrawObjSelectable( const SwWrtShell& rSh, const Point& rPt )
-{
-    sal_Bool bRet = sal_True;
-    SdrObject* pObj;
-    switch( rSh.GetObjCntType( rPt, pObj ))
-    {
-    case OBJCNT_NONE:
-    case OBJCNT_FLY:
-    case OBJCNT_GRF:
-    case OBJCNT_OLE:
-        bRet = sal_False;
-        break;
-    default:; //prevent warning
-    }
-    return bRet;
-}
-
-/*--------------------------------------------------------------------
-    Beschreibung:   Pointer umschalten
- --------------------------------------------------------------------*/
 
 
-void SwEditWin::UpdatePointer(const Point &rLPt, sal_uInt16 nModifier )
-{
+
     SwWrtShell &rSh = rView.GetWrtShell();
     if( pApplyTempl )
     {
         PointerStyle eStyle = POINTER_FILL;
         if ( rSh.IsOverReadOnlyPos( rLPt ) )
         {
-            if( pUserMarker )
-            {
-                delete pUserMarker;
-                pUserMarker = 0L;
-            }
             eStyle = POINTER_NOTALLOWED;
         }
         else
@@ -323,51 +237,13 @@ void SwEditWin::UpdatePointer(const Point &rLPt, sal_uInt16 nModifier )
                         0 !=(pFmt = rSh.GetFmtFromObj( rLPt, &pRect )) &&
                         PTR_CAST(SwFlyFrmFmt, pFmt))
             {
-                //Highlight fuer Rahmen anwerfen
-                Rectangle aTmp( pRect->SVRect() );
-
-                if ( !pUserMarker )
-                {
-                    pUserMarker = new SdrDropMarkerOverlay( *rSh.GetDrawView(), aTmp );
-                }
             }
             else if(pUserMarker)
             {
                 delete pUserMarker;
                 pUserMarker = 0L;
-            }
-
-            rSh.SwCrsrShell::SetVisCrsr( rLPt );
-        }
-        SetPointer( eStyle );
-        return;
-    }
-
-    if( !rSh.VisArea().Width() )
-        return;
-
-    SET_CURR_SHELL(&rSh);
-
-    if ( IsChainMode() )
-    {
         SwRect aRect;
         int nChainable = rSh.Chainable( aRect, *rSh.GetFlyFrmFmt(), rLPt );
-        PointerStyle eStyle = nChainable
-                ? POINTER_CHAIN_NOTALLOWED : POINTER_CHAIN;
-        if ( !nChainable )
-        {
-            Rectangle aTmp( aRect.SVRect() );
-
-            if ( !pUserMarker )
-            {
-                pUserMarker = new SdrDropMarkerOverlay( *rSh.GetDrawView(), aTmp );
-            }
-        }
-        else
-        {
-            delete pUserMarker;
-            pUserMarker = 0L;
-        }
 
         rView.GetViewFrame()->ShowStatusText(
                                         SW_RESSTR(STR_CHAIN_OK+nChainable));
@@ -5446,19 +5322,6 @@ sal_Bool SwEditWin::SelectMenuPosition(SwWrtShell& rSh, const Point& rMousePos )
     return bRet;
 }
 
-SfxShell* lcl_GetShellFromDispatcher( SwView& rView, TypeId nType )
-{
-    //Shell ermitteln
-    SfxShell* pShell;
-    SfxDispatcher* pDispatcher = rView.GetViewFrame()->GetDispatcher();
-    for(sal_uInt16  i = 0; sal_True; ++i )
-    {
-        pShell = pDispatcher->GetShell( i );
-        if( !pShell || pShell->IsA( nType ) )
-            break;
-    }
-    return pShell;
-}
 
 
 
@@ -5503,11 +5366,6 @@ void SwEditWin::StopQuickHelp()
 --------------------------------------------------*/
 
 
-IMPL_LINK(SwEditWin, TemplateTimerHdl, Timer*, EMPTYARG)
-{
-    SetApplyTemplate(SwApplyTemplate());
-    return 0;
-}
 
 
 void SwEditWin::SetChainMode( sal_Bool bOn )
@@ -5529,11 +5387,6 @@ void SwEditWin::SetChainMode( sal_Bool bOn )
     {
         FN_FRAME_CHAIN, FN_FRAME_UNCHAIN, 0
     };
-    rView.GetViewFrame()->GetBindings().Invalidate(aInva);
-}
-
-uno::Reference< ::com::sun::star::accessibility::XAccessible > SwEditWin::CreateAccessible()
-{
     vos::OGuard aGuard(Application::GetSolarMutex());   // this should have
                                                         // happened already!!!
     SwWrtShell *pSh = rView.GetWrtShellPtr();
@@ -5563,16 +5416,6 @@ void QuickHelpData::Move( QuickHelpData& rCpy )
 
     if( pCETID ) delete pCETID;
     pCETID = rCpy.pCETID;
-    rCpy.pCETID = 0;
-
-    if( pAttrs )
-        delete[] pAttrs;
-    pAttrs = rCpy.pAttrs;
-    rCpy.pAttrs = 0;
-}
-
-void QuickHelpData::ClearCntnt()
-{
     nLen = nCurArrPos = 0;
     bClear = bChkInsBlank = sal_False;
     nTipId = 0;
@@ -5586,14 +5429,6 @@ void QuickHelpData::ClearCntnt()
 
 void QuickHelpData::Start( SwWrtShell& rSh, sal_uInt16 nWrdLen )
 {
-    if( pCETID ) delete pCETID, pCETID = 0;
-    if( pAttrs ) delete[] pAttrs, pAttrs = 0;
-
-    if( USHRT_MAX != nWrdLen )
-    {
-        nLen = nWrdLen;
-        nCurArrPos = 0;
-    }
     bClear = sal_True;
 
     Window& rWin = rSh.GetView().GetEditWin();
@@ -5628,11 +5463,6 @@ void QuickHelpData::Stop( SwWrtShell& rSh )
         rSh.DeleteExtTextInput( 0, sal_False );
     else if( nTipId )
         Help::HideTip( nTipId );
-    ClearCntnt();
-}
-
-void QuickHelpData::FillStrArr( SwWrtShell& rSh, const String& rWord )
-{
     // #i22961# get the letter-case context
     const CharClass& rCharClass = GetAppCharClass();
     const String aLWord = rCharClass.toLower( rWord, 0, rWord.Len() );

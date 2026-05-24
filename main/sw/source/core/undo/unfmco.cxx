@@ -104,15 +104,3 @@ void SwUndoFmtColl::DoSetFmtColl(SwDoc & rDoc, SwPaM & rPaM)
     }
 }
 
-SwRewriter SwUndoFmtColl::GetRewriter() const
-{
-    SwRewriter aResult;
-
-    // --> FME 2004-08-06 #i31191# Use stored format name instead of
-    // pFmtColl->GetName(), because pFmtColl does not have to be available
-    // anymore.
-    aResult.AddRule(UNDO_ARG1, aFmtName );
-    // <--
-
-    return aResult;
-}

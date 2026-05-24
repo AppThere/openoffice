@@ -424,31 +424,4 @@ SwTestItem::SwTestItem( const SwTestItem& rTestItem ):
 	Beschreibung:
  --------------------------------------------------------------------*/
 
-SfxPoolItem* SwTestItem::Clone( SfxItemPool* ) const
-{
-	return new SwTestItem( *this );
-}
-
-/*--------------------------------------------------------------------
-	Beschreibung:
- --------------------------------------------------------------------*/
-
-int SwTestItem::operator==( const SfxPoolItem& rAttr ) const
-{
-	DBG_ASSERT( SfxPoolItem::operator==(rAttr), "unterschiedliche Typen" );
-
-	const SwTestItem& rItem = (const SwTestItem&) rAttr;
-
-	return ( bTest1==rItem.bTest1&&
-			 bTest2==rItem.bTest2&&
-			 bTest3==rItem.bTest3&&
-			 bTest4==rItem.bTest4&&
-			 bTest5==rItem.bTest5&&
-			 bTest6==rItem.bTest6&&
-			 bTest7==rItem.bTest7&&
-			 bTest8==rItem.bTest8&&
-			 bTest9==rItem.bTest9&&
-			 bTest10==rItem.bTest10);
-}
-
 #endif

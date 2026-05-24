@@ -419,108 +419,6 @@ IMPL_LINK_INLINE_END( SwLabFmtPage, PreviewHdl, Timer *, EMPTYARG )
 
 
 
-IMPL_LINK_INLINE_START( SwLabFmtPage, LoseFocusHdl, Control *, pControl )
-{
-	if (((Edit*) pControl)->IsModified())
-		PreviewHdl(0);
-	return 0;
-}
-IMPL_LINK_INLINE_END( SwLabFmtPage, LoseFocusHdl, Control *, pControl )
-
-// Minima und Maxima fuer Fields festlegen ----------------------------------
-
-
-void SwLabFmtPage::ChangeMinMax()
-{
-	long lMax = 31748; // 56 cm
-
-	// Min und Max
-
-    long lLeft  = static_cast< long >(GETFLDVAL(aLeftField )),
-         lUpper = static_cast< long >(GETFLDVAL(aUpperField)),
-         lHDist = static_cast< long >(GETFLDVAL(aHDistField)),
-         lVDist = static_cast< long >(GETFLDVAL(aVDistField));
-
-	long nMinSize = 10;	// 0,1cm
-
-	aHDistField .SetMin(nMinSize, FUNIT_CM);
-	aVDistField .SetMin(nMinSize, FUNIT_CM);
-
-	aHDistField .SetMax((long) 100 * ((lMax - lLeft ) / Max(1L, (long) aColsField.GetValue())), FUNIT_TWIP);
-	aVDistField .SetMax((long) 100 * ((lMax - lUpper) / Max(1L, (long) aRowsField.GetValue())), FUNIT_TWIP);
-
-	aWidthField .SetMin(nMinSize, FUNIT_CM);
-	aHeightField.SetMin(nMinSize, FUNIT_CM);
-
-	aWidthField .SetMax((long) 100 * (lHDist), FUNIT_TWIP);
-	aHeightField.SetMax((long) 100 * (lVDist), FUNIT_TWIP);
-
-	aLeftField	.SetMax((long) 100 * (lMax - (long) aColsField.GetValue() * GETFLDVAL(aHDistField)), FUNIT_TWIP);
-	aUpperField .SetMax((long) 100 * (lMax - (long) aRowsField.GetValue() * GETFLDVAL(aVDistField)), FUNIT_TWIP);
-
-	aColsField	.SetMax((lMax - lLeft ) / Max(1L, lHDist));
-	aRowsField	.SetMax((lMax - lUpper) / Max(1L, lVDist));
-
-	// First und Last
-
-	aHDistField .SetFirst(aHDistField .GetMin());
-	aVDistField .SetFirst(aVDistField .GetMin());
-
-	aHDistField .SetLast (aHDistField .GetMax());
-	aVDistField .SetLast (aVDistField .GetMax());
-
-	aWidthField .SetFirst(aWidthField .GetMin());
-	aHeightField.SetFirst(aHeightField.GetMin());
-
-	aWidthField .SetLast (aWidthField .GetMax());
-	aHeightField.SetLast (aHeightField.GetMax());
-
-	aLeftField	.SetLast (aLeftField  .GetMax());
-	aUpperField .SetLast (aUpperField .GetMax());
-
-	aColsField	.SetLast (aColsField  .GetMax());
-	aRowsField	.SetLast (aRowsField  .GetMax());
-
-	aHDistField .Reformat();
-	aVDistField .Reformat();
-	aWidthField .Reformat();
-	aHeightField.Reformat();
-	aLeftField	.Reformat();
-	aUpperField .Reformat();
-	aColsField	.Reformat();
-	aRowsField	.Reformat();
-}
-
-// --------------------------------------------------------------------------
-
-
-
-SfxTabPage* SwLabFmtPage::Create(Window* pParent, const SfxItemSet& rSet)
-{
-	return new SwLabFmtPage(pParent, rSet);
-}
-
-// ----------------------------------------------------------------------------
-
-
-
-void SwLabFmtPage::ActivatePage(const SfxItemSet& rSet)
-{
-	SfxItemSet aSet(rSet);
-	Reset(aSet);
-}
-
-// ----------------------------------------------------------------------------
-
-
-
-int SwLabFmtPage::DeactivatePage(SfxItemSet* _pSet)
-{
-    if (_pSet)
-        FillItemSet(*_pSet);
-
-	return sal_True;
-}
 
 // --------------------------------------------------------------------------
 
@@ -575,26 +473,6 @@ void SwLabFmtPage::Reset(const SfxItemSet& )
 	SETFLDVAL(aVDistField , aItem.lVDist );
 	SETFLDVAL(aWidthField , aItem.lWidth );
 	SETFLDVAL(aHeightField, aItem.lHeight);
-	SETFLDVAL(aLeftField  , aItem.lLeft  );
-	SETFLDVAL(aUpperField , aItem.lUpper );
-	SETFLDVAL(aPaperWidthField , aItem.lPaperWidth );
-	SETFLDVAL(aPaperHeightField, aItem.lPaperHeight);
-
-	aColsField.SetMax(aItem.nCols);
-	aRowsField.SetMax(aItem.nRows);
-
-	aColsField	.SetValue(aItem.nCols);
-	aRowsField	.SetValue(aItem.nRows);
-	aMakeFI.SetText(aItem.aMake);
-	aTypeFI.SetText(aItem.aType);
-	PreviewHdl(0);
-}
-/* -----------------------------22.01.01 15:11--------------------------------
-
- ---------------------------------------------------------------------------*/
-
-IMPL_LINK( SwLabFmtPage, SaveHdl, PushButton *, EMPTYARG )
-{
 	SwLabRec aRec;
     aRec.lHDist  = static_cast< long >(GETFLDVAL(aHDistField ));
     aRec.lVDist  = static_cast< long >(GETFLDVAL(aVDistField ));
@@ -693,12 +571,6 @@ IMPL_LINK(SwSaveLabelDlg, OkHdl, OKButton*, EMPTYARG)
 }
 /* -----------------------------23.01.01 11:22--------------------------------
 
- ---------------------------------------------------------------------------*/
-IMPL_LINK(SwSaveLabelDlg, ModifyHdl, Edit*, EMPTYARG)
-{
-	aOKPB.Enable(aMakeCB.GetText().Len() && aTypeED.GetText().Len());
-	return 0;
-}
 /* -----------------------------23.01.01 16:06--------------------------------
 
  ---------------------------------------------------------------------------*/
@@ -710,7 +582,6 @@ sal_Bool SwSaveLabelDlg::GetLabel(SwLabItem& rItem)
 		rItem.aType = aTypeED.GetText();
 		rItem.lHDist  = rLabRec.lHDist;
 		rItem.lVDist  = rLabRec.lVDist;
-		rItem.lWidth  = rLabRec.lWidth;
 		rItem.lHeight = rLabRec.lHeight;
 		rItem.lLeft   = rLabRec.lLeft;
 		rItem.lUpper  = rLabRec.lUpper;

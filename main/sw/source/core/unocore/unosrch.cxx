@@ -48,44 +48,6 @@ using ::rtl::OUString;
 
 /* -----------------23.06.99 12:19-------------------
 
- --------------------------------------------------*/
-class SwSearchProperties_Impl
-{
-	beans::PropertyValue** 			pValueArr; //
-    sal_uInt32                      nArrLen;
-    const PropertyEntryVector_t     aPropertyEntries;
-public:
-	SwSearchProperties_Impl();
-	~SwSearchProperties_Impl();
-
-	void	SetProperties(const uno::Sequence< beans::PropertyValue >& aSearchAttribs)
-		throw( beans::UnknownPropertyException, lang::IllegalArgumentException, uno::RuntimeException );
-	const uno::Sequence< beans::PropertyValue > GetProperties() const;
-
-	void	FillItemSet(SfxItemSet& rSet, sal_Bool bIsValueSearch) const;
-	sal_Bool 	HasAttributes() const;
-};
-/* -----------------23.06.99 13:08-------------------
-
- --------------------------------------------------*/
-SwSearchProperties_Impl::SwSearchProperties_Impl() :
-    nArrLen(0),
-    aPropertyEntries( aSwMapProvider.GetPropertySet(PROPERTY_MAP_TEXT_CURSOR)->getPropertyMap()->getPropertyEntries())
-{
-    nArrLen = aPropertyEntries.size();
-    pValueArr = new beans::PropertyValue*[nArrLen];
-    for(sal_uInt32 i = 0; i < nArrLen; i++)
-		pValueArr[i] = 0;
-}
-/* -----------------23.06.99 13:08-------------------
-
- --------------------------------------------------*/
-SwSearchProperties_Impl::~SwSearchProperties_Impl()
-{
-    for(sal_uInt32 i = 0; i < nArrLen; i++)
-		delete pValueArr[i];
-    delete[] pValueArr;
-}
 /* -----------------23.06.99 13:09-------------------
 
  --------------------------------------------------*/

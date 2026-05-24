@@ -133,16 +133,3 @@ SwInsertAuthMarkWrapper::SwInsertAuthMarkWrapper(	Window *pParentWindow,
 }
 /* -----------------07.09.99 09:14-------------------
 
- --------------------------------------------------*/
-SfxChildWinInfo SwInsertAuthMarkWrapper::GetInfo() const
-{
-	SfxChildWinInfo aInfo = SfxChildWindow::GetInfo();
-	return aInfo;
-}
-/* -----------------19.10.99 11:16-------------------
-
- --------------------------------------------------*/
-void	SwInsertAuthMarkWrapper::ReInitDlg(SwWrtShell& rWrtShell)
-{
-    pAbstDlg->ReInitDlg(rWrtShell);
-}

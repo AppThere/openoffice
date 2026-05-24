@@ -51,35 +51,6 @@
 #endif
 
 namespace com { namespace sun { namespace star { namespace util {
-	struct SearchOptions;
-} } } }
-
-using namespace ::com::sun::star::util;
-
-static long nStartDragX = 0, nStartDragY = 0;
-static sal_Bool  bStartDrag = sal_False;
-
-void SwWrtShell::Invalidate()
-{
-	// to avoid making the slot volatile, invalidate it every time if something could have been changed
-	// this is still much cheaper than asking for the state every 200 ms (and avoid background processing)
-	GetView().GetViewFrame()->GetBindings().Invalidate( FN_STAT_SELMODE );
-}
-
-sal_Bool SwWrtShell::SelNearestWrd()
-{
-	MV_CONTEXT(this);
-	if( !IsInWrd() && !IsEndWrd() && !IsSttWrd() )
-		PrvWrd();
-	if( IsEndWrd() )
-		Left(CRSR_SKIP_CELLS, sal_False, 1, sal_False );
-	return SelWrd();
-}
-
-
-
-sal_Bool SwWrtShell::SelWrd(const Point *pPt, sal_Bool )
-{
 	sal_Bool bRet;
 	{
 		MV_CONTEXT(this);
@@ -771,22 +742,6 @@ void SwWrtShell::LeaveSelFrmMode()
 
 
 
-IMPL_LINK( SwWrtShell, ExecFlyMac, void *, pFlyFmt )
-{
-	const SwFrmFmt *pFmt = pFlyFmt ? (SwFrmFmt*)pFlyFmt : GetFlyFrmFmt();
-	ASSERT(pFmt, kein FrameFormat.);
-	const SvxMacroItem &rFmtMac = pFmt->GetMacro();
-
-	if(rFmtMac.HasMacro(SW_EVENT_OBJECT_SELECT))
-	{
-		const SvxMacro &rMac = rFmtMac.GetMacro(SW_EVENT_OBJECT_SELECT);
-		if( IsFrmSelected() )
-			bLayoutMode = sal_True;
-		CallChgLnk();
-		ExecMacro( rMac );
-	}
-	return 0;
-}
 
 
 
@@ -798,30 +753,12 @@ long SwWrtShell::UpdateLayoutFrm(const Point *pPt, sal_Bool )
 	return 1;
 }
 
-/*
- * Handler fuer das Togglen der Modi. Liefern alten Mode zurueck.
- */
-
-
-
-long SwWrtShell::ToggleAddMode()
-{
-	bAddMode ? LeaveAddMode(): EnterAddMode();
-	Invalidate();
-	return !bAddMode;
-}
-
 
 long SwWrtShell::ToggleBlockMode()
 {
 	bBlockMode ? LeaveBlockMode(): EnterBlockMode();
 	Invalidate();
 	return !bBlockMode;
-}
-
-
-long SwWrtShell::ToggleExtMode()
-{
 	bExtMode ? LeaveExtMode() : EnterExtMode();
 	Invalidate();
 	return !bExtMode;

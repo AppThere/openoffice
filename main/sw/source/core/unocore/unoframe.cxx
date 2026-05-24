@@ -958,38 +958,9 @@ sal_Bool SwFrameProperties_Impl::AnyToItemSet(
 
     return bRet;
 }
-/****************************************************************************
-	Grafik-Descriptor
-****************************************************************************/
-class SwGraphicProperties_Impl : public BaseFrameProperties_Impl
-{
-public:
-	SwGraphicProperties_Impl();
-    virtual ~SwGraphicProperties_Impl(){}
-
-    virtual sal_Bool                AnyToItemSet( SwDoc* pDoc, SfxItemSet& rFrmSet, SfxItemSet& rSet, sal_Bool& rSizeFound);
-};
-
-SwGraphicProperties_Impl::SwGraphicProperties_Impl( ) :
-    BaseFrameProperties_Impl(/*aSwMapProvider.GetPropertyMap(PROPERTY_MAP_TEXT_GRAPHIC)*/ )
-{
-}
 
 
-inline void lcl_FillMirror ( SfxItemSet &rToSet, const :: SfxItemSet &rFromSet, const ::uno::Any *pHEvenMirror, const ::uno::Any *pHOddMirror, const ::uno::Any *pVMirror, sal_Bool &rRet )
-{
-	if(pHEvenMirror || pHOddMirror || pVMirror )
-	{
-        SwMirrorGrf aMirror ( static_cast < const :: SwMirrorGrf& > ( rFromSet.Get ( RES_GRFATR_MIRRORGRF ) ) );
-		if(pHEvenMirror)
-			rRet &= ((SfxPoolItem&)aMirror).PutValue(*pHEvenMirror, MID_MIRROR_HORZ_EVEN_PAGES);
-		if(pHOddMirror)
-			rRet &= ((SfxPoolItem&)aMirror).PutValue(*pHOddMirror, MID_MIRROR_HORZ_ODD_PAGES);
-		if(pVMirror)
-			rRet &= ((SfxPoolItem&)aMirror).PutValue(*pVMirror, MID_MIRROR_VERT);
-		rToSet.Put(aMirror);
-	}
-}
+
 
 sal_Bool SwGraphicProperties_Impl::AnyToItemSet(
     SwDoc* pDoc,
@@ -1075,15 +1046,6 @@ sal_Bool SwGraphicProperties_Impl::AnyToItemSet(
 }
 
 
-class SwOLEProperties_Impl : public SwFrameProperties_Impl
-{
-public:
-    SwOLEProperties_Impl() :
-        SwFrameProperties_Impl(/*aSwMapProvider.GetPropertyMap(PROPERTY_MAP_EMBEDDED_OBJECT)*/ ){}
-    virtual ~SwOLEProperties_Impl(){}
-
-    virtual sal_Bool        AnyToItemSet( SwDoc* pDoc, SfxItemSet& rFrmSet, SfxItemSet& rSet, sal_Bool& rSizeFound);
-};
 
 
 sal_Bool SwOLEProperties_Impl::AnyToItemSet(
@@ -1095,43 +1057,10 @@ sal_Bool SwOLEProperties_Impl::AnyToItemSet(
     const ::uno::Any* pTemp;
     if ( !GetProperty( FN_UNO_CLSID, 0, pTemp ) && !GetProperty( FN_UNO_STREAM_NAME, 0, pTemp ) )
         return sal_False;
-    SwFrameProperties_Impl::AnyToItemSet( pDoc, rFrmSet, rSet, rSizeFound );
-
-    return sal_True;
-}
-
-
-/******************************************************************
- *	SwXFrame
- ******************************************************************/
-
-const :: uno::Sequence< sal_Int8 > & SwXFrame::getUnoTunnelId()
-{
-    static uno::Sequence< sal_Int8 > aSeq = ::CreateUnoTunnelId();
-	return aSeq;
-}
-
-sal_Int64 SAL_CALL SwXFrame::getSomething( const :: uno::Sequence< sal_Int8 >& rId )
-	throw(uno::RuntimeException)
-{
     if( rId.getLength() == 16
         && 0 == rtl_compareMemory( getUnoTunnelId().getConstArray(),
 										rId.getConstArray(), 16 ) )
     {
-		return sal::static_int_cast< sal_Int64 >( reinterpret_cast< sal_IntPtr >(this) );
-    }
-	return 0;
-}
-
-TYPEINIT1(SwXFrame, SwClient);
-
-OUString SwXFrame::getImplementationName(void) throw( uno::RuntimeException )
-{
-	return C2U("SwXFrame");
-}
-
-sal_Bool SwXFrame::supportsService(const :: OUString& rServiceName) throw( uno::RuntimeException )
-{
 	return !rServiceName.compareToAscii("com.sun.star.text.BaseFrame")||
 				!rServiceName.compareToAscii("com.sun.star.text.TextContent") ||
 					!rServiceName.compareToAscii("com.sun.star.document.LinkTarget");
@@ -1290,50 +1219,7 @@ void SwXFrame::SetSelection(SwPaM& rCopySource)
     *m_pCopySource->GetMark() = *rCopySource.End();
 }
 
-SdrObject *SwXFrame::GetOrCreateSdrObject( SwFlyFrmFmt *pFmt )
-{
-	SdrObject* pObject = pFmt->FindSdrObject();
-	if( !pObject )
-	{
-		SwDoc *pDoc = pFmt->GetDoc();
-        // --> OD 2005-08-08 #i52858# - method name changed
-        SwDrawModel* pDrawModel = pDoc->GetOrCreateDrawModel();
-        // <--
-		SwFlyDrawContact* pContactObject
-					= new SwFlyDrawContact( pFmt, pDrawModel );
-		pObject = pContactObject->GetMaster();
 
-        const :: SwFmtSurround& rSurround = pFmt->GetSurround();
-		pObject->SetLayer(
-			( SURROUND_THROUGHT == rSurround.GetSurround() &&
-			  !pFmt->GetOpaque().GetValue() ) ? pDoc->GetHellId()
-											 : pDoc->GetHeavenId() );
-
-		pDrawModel->GetPage(0)->InsertObject( pObject );
-	}
-
-	return pObject;
-}
-
-SwFrmFmt *lcl_GetFrmFmt( const :: uno::Any& rValue, SwDoc *pDoc )
-{
-	SwFrmFmt *pRet = 0;
-	SwDocShell* pDocSh = pDoc->GetDocShell();
-	if(pDocSh)
-	{
-		OUString uTemp;
-		rValue >>= uTemp;
-		String sStyle;
-		SwStyleNameMapper::FillUIName(String (uTemp), sStyle, nsSwGetPoolIdFromName::GET_POOLID_FRMFMT, sal_True );
-		SwDocStyleSheet* pStyle =
-				(SwDocStyleSheet*)pDocSh->GetStyleSheetPool()->Find(sStyle,
-													SFX_STYLE_FAMILY_FRAME);
-		if(pStyle)
-			pRet = pStyle->GetFrmFmt();
-	}
-
-	return pRet;
-}
 
 void SwXFrame::setPropertyValue(const :: OUString& rPropertyName, const :: uno::Any& _rValue)
 	throw( beans::UnknownPropertyException, beans::PropertyVetoException, lang::IllegalArgumentException, lang::WrappedTargetException, uno::RuntimeException )
@@ -1354,18 +1240,6 @@ void SwXFrame::setPropertyValue(const :: OUString& rPropertyName, const :: uno::
     {
         bool bDoIt(true);
 
-        if(XATTR_FILLBMP_SIZEX == pEntry->nWID || XATTR_FILLBMP_SIZEY == pEntry->nWID)
-        {
-            // exception: If these ItemTypes are used, do not convert when these are negative
-            // since this means they are intended as percent values
-            sal_Int32 nValue = 0;
-
-            if(aValue >>= nValue)
-            {
-                bDoIt = nValue > 0;
-            }
-        }
-
         if(bDoIt)
         {
             const SwDoc* pDoc = (IsDescriptor() ? m_pDoc : GetFrmFmt()->GetDoc());
@@ -1378,537 +1252,6 @@ void SwXFrame::setPropertyValue(const :: OUString& rPropertyName, const :: uno::
             }
         }
     }
-
-    if(pFmt)
-	{
-		sal_Bool bNextFrame = sal_False;
-        if ( pEntry->nFlags & beans::PropertyAttribute::READONLY)
-            throw beans::PropertyVetoException( OUString ( RTL_CONSTASCII_USTRINGPARAM ( "Property is read-only: " ) ) + rPropertyName, static_cast < cppu::OWeakObject * > ( this ) );
-
-		SwDoc* pDoc = pFmt->GetDoc();
-        if ((eType == FLYCNTTYPE_GRF) && isGRFATR(pEntry->nWID) ||
-            (FN_PARAM_COUNTOUR_PP        == pEntry->nWID) ||
-            (FN_UNO_IS_AUTOMATIC_CONTOUR == pEntry->nWID) ||
-            (FN_UNO_IS_PIXEL_CONTOUR     == pEntry->nWID) )
-		{
-            const :: SwNodeIndex* pIdx = pFmt->GetCntnt().GetCntntIdx();
-			if(pIdx)
-			{
-				SwNodeIndex aIdx(*pIdx, 1);
-				SwNoTxtNode* pNoTxt = aIdx.GetNode().GetNoTxtNode();
-                if(pEntry->nWID == FN_PARAM_COUNTOUR_PP)
-				{
-					drawing::PointSequenceSequence aParam;
-					if(!aValue.hasValue())
-						pNoTxt->SetContour(0);
-					else if(aValue >>= aParam)
-					{
-						PolyPolygon aPoly((sal_uInt16)aParam.getLength());
-						for(sal_Int32 i = 0; i < aParam.getLength(); i++)
-						{
-                            const :: drawing::PointSequence* pPointSeq = aParam.getConstArray();
-							sal_Int32 nPoints = pPointSeq[i].getLength();
-                            const :: awt::Point* pPoints = pPointSeq[i].getConstArray();
-							Polygon aSet( (sal_uInt16)nPoints );
-							for(sal_Int32 j = 0; j < nPoints; j++)
-							{
-								Point aPoint(pPoints[j].X, pPoints[j].Y);
-								aSet.SetPoint(aPoint, (sal_uInt16)j);
-							}
-							// Close polygon if it isn't closed already.
-							aSet.Optimize( POLY_OPTIMIZE_CLOSE );
-						    aPoly.Insert( aSet );
-						}
-						pNoTxt->SetContourAPI( &aPoly );
-					}
-					else
-						throw lang::IllegalArgumentException();
-				}
-                else if(pEntry->nWID == FN_UNO_IS_AUTOMATIC_CONTOUR )
-				{
-					pNoTxt->SetAutomaticContour( *(sal_Bool *)aValue.getValue() );
-				}
-                else if(pEntry->nWID == FN_UNO_IS_PIXEL_CONTOUR )
-				{
-					// The IsPixelContour property can only be set if there
-					// is no contour, or if the contour has been set by the
-					// API itself (or in other words, if the contour isn't
-					// used already).
-					if( !pNoTxt->_HasContour() ||
-						!pNoTxt->IsContourMapModeValid() )
-						pNoTxt->SetPixelContour( *(sal_Bool *)aValue.getValue() );
-					else
-						throw lang::IllegalArgumentException();
-				}
-				else
-				{
-					SfxItemSet aSet(pNoTxt->GetSwAttrSet());
-                    m_pPropSet->setPropertyValue(*pEntry, aValue, aSet);
-					pNoTxt->SetAttr(aSet);
-				}
-			}
-		}
-        // New attribute Title
-        else if( FN_UNO_TITLE == pEntry->nWID )
-        {
-            SwFlyFrmFmt* pFlyFmt = dynamic_cast<SwFlyFrmFmt*>(pFmt);
-            ASSERT( pFmt,
-                    "unexpected type of <pFmt> --> crash" );
-            OUString uTemp;
-            aValue >>= uTemp;
-            const String sTitle(uTemp);
-            // assure that <SdrObject> instance exists.
-            GetOrCreateSdrObject( pFlyFmt );
-            pFlyFmt->GetDoc()->SetFlyFrmTitle( *(pFlyFmt), sTitle );
-        }
-        // New attribute Description
-        else if( FN_UNO_DESCRIPTION == pEntry->nWID )
-        {
-            SwFlyFrmFmt* pFlyFmt = dynamic_cast<SwFlyFrmFmt*>(pFmt);
-            ASSERT( pFmt,
-                    "unexpected type of <pFmt> --> crash" );
-            OUString uTemp;
-            aValue >>= uTemp;
-            const String sDescription(uTemp);
-            // assure that <SdrObject> instance exists.
-            GetOrCreateSdrObject( pFlyFmt );
-            pFlyFmt->GetDoc()->SetFlyFrmDescription( *(pFlyFmt), sDescription );
-        }
-        // <--
-        else if(FN_UNO_FRAME_STYLE_NAME == pEntry->nWID)
-		{
-			SwFrmFmt *pFrmFmt = lcl_GetFrmFmt( aValue, pFmt->GetDoc() );
-			if( pFrmFmt )
-			{
-                UnoActionContext aAction(pFmt->GetDoc());
-
-                SfxItemSet* pSet = 0;
-                // --> OD 2004-08-13 #i31771#, #i25798# - No adjustment of
-                // anchor ( no call of method <::lcl_ChkAndSetNewAnchor(..)> ),
-                // if document is currently in reading mode.
-                if ( !pFmt->GetDoc()->IsInReading() )
-                {
-                    // see SwFEShell::SetFrmFmt( SwFrmFmt *pNewFmt, sal_Bool bKeepOrient, Point* pDocPos )
-                    SwFlyFrm *pFly = 0;
-                    {
-                        const :: SwFrmFmt* pFmtXX = pFmt;
-                        if (PTR_CAST(SwFlyFrmFmt, pFmtXX))
-                            pFly = ((SwFlyFrmFmt*)pFmtXX)->GetFrm();
-                    }
-                    if ( pFly )
-                    {
-                        const :: SfxPoolItem* pItem;
-                        if( SFX_ITEM_SET == pFrmFmt->GetItemState( RES_ANCHOR, sal_False, &pItem ))
-                        {
-                            pSet = new SfxItemSet( pDoc->GetAttrPool(), aFrmFmtSetRange );
-                            pSet->Put( *pItem );
-                            if ( pFmt->GetDoc()->GetEditShell() != NULL
-                                 && !::lcl_ChkAndSetNewAnchor( *(pFmt->GetDoc()->GetEditShell()), *pFly, *pSet ) )
-                                delete pSet, pSet = 0;
-                        }
-                    }
-                }
-                // <--
-
-                pFmt->GetDoc()->SetFrmFmtToFly( *pFmt, *pFrmFmt, pSet, sal_False );
-				delete pSet;
-			}
-			else
-				throw lang::IllegalArgumentException();
-		}
-        else if( FN_UNO_GRAPHIC_U_R_L == pEntry->nWID ||
-                FN_UNO_GRAPHIC_FILTER == pEntry->nWID)
-		{
-			String sGrfName, sFltName;
-			GraphicObject *pGrfObj = 0;
-			pFmt->GetDoc()->GetGrfNms( *(SwFlyFrmFmt*)pFmt, &sGrfName, &sFltName );
-			OUString uTemp;
-			aValue >>= uTemp;
-			String sTmp(uTemp);
-			UnoActionContext aAction(pFmt->GetDoc());
-            if(FN_UNO_GRAPHIC_U_R_L == pEntry->nWID)
-			{
-				if( sTmp.EqualsAscii( sPackageProtocol,
-									  0, sizeof( sPackageProtocol )-1 ) )
-				{
-					pGrfObj = new GraphicObject;
-					pGrfObj->SetUserData( sTmp );
-					pGrfObj->SetSwapState();
-					sGrfName.Erase();
-				}
-				else if( sTmp.EqualsAscii( sGraphicObjectProtocol,
-										   0, sizeof(sGraphicObjectProtocol)-1 ) )
-				{
-					ByteString sId( sTmp.Copy(sizeof(sGraphicObjectProtocol)-1),
-									RTL_TEXTENCODING_ASCII_US );
-					pGrfObj = new GraphicObject( sId );
-					sGrfName.Erase();
-				}
-				else
-				{
-					sGrfName = sTmp;
-				}
-			}
-			else
-			{
-				sFltName = sTmp;
-			}
-
-            const :: SwNodeIndex* pIdx = pFmt->GetCntnt().GetCntntIdx();
-			if(pIdx)
-			{
-				SwNodeIndex aIdx(*pIdx, 1);
-//				SwNoTxtNode* pNoTxt = aIdx.GetNode().GetNoTxtNode();
-				SwGrfNode* pGrfNode = aIdx.GetNode().GetGrfNode();
-				if(!pGrfNode)
-				{
-					delete pGrfObj;
-					throw uno::RuntimeException();
-				}
-				SwPaM aGrfPaM(*pGrfNode);
-				pFmt->GetDoc()->ReRead( aGrfPaM, sGrfName, sFltName, 0,
-										pGrfObj );
-			}
-			delete pGrfObj;
-		}
-        else if( FN_UNO_GRAPHIC == pEntry->nWID )
-        {
-            uno::Reference< graphic::XGraphic > xGraphic;
-            aValue >>= xGraphic;
-            if(xGraphic.is())
-            {
-                const :: SwNodeIndex* pIdx = pFmt->GetCntnt().GetCntntIdx();
-                if(pIdx)
-                {
-                    SwNodeIndex aIdx(*pIdx, 1);
-                    SwGrfNode* pGrfNode = aIdx.GetNode().GetGrfNode();
-                    if(!pGrfNode)
-                    {
-                        throw uno::RuntimeException();
-                    }
-                    SwPaM aGrfPaM(*pGrfNode);
-                    Graphic aGraphic( xGraphic );
-                    pFmt->GetDoc()->ReRead( aGrfPaM, String(), String(), &aGraphic, 0 );
-                }
-            }
-        }
-        else if( FN_UNO_REPLACEMENT_GRAPHIC_URL == pEntry->nWID || FN_UNO_REPLACEMENT_GRAPHIC == pEntry->nWID )
-		{
-            bool bURL = FN_UNO_REPLACEMENT_GRAPHIC_URL == pEntry->nWID;
-            bool bApply = false;
-            Graphic aGraphic;
-            if( bURL )
-            {
-                GraphicObject *pGrfObj = 0;
-                OUString aGrfUrl;
-                aValue >>= aGrfUrl;
-
-                // the package URL based graphics are handled in different way currently
-                // TODO/LATER: actually this is the correct place to handle them
-                ::rtl::OUString aGraphicProtocol( RTL_CONSTASCII_USTRINGPARAM( sGraphicObjectProtocol ) );
-                if( aGrfUrl.compareTo( aGraphicProtocol, aGraphicProtocol.getLength() ) == 0 )
-                {
-                    ByteString sId( aGrfUrl.copy(sizeof(sGraphicObjectProtocol)-1).getStr(), RTL_TEXTENCODING_ASCII_US );
-                    pGrfObj = new GraphicObject( sId );
-                    aGraphic = pGrfObj->GetGraphic();
-                    bApply = true;
-                }
-            }
-            else
-            {
-                uno::Reference< graphic::XGraphic > xGraphic;
-                aValue >>= xGraphic;
-                if( xGraphic.is() )
-                {
-                    aGraphic = Graphic( xGraphic );
-                    bApply = true;
-                }
-            }
-
-            if ( bApply )
-			{
-                const :: SwFmtCntnt* pCnt = &pFmt->GetCntnt();
-            	if ( pCnt->GetCntntIdx() && pDoc->GetNodes()[ pCnt->GetCntntIdx()->GetIndex() + 1 ] )
-				{
-            		SwOLENode* pOleNode =  pDoc->GetNodes()[ pCnt->GetCntntIdx()->GetIndex() + 1 ]->GetOLENode();
-
-					if ( pOleNode )
-					{
-            			svt::EmbeddedObjectRef xObj = pOleNode->GetOLEObj().GetObject();
-
-						::rtl::OUString aMediaType;
-                        xObj.SetGraphic( aGraphic, aMediaType );
-					}
-				}
-			}
-		}
-		else if(0 != (bNextFrame = (rPropertyName.equalsAsciiL( SW_PROP_NAME(UNO_NAME_CHAIN_NEXT_NAME))))
-			|| rPropertyName.equalsAsciiL( SW_PROP_NAME(UNO_NAME_CHAIN_PREV_NAME)))
-		{
-			OUString uTemp;
-			aValue >>= uTemp;
-			String sChainName(uTemp);
-			if(!sChainName.Len())
-			{
-				if(bNextFrame)
-					pDoc->Unchain(*pFmt);
-				else
-				{
-					SwFmtChain aChain( pFmt->GetChain() );
-					SwFrmFmt *pPrev = aChain.GetPrev();
-					if(pPrev)
-						pDoc->Unchain(*pPrev);
-				}
-			}
-			else
-			{
-				sal_uInt16 nCount = pDoc->GetFlyCount(FLYCNTTYPE_FRM);
-
-				SwFrmFmt* pChain = 0;
-				for( sal_uInt16 i = 0; i < nCount; i++)
-				{
-					SwFrmFmt* pFmt2 = pDoc->GetFlyNum(i, FLYCNTTYPE_FRM);
-					if(sChainName == pFmt2->GetName() )
-					{
-						pChain = pFmt2;
-						break;
-					}
-				}
-				if(pChain)
-				{
-					SwFrmFmt* pSource = bNextFrame ? pFmt : pChain;
-					SwFrmFmt* pDest = bNextFrame ? pChain: pFmt;
-					pDoc->Chain(*pSource, *pDest);
-				}
-			}
-		}
-        else if(FN_UNO_Z_ORDER == pEntry->nWID)
-		{
-			sal_Int32 nZOrder = - 1;
-			aValue >>= nZOrder;
-			if( nZOrder >= 0)
-			{
-				SdrObject* pObject =
-					GetOrCreateSdrObject( (SwFlyFrmFmt*)pFmt );
-				SwDrawModel* pDrawModel = pDoc->GetDrawModel();
-				pDrawModel->GetPage(0)->
-							SetObjectOrdNum(pObject->GetOrdNum(), nZOrder);
-			}
-		}
-        else if(RES_ANCHOR == pEntry->nWID && MID_ANCHOR_ANCHORFRAME == nMemberId)
-        {
-            sal_Bool bDone = sal_False;
-            uno::Reference<text::XTextFrame> xFrame;
-            if(aValue >>= xFrame)
-            {
-                uno::Reference<lang::XUnoTunnel> xTunnel(xFrame, uno::UNO_QUERY);
-                SwXFrame* pFrame = xTunnel.is() ?
-                        reinterpret_cast< SwXFrame * >( sal::static_int_cast< sal_IntPtr >( xTunnel->getSomething(SwXFrame::getUnoTunnelId()) ))
-						: 0;
-                if(pFrame && this != pFrame && pFrame->GetFrmFmt() && pFrame->GetFrmFmt()->GetDoc() == pDoc)
-                {
-                    SfxItemSet aSet( pDoc->GetAttrPool(),
-                                RES_FRMATR_BEGIN, RES_FRMATR_END - 1 );
-                    aSet.SetParent(&pFmt->GetAttrSet());
-                    SwFmtAnchor aAnchor = (const :: SwFmtAnchor&)aSet.Get(pEntry->nWID);
-
-
-                    SwPosition aPos(*pFrame->GetFrmFmt()->GetCntnt().GetCntntIdx());
-                    aAnchor.SetAnchor(&aPos);
-                    aAnchor.SetType(FLY_AT_FLY);
-                    aSet.Put(aAnchor);
-                    pDoc->SetFlyFrmAttr( *pFmt, aSet );
-                    bDone = sal_True;
-                }
-            }
-            if(!bDone)
-                throw lang::IllegalArgumentException();
-        }
-		else
-		{   //UUUU
-            // standard UNO API write attributes
-            // adapt former attr from SvxBrushItem::PutValue to new items XATTR_FILL_FIRST, XATTR_FILL_LAST
-			SfxItemSet aSet( pDoc->GetAttrPool(),
-				RES_FRMATR_BEGIN, RES_FRMATR_END - 1,
-				RES_UNKNOWNATR_CONTAINER, RES_UNKNOWNATR_CONTAINER,
-
-                //UUUU FillAttribute support
-                XATTR_FILL_FIRST, XATTR_FILL_LAST,
-
-				0L);
-            bool bDone(false);
-
-			aSet.SetParent(&pFmt->GetAttrSet());
-
-            if(RES_BACKGROUND == pEntry->nWID)
-            {
-                const SwAttrSet& rSet = pFmt->GetAttrSet();
-                const SvxBrushItem aOriginalBrushItem(getSvxBrushItemFromSourceSet(rSet, RES_BACKGROUND));
-                SvxBrushItem aChangedBrushItem(aOriginalBrushItem);
-
-                aChangedBrushItem.PutValue(aValue, nMemberId);
-
-                if(!(aChangedBrushItem == aOriginalBrushItem))
-                {
-                    setSvxBrushItemAsFillAttributesToTargetSet(aChangedBrushItem, aSet);
-                    pFmt->GetDoc()->SetFlyFrmAttr( *pFmt, aSet );
-                }
-
-                bDone = true;
-            }
-            else if(OWN_ATTR_FILLBMP_MODE == pEntry->nWID)
-            {
-                //UUUU
-                drawing::BitmapMode eMode;
-
-                if(!(aValue >>= eMode))
-                {
-                    sal_Int32 nMode = 0;
-
-                    if(!(aValue >>= nMode))
-                    {
-                        throw lang::IllegalArgumentException();
-                    }
-
-                    eMode = (drawing::BitmapMode)nMode;
-                }
-
-                aSet.Put(XFillBmpStretchItem(drawing::BitmapMode_STRETCH == eMode));
-                aSet.Put(XFillBmpTileItem(drawing::BitmapMode_REPEAT == eMode));
-                pFmt->GetDoc()->SetFlyFrmAttr( *pFmt, aSet );
-                bDone = true;
-            }
-
-            switch(nMemberId)
-            {
-                case MID_NAME:
-                {
-                    //UUUU when named items get set, replace these with the NameOrIndex items
-                    // which exist already in the pool
-                    switch(pEntry->nWID)
-                    {
-                        case XATTR_FILLGRADIENT:
-                        case XATTR_FILLHATCH:
-                        case XATTR_FILLBITMAP:
-                        case XATTR_FILLFLOATTRANSPARENCE:
-                        {
-                            OUString aTempName;
-
-                            if(!(aValue >>= aTempName ))
-                            {
-                                throw lang::IllegalArgumentException();
-                            }
-
-                            bDone = SvxShape::SetFillAttribute(pEntry->nWID, aTempName, aSet);
-                            break;
-                        }
-                        default:
-                        {
-                            break;
-                        }
-                    }
-                    break;
-                }
-                case MID_GRAFURL:
-                {
-                    //UUUU Bitmap also has the MID_GRAFURL mode where a Bitmap URL is used
-                    switch(pEntry->nWID)
-                    {
-                        case XATTR_FILLBITMAP:
-                        {
-                            const Graphic aNullGraphic;
-                            XFillBitmapItem aXFillBitmapItem(aSet.GetPool(), aNullGraphic);
-
-                            aXFillBitmapItem.PutValue(aValue, nMemberId);
-                            aSet.Put(aXFillBitmapItem);
-                            bDone = true;
-                            break;
-                        }
-                        default:
-                        {
-                            break;
-                        }
-                    }
-                    break;
-                }
-                default:
-                {
-                    break;
-                }
-            }
-
-            if(!bDone)
-            {
-                m_pPropSet->setPropertyValue(*pEntry, aValue, aSet);
-            }
-
-            if(RES_ANCHOR == pEntry->nWID && MID_ANCHOR_ANCHORTYPE == nMemberId)
-            {
-                SwFmtAnchor aAnchor = (const :: SwFmtAnchor&)aSet.Get(pEntry->nWID);
-                if(aAnchor.GetAnchorId() == FLY_AT_FLY)
-                {
-                    const :: SwPosition* pPosition = aAnchor.GetCntntAnchor();
-                    SwFrmFmt* pFlyFmt = pPosition ? pPosition->nNode.GetNode().GetFlyFmt() : 0;
-                    if(!pFlyFmt || pFlyFmt->Which() == RES_DRAWFRMFMT)
-                    {
-                        lang::IllegalArgumentException aExcept;
-                        aExcept.Message = C2U("Anchor to frame: no frame found");
-                        throw aExcept;
-                    }
-					else
-					{
-                        SwPosition aPos = *pPosition;
-                        aPos.nNode = *pFlyFmt->GetCntnt().GetCntntIdx();
-                        aAnchor.SetAnchor(&aPos);
-                        aSet.Put(aAnchor);
-					}
-                }
-                else if ((aAnchor.GetAnchorId() != FLY_AT_PAGE) &&
-                         !aAnchor.GetCntntAnchor())
-                {
-                    SwNode& rNode = pDoc->GetNodes().GetEndOfContent();
-                    SwPaM aPam(rNode);
-                    aPam.Move( fnMoveBackward, fnGoDoc );
-                    aAnchor.SetAnchor( aPam.Start() );
-                    aSet.Put(aAnchor);
-                }
-
-                // --> OD 2004-08-13 #i31771#, #i25798# - No adjustment of
-                // anchor ( no call of method <::lcl_ChkAndSetNewAnchor(..)> ),
-                // if document is currently in reading mode.
-                if ( !pFmt->GetDoc()->IsInReading() )
-                {
-                    // see SwFEShell::SetFlyFrmAttr( SfxItemSet& rSet )
-                    SwFlyFrm *pFly = 0;
-                    if (PTR_CAST(SwFlyFrmFmt, pFmt))
-                        pFly = ((SwFlyFrmFmt*)pFmt)->GetFrm();
-                    if (pFly)
-                    {
-                        const :: SfxPoolItem* pItem;
-                        if( SFX_ITEM_SET == aSet.GetItemState( RES_ANCHOR, sal_False, &pItem ))
-                        {
-                            aSet.Put( *pItem );
-                            if ( pFmt->GetDoc()->GetEditShell() != NULL )
-                            {
-                                ::lcl_ChkAndSetNewAnchor( *(pFmt->GetDoc()->GetEditShell()), *pFly, aSet );
-                            }
-                        }
-                    }
-                }
-                // <--
-
-                pFmt->GetDoc()->SetFlyFrmAttr( *pFmt, aSet );
-            }
-            else if(FN_UNO_CLSID == pEntry->nWID || FN_UNO_STREAM_NAME == pEntry->nWID)
-            {
-                throw lang::IllegalArgumentException();
-            }
-            else
-            {
-                pFmt->SetFmtAttr(aSet);
-            }
-		}
-	}
 	else if(IsDescriptor())
 	{
         pProps->SetProperty(pEntry->nWID, nMemberId, aValue);
@@ -1919,10 +1262,6 @@ void SwXFrame::setPropertyValue(const :: OUString& rPropertyName, const :: uno::
             try
             {
                 uno::Any aAny = mxStyleFamily->getByName ( sStyleName );
-                aAny >>= mxStyleData;
-            }
-            catch ( container::NoSuchElementException const & )
-            {
             }
             catch ( lang::WrappedTargetException const  & )
             {
@@ -1943,23 +1282,6 @@ uno::Any SwXFrame::getPropertyValue(const OUString& rPropertyName)
 	uno::Any aAny;
 	SwFrmFmt* pFmt = GetFrmFmt();
     const SfxItemPropertySimpleEntry* pEntry = m_pPropSet->getPropertyMap()->getByName(rPropertyName);
-    if (!pEntry)
-        throw beans::UnknownPropertyException(OUString ( RTL_CONSTASCII_USTRINGPARAM ( "Unknown property: " ) ) + rPropertyName, static_cast < cppu::OWeakObject * > ( this ) );
-
-    //UUUU
-    const sal_uInt8 nMemberId(pEntry->nMemberId & (~SFX_METRIC_ITEM));
-
-    if(FN_UNO_ANCHOR_TYPES == pEntry->nWID)
-	{
-		uno::Sequence<text::TextContentAnchorType> aTypes(5);
-	 	text::TextContentAnchorType* pArray = aTypes.getArray();
-		pArray[0] = text::TextContentAnchorType_AT_PARAGRAPH;
-		pArray[1] = text::TextContentAnchorType_AS_CHARACTER;
-		pArray[2] = text::TextContentAnchorType_AT_PAGE;
-		pArray[3] = text::TextContentAnchorType_AT_FRAME;
-		pArray[4] = text::TextContentAnchorType_AT_CHARACTER;
-		aAny.setValue(&aTypes, ::getCppuType(static_cast<uno::Sequence<text::TextContentAnchorType>*>(0)));
-	}
 	else if(pFmt)
 	{
         if( ((eType == FLYCNTTYPE_GRF) || (eType == FLYCNTTYPE_OLE)) &&
@@ -3173,20 +2495,6 @@ uno::Reference< text::XText >  SwXTextFrame::getText(void) throw( uno::RuntimeEx
 	return this;
 }
 
-const SwStartNode *SwXTextFrame::GetStartNode() const
-{
-    const SwStartNode *pSttNd = 0;
-
-	SwFrmFmt* pFmt = GetFrmFmt();
-	if(pFmt)
-	{
-        const SwFmtCntnt& rFlyCntnt = pFmt->GetCntnt();
-		if( rFlyCntnt.GetCntntIdx() )
-			pSttNd = rFlyCntnt.GetCntntIdx()->GetNode().GetStartNode();
-	}
-
-	return pSttNd;
-}
 
 uno::Reference< text::XTextCursor >
 SwXTextFrame::CreateCursor() throw (uno::RuntimeException)
@@ -3250,18 +2558,6 @@ uno::Reference< text::XTextCursor >  SwXTextFrame::createTextCursorByRange(const
     if (pFmt && ::sw::XTextRangeToSwPaM(aPam, aTextPosition))
     {
 		SwNode& rNode = pFmt->GetCntnt().GetCntntIdx()->GetNode();
-#if OSL_DEBUG_LEVEL > 1
-        const SwStartNode* p1 = aPam.GetNode()->FindFlyStartNode();
-        const SwStartNode* p2 = rNode.FindFlyStartNode();
-        (void)p1;
-        (void)p2;
-#endif
-		if(aPam.GetNode()->FindFlyStartNode() == rNode.FindFlyStartNode())
-        {
-            aRef = static_cast<text::XWordCursor*>(
-                    new SwXTextCursor(*pFmt->GetDoc(), this, CURSOR_FRAME,
-                        *aPam.GetPoint(), aPam.GetMark()));
-        }
 	}
 	else
 		throw uno::RuntimeException();
@@ -3828,14 +3124,6 @@ void SwXOLEListener::modified( const lang::EventObject& /*rEvent*/ )
             SwNodeIndex aIdx(*pIdx, 1);
             SwNoTxtNode* pNoTxt = aIdx.GetNode().GetNoTxtNode();
             pNd = pNoTxt->GetOLENode();
-        }
-    }
-    if(!pNd)
-        throw uno::RuntimeException();
-
-    uno::Reference < embed::XEmbeddedObject > xIP = pNd->GetOLEObj().GetOleRef();
-    if ( xIP.is() )
-    {
         sal_Int32 nState = xIP->getCurrentState();
         if ( nState == embed::EmbedStates::INPLACE_ACTIVE || nState == embed::EmbedStates::UI_ACTIVE )
             return;

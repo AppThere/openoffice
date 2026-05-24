@@ -61,11 +61,4 @@ SwSelGlossaryDlg::SwSelGlossaryDlg(Window * pParent, const String &rShortName)
 SwSelGlossaryDlg::~SwSelGlossaryDlg() {}
 /* -----------------25.10.99 08:33-------------------
 
- --------------------------------------------------*/
-IMPL_LINK(SwSelGlossaryDlg, DoubleClickHdl, ListBox*, /*pBox*/)
-{
-	EndDialog(RET_OK);
-	return 0;
-}
 
-/* vim: set noet sw=4 ts=4: */

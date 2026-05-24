@@ -82,138 +82,13 @@ using namespace ::com::sun::star::accessibility;
 using ::rtl::OUString;
 using namespace ::sw::access;
 
-struct SwFrmFunc
-{
-	sal_Bool operator()( const SwFrm * p1,
-				    	 const SwFrm * p2) const
-	{
-		return p1 < p2;
-	}
-};
-
-typedef ::std::map < const SwFrm *, uno::WeakReference < XAccessible >, SwFrmFunc > _SwAccessibleContextMap_Impl;
-
-class SwAccessibleContextMap_Impl: public _SwAccessibleContextMap_Impl
-{
-public:
-
-#ifdef DBG_UTIL
-	sal_Bool mbLocked;
-#endif
-
-	SwAccessibleContextMap_Impl()
-#ifdef DBG_UTIL
-		: mbLocked( sal_False )
-#endif
-	{}
-
-};
-
-//------------------------------------------------------------------------------
-class SwDrawModellListener_Impl : public SfxListener,
-	public ::cppu::WeakImplHelper1< document::XEventBroadcaster >
-{
-	mutable ::osl::Mutex maListenerMutex;
-	::cppu::OInterfaceContainerHelper maEventListeners;
-	SdrModel *mpDrawModel;
-protected:
-	virtual ~SwDrawModellListener_Impl();
-public:
-
-	SwDrawModellListener_Impl( SdrModel *pDrawModel );
-
-
-    virtual void SAL_CALL addEventListener( const uno::Reference< document::XEventListener >& xListener ) throw (uno::RuntimeException);
-    virtual void SAL_CALL removeEventListener( const uno::Reference< document::XEventListener >& xListener ) throw (uno::RuntimeException);
-
-	virtual void		Notify( SfxBroadcaster& rBC, const SfxHint& rHint );
-	void Dispose();
-};
-
-SwDrawModellListener_Impl::SwDrawModellListener_Impl( SdrModel *pDrawModel ) :
-	maEventListeners( maListenerMutex ),
-	mpDrawModel( pDrawModel )
-{
-	StartListening( *mpDrawModel );
-}
-
-SwDrawModellListener_Impl::~SwDrawModellListener_Impl()
-{
-	EndListening( *mpDrawModel );
-}
-
-void SAL_CALL SwDrawModellListener_Impl::addEventListener( const uno::Reference< document::XEventListener >& xListener ) throw (uno::RuntimeException)
-{
-	maEventListeners.addInterface( xListener );
-}
 
 void SAL_CALL SwDrawModellListener_Impl::removeEventListener( const uno::Reference< document::XEventListener >& xListener ) throw (uno::RuntimeException)
 {
 	maEventListeners.removeInterface( xListener );
 }
 
-void SwDrawModellListener_Impl::Notify( SfxBroadcaster& /*rBC*/,
-		const SfxHint& rHint )
-{
-	// do not broadcast notifications for writer fly frames, because there
-	// are no shapes that need to know about them.
-    // OD 01.07.2003 #110554# - correct condition in order not to broadcast
-    // notifications for writer fly frames.
-    // OD 01.07.2003 #110554# - do not broadcast notifications for plane
-    // <SdrObject>objects
-	const SdrHint *pSdrHint = PTR_CAST( SdrHint, &rHint );
-    if ( !pSdrHint ||
-         ( pSdrHint->GetObject() &&
-           ( pSdrHint->GetObject()->ISA(SwFlyDrawObj) ||
-             pSdrHint->GetObject()->ISA(SwVirtFlyDrawObj) ||
-             IS_TYPE(SdrObject,pSdrHint->GetObject()) ) ) )
-    {
-        return;
-    }
 
-	ASSERT( mpDrawModel, "draw model listener is disposed" );
-	if( !mpDrawModel )
-		return;
-
-	document::EventObject aEvent;
-	if( !SvxUnoDrawMSFactory::createEvent( mpDrawModel, pSdrHint, aEvent ) )
-		return;
-
-	::cppu::OInterfaceIteratorHelper aIter( maEventListeners );
-	while( aIter.hasMoreElements() )
-	{
-		uno::Reference < document::XEventListener > xListener( aIter.next(),
-												uno::UNO_QUERY );
-		try
-		{
-			xListener->notifyEvent( aEvent );
-		}
-		catch( uno::RuntimeException const & r )
-		{
-            (void)r;
-#if OSL_DEBUG_LEVEL > 1
-			ByteString aError( "Runtime exception caught while notifying shape.:\n" );
-			aError += ByteString( String( r.Message), RTL_TEXTENCODING_ASCII_US );
-			DBG_ERROR( aError.GetBuffer() );
-#endif
-		}
-	}
-}
-
-void SwDrawModellListener_Impl::Dispose()
-{
-	mpDrawModel = 0;
-}
-
-//------------------------------------------------------------------------------
-struct SwShapeFunc
-{
-	sal_Bool operator()( const SdrObject * p1,
-				    	 const SdrObject * p2) const
-	{
-		return p1 < p2;
-	}
-};
 typedef ::std::map < const SdrObject *, uno::WeakReference < XAccessible >, SwShapeFunc > _SwAccessibleShapeMap_Impl;
 typedef ::std::pair < const SdrObject *, ::vos::ORef < ::accessibility::AccessibleShape > > SwAccessibleObjShape_Impl;
 
@@ -225,27 +100,6 @@ class SwAccessibleShapeMap_Impl: public _SwAccessibleShapeMap_Impl
 public:
 
 #ifdef DBG_UTIL
-	sal_Bool mbLocked;
-#endif
-	SwAccessibleShapeMap_Impl( SwAccessibleMap *pMap )
-#ifdef DBG_UTIL
-		: mbLocked( sal_False )
-#endif
-	{
-		maInfo.SetSdrView( pMap->GetShell()->GetDrawView() );
-		maInfo.SetWindow( pMap->GetShell()->GetWin() );
-		maInfo.SetViewForwarder( pMap );
-        // --> OD 2005-08-08 #i52858# - method name changed
-		uno::Reference < document::XEventBroadcaster > xModelBroadcaster =
-			new SwDrawModellListener_Impl(
-                    pMap->GetShell()->getIDocumentDrawModelAccess()->GetOrCreateDrawModel() );
-        // <--
-		maInfo.SetControllerBroadcaster( xModelBroadcaster );
-	}
-
-	~SwAccessibleShapeMap_Impl();
-
-	const ::accessibility::AccessibleShapeTreeInfo& GetInfo() const { return maInfo; }
 
 	SwAccessibleObjShape_Impl *Copy( size_t& rSize,
 		const SwFEShell *pFESh = 0,
@@ -259,59 +113,6 @@ SwAccessibleShapeMap_Impl::~SwAccessibleShapeMap_Impl()
 		static_cast < SwDrawModellListener_Impl * >( xBrd.get() )->Dispose();
 }
 
-SwAccessibleObjShape_Impl
-	*SwAccessibleShapeMap_Impl::Copy(
-			size_t& rSize, const SwFEShell *pFESh,
-			SwAccessibleObjShape_Impl **pSelStart ) const
-{
-	SwAccessibleObjShape_Impl *pShapes = 0;
-	SwAccessibleObjShape_Impl *pSelShape = 0;
-
-	sal_uInt16 nSelShapes = pFESh ? pFESh->IsObjSelected() : 0;
-	rSize = size();
-
-	if( rSize > 0 )
-	{
-		pShapes =
-			new SwAccessibleObjShape_Impl[rSize];
-
-		const_iterator aIter = begin();
-		const_iterator aEndIter = end();
-
-		SwAccessibleObjShape_Impl *pShape = pShapes;
-		pSelShape = &(pShapes[rSize]);
-		while( aIter != aEndIter )
-		{
-			const SdrObject *pObj = (*aIter).first;
-			uno::Reference < XAccessible > xAcc( (*aIter).second );
-			if( nSelShapes && pFESh &&pFESh->IsObjSelected( *pObj ) )
-			{
-				// selected objects are inserted from the back
-				--pSelShape;
-				pSelShape->first = pObj;
-				pSelShape->second =
-					static_cast < ::accessibility::AccessibleShape* >(
-													xAcc.get() );
-				--nSelShapes;
-			}
-			else
-			{
-				pShape->first = pObj;
-				pShape->second =
-					static_cast < ::accessibility::AccessibleShape* >(
-													xAcc.get() );
-				++pShape;
-			}
-			++aIter;
-		}
-		ASSERT( pSelShape == pShape, "copying shapes went wrong!" );
-	}
-
-	if( pSelStart )
-		*pSelStart = pSelShape;
-
-	return pShapes;
-}
 
 //------------------------------------------------------------------------------
 struct SwAccessibleEvent_Impl
@@ -324,38 +125,7 @@ public:
                      SHAPE_SELECTION,
                      DISPOSE,
                      INVALID_ATTR };
-
-private:
-	SwRect		maOldBox;				// the old bounds for CHILD_POS_CHANGED
-										// and POS_CHANGED
-	uno::WeakReference < XAccessible > mxAcc;	// The object that fires the event
-    SwAccessibleChild   maFrmOrObj;             // the child for CHILD_POS_CHANGED and
-										// the same as xAcc for any other
-										// event type
-	EventType 	meType;					// The event type
-    // --> OD 2005-12-12 #i27301# - use new type definition for <mnStates>
-    tAccessibleStates mnStates;         // check states or update caret pos
-    // <--
-
-	SwAccessibleEvent_Impl& operator==( const SwAccessibleEvent_Impl& );
-
-public:
-	const SwFrm* mpParentFrm;	// The object that fires the event
-	sal_Bool IsNoXaccParentFrm() const
-	{
-		return CHILD_POS_CHANGED == meType && mpParentFrm != 0;
-	}
 	uno::WeakReference < XAccessible > GetxAcc() const { return mxAcc;}
-public:
-    SwAccessibleEvent_Impl( EventType eT,
-                            SwAccessibleContext *pA,
-                            const SwAccessibleChild& rFrmOrObj )
-        : mxAcc( pA ),
-          maFrmOrObj( rFrmOrObj ),
-          meType( eT ),
-          mnStates( 0 ),
-          mpParentFrm( 0 )
-	{}
 
     SwAccessibleEvent_Impl( EventType eT,
                             const SwAccessibleChild& rFrmOrObj )
@@ -377,21 +147,6 @@ public:
 				"wrong event constructor, SHAPE_SELECTION only" );
 	}
 
-    SwAccessibleEvent_Impl( EventType eT,
-                            SwAccessibleContext *pA,
-                            const SwAccessibleChild& rFrmOrObj,
-                            const SwRect& rR )
-        : maOldBox( rR ),
-          mxAcc( pA ),
-          maFrmOrObj( rFrmOrObj ),
-          meType( eT ),
-          mnStates( 0 ),
-          mpParentFrm( 0 )
-	{
-		ASSERT( SwAccessibleEvent_Impl::CHILD_POS_CHANGED == meType ||
-				SwAccessibleEvent_Impl::POS_CHANGED == meType,
-				"wrong event constructor, (CHILD_)POS_CHANGED only" );
-	}
 
     // --> OD 2005-12-12 #i27301# - use new type definition for parameter <_nStates>
     SwAccessibleEvent_Impl( EventType eT,
@@ -408,27 +163,10 @@ public:
 				"wrong event constructor, CARET_OR_STATES only" );
 	}
 
-	SwAccessibleEvent_Impl( EventType eT,
-                                const SwFrm *pParentFrm,
-				const SwAccessibleChild& rFrmOrObj,
-                                const SwRect& rR ) :
-		maOldBox( rR ),
-                maFrmOrObj( rFrmOrObj ),
-                meType( eT ),
-		mnStates( 0 ),
-                mpParentFrm( pParentFrm )
-	{
-		OSL_ENSURE( SwAccessibleEvent_Impl::CHILD_POS_CHANGED == meType,
-			"wrong event constructor, CHILD_POS_CHANGED only" );
-	}
     // <SetType(..)> only used in method <SwAccessibleMap::AppendEvent(..)>
     inline void SetType( EventType eT )
     {
         meType = eT;
-    }
-    inline EventType GetType() const
-    {
-        return meType;
     }
 
     inline ::vos::ORef < SwAccessibleContext > GetContext() const
@@ -450,10 +188,6 @@ public:
         maOldBox = rOldBox;
     }
 
-    inline const SwAccessibleChild& GetFrmOrObj() const
-    {
-        return maFrmOrObj;
-    }
 
     // <SetStates(..)> only used in method <SwAccessibleMap::AppendEvent(..)>
     // --> OD 2005-12-12 #i27301# - use new type definition for parameter <_nStates>
@@ -473,11 +207,6 @@ public:
     }
     inline sal_Bool IsInvalidateRelation() const
     {
-        return (mnStates & ACC_STATE_RELATION_MASK) != 0;
-    }
-    // --> OD 2005-12-12 #i27301# - new event TEXT_SELECTION_CHANGED
-    inline sal_Bool IsInvalidateTextSelection() const
-    {
         return ( mnStates & ACC_STATE_TEXT_SELECTION_CHANGED ) != 0;
     }
     // <--
@@ -494,53 +223,15 @@ public:
         return mnStates & ACC_STATE_MASK;
     }
     // <--
-    // --> OD 2005-12-12 #i27301# - use new type definition <tAccessibleStates>
-    // for return value
-    inline tAccessibleStates GetAllStates() const
-    {
-        return mnStates;
-    }
-    // <--
 };
 
 //------------------------------------------------------------------------------
 typedef ::std::list < SwAccessibleEvent_Impl > _SwAccessibleEventList_Impl;
 
-class SwAccessibleEventList_Impl: public _SwAccessibleEventList_Impl
-{
-	sal_Bool mbFiring;
-
-public:
-
-    SwAccessibleEventList_Impl()
-        : mbFiring( sal_False )
-    {}
-
-    inline void SetFiring()
-    {
-        mbFiring = sal_True;
-    }
-    inline sal_Bool IsFiring() const
-    {
-        return mbFiring;
-    }
-	struct XAccisNULL
-	{
-		bool operator()(const SwAccessibleEvent_Impl& e)
-		{
-			return e.IsNoXaccParentFrm();
-		}
-	};
-	void MoveInvalidXAccToEnd();
-};
 
 void SwAccessibleEventList_Impl::MoveInvalidXAccToEnd()
 {
 	int nSize = size();
-	if (nSize < 2 )
-	{
-		return;
-	}
 	SwAccessibleEventList_Impl lstEvent;
 	iterator li = begin();
 	for ( ;li != end();)
@@ -575,148 +266,9 @@ void SwAccessibleEventList_Impl::MoveInvalidXAccToEnd()
 
 typedef ::std::list < uno::Reference < drawing::XShape > > _SwShapeList_Impl;
 
-class SwShapeList_Impl: public _SwShapeList_Impl
-{
-public:
-
-	SwShapeList_Impl() {}
-};
 
 
-//------------------------------------------------------------------------------
-struct SwAccessibleChildFunc
-{
-    sal_Bool operator()( const SwAccessibleChild& r1,
-                         const SwAccessibleChild& r2 ) const
-	{
-		const void *p1 = r1.GetSwFrm()
-                         ? static_cast < const void * >( r1.GetSwFrm())
-                         : ( r1.GetDrawObject()
-                             ? static_cast < const void * >( r1.GetDrawObject() )
-                             : static_cast < const void * >( r1.GetWindow() ) );
-		const void *p2 = r2.GetSwFrm()
-                         ? static_cast < const void * >( r2.GetSwFrm())
-                         : ( r2.GetDrawObject()
-                             ? static_cast < const void * >( r2.GetDrawObject() )
-                             : static_cast < const void * >( r2.GetWindow() ) );
-		return p1 < p2;
-	}
-};
-typedef ::std::map < SwAccessibleChild, SwAccessibleEventList_Impl::iterator,
-                     SwAccessibleChildFunc > _SwAccessibleEventMap_Impl;
 
-class SwAccessibleEventMap_Impl: public _SwAccessibleEventMap_Impl
-{
-};
-
-//------------------------------------------------------------------------------
-// --> OD 2005-12-13 #i27301# - map containing the accessible paragraph, which
-// have a selection. Needed to keep this information to submit corresponding
-// TEXT_SELECTION_CHANGED events.
-struct SwAccessibleParaSelection
-{
-    xub_StrLen nStartOfSelection;
-    xub_StrLen nEndOfSelection;
-
-    SwAccessibleParaSelection( const xub_StrLen _nStartOfSelection,
-                               const xub_StrLen _nEndOfSelection )
-        : nStartOfSelection( _nStartOfSelection ),
-          nEndOfSelection( _nEndOfSelection )
-    {}
-};
-
-struct SwXAccWeakRefComp
-{
-    sal_Bool operator()( const uno::WeakReference<XAccessible>& _rXAccWeakRef1,
-                         const uno::WeakReference<XAccessible>& _rXAccWeakRef2 ) const
-    {
-        return _rXAccWeakRef1.get() < _rXAccWeakRef2.get();
-    }
-};
-
-typedef ::std::map< uno::WeakReference < XAccessible >,
-                    SwAccessibleParaSelection,
-                    SwXAccWeakRefComp > _SwAccessibleSelectedParas_Impl;
-
-class SwAccessibleSelectedParas_Impl: public _SwAccessibleSelectedParas_Impl
-{};
-// <--
-
-// helper class that stores preview data
-class SwAccPreviewData
-{
-    typedef std::vector<Rectangle> Rectangles;
-    Rectangles maPreviewRects;
-    Rectangles maLogicRects;
-
-    SwRect maVisArea;
-    Fraction maScale;
-
-    const SwPageFrm *mpSelPage;
-
-    /** adjust logic page rectangle to its visible part
-
-        OD 17.01.2003 #103492#
-
-        @author OD
-
-        @param _iorLogicPgSwRect
-        input/output parameter - reference to the logic page rectangle, which
-        has to be adjusted.
-
-        @param _rPrevwPgSwRect
-        input parameter - constant reference to the corresponding preview page
-        rectangle; needed to determine the visible part of the logic page rectangle.
-
-        @param _rPrevwWinSize
-        input parameter - constant reference to the preview window size in TWIP;
-        needed to determine the visible part of the logic page rectangle
-    */
-    void AdjustLogicPgRectToVisibleArea( SwRect&         _iorLogicPgSwRect,
-                                         const SwRect&   _rPrevwPgSwRect,
-                                         const Size&     _rPrevwWinSize );
-
-public:
-    SwAccPreviewData();
-    ~SwAccPreviewData();
-
-    // OD 14.01.2003 #103492# - complete re-factoring of method due to new
-    // page/print preview functionality.
-    void Update( const SwAccessibleMap& rAccMap,
-                 const std::vector<PrevwPage*>& _rPrevwPages,
-                 const Fraction&  _rScale,
-                 const SwPageFrm* _pSelectedPageFrm,
-                 const Size&      _rPrevwWinSize );
-
-    // OD 14.01.2003 #103492# - complete re-factoring of method due to new
-    // page/print preview functionality.
-    void InvalidateSelection( const SwPageFrm* _pSelectedPageFrm );
-
-    const SwRect& GetVisArea() const;
-
-    MapMode GetMapModeForPreview( ) const;
-
-    /** Adjust the MapMode so that the preview page appears at the
-     * proper position. rPoint identifies the page for which the
-     * MapMode should be adjusted. If bFromPreview is true, rPoint is
-     * a preview coordinate; else it's a document coordinate. */
-    // OD 17.01.2003 #103492# - delete unused 3rd parameter.
-    void AdjustMapMode( MapMode& rMapMode,
-                        const Point& rPoint ) const;
-
-    inline const SwPageFrm *GetSelPage() const { return mpSelPage; }
-
-    void DisposePage(const SwPageFrm *pPageFrm );
-};
-
-SwAccPreviewData::SwAccPreviewData() :
-    mpSelPage( 0 )
-{
-}
-
-SwAccPreviewData::~SwAccPreviewData()
-{
-}
 
 // OD 13.01.2003 #103492# - complete re-factoring of method due to new page/print
 // preview functionality.
@@ -777,23 +329,12 @@ void SwAccPreviewData::InvalidateSelection( const SwPageFrm* _pSelectedPageFrm )
     ASSERT( mpSelPage, "selected page not found" );
 }
 
-struct ContainsPredicate
-{
-    const Point& mrPoint;
-    ContainsPredicate( const Point& rPoint ) : mrPoint(rPoint) {}
-    bool operator() ( const Rectangle& rRect ) const
-    {
-        return rRect.IsInside( mrPoint ) ? true : false;
-    }
-};
 
 const SwRect& SwAccPreviewData::GetVisArea() const
 {
     return maVisArea;
 }
 
-void SwAccPreviewData::AdjustMapMode( MapMode& rMapMode,
-                                      const Point& rPoint ) const
 {
     // adjust scale
     rMapMode.SetScaleX( maScale );
@@ -802,60 +343,7 @@ void SwAccPreviewData::AdjustMapMode( MapMode& rMapMode,
     // find proper rectangle
     Rectangles::const_iterator aBegin = maLogicRects.begin();
     Rectangles::const_iterator aEnd = maLogicRects.end();
-    Rectangles::const_iterator aFound = ::std::find_if( aBegin, aEnd,
-                                                 ContainsPredicate( rPoint ) );
 
-    if( aFound != aEnd )
-    {
-        // found! set new origin
-        Point aPoint = (maPreviewRects.begin() + (aFound - aBegin))->TopLeft();
-        aPoint -= (maLogicRects.begin() + (aFound-aBegin))->TopLeft();
-        rMapMode.SetOrigin( aPoint );
-    }
-    // else: don't adjust MapMode
-}
-
-void SwAccPreviewData::DisposePage(const SwPageFrm *pPageFrm )
-{
-    if( mpSelPage == pPageFrm )
-        mpSelPage = 0;
-}
-
-/** adjust logic page rectangle to its visible part
-
-    OD 17.01.2003 #103492#
-
-    @author OD
-*/
-void SwAccPreviewData::AdjustLogicPgRectToVisibleArea(
-                            SwRect&         _iorLogicPgSwRect,
-                            const SwRect&   _rPrevwPgSwRect,
-                            const Size&     _rPrevwWinSize )
-{
-    // determine preview window rectangle
-    const SwRect aPrevwWinSwRect( Point( 0, 0 ), _rPrevwWinSize );
-    // calculate visible preview page rectangle
-    SwRect aVisPrevwPgSwRect( _rPrevwPgSwRect );
-    aVisPrevwPgSwRect.Intersection( aPrevwWinSwRect );
-    // adjust logic page rectangle
-    SwTwips nTmpDiff;
-    // left
-    nTmpDiff = aVisPrevwPgSwRect.Left() - _rPrevwPgSwRect.Left();
-    if ( nTmpDiff > 0 )
-        _iorLogicPgSwRect.Left( _iorLogicPgSwRect.Left() + nTmpDiff );
-    // top
-    nTmpDiff = aVisPrevwPgSwRect.Top() - _rPrevwPgSwRect.Top();
-    if ( nTmpDiff > 0 )
-        _iorLogicPgSwRect.Top( _iorLogicPgSwRect.Top() + nTmpDiff );
-    // right
-    nTmpDiff = _rPrevwPgSwRect.Right() - aVisPrevwPgSwRect.Right();
-    if ( nTmpDiff > 0 )
-        _iorLogicPgSwRect.Right( _iorLogicPgSwRect.Right() - nTmpDiff );
-    // bottom
-    nTmpDiff = _rPrevwPgSwRect.Bottom() - aVisPrevwPgSwRect.Bottom();
-    if ( nTmpDiff > 0 )
-        _iorLogicPgSwRect.Bottom( _iorLogicPgSwRect.Bottom() - nTmpDiff );
-}
 
 //------------------------------------------------------------------------------
 static sal_Bool AreInSameTable( const uno::Reference< XAccessible >& rAcc,
@@ -871,112 +359,6 @@ static sal_Bool AreInSameTable( const uno::Reference< XAccessible >& rAcc,
 		// searching the first one.
 		SwAccessibleContext *pAccImpl =
 			static_cast< SwAccessibleContext *>( rAcc.get() );
-		if( pAccImpl->GetFrm()->IsCellFrm() )
-		{
-			const SwTabFrm *pTabFrm1 = pAccImpl->GetFrm()->FindTabFrm();
-			while( pTabFrm1->GetFollow() )
-				   pTabFrm1 = pTabFrm1->GetFollow();
-
-			const SwTabFrm *pTabFrm2 = pFrm->FindTabFrm();
-			while( pTabFrm2->GetFollow() )
-				   pTabFrm2 = pTabFrm2->GetFollow();
-
-			bRet = (pTabFrm1 == pTabFrm2);
-		}
-	}
-
-	return bRet;
-}
-
-void SwAccessibleMap::FireEvent( const SwAccessibleEvent_Impl& rEvent )
-{
-	::vos::ORef < SwAccessibleContext > xAccImpl( rEvent.GetContext() );
-	if (!xAccImpl.isValid() && rEvent.mpParentFrm != 0 )
-	{
-		SwAccessibleContextMap_Impl::iterator aIter =
-			mpFrmMap->find( rEvent.mpParentFrm );
-		if( aIter != mpFrmMap->end() )
-		{
-			uno::Reference < XAccessible > xAcc( (*aIter).second );
-			if (xAcc.is())
-			{
-				uno::Reference < XAccessibleContext >  xContext(xAcc,uno::UNO_QUERY);
-				if (xContext.is() && xContext->getAccessibleRole() == AccessibleRole::PARAGRAPH)
-				{
-					xAccImpl = static_cast< SwAccessibleContext *>( xAcc.get() );
-				}
-			}
-		}
-	}
-	if( SwAccessibleEvent_Impl::SHAPE_SELECTION == rEvent.GetType() )
-	{
-		DoInvalidateShapeSelection();
-	}
-	else if( xAccImpl.isValid() && xAccImpl->GetFrm() )
-	{
-        // --> OD 2009-01-07 #i88069#
-        if ( rEvent.GetType() != SwAccessibleEvent_Impl::DISPOSE &&
-             rEvent.IsInvalidateTextAttrs() )
-        {
-            xAccImpl->InvalidateAttr();
-        }
-        // <--
-		switch( rEvent.GetType() )
-		{
-		case SwAccessibleEvent_Impl::INVALID_CONTENT:
-			xAccImpl->InvalidateContent();
-			break;
-		case SwAccessibleEvent_Impl::POS_CHANGED:
-			xAccImpl->InvalidatePosOrSize( rEvent.GetOldBox() );
-			break;
-		case SwAccessibleEvent_Impl::CHILD_POS_CHANGED:
-			xAccImpl->InvalidateChildPosOrSize( rEvent.GetFrmOrObj(),
-									   rEvent.GetOldBox() );
-			break;
-		case SwAccessibleEvent_Impl::DISPOSE:
-			ASSERT( xAccImpl.isValid(),
-					"dispose event has been stored" );
-			break;
-        // --> OD 2009-01-06 #i88069#
-        case SwAccessibleEvent_Impl::INVALID_ATTR:
-            // nothing to do here - handled above
-            break;
-        // <--
-		default:
-			break;
-		}
-		if( SwAccessibleEvent_Impl::DISPOSE != rEvent.GetType() )
-		{
-			if( rEvent.IsUpdateCursorPos() )
-				xAccImpl->InvalidateCursorPos();
-			if( rEvent.IsInvalidateStates() )
-				xAccImpl->InvalidateStates( rEvent.GetStates() );
-            if( rEvent.IsInvalidateRelation() )
-            {
-                // --> OD 2005-12-01 #i27138#
-                // both events CONTENT_FLOWS_FROM_RELATION_CHANGED and
-                // CONTENT_FLOWS_TO_RELATION_CHANGED are possible
-                if ( rEvent.GetAllStates() & ACC_STATE_RELATION_FROM )
-                {
-                    xAccImpl->InvalidateRelation(
-                        AccessibleEventId::CONTENT_FLOWS_FROM_RELATION_CHANGED );
-                }
-                if ( rEvent.GetAllStates() & ACC_STATE_RELATION_TO )
-                {
-                    xAccImpl->InvalidateRelation(
-                        AccessibleEventId::CONTENT_FLOWS_TO_RELATION_CHANGED );
-                }
-                // <--
-            }
-            // --> OD 2005-12-12 #i27301# - submit event TEXT_SELECTION_CHANGED
-            if ( rEvent.IsInvalidateTextSelection() )
-            {
-                xAccImpl->InvalidateTextSelection();
-            }
-            // <--
-		}
-	}
-}
 
 void SwAccessibleMap::AppendEvent( const SwAccessibleEvent_Impl& rEvent )
 {
@@ -995,121 +377,10 @@ void SwAccessibleMap::AppendEvent( const SwAccessibleEvent_Impl& rEvent )
 				"dispose event while firing events" );
 		FireEvent( rEvent );
 	}
-	else
 	{
 
 		SwAccessibleEventMap_Impl::iterator aIter =
                                         mpEventMap->find( rEvent.GetFrmOrObj() );
-		if( aIter != mpEventMap->end() )
-		{
-			SwAccessibleEvent_Impl aEvent( *(*aIter).second );
-			ASSERT( aEvent.GetType() != SwAccessibleEvent_Impl::DISPOSE,
-					"dispose events should not be stored" );
-			sal_Bool bAppendEvent = sal_True;
-			switch( rEvent.GetType() )
-			{
-			case SwAccessibleEvent_Impl::CARET_OR_STATES:
-				// A CARET_OR_STATES event is added to any other
-				// event only. It is broadcasted after any other event, so the
-				// event should be put to the back.
-                ASSERT( aEvent.GetType() != SwAccessibleEvent_Impl::CHILD_POS_CHANGED,
-						"invalid event combination" );
-				aEvent.SetStates( rEvent.GetAllStates() );
-				break;
-			case SwAccessibleEvent_Impl::INVALID_CONTENT:
-				// An INVALID_CONTENT event overwrites a CARET_OR_STATES
-				// event (but keeps its flags) and it is contained in a
-				// POS_CHANGED event.
-				// Therefor, the event's type has to be adapted and the event
-				// has to be put at the end.
-                ASSERT( aEvent.GetType() != SwAccessibleEvent_Impl::CHILD_POS_CHANGED,
-						"invalid event combination" );
-                if( aEvent.GetType() == SwAccessibleEvent_Impl::CARET_OR_STATES )
-					aEvent.SetType( SwAccessibleEvent_Impl::INVALID_CONTENT );
-				break;
-			case SwAccessibleEvent_Impl::POS_CHANGED:
-				// A pos changed event overwrites CARET_STATES (keeping its
-				// flags) as well as INVALID_CONTENT. The old box position
-				// has to be stored however if the old event is not a
-				// POS_CHANGED itself.
-                ASSERT( aEvent.GetType() != SwAccessibleEvent_Impl::CHILD_POS_CHANGED,
-						"invalid event combination" );
-				if( aEvent.GetType() != SwAccessibleEvent_Impl::POS_CHANGED )
-					aEvent.SetOldBox( rEvent.GetOldBox() );
-				aEvent.SetType( SwAccessibleEvent_Impl::POS_CHANGED );
-				break;
-			case SwAccessibleEvent_Impl::CHILD_POS_CHANGED:
-				// CHILD_POS_CHANGED events can only follow CHILD_POS_CHANGED
-				// events. The only action that needs to be done again is
-				// to put the old event to the back. The new one cannot be used,
-				// because we are interested in the old frame bounds.
-                ASSERT( aEvent.GetType() == SwAccessibleEvent_Impl::CHILD_POS_CHANGED,
-						"invalid event combination" );
-				break;
-			case SwAccessibleEvent_Impl::SHAPE_SELECTION:
-                ASSERT( aEvent.GetType() == SwAccessibleEvent_Impl::SHAPE_SELECTION,
-						"invalid event combination" );
-				break;
-			case SwAccessibleEvent_Impl::DISPOSE:
-				// DISPOSE events overwrite all others. They are not stored
-				// but executed immediately to avoid broadcasting of
-				// defunctional objects. So what needs to be done here is to
-				// remove all events for the frame in question.
-				bAppendEvent = sal_False;
-				break;
-            // --> OD 2009-01-06 #i88069#
-            case SwAccessibleEvent_Impl::INVALID_ATTR:
-                ASSERT( aEvent.GetType() == SwAccessibleEvent_Impl::INVALID_ATTR,
-                        "invalid event combination" );
-                break;
-            // <--
-			}
-			if( bAppendEvent )
-			{
-				mpEvents->erase( (*aIter).second );
-				(*aIter).second = mpEvents->insert( mpEvents->end(), aEvent );
-			}
-			else
-			{
-				mpEvents->erase( (*aIter).second );
-				mpEventMap->erase( aIter );
-			}
-		}
-		else if( SwAccessibleEvent_Impl::DISPOSE != rEvent.GetType() )
-		{
-			SwAccessibleEventMap_Impl::value_type aEntry( rEvent.GetFrmOrObj(),
-					mpEvents->insert( mpEvents->end(), rEvent ) );
-			mpEventMap->insert( aEntry );
-		}
-	}
-}
-
-void SwAccessibleMap::InvalidateCursorPosition(
-		const uno::Reference< XAccessible >& rAcc )
-{
-	SwAccessibleContext *pAccImpl =
-		static_cast< SwAccessibleContext *>( rAcc.get() );
-	ASSERT( pAccImpl, "no caret context" );
-	ASSERT( pAccImpl->GetFrm(), "caret context is disposed" );
-	if( GetShell()->ActionPend() )
-	{
-        SwAccessibleEvent_Impl aEvent( SwAccessibleEvent_Impl::CARET_OR_STATES,
-                                       pAccImpl,
-                                       SwAccessibleChild(pAccImpl->GetFrm()),
-                                       ACC_STATE_CARET );
-		AppendEvent( aEvent );
-	}
-	else
-	{
-		FireEvents();
-		// While firing events the current frame might have
-		// been disposed because it moved out of the vis area.
-		// Setting the cursor for such frames is useless and even
-		// causes asserts.
-		if( pAccImpl->GetFrm() )
-			pAccImpl->InvalidateCursorPos();
-	}
-}
 
 void SwAccessibleMap::InvalidateShapeSelection()
 {
@@ -1123,14 +394,6 @@ void SwAccessibleMap::InvalidateShapeSelection()
 	{
 		FireEvents();
 		DoInvalidateShapeSelection();
-	}
-}
-//This method should implement the following functions:
-//1.find the shape objects and set the selected state.
-//2.find the Swframe objects and set the selected state.
-//3.find the paragraph objects and set the selected state.
-void SwAccessibleMap::InvalidateShapeInParaSelection()
-{
 	SwAccessibleObjShape_Impl *pShapes = 0;
 	SwAccessibleObjShape_Impl *pSelShape = 0;
 	size_t nShapes = 0;
@@ -1193,64 +456,6 @@ void SwAccessibleMap::InvalidateShapeInParaSelection()
 				if( pPos->nNode.GetNode().GetTxtNode() )
 				{
 					int pIndex = pPos->nContent.GetIndex();
-					SwPaM* pTmpCrsr = pCrsr;
-					if( pTmpCrsr != NULL )
-					{
-						const SwTxtNode* pNode = pPos->nNode.GetNode().GetTxtNode();
-						sal_uLong nHere = pNode->GetIndex();
-
-						do
-						{
-							// ignore, if no mark
-							if( pTmpCrsr->HasMark() )
-							{
-								bMarked = sal_True;
-								// check whether nHere is 'inside' pCrsr
-								SwPosition* pStart = pTmpCrsr->Start();
-								sal_uLong nStartIndex = pStart->nNode.GetIndex();
-								SwPosition* pEnd = pTmpCrsr->End();
-								sal_uLong nEndIndex = pEnd->nNode.GetIndex();
-								if( ( nHere >= nStartIndex ) && (nHere <= nEndIndex)  )
-								{
-									if( pAnchor.GetAnchorId() == FLY_AS_CHAR )
-									{
-										if( ( (nHere == nStartIndex) && (pIndex >= pStart->nContent.GetIndex()) || (nHere > nStartIndex) )
-											&&( (nHere == nEndIndex) && (pIndex < pEnd->nContent.GetIndex()) || (nHere < nEndIndex) ) )
-										{
-											uno::Reference < XAccessible > xAcc( (*aIter).second );
-											if( xAcc.is() )
-												bChanged = (static_cast < ::accessibility::AccessibleShape* >(xAcc.get()))->SetState( AccessibleStateType::SELECTED );
-										}
-										else
-										{
-											uno::Reference < XAccessible > xAcc( (*aIter).second );
-											if( xAcc.is() )
-												bChanged = (static_cast < ::accessibility::AccessibleShape* >(xAcc.get()))->ResetState( AccessibleStateType::SELECTED );
-										}
-									}
-									else if( pAnchor.GetAnchorId() == FLY_AT_PARA )
-									{
-										if( ((nHere > nStartIndex) || pStart->nContent.GetIndex() ==0 )
-											&& (nHere < nEndIndex ) )
-										{
-											uno::Reference < XAccessible > xAcc( (*aIter).second );
-											if( xAcc.is() )
-												bChanged = (static_cast < ::accessibility::AccessibleShape* >(xAcc.get()))->SetState( AccessibleStateType::SELECTED );
-										}
-										else
-										{
-											uno::Reference < XAccessible > xAcc( (*aIter).second );
-											if(xAcc.is())
-												bChanged = (static_cast < ::accessibility::AccessibleShape* >(xAcc.get()))->ResetState( AccessibleStateType::SELECTED );
-										}
-									}
-								}
-							}
-							// next PaM in ring
-							pTmpCrsr = static_cast<SwPaM*>( pTmpCrsr->GetNext() );
-						}
-						while( pTmpCrsr != pCrsr );
-					}
 					if( !bMarked )
 					{
 						SwAccessibleObjShape_Impl  *pShape = pShapes;
@@ -1272,16 +477,12 @@ void SwAccessibleMap::InvalidateShapeInParaSelection()
 			}//while( aIter != aEndIter )
 		}//else
 	}
-
 	//Checked for FlyFrm
 	SwAccessibleContextMap_Impl::iterator aIter = mpFrmMap->begin();
-	while( aIter != mpFrmMap->end() )
-	{
 		const SwFrm *pFrm = (*aIter).first;
 		if(pFrm->IsFlyFrm())
 		{
 			sal_Bool bFrmChanged = sal_False;
-			uno::Reference < XAccessible > xAcc = (*aIter).second;
 
 			if(xAcc.is())
 			{
@@ -1302,96 +503,9 @@ void SwAccessibleMap::InvalidateShapeInParaSelection()
 								uno::Reference< XAccessibleContext > xAccContext = xAccParent->getAccessibleContext();
 								if(xAccContext.is() && xAccContext->getAccessibleRole() == AccessibleRole::PARAGRAPH)
 								{
-									SwAccessibleParagraph* pAccPara = static_cast< SwAccessibleParagraph *>(xAccContext.get());
-									if(pAccFrame->IsSeletedInDoc())
-									{
-										m_setParaAdd.insert(pAccPara);
-									}
 									else if(m_setParaAdd.count(pAccPara) == 0)
 									{
 										m_setParaRemove.insert(pAccPara);
-									}
-								}
-							}
-						}
-					}
-                }
-			}
-		}
-		++aIter;
-	}
-	typedef std::vector< SwAccessibleContext* > VEC_PARA;
-	VEC_PARA vecAdd;
-	VEC_PARA vecRemove;
-	//Checked for Paras.
-	SwPaM* pTmpCrsr = pCrsr;
-	sal_Bool bMarkChanged = sal_False;
-	SwAccessibleContextMap_Impl mapTemp;
-	if( pTmpCrsr != NULL )
-	{
-		do
-		{
-			if( pTmpCrsr->HasMark() )
-			{
-				SwNodeIndex nStartIndex( pTmpCrsr->Start()->nNode );
-				SwNodeIndex nEndIndex( pTmpCrsr->End()->nNode );
-				while(nStartIndex <= nEndIndex)
-				{
-					SwFrm *pFrm = NULL;
-					if(nStartIndex.GetNode().IsCntntNode())
-					{
-						SwCntntNode* pCNd = (SwCntntNode*)&(nStartIndex.GetNode());
-						SwClientIter aClientIter( *pCNd );
-						pFrm = (SwFrm*)aClientIter.First( TYPE(SwFrm));
-					}
-					else if( nStartIndex.GetNode().IsTableNode() )
-					{
-						SwTableNode * pTable= (SwTableNode *)&(nStartIndex.GetNode());
-						SwFrmFmt* pFmt = const_cast<SwFrmFmt*>(pTable->GetTable().GetFrmFmt());
-						SwClientIter aClientIter( *pFmt );
-						pFrm = (SwFrm*)aClientIter.First( TYPE(SwFrm));
-					}
-
-                    if( pFrm && mpFrmMap)
-					{
-						aIter = mpFrmMap->find( pFrm );
-						if( aIter != mpFrmMap->end() )
-						{
-							uno::Reference < XAccessible > xAcc = (*aIter).second;
-							sal_Bool isChanged = sal_False;
-							if( xAcc.is() )
-							{
-								isChanged = (static_cast< SwAccessibleContext * >(xAcc.get()))->SetSelectedState( sal_True );
-							}
-							if(!isChanged)
-							{
-								SwAccessibleContextMap_Impl::iterator aEraseIter = mpSeletedFrmMap->find( pFrm );
-								if(aEraseIter != mpSeletedFrmMap->end())
-									mpSeletedFrmMap->erase(aEraseIter);
-							}
-							else
-							{
-								bMarkChanged = sal_True;
-								vecAdd.push_back(static_cast< SwAccessibleContext * >(xAcc.get()));
-							}
-
-							mapTemp.insert( SwAccessibleContextMap_Impl::value_type( pFrm, xAcc ) );
-						}
-					}
-					nStartIndex++;
-				}
-			}
-			pTmpCrsr = static_cast<SwPaM*>( pTmpCrsr->GetNext() );
-		}
-		while( pTmpCrsr != pCrsr );
-	}
-	if( !mpSeletedFrmMap )
-		mpSeletedFrmMap = new SwAccessibleContextMap_Impl;
-	if( !mpSeletedFrmMap->empty() )
-	{
-		aIter = mpSeletedFrmMap->begin();
-		while( aIter != mpSeletedFrmMap->end() )
-		{
 			uno::Reference < XAccessible > xAcc = (*aIter).second;
 			if(xAcc.is())
 				(static_cast< SwAccessibleContext * >(xAcc.get()))->SetSelectedState( sal_False );
@@ -1400,17 +514,6 @@ void SwAccessibleMap::InvalidateShapeInParaSelection()
 		}
 		bMarkChanged = sal_True;
 		mpSeletedFrmMap->clear();
-	}
-
-	if( !mapTemp.empty() )
-	{
-		aIter = mapTemp.begin();
-		while( aIter != mapTemp.end() )
-		{
-			mpSeletedFrmMap->insert( SwAccessibleContextMap_Impl::value_type( (*aIter).first, (*aIter).second ) );
-			++aIter;
-		}
-		mapTemp.clear();
 	}
 	if( bMarkChanged && mpFrmMap)
 	{
@@ -1474,24 +577,6 @@ void SwAccessibleMap::DoInvalidateShapeSelection(sal_Bool bInvalidateFocusMode /
 		Window *pWin = GetShell()->GetWin();
 		sal_Bool bFocused = pWin && pWin->HasFocus();
 		SwAccessibleObjShape_Impl *pShape = pShapes;
-		int nShapeCount = nShapes;
-		while( nShapeCount )
-		{
-			//if( pShape->second.isValid() )
-			if (pShape->second.isValid() && IsInSameLevel(pShape->first, pFESh))
-				{
-				if( pShape < pSelShape )
-				{
-					if(pShape->second->ResetState( AccessibleStateType::SELECTED ))
-					{
-						vecxShapeRemove.push_back(pShape->second);
-					}
-					pShape->second->ResetState( AccessibleStateType::FOCUSED );
-				}
-			}
-			--nShapeCount;
-			++pShape;
-		}
 
 		VEC_SHAPE::iterator vi =vecxShapeRemove.begin();
 		for (; vi != vecxShapeRemove.end(); ++vi)
@@ -3596,10 +2681,6 @@ Size SwAccessibleMap::GetPreViewPageSize( sal_uInt16 _nPrevwPageNum ) const
     if ( mpVSh->IsPreView() && ( mpPreview != NULL ) )
     {
         return mpVSh->PagePreviewLayout()->GetPrevwPageSizeByPageNum( _nPrevwPageNum );
-    }
-    else
-    {
-        return Size( 0, 0 );
     }
 }
 

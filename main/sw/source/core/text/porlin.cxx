@@ -81,86 +81,6 @@ SwLinePortion *SwLinePortion::Compress()
 	return GetLen() || Width() ? this : 0;
 }
 
-KSHORT SwLinePortion::GetViewWidth( const SwTxtSizeInfo & ) const
-{
-	return 0;
-}
-
-/*************************************************************************
- *				 SwLinePortion::SwLinePortion( )
- *************************************************************************/
-
-SwLinePortion::SwLinePortion( ) :
-    pPortion( NULL ),
-    nLineLength( 0 ),
-    nAscent( 0 )
-{
-}
-
-/*************************************************************************
- *               SwLinePortion::PrePaint()
- *************************************************************************/
-
-void SwLinePortion::PrePaint( const SwTxtPaintInfo& rInf,
-                              const SwLinePortion* pLast ) const
-{
-    ASSERT( rInf.OnWin(), "SwLinePortion::PrePaint: don't prepaint on a printer");
-	ASSERT( !Width(), "SwLinePortion::PrePaint: For Width()==0 only!");
-
-    const KSHORT nViewWidth = GetViewWidth( rInf );
-
-    if( ! nViewWidth )
-        return;
-
-    const KSHORT nHalfView = nViewWidth / 2;
-    sal_uInt16 nLastWidth = pLast->Width();
-
-    if ( pLast->InSpaceGrp() && rInf.GetSpaceAdd() )
-        nLastWidth = nLastWidth + (sal_uInt16)pLast->CalcSpacing( rInf.GetSpaceAdd(), rInf );
-
-    KSHORT nPos;
-    SwTxtPaintInfo aInf( rInf );
-
-    const sal_Bool bBidiPor = ( rInf.GetTxtFrm()->IsRightToLeft() ) !=
-                          ( 0 != ( TEXT_LAYOUT_BIDI_RTL & rInf.GetOut()->GetLayoutMode() ) );
-
-    sal_uInt16 nDir = bBidiPor ?
-                  1800 :
-                  rInf.GetFont()->GetOrientation( rInf.GetTxtFrm()->IsVertical() );
-
-    switch ( nDir )
-    {
-    case 0 :
-        nPos = KSHORT( rInf.X() );
-        if( nLastWidth > nHalfView )
-            nPos += nLastWidth - nHalfView;
-        aInf.X( nPos );
-        break;
-    case 900 :
-        nPos = KSHORT( rInf.Y() );
-        if( nLastWidth > nHalfView )
-            nPos -= nLastWidth + nHalfView;
-        aInf.Y( nPos );
-        break;
-    case 1800 :
-        nPos = KSHORT( rInf.X() );
-        if( nLastWidth > nHalfView )
-            nPos -= nLastWidth + nHalfView;
-        aInf.X( nPos );
-        break;
-    case 2700 :
-        nPos = KSHORT( rInf.Y() );
-        if( nLastWidth > nHalfView )
-            nPos += nLastWidth - nHalfView;
-        aInf.Y( nPos );
-        break;
-    }
-
-	SwLinePortion *pThis = (SwLinePortion*)this;
-	pThis->Width( nViewWidth );
-	Paint( aInf );
-	pThis->Width(0);
-}
 
 /*************************************************************************
  *					SwLinePortion::CalcTxtSize()
@@ -263,31 +183,7 @@ SwLinePortion *SwLinePortion::Cut( SwLinePortion *pVictim )
  *				  SwLinePortion::FindPrevPortion()
  *************************************************************************/
 
-SwLinePortion *SwLinePortion::FindPrevPortion( const SwLinePortion *pRoot )
-{
-	ASSERT( pRoot != this, "SwLinePortion::FindPrevPortion(): invalid root" );
-	SwLinePortion *pPos = (SwLinePortion*)pRoot;
-	while( pPos->GetPortion() && pPos->GetPortion() != this )
-	{
-		DBG_LOOP;
-		pPos = pPos->GetPortion();
-	}
-	ASSERT( pPos->GetPortion(),
-			"SwLinePortion::FindPrevPortion: blowing in the wind");
-	return pPos;
-}
 
-/*************************************************************************
- *				  virtual SwLinePortion::GetCrsrOfst()
- *************************************************************************/
-
-xub_StrLen SwLinePortion::GetCrsrOfst( const KSHORT nOfst ) const
-{
-	if( nOfst > ( PrtWidth() / 2 ) )
-		return GetLen();
-	else
-		return 0;
-}
 
 /*************************************************************************
  *				  virtual SwLinePortion::GetTxtSize()
@@ -302,14 +198,6 @@ SwPosSize SwLinePortion::GetTxtSize( const SwTxtSizeInfo & ) const
 
 #ifdef DBG_UTIL
 
-/*************************************************************************
- *				  virtual SwLinePortion::Check()
- *************************************************************************/
-
-sal_Bool SwLinePortion::Check( SvStream &, SwTxtSizeInfo & ) //$ ostream
-{
-	return sal_True;
-}
 #endif
 
 /*************************************************************************

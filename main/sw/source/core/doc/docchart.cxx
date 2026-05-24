@@ -104,66 +104,6 @@ sal_Bool SwTable::IsTblComplexForChart( const String& rSelection,
 
 
 
-IMPL_LINK( SwDoc, DoUpdateAllCharts, Timer *, EMPTYARG )
-{
-	ViewShell* pVSh;
-	GetEditShell( &pVSh );
-	if( pVSh )
-	{
-		const SwFrmFmts& rTblFmts = *GetTblFrmFmts();
-		for( sal_uInt16 n = 0; n < rTblFmts.Count(); ++n )
-		{
-			SwTable* pTmpTbl;
-			const SwTableNode* pTblNd;
-			SwFrmFmt* pFmt = rTblFmts[ n ];
-
-			if( 0 != ( pTmpTbl = SwTable::FindTable( pFmt ) ) &&
-				0 != ( pTblNd = pTmpTbl->GetTableNode() ) &&
-				pTblNd->GetNodes().IsDocNodes() )
-			{
-				_UpdateCharts( *pTmpTbl, *pVSh );
-			}
-		}
-	}
-	return 0;
-}
-
-void SwDoc::_UpdateCharts( const SwTable& rTbl, ViewShell& rVSh ) const
-{
-	String aName( rTbl.GetFrmFmt()->GetName() );
-	SwOLENode *pONd;
-	SwStartNode *pStNd;
-	SwNodeIndex aIdx( *GetNodes().GetEndOfAutotext().StartOfSectionNode(), 1 );
-	while( 0 != (pStNd = aIdx.GetNode().GetStartNode()) )
-	{
-		aIdx++;
-		SwFrm* pFrm;
-		if( 0 != ( pONd = aIdx.GetNode().GetOLENode() ) &&
-			aName.Equals( pONd->GetChartTblName() ) &&
-			0 != ( pFrm = pONd->getLayoutFrm( rVSh.GetLayout() ) ) )
-		{
-            SwChartDataProvider *pPCD = GetChartDataProvider();
-            if (pPCD)
-                pPCD->InvalidateTable( &rTbl );
-			// following this the framework will now take care of repainting
-			// the chart or it's replacement image...
-		}
-		aIdx.Assign( *pStNd->EndOfSectionNode(), + 1 );
-	}
-}
-
-void SwDoc::UpdateCharts( const String &rName ) const
-{
-	SwTable* pTmpTbl = SwTable::FindTable( FindTblFmtByName( rName ) );
-	if( pTmpTbl )
-	{
-		ViewShell* pVSh;
-		GetEditShell( &pVSh );
-
-		if( pVSh )
-			_UpdateCharts( *pTmpTbl, *pVSh );
-	}
-}
 
 void SwDoc::SetTableName( SwFrmFmt& rTblFmt, const String &rNewName )
 {
@@ -216,19 +156,6 @@ void SwDoc::SetTableName( SwFrmFmt& rTblFmt, const String &rNewName )
 }
 
 
-SwChartDataProvider * SwDoc::GetChartDataProvider( bool bCreate ) const
-{
-    // since there must be only one instance of this object per document
-    // we need a mutex here
-    vos::OGuard aGuard( Application::GetSolarMutex() );
-
-    if (bCreate && !aChartDataProviderImplRef.get())
-    {
-        aChartDataProviderImplRef = comphelper::ImplementationReference< SwChartDataProvider
-            , chart2::data::XDataProvider >( new SwChartDataProvider( this ) );
-    }
-    return aChartDataProviderImplRef.get();
-}
 
 
 void SwDoc::CreateChartInternalDataProviders( const SwTable *pTable )
@@ -252,7 +179,6 @@ void SwDoc::CreateChartInternalDataProviders( const SwTable *pTable )
                     uno::Reference< chart2::XChartDocument > xChart( xIP->getComponent(), UNO_QUERY );
                     if (xChart.is())
                         xChart->createInternalDataProvider( sal_True );
-
                     // there may be more than one chart for each table thus we need to continue the loop...
                 }
             }
@@ -262,11 +188,3 @@ void SwDoc::CreateChartInternalDataProviders( const SwTable *pTable )
 }
 
 
-SwChartLockController_Helper & SwDoc::GetChartControllerHelper()
-{
-    if (!pChartControllerHelper)
-    {
-        pChartControllerHelper = new SwChartLockController_Helper( this );
-    }
-    return *pChartControllerHelper;
-}

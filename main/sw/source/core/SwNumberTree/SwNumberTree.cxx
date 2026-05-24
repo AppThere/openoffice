@@ -1100,39 +1100,6 @@ unsigned long SwNumberTreeNode::GetSerial()
 }
 #endif
 
-bool SwNumberTreeNodeLessThan(const SwNumberTreeNode * pA,
-                              const SwNumberTreeNode * pB)
-{
-  bool bResult = false;
-
-  if (pA == NULL && pB != NULL)
-    bResult = true;
-  else if (pA != NULL && pB != NULL)
-    bResult = pA->LessThan(*pB);
-
-  return bResult;
-}
-
-SwNumberTreeNode * SwNumberTreeNode::GetLastDescendant() const
-{
-    SwNumberTreeNode * pResult = NULL;
-    tSwNumberTreeChildren::const_reverse_iterator aIt = mChildren.rbegin();
-
-    if (aIt != mChildren.rend())
-    {
-        pResult = (*aIt)->GetLastDescendant();
-
-        if (! pResult)
-            pResult = *aIt;
-    }
-
-    return pResult;
-}
-
-bool SwNumberTreeNode::LessThan(const SwNumberTreeNode & rTreeNode) const
-{
-    return this < &rTreeNode;
-}
 
 SwNumberTreeNode * SwNumberTreeNode::GetPred(bool bSibling) const
 {
@@ -1333,37 +1300,6 @@ void SwNumberTreeNode::NotifyInvalidSiblings()
         mpParent->NotifyInvalidChildren();
 }
 
-// --> OD 2007-09-07 #i81002#
-const SwNumberTreeNode* SwNumberTreeNode::GetPrecedingNodeOf(
-                                        const SwNumberTreeNode& rNode ) const
-{
-    const SwNumberTreeNode* pPrecedingNode( 0 );
-
-    if ( GetChildCount() > 0 )
-    {
-        tSwNumberTreeChildren::const_iterator aUpperBoundIt =
-                mChildren.upper_bound( const_cast<SwNumberTreeNode*>(&rNode) );
-        if ( aUpperBoundIt != mChildren.begin() )
-        {
-            --aUpperBoundIt;
-            pPrecedingNode = (*aUpperBoundIt)->GetPrecedingNodeOf( rNode );
-        }
-    }
-
-    if ( pPrecedingNode == 0 && GetRoot() )
-    {
-        // <this> node has no children or the given node precedes all its children
-        // and the <this> node isn't the root node.
-        // Thus, compare the given node with the <this> node in order to check,
-        // if the <this> node precedes the given node.
-        if ( !(rNode.LessThan( *this )) )
-        {
-            pPrecedingNode = this;
-        }
-    }
-
-    return pPrecedingNode;
-}
 // <--
 
 // --> OD 2008-04-17 #refactorlists#
@@ -1377,12 +1313,6 @@ void SwNumberTreeNode::NotifyNodesOnListLevel( const int nListLevel )
     }
 
     SwNumberTreeNode* pRootNode = GetParent() ? GetRoot() : this;
-
-    pRootNode->NotifyChildrenOnDepth( nListLevel );
-}
-
-void SwNumberTreeNode::NotifyChildrenOnDepth( const int nDepth )
-{
     ASSERT( nDepth >= 0,
             "<SwNumberTreeNode::NotifyChildrenOnDepth(..)> - misusage" );
 
@@ -1399,7 +1329,6 @@ void SwNumberTreeNode::NotifyChildrenOnDepth( const int nDepth )
             (*aChildIter)->NotifyChildrenOnDepth( nDepth - 1 );
         }
 
-        ++aChildIter;
     }
 }
 // <--

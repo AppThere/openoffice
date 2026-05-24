@@ -44,60 +44,6 @@
 
 const long nReadOnlyScrollOfst = 10;
 
-class ShellMoveCrsr
-{
-	SwWrtShell* pSh;
-	sal_Bool bAct;
-public:
-	inline ShellMoveCrsr( SwWrtShell* pWrtSh, sal_Bool bSel )
-	{
-		bAct = !pWrtSh->ActionPend() && (pWrtSh->GetFrmType(0,sal_False) & FRMTYPE_FLY_ANY);
-		( pSh = pWrtSh )->MoveCrsr( sal_Bool(bSel) );
-		pWrtSh->GetView().GetViewFrame()->GetBindings().Invalidate(SID_HYPERLINK_GETLINK);
-	}
-	inline ~ShellMoveCrsr()
-	{
-		if( bAct )
-		{
-			//Die Action wird für das Scrollen in "einabsaetzigen" Rahmen mit
-			//fester Höhe gebraucht.
-			pSh->StartAllAction();
-			pSh->EndAllAction();
-		}
-	}
-};
-
-void SwWrtShell::MoveCrsr( sal_Bool bWithSelect )
-{
-	ResetCursorStack();
-	if ( IsGCAttr() )
-	{
-		GCAttr();
-		ClearGCAttr();
-	}
-	if ( bWithSelect )
-		SttSelect();
-	else
-	{
-		EndSelect();
-		(this->*fnKillSel)( 0, sal_False );
-	}
-}
-
-sal_Bool SwWrtShell::SimpleMove( FNSimpleMove FnSimpleMove, sal_Bool bSelect )
-{
-	sal_Bool nRet;
-	if( bSelect )
-	{
-		SttCrsrMove();
-		MoveCrsr( sal_True );
-		nRet = (this->*FnSimpleMove)();
-		EndCrsrMove();
-	}
-	else if( 0 != ( nRet = (this->*FnSimpleMove)() ) )
-		MoveCrsr( sal_False );
-	return nRet;
-}
 
 
 sal_Bool SwWrtShell::Left( sal_uInt16 nMode, sal_Bool bSelect,

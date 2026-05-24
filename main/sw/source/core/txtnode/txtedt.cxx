@@ -319,352 +319,6 @@ static SwRect lcl_CalculateRepaintRect( SwTxtFrm& rTxtFrm, xub_StrLen nChgStart,
  * Used for automatic styles. Used during RstAttr.
  */
 
-static bool lcl_HaveCommonAttributes( IStyleAccess& rStyleAccess,
-                                      const SfxItemSet* pSet1,
-                                      sal_uInt16 nWhichId,
-                                      const SfxItemSet& rSet2,
-                                      boost::shared_ptr<SfxItemSet>& pStyleHandle )
-{
-    bool bRet = false;
-
-    SfxItemSet* pNewSet = 0;
-
-    if ( !pSet1 )
-    {
-        ASSERT( nWhichId, "lcl_HaveCommonAttributes not used correctly" )
-        if ( SFX_ITEM_SET == rSet2.GetItemState( nWhichId, sal_False ) )
-        {
-            pNewSet = rSet2.Clone( sal_True );
-            pNewSet->ClearItem( nWhichId );
-        }
-    }
-    else if ( pSet1->Count() )
-    {
-        SfxItemIter aIter( *pSet1 );
-        const SfxPoolItem* pItem = aIter.GetCurItem();
-        while( sal_True )
-        {
-            if ( SFX_ITEM_SET == rSet2.GetItemState( pItem->Which(), sal_False ) )
-            {
-                if ( !pNewSet )
-                    pNewSet = rSet2.Clone( sal_True );
-                pNewSet->ClearItem( pItem->Which() );
-            }
-
-            if( aIter.IsAtEnd() )
-                break;
-
-            pItem = aIter.NextItem();
-        }
-    }
-
-    if ( pNewSet )
-    {
-        if ( pNewSet->Count() )
-            pStyleHandle = rStyleAccess.getAutomaticStyle( *pNewSet, IStyleAccess::AUTO_STYLE_CHAR );
-        delete pNewSet;
-        bRet = true;
-    }
-
-    return bRet;
-}
-
-inline sal_Bool InRange(xub_StrLen nIdx, xub_StrLen nStart, xub_StrLen nEnd) {
-	return ((nIdx >=nStart) && (nIdx <= nEnd));
-}
-
-/*
- * void SwTxtNode::RstAttr(const SwIndex &rIdx, sal_uInt16 nLen)
- *
- * Deletes all attributes, starting at position rIdx, for length nLen.
- */
-
-/* 5 cases:
- * 1) The attribute is completely in the deletion range:
- *    -> delete it
- * 2) The end of the attribute is in the deletion range:
- *    -> delete it, then re-insert it with new end
- * 3) The start of the attribute is in the deletion range:
- *    -> delete it, then re-insert it with new start
- * 4) The attribute contains the deletion range:
- *       Split, i.e.,
- *    -> Delete, re-insert from old start to start of deletion range
- *    -> insert new attribute from end of deletion range to old end
- * 5) The attribute is outside the deletion range
- *    -> nothing to do
- */
-
-void SwTxtNode::RstTxtAttr(
-    const SwIndex &rIdx,
-    const xub_StrLen nLen,
-    const sal_uInt16 nWhich,
-    const SfxItemSet* pSet,
-    const sal_Bool bInclRefToxMark )
-{
-    if ( !GetpSwpHints() )
-        return;
-
-    xub_StrLen nStt = rIdx.GetIndex();
-    xub_StrLen nEnd = nStt + nLen;
-    {
-        // enlarge range for the reset of text attributes in case of an overlapping input field
-        const SwTxtInputFld* pTxtInputFld = dynamic_cast<const SwTxtInputFld*>(GetTxtAttrAt( nStt, RES_TXTATR_INPUTFIELD, PARENT ));
-        if ( pTxtInputFld == NULL )
-        {
-            pTxtInputFld = dynamic_cast<const SwTxtInputFld*>(GetTxtAttrAt(nEnd, RES_TXTATR_INPUTFIELD, PARENT ));
-        }
-        if ( pTxtInputFld != NULL )
-        {
-            if ( nStt > *(pTxtInputFld->GetStart()) )
-            {
-                nStt = *(pTxtInputFld->GetStart());
-            }
-            if ( nEnd < *(pTxtInputFld->End()) )
-            {
-                nEnd = *(pTxtInputFld->End());
-            }
-        }
-    }
-
-    bool bChanged = false;
-
-    // nMin and nMax initialized to maximum / minimum (inverse)
-    xub_StrLen nMin = m_Text.Len();
-    xub_StrLen nMax = nStt;
-    const bool bNoLen = nMin == 0;
-
-    // We have to remember the "new" attributes, which have
-    // been introduced by splitting surrounding attributes (case 4).
-    // They may not be forgotten inside the "Forget" function
-    //std::vector< const SwTxtAttr* > aNewAttributes;
-
-    // iterate over attribute array until start of attribute is behind deletion range
-    sal_uInt16 i = 0;
-    xub_StrLen nAttrStart;
-    SwTxtAttr *pHt = NULL;
-    while ( (i < m_pSwpHints->Count())
-            && ( ( ( nAttrStart = *(*m_pSwpHints)[i]->GetStart()) < nEnd )
-                 || nLen==0 ) )
-    {
-        pHt = m_pSwpHints->GetTextHint(i);
-
-        // attributes without end stay in!
-        // but consider <bInclRefToxMark> used by Undo
-        xub_StrLen* const pAttrEnd = pHt->GetEnd();
-        const bool bKeepAttrWithoutEnd =
-            pAttrEnd == NULL
-            && ( !bInclRefToxMark
-                 || ( RES_TXTATR_REFMARK != pHt->Which()
-                      && RES_TXTATR_TOXMARK != pHt->Which()
-                      && RES_TXTATR_META != pHt->Which()
-                      && RES_TXTATR_METAFIELD != pHt->Which() ) );
-        if ( bKeepAttrWithoutEnd )
-        {
-
-            i++;
-            continue;
-        }
-        // attributes with content stay in
-        if ( pHt->HasContent() )
-        {
-            ++i;
-            continue;
-        }
-
-        // Default behavior is to process all attributes:
-        bool bSkipAttr = false;
-        boost::shared_ptr<SfxItemSet> pStyleHandle;
-
-        // 1. case: We want to reset only the attributes listed in pSet:
-        if ( pSet )
-        {
-            bSkipAttr = SFX_ITEM_SET != pSet->GetItemState( pHt->Which(), sal_False );
-            if ( bSkipAttr && RES_TXTATR_AUTOFMT == pHt->Which() )
-            {
-                // if the current attribute is an autostyle, we have to check if the autostyle
-                // and pSet have any attributes in common. If so, pStyleHandle will contain
-                // a handle to AutoStyle / pSet:
-                bSkipAttr = !lcl_HaveCommonAttributes( getIDocumentStyleAccess(), pSet, 0, *static_cast<const SwFmtAutoFmt&>(pHt->GetAttr()).GetStyleHandle(), pStyleHandle );
-            }
-        }
-        else if ( nWhich )
-        {
-            // 2. case: We want to reset only the attributes with WhichId nWhich:
-            bSkipAttr = nWhich != pHt->Which();
-            if ( bSkipAttr && RES_TXTATR_AUTOFMT == pHt->Which() )
-            {
-                bSkipAttr = !lcl_HaveCommonAttributes( getIDocumentStyleAccess(), 0, nWhich, *static_cast<const SwFmtAutoFmt&>(pHt->GetAttr()).GetStyleHandle(), pStyleHandle );
-            }
-        }
-        else if ( !bInclRefToxMark )
-        {
-            // 3. case: Reset all attributes except from ref/toxmarks:
-            // skip hints with CH_TXTATR here
-            // (deleting those is ONLY allowed for UNDO!)
-            bSkipAttr = RES_TXTATR_REFMARK   == pHt->Which()
-                     || RES_TXTATR_TOXMARK   == pHt->Which()
-                     || RES_TXTATR_META      == pHt->Which()
-                     || RES_TXTATR_METAFIELD == pHt->Which();
-        }
-
-        if ( bSkipAttr )
-        {
-            i++;
-            continue;
-        }
-
-
-        if( nStt <= nAttrStart )          // Faelle: 1,3,5
-        {
-            const xub_StrLen nAttrEnd = pAttrEnd != NULL
-                                        ? *pAttrEnd
-                                        : nAttrStart;
-            if( nEnd > nAttrStart
-                || ( nEnd == nAttrEnd && nEnd == nAttrStart ) )
-            {
-                // Faelle: 1,3
-                if ( nMin > nAttrStart )
-                    nMin = nAttrStart;
-                if ( nMax < nAttrEnd )
-                    nMax = nAttrEnd;
-                // Falls wir nur ein nichtaufgespanntes Attribut entfernen,
-                // tun wir mal so, als ob sich nichts geaendert hat.
-                bChanged = bChanged || nEnd > nAttrStart || bNoLen;
-                if( nAttrEnd <= nEnd ) // Fall: 1
-                {
-                    m_pSwpHints->DeleteAtPos(i);
-                    DestroyAttr( pHt );
-
-                    if ( pStyleHandle.get() )
-                    {
-                        SwTxtAttr* pNew = MakeTxtAttr( *GetDoc(),
-                                *pStyleHandle, nAttrStart, nAttrEnd );
-                        InsertHint( pNew, nsSetAttrMode::SETATTR_NOHINTADJUST );
-                    }
-
-                    // if the last attribute is a Field, the HintsArray is deleted!
-                    if ( !m_pSwpHints )
-                        break;
-
-                    //JP 26.11.96:
-                    // beim DeleteAtPos wird ein Resort ausgefuehrt!!
-                    // darum muessen wir wieder bei 0 anfangen!!!
-                    // ueber den Fall 3 koennen Attribute nach hinten
-                    // verschoben worden sein; damit stimmt jetzt das i
-                    // nicht mehr!!!
-                    i = 0;
-
-                    continue;
-                }
-                else // Fall: 3
-                {
-                    m_pSwpHints->NoteInHistory( pHt );
-                    *pHt->GetStart() = nEnd;
-                    m_pSwpHints->NoteInHistory( pHt, sal_True );
-
-                    if ( pStyleHandle.get() && nAttrStart < nEnd )
-                    {
-                        SwTxtAttr* pNew = MakeTxtAttr( *GetDoc(),
-                                *pStyleHandle, nAttrStart, nEnd );
-                        InsertHint( pNew, nsSetAttrMode::SETATTR_NOHINTADJUST );
-                    }
-
-                    bChanged = true;
-                }
-            }
-        }
-        else if ( pAttrEnd != NULL )    // Faelle: 2,4,5
-        {
-            if( *pAttrEnd > nStt )     // Faelle: 2,4
-            {
-                if( *pAttrEnd < nEnd )  // Fall: 2
-                {
-                    if ( nMin > nAttrStart )
-                        nMin = nAttrStart;
-                    if ( nMax < *pAttrEnd )
-                        nMax = *pAttrEnd;
-                    bChanged = true;
-
-                    const xub_StrLen nAttrEnd = *pAttrEnd;
-
-                    m_pSwpHints->NoteInHistory( pHt );
-                    *pAttrEnd = nStt;
-                    m_pSwpHints->NoteInHistory( pHt, sal_True );
-
-                    if ( pStyleHandle.get() )
-                    {
-                        SwTxtAttr* pNew = MakeTxtAttr( *GetDoc(),
-                            *pStyleHandle, nStt, nAttrEnd );
-                        InsertHint( pNew, nsSetAttrMode::SETATTR_NOHINTADJUST );
-                    }
-                }
-                else if( nLen ) // Fall: 4
-                {
-                    // bei Lange 0 werden beide Hints vom Insert(Ht)
-                    // wieder zu einem zusammengezogen !!!!
-                    if ( nMin > nAttrStart )
-                        nMin = nAttrStart;
-                    if ( nMax < *pAttrEnd )
-                        nMax = *pAttrEnd;
-                    bChanged = true;
-                    xub_StrLen nTmpEnd = *pAttrEnd;
-                    m_pSwpHints->NoteInHistory( pHt );
-                    *pAttrEnd = nStt;
-                    m_pSwpHints->NoteInHistory( pHt, sal_True );
-
-                    if ( pStyleHandle.get() && nStt < nEnd )
-                    {
-                        SwTxtAttr* pNew = MakeTxtAttr( *GetDoc(),
-                            *pStyleHandle, nStt, nEnd );
-                        InsertHint( pNew, nsSetAttrMode::SETATTR_NOHINTADJUST );
-                    }
-
-                    if( nEnd < nTmpEnd )
-                    {
-                        SwTxtAttr* pNew = MakeTxtAttr( *GetDoc(),
-                            pHt->GetAttr(), nEnd, nTmpEnd );
-                        if ( pNew )
-                        {
-                            SwTxtCharFmt* pCharFmt = dynamic_cast<SwTxtCharFmt*>(pHt);
-                            if ( pCharFmt )
-                                static_cast<SwTxtCharFmt*>(pNew)->SetSortNumber( pCharFmt->GetSortNumber() );
-
-                            InsertHint( pNew,
-                                nsSetAttrMode::SETATTR_NOHINTADJUST );
-                        }
-
-
-                        // jetzt kein i+1, weil das eingefuegte Attribut
-                        // ein anderes auf die Position geschoben hat !
-                        continue;
-                    }
-                }
-            }
-        }
-
-        ++i;
-    }
-
-    TryDeleteSwpHints();
-
-    if (bChanged)
-    {
-        if ( HasHints() )
-        {
-            m_pSwpHints->Resort();
-        }
-
-        //TxtFrm's reagieren auf aHint, andere auf aNew
-        SwUpdateAttr aHint(
-            nMin,
-            nMax,
-            0);
-
-        NotifyClients( 0, &aHint );
-        SwFmtChg aNew( GetFmtColl() );
-        NotifyClients( 0, &aNew );
-    }
-}
 
 
 
@@ -1646,13 +1300,6 @@ void SwLinguStatistik::Flush()
 
 namespace sw // #i120045# namespace to avoid XCode template-misoptimization
 {
-struct TransliterationChgData
-{
-    xub_StrLen              nStart;
-    xub_StrLen              nLen;
-    String                  sChanged;
-    Sequence< sal_Int32 >   aOffsets;
-};
 }
 using sw::TransliterationChgData;
 
@@ -1700,48 +1347,12 @@ void SwTxtNode::TransliterateText(
             // prevent backtracking to the previous word if selection is at word boundary
             if (aSttBndry.endPos <= nStt)
             {
-                aSttBndry = pBreakIt->GetBreakIter()->nextWord(
-                        GetTxt(), aSttBndry.endPos,
-                        pBreakIt->GetLocale( GetLang( aSttBndry.endPos ) ),
-                        nWordType);
-            }
-            // prevent advancing to the next word if selection is at word boundary
-            if (aEndBndry.startPos >= nEnd)
-            {
                 aEndBndry = pBreakIt->GetBreakIter()->previousWord(
                         GetTxt(), aEndBndry.startPos,
                         pBreakIt->GetLocale( GetLang( aEndBndry.startPos ) ),
                         nWordType);
             }
 
-            Boundary aCurWordBndry( aSttBndry );
-            while (aCurWordBndry.startPos <= aEndBndry.startPos)
-            {
-                nStt = (xub_StrLen)aCurWordBndry.startPos;
-                nEnd = (xub_StrLen)aCurWordBndry.endPos;
-                sal_Int32 nLen = nEnd - nStt;
-                DBG_ASSERT( nLen > 0, "invalid word length of 0" );
-#if OSL_DEBUG_LEVEL > 1
-                String aText( GetTxt().Copy( nStt, nLen ) );
-#endif
-
-		        Sequence <sal_Int32> aOffsets;
-                String sChgd( rTrans.transliterate( GetTxt(), GetLang( nStt ), nStt, nLen, &aOffsets ));
-
-                if (!m_Text.Equals( sChgd, nStt, nLen ))
-                {
-                    aChgData.nStart     = nStt;
-                    aChgData.nLen       = nLen;
-                    aChgData.sChanged   = sChgd;
-                    aChgData.aOffsets   = aOffsets;
-                    aChanges.push_back( aChgData );
-                }
-
-                aCurWordBndry = pBreakIt->GetBreakIter()->nextWord(
-                        GetTxt(), nEnd,
-                        pBreakIt->GetLocale( GetLang( nEnd ) ),
-                        nWordType);
-            }
         }
         else if (rTrans.getType() == (sal_uInt32)TransliterationModulesExtra::SENTENCE_CASE)
         {
@@ -2078,34 +1689,6 @@ void SwTxtNode::CountWords( SwDocStat& rStat,
     }
 }
 
-//
-// Paragraph statistics start
-//
-struct SwParaIdleData_Impl
-{
-    SwWrongList* pWrong;            // for spell checking
-    SwGrammarMarkUp* pGrammarCheck;     // for grammar checking /  proof reading
-    SwWrongList* pSmartTags;
-    sal_uLong nNumberOfWords;
-    sal_uLong nNumberOfChars;
-    bool bWordCountDirty        : 1;
-    bool bWrongDirty            : 1;    // Ist das Wrong-Feld auf invalid?
-    bool bGrammarCheckDirty     : 1;
-    bool bSmartTagDirty         : 1;
-    bool bAutoComplDirty        : 1;    // die ACompl-Liste muss angepasst werden
-
-    SwParaIdleData_Impl() :
-        pWrong              ( 0 ),
-        pGrammarCheck       ( 0 ),
-        pSmartTags          ( 0 ),
-        nNumberOfWords      ( 0 ),
-        nNumberOfChars      ( 0 ),
-        bWordCountDirty     ( true ),
-        bWrongDirty         ( true ),
-        bGrammarCheckDirty  ( true ),
-        bSmartTagDirty      ( true ),
-        bAutoComplDirty     ( true ) {};
-};
 
 void SwTxtNode::InitSwParaStatistics( bool bNew )
 {
@@ -2160,38 +1743,12 @@ void SwTxtNode::SetGrammarCheck( SwGrammarMarkUp* pNew, bool bDelete )
     }
 }
 
-SwGrammarMarkUp* SwTxtNode::GetGrammarCheck()
-{
-    return m_pParaIdleData_Impl ? m_pParaIdleData_Impl->pGrammarCheck : 0;
-}
 
 void SwTxtNode::SetSmartTags( SwWrongList* pNew, bool bDelete )
 {
-    ASSERT( !pNew || SwSmartTagMgr::Get().IsSmartTagsEnabled(),
-            "Weird - we have a smart tag list without any recognizers?" )
-
-    if ( m_pParaIdleData_Impl )
-    {
-        if ( bDelete )
-        {
-            delete m_pParaIdleData_Impl->pSmartTags;
-        }
-        m_pParaIdleData_Impl->pSmartTags = pNew;
-    }
 }
 
-SwWrongList* SwTxtNode::GetSmartTags()
-{
-    return m_pParaIdleData_Impl ? m_pParaIdleData_Impl->pSmartTags : 0;
-}
 
-void SwTxtNode::SetParaNumberOfWords( sal_uLong nNew ) const
-{
-    if ( m_pParaIdleData_Impl )
-    {
-        m_pParaIdleData_Impl->nNumberOfWords = nNew;
-    }
-}
 sal_uLong SwTxtNode::GetParaNumberOfWords() const
 {
     return m_pParaIdleData_Impl ? m_pParaIdleData_Impl->nNumberOfWords : 0;
@@ -2203,10 +1760,6 @@ void SwTxtNode::SetParaNumberOfChars( sal_uLong nNew ) const
         m_pParaIdleData_Impl->nNumberOfChars = nNew;
     }
 }
-sal_uLong SwTxtNode::GetParaNumberOfChars() const
-{
-    return m_pParaIdleData_Impl ? m_pParaIdleData_Impl->nNumberOfChars : 0;
-}
 void SwTxtNode::SetWordCountDirty( bool bNew ) const
 {
     if ( m_pParaIdleData_Impl )
@@ -2215,10 +1768,6 @@ void SwTxtNode::SetWordCountDirty( bool bNew ) const
     }
 }
 bool SwTxtNode::IsWordCountDirty() const
-{
-    return m_pParaIdleData_Impl ? m_pParaIdleData_Impl->bWordCountDirty : 0;
-}
-void SwTxtNode::SetWrongDirty( bool bNew ) const
 {
     if ( m_pParaIdleData_Impl )
     {
@@ -2250,13 +1799,6 @@ void SwTxtNode::SetSmartTagDirty( bool bNew ) const
 bool SwTxtNode::IsSmartTagDirty() const
 {
     return m_pParaIdleData_Impl ? m_pParaIdleData_Impl->bSmartTagDirty : 0;
-}
-void SwTxtNode::SetAutoCompleteWordDirty( bool bNew ) const
-{
-    if ( m_pParaIdleData_Impl )
-    {
-        m_pParaIdleData_Impl->bAutoComplDirty = bNew;
-    }
 }
 bool SwTxtNode::IsAutoCompleteWordDirty() const
 {

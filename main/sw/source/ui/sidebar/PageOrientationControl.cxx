@@ -71,26 +71,6 @@ PageOrientationControl::~PageOrientationControl(void)
 }
 
 
-IMPL_LINK(PageOrientationControl, ImplOrientationHdl, void *, pControl)
-{
-	mpOrientationValueSet->SetNoSelection();
-	if ( pControl == mpOrientationValueSet )
-	{
-		const sal_uInt32 iPos = mpOrientationValueSet->GetSelectItemId();
-		const bool bChanged = ( ( iPos == 1 ) && mbLandscape ) ||
-							  ( ( iPos == 2 ) && !mbLandscape );
-		if ( bChanged )
-		{
-			mbLandscape = !mbLandscape;
-			mrPagePropPanel.ExecuteOrientationChange( mbLandscape );
-		}
-	}
-
-	mrPagePropPanel.ClosePageOrientationPopup();
-	return 0;
-}
-
-
 } } // end of namespace sw::sidebar
 
 /* vim: set noet sw=4 ts=4: */

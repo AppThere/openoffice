@@ -81,94 +81,8 @@ using namespace ::com::sun::star::beans;
 using namespace xml::sax;
 
 
-struct XMLServiceMapEntry_Impl
-{
-	const sal_Char *sFilterService;
-	sal_Int32	   nFilterServiceLen;
 
-	sal_uInt32	n1;
-	sal_uInt16	n2, n3;
-	sal_uInt8	n4, n5, n6, n7, n8, n9, n10, n11;
-};
 
-#define SERVICE_MAP_ENTRY( app, s ) \
-	{ XML_IMPORT_FILTER_##app, sizeof(XML_IMPORT_FILTER_##app)-1, \
-      SO3_##s##_CLASSID	}
-
-const XMLServiceMapEntry_Impl aServiceMap[] =
-{
-	SERVICE_MAP_ENTRY( WRITER, SW ),
-	SERVICE_MAP_ENTRY( CALC, SC ),
-	SERVICE_MAP_ENTRY( DRAW, SDRAW ),
-	SERVICE_MAP_ENTRY( IMPRESS, SIMPRESS ),
-	SERVICE_MAP_ENTRY( CHART, SCH ),
-	SERVICE_MAP_ENTRY( MATH, SM ),
-	{ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }
-};
-static void lcl_putHeightAndWidth ( SfxItemSet &rItemSet,
-		sal_Int32 nHeight, sal_Int32 nWidth,
-		long *pTwipHeight=0, long *pTwipWidth=0 )
-{
-	if( nWidth > 0 && nHeight > 0 )
-	{
-		nWidth = MM100_TO_TWIP( nWidth );
-		if( nWidth < MINFLY )
-			nWidth = MINFLY;
-		nHeight = MM100_TO_TWIP( nHeight );
-		if( nHeight < MINFLY )
-			nHeight = MINFLY;
-		rItemSet.Put( SwFmtFrmSize( ATT_FIX_SIZE, nWidth, nHeight ) );
-	}
-
-    SwFmtAnchor aAnchor( FLY_AT_CHAR );
-	rItemSet.Put( aAnchor );
-
-	if( pTwipWidth )
-		*pTwipWidth = nWidth;
-	if( pTwipHeight )
-		*pTwipHeight = nHeight;
-}
-
-static void lcl_setObjectVisualArea( const uno::Reference< embed::XEmbeddedObject >& xObj,
-									sal_Int64 nAspect,
-									const Size& aVisSize,
-									const MapUnit& aUnit )
-{
-	if( xObj.is() && nAspect != embed::Aspects::MSOLE_ICON )
-	{
-		// convert the visual area to the objects units
-		MapUnit aObjUnit = VCLUnoHelper::UnoEmbed2VCLMapUnit( xObj->getMapUnit( nAspect ) );
-		Size aObjVisSize = OutputDevice::LogicToLogic( aVisSize, aUnit, aObjUnit );
-		awt::Size aSz;
-		aSz.Width = aObjVisSize.Width();
-		aSz.Height = aObjVisSize.Height();
-
-		try
-		{
-			xObj->setVisualAreaSize( nAspect, aSz );
-		}
-		catch( uno::Exception& )
-		{
-			OSL_ASSERT( "Couldn't set visual area of the object!\n" );
-		}
-	}
-}
-
-SwXMLTextImportHelper::SwXMLTextImportHelper(
-		const uno::Reference < XModel>& rModel,
-        SvXMLImport& rImport,
-        const uno::Reference<XPropertySet> & rInfoSet,
-		sal_Bool bInsertM, sal_Bool bStylesOnlyM, sal_Bool _bProgress,
-		sal_Bool bBlockM, sal_Bool bOrganizerM,
-		sal_Bool /*bPreserveRedlineMode*/ ) :
-	XMLTextImportHelper( rModel, rImport, bInsertM, bStylesOnlyM, _bProgress,
-                         bBlockM, bOrganizerM ),
-	pRedlineHelper( NULL )
-{
-	uno::Reference<XPropertySet> xDocPropSet( rModel, UNO_QUERY );
-	pRedlineHelper = new XMLRedlineImportHelper(
-		bInsertM || bBlockM, xDocPropSet, rInfoSet );
-}
 
 SwXMLTextImportHelper::~SwXMLTextImportHelper()
 {
@@ -180,52 +94,6 @@ SwXMLTextImportHelper::~SwXMLTextImportHelper()
     }
     catch ( const RuntimeException& )
     {
-        // ignore
-    }
-}
-
-SvXMLImportContext *SwXMLTextImportHelper::CreateTableChildContext(
-				SvXMLImport& rImport,
-				sal_uInt16 nPrefix, const OUString& rLocalName,
-				const uno::Reference< XAttributeList > & xAttrList )
-{
-	return new SwXMLTableContext(
-				(SwXMLImport&)rImport, nPrefix, rLocalName, xAttrList );
-}
-
-sal_Bool SwXMLTextImportHelper::IsInHeaderFooter() const
-{
-	uno::Reference<XUnoTunnel> xCrsrTunnel(
-			((SwXMLTextImportHelper *)this)->GetCursor(), UNO_QUERY );
-	ASSERT( xCrsrTunnel.is(), "missing XUnoTunnel for Cursor" );
-	OTextCursorHelper *pTxtCrsr = reinterpret_cast< OTextCursorHelper * >(
-				sal::static_int_cast< sal_IntPtr >( xCrsrTunnel->getSomething( OTextCursorHelper::getUnoTunnelId() )));
-	ASSERT( pTxtCrsr, "SwXTextCursor missing" );
-	SwDoc *pDoc = pTxtCrsr->GetDoc();
-
-	return pDoc && pDoc->IsInHeaderFooter( pTxtCrsr->GetPaM()->GetPoint()->nNode );
-}
-
-SwOLENode *lcl_GetOLENode( const SwFrmFmt *pFrmFmt )
-{
-	SwOLENode *pOLENd = 0;
-	if( pFrmFmt )
-	{
-		const SwFmtCntnt& rCntnt = pFrmFmt->GetCntnt();
-		const SwNodeIndex *pNdIdx = rCntnt.GetCntntIdx();
-		pOLENd = pNdIdx->GetNodes()[pNdIdx->GetIndex() + 1]->GetOLENode();
-	}
-	ASSERT( pOLENd, "Where is the OLE node" );
-	return pOLENd;
-}
-
-uno::Reference< XPropertySet > SwXMLTextImportHelper::createAndInsertOLEObject(
-        SvXMLImport& rImport,
-		const OUString& rHRef,
-		const OUString& rStyleName,
-		const OUString& rTblName,
-		sal_Int32 nWidth, sal_Int32 nHeight )
-{
     // this method will modify the document directly -> lock SolarMutex
 	vos::OGuard aGuard(Application::GetSolarMutex());
 
@@ -236,83 +104,6 @@ uno::Reference< XPropertySet > SwXMLTextImportHelper::createAndInsertOLEObject(
 		return xPropSet;
 
 	OUString aObjName( rHRef.copy( nPos+1) );
-
-	if( !aObjName.getLength() )
-		return xPropSet;
-
-	uno::Reference<XUnoTunnel> xCrsrTunnel( GetCursor(), UNO_QUERY );
-	ASSERT( xCrsrTunnel.is(), "missing XUnoTunnel for Cursor" );
-	OTextCursorHelper *pTxtCrsr = reinterpret_cast< OTextCursorHelper * >(
-				sal::static_int_cast< sal_IntPtr >( xCrsrTunnel->getSomething( OTextCursorHelper::getUnoTunnelId() )));
-	ASSERT( pTxtCrsr, "SwXTextCursor missing" );
-	SwDoc *pDoc = SwImport::GetDocFromXMLImport( rImport );
-
-	SfxItemSet aItemSet( pDoc->GetAttrPool(), RES_FRMATR_BEGIN,
-						 RES_FRMATR_END );
-	Size aTwipSize( 0, 0 );
-	Rectangle aVisArea( 0, 0, nWidth, nHeight );
-    lcl_putHeightAndWidth( aItemSet, nHeight, nWidth,
-						   &aTwipSize.Height(), &aTwipSize.Width() );
-
-	SwFrmFmt *pFrmFmt = 0;
-	SwOLENode *pOLENd = 0;
-	if( rHRef.copy( 0, nPos ).equalsAsciiL( RTL_CONSTASCII_STRINGPARAM("vnd.sun.star.ServiceName") ) )
-	{
-		sal_Bool bInsert = sal_False;
-		SvGlobalName aClassName;
-		const XMLServiceMapEntry_Impl *pEntry = aServiceMap;
-		while( pEntry->sFilterService )
-		{
-			if( aObjName.equalsAsciiL( pEntry->sFilterService,
-									 pEntry->nFilterServiceLen ) )
-			{
-				aClassName = SvGlobalName( pEntry->n1, pEntry->n2,
-										   pEntry->n3, pEntry->n4,
-										   pEntry->n5, pEntry->n6,
-										   pEntry->n7, pEntry->n8,
-										   pEntry->n9, pEntry->n10,
-										   pEntry->n11  );
-				bInsert = sal_True;
-				break;
-			}
-			pEntry++;
-		}
-
-		if( bInsert )
-		{
-            uno::Reference < embed::XStorage > xStorage = comphelper::OStorageHelper::GetTemporaryStorage();
-            try
-            {
-                // create object with desired ClassId
-                sal_Int64 nAspect = embed::Aspects::MSOLE_CONTENT;
-                ::rtl::OUString aName = ::rtl::OUString::createFromAscii( "DummyName" );
-                uno::Sequence < sal_Int8 > aClass( aClassName.GetByteSequence() );
-                uno::Reference < embed::XEmbedObjectCreator > xFactory( ::comphelper::getProcessServiceFactory()->createInstance(
-                        ::rtl::OUString( RTL_CONSTASCII_USTRINGPARAM("com.sun.star.embed.EmbeddedObjectCreator")) ), uno::UNO_QUERY );
-                uno::Reference < embed::XEmbeddedObject > xObj =
-                    uno::Reference < embed::XEmbeddedObject >( xFactory->createInstanceInitNew(
-                    aClass, ::rtl::OUString(), xStorage, aName,
-                    uno::Sequence < beans::PropertyValue >() ), uno::UNO_QUERY );
-                if ( xObj.is() )
-                {
-                    //TODO/LATER: is it enough to only set the VisAreaSize?
-					lcl_setObjectVisualArea( xObj, nAspect, aTwipSize, MAP_TWIP );
-                }
-
-                pFrmFmt = pDoc->Insert( *pTxtCrsr->GetPaM(),
-										::svt::EmbeddedObjectRef( xObj, embed::Aspects::MSOLE_CONTENT ),
-										&aItemSet,
-										NULL,
-										NULL );
-                pOLENd = lcl_GetOLENode( pFrmFmt );
-                if( pOLENd )
-                    aObjName = pOLENd->GetOLEObj().GetCurrentPersistName();
-            }
-            catch ( uno::Exception& )
-            {
-            }
-		}
-	}
 	else
 	{
 		// check whether an object with this name already exists in the document
@@ -335,9 +126,6 @@ uno::Reference< XPropertySet > SwXMLTextImportHelper::createAndInsertOLEObject(
 																		 pDoc->GetPersist()->GetStorage(),
 																		 aTmpName );
 						aName = aTmpName;
-					}
-					catch ( uno::Exception& )
-					{
 						OSL_ENSURE( sal_False, "Couldn't create a copy of the object!\n" );
 					}
 
@@ -357,13 +145,6 @@ uno::Reference< XPropertySet > SwXMLTextImportHelper::createAndInsertOLEObject(
             pOLENd = lcl_GetOLENode( pFrmFmt );
         }
 		aObjName = aName;
-	}
-
-	if( !pFrmFmt )
-		return xPropSet;
-
-	if( IsInsertMode() )
-	{
 		if( !pOLENd )
 			pOLENd = lcl_GetOLENode( pFrmFmt );
 		if( pOLENd )
@@ -967,14 +748,6 @@ void SwXMLTextImportHelper::endAppletOrPlugin(
     }
 }
 
-XMLTextImportHelper* SwXMLImport::CreateTextImport()
-{
-	return new SwXMLTextImportHelper( GetModel(), *this, getImportInfo(),
-									  IsInsertMode(),
-									  IsStylesOnlyMode(), bShowProgress,
-									  IsBlockMode(), IsOrganizerMode(),
-									  bPreserveRedlineMode );
-}
 
 
 // redlining helper methods
@@ -1050,6 +823,4 @@ void SwXMLTextImportHelper::SetRecordChanges( sal_Bool bRecordChanges )
 void SwXMLTextImportHelper::SetChangesProtectionKey(
 	const Sequence<sal_Int8> & rKey )
 {
-	if ( NULL != pRedlineHelper )
-		pRedlineHelper->SetProtectionKey( rKey );
 }

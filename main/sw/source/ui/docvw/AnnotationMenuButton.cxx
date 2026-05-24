@@ -42,30 +42,6 @@
 
 namespace sw { namespace annotation {
 
-Color ColorFromAlphaColor( const sal_uInt8 aTransparency,
-                           const Color &aFront,
-                           const Color &aBack )
-{
-    return Color((sal_uInt8)(aFront.GetRed()    * aTransparency/(double)255 + aBack.GetRed()    * (1-aTransparency/(double)255)),
-                 (sal_uInt8)(aFront.GetGreen()  * aTransparency/(double)255 + aBack.GetGreen()  * (1-aTransparency/(double)255)),
-                 (sal_uInt8)(aFront.GetBlue()   * aTransparency/(double)255 + aBack.GetBlue()   * (1-aTransparency/(double)255)));
-}
-
-AnnotationMenuButton::AnnotationMenuButton( sw::sidebarwindows::SwSidebarWin& rSidebarWin )
-    : MenuButton( &rSidebarWin )
-    , mrSidebarWin( rSidebarWin )
-{
-    AddEventListener( LINK( &mrSidebarWin, sw::sidebarwindows::SwSidebarWin, WindowEventListener ) );
-
-    SetAccessibleName( SW_RES( STR_ACCESS_ANNOTATION_BUTTON_NAME ) );
-    SetAccessibleDescription( SW_RES( STR_ACCESS_ANNOTATION_BUTTON_DESC ) );
-    SetQuickHelpText( GetAccessibleDescription() );
-}
-
-AnnotationMenuButton::~AnnotationMenuButton()
-{
-    RemoveEventListener( LINK( &mrSidebarWin, sw::sidebarwindows::SwSidebarWin, WindowEventListener ) );
-}
 
 void AnnotationMenuButton::Select()
 {

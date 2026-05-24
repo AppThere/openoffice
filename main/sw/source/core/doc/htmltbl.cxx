@@ -75,11 +75,6 @@ public:
 	sal_uLong GetMaxNoAlign() const { return nMaxNoAlign; }
 
 	SwHTMLTableLayoutConstraints *InsertNext( SwHTMLTableLayoutConstraints *pNxt );
-	SwHTMLTableLayoutConstraints* GetNext() const { return pNext; }
-
-	sal_uInt16 GetRow() const { return nRow; }
-
-	sal_uInt16 GetColSpan() const { return nColSpan; }
 	sal_uInt16 GetColumn() const { return nCol; }
 };
 
@@ -155,88 +150,8 @@ SwHTMLTableLayoutConstraints::~SwHTMLTableLayoutConstraints()
 	delete pNext;
 }
 
-SwHTMLTableLayoutConstraints *SwHTMLTableLayoutConstraints::InsertNext(
-	SwHTMLTableLayoutConstraints *pNxt )
-{
-	SwHTMLTableLayoutConstraints *pPrev = 0;
-	SwHTMLTableLayoutConstraints *pConstr = this;
-	while( pConstr )
-	{
-		if( pConstr->GetRow() > pNxt->GetRow() ||
-			pConstr->GetColumn() > pNxt->GetColumn() )
-			break;
-		pPrev = pConstr;
-		pConstr = pConstr->GetNext();
-	}
 
-	if( pPrev )
-	{
-		pNxt->pNext = pPrev->GetNext();
-		pPrev->pNext = pNxt;
-		pConstr = this;
-	}
-	else
-	{
-		pNxt->pNext = this;
-		pConstr = pNxt;
-	}
 
-	return pConstr;
-}
-
-/*
- */
-
-typedef SwHTMLTableLayoutColumn *SwHTMLTableLayoutColumnPtr;
-typedef SwHTMLTableLayoutCell *SwHTMLTableLayoutCellPtr;
-
-SwHTMLTableLayout::SwHTMLTableLayout(
-						const SwTable * pSwTbl,
-						sal_uInt16 nRws, sal_uInt16 nCls, sal_Bool bColsOpt, sal_Bool bColTgs,
-						sal_uInt16 nWdth, sal_Bool bPrcWdth, sal_uInt16 nBorderOpt,
-						sal_uInt16 nCellPad, sal_uInt16 nCellSp, SvxAdjust eAdjust,
-						sal_uInt16 nLMargin, sal_uInt16 nRMargin,
-						sal_uInt16 nBWidth, sal_uInt16 nLeftBWidth,
-						sal_uInt16 nRightBWidth,
-						sal_uInt16 nInhLeftBWidth, sal_uInt16 nInhRightBWidth ) :
-	aColumns( new SwHTMLTableLayoutColumnPtr[nCls] ),
-	aCells( new SwHTMLTableLayoutCellPtr[nRws*nCls] ),
-	pSwTable( pSwTbl ), pLeftFillerBox( 0 ), pRightFillerBox( 0 ),
-	nMin( 0 ), nMax( 0 ),
-	nRows( nRws ), nCols( nCls ),
-	nLeftMargin( nLMargin ), nRightMargin( nRMargin ),
-	nInhAbsLeftSpace( 0 ), nInhAbsRightSpace( 0 ),
-	nRelLeftFill( 0 ), nRelRightFill( 0 ),
-	nRelTabWidth( 0 ), nWidthOption( nWdth ),
-	nCellPadding( nCellPad ), nCellSpacing( nCellSp ), nBorder( nBorderOpt ),
-	nLeftBorderWidth( nLeftBWidth ), nRightBorderWidth( nRightBWidth ),
-	nInhLeftBorderWidth( nInhLeftBWidth ),
-	nInhRightBorderWidth( nInhRightBWidth ),
-	nBorderWidth( nBWidth ),
-	nDelayedResizeAbsAvail( 0 ), nLastResizeAbsAvail( 0 ),
-	nPass1Done( 0 ), nWidthSet( 0 ), eTableAdjust( eAdjust ),
-	bColsOption( bColsOpt ), bColTags( bColTgs ),
-	bPrcWidthOption( bPrcWdth ), bUseRelWidth( sal_False ),
-	bMustResize( sal_True ), bExportable( sal_True ), bBordersChanged( sal_False ),
-	bMustNotResize( sal_False ), bMustNotRecalc( sal_False )
-{
-	aResizeTimer.SetTimeoutHdl( STATIC_LINK( this, SwHTMLTableLayout,
-											 DelayedResize_Impl ) );
-}
-
-SwHTMLTableLayout::~SwHTMLTableLayout()
-{
-	sal_uInt16 i;
-
-	for( i = 0; i < nCols; i++ )
-		delete aColumns[i];
-	delete[] aColumns;
-
-	sal_uInt16 nCount = nRows*nCols;
-	for( i=0; i<nCount; i++ )
-		delete aCells[i];
-	delete[] aCells;
-}
 
 // Die Breiten der Umrandung werden zunächst wie in Netscape berechnet:
 // Äußere Umrandung: BORDER + CELLSPACING + CELLPADDING
@@ -425,69 +340,8 @@ sal_uInt16 SwHTMLTableLayout::GetBrowseWidthByTable( const SwDoc& rDoc ) const
 	return nBrowseWidth;
 }
 
-const SwStartNode *SwHTMLTableLayout::GetAnyBoxStartNode() const
-{
-	const SwStartNode *pBoxSttNd;
 
-	const SwTableBox* pBox = pSwTable->GetTabLines()[0]->GetTabBoxes()[0];
-	while( 0 == (pBoxSttNd = pBox->GetSttNd()) )
-	{
-		ASSERT( pBox->GetTabLines().Count() > 0,
-				"Box ohne Start-Node und Lines" );
-		ASSERT( pBox->GetTabLines()[0]->GetTabBoxes().Count() > 0,
-				"Line ohne Boxen" );
-		pBox = pBox->GetTabLines()[0]->GetTabBoxes()[0];
-	}
 
-	return pBoxSttNd;
-}
-
-SwFrmFmt *SwHTMLTableLayout::FindFlyFrmFmt() const
-{
-	const SwTableNode *pTblNd = GetAnyBoxStartNode()->FindTableNode();
-	ASSERT( pTblNd, "Kein Table-Node?" );
-	return pTblNd->GetFlyFmt();
-}
-
-static void lcl_GetMinMaxSize( sal_uLong& rMinNoAlignCnts, sal_uLong& rMaxNoAlignCnts,
-						sal_uLong& rAbsMinNoAlignCnts,
-#ifdef FIX41370
-						sal_Bool& rHR,
-#endif
-						SwTxtNode *pTxtNd, sal_uLong nIdx, sal_Bool bNoBreak )
-{
-	pTxtNd->GetMinMaxSize( nIdx, rMinNoAlignCnts, rMaxNoAlignCnts,
-						   rAbsMinNoAlignCnts );
-	ASSERT( rAbsMinNoAlignCnts <= rMinNoAlignCnts,
-			"GetMinMaxSize: absmin > min" );
-	ASSERT( rMinNoAlignCnts <= rMaxNoAlignCnts,
-			"GetMinMaxSize: max > min" );
-
-	// Bei einen <PRE>-Absatz entspricht die maximale Breite der
-	// minimalen breite
-	const SwFmtColl *pColl = &pTxtNd->GetAnyFmtColl();
-	while( pColl && !pColl->IsDefault() &&
-			(USER_FMT & pColl->GetPoolFmtId()) )
-	{
-		pColl = (const SwFmtColl *)pColl->DerivedFrom();
-	}
-
-	// <NOBR> in der gesamten Zelle bezieht sich auf Text, aber nicht
-	// auf Tabellen. Netscape berücksichtigt dies nur für Grafiken.
-	if( (pColl && RES_POOLCOLL_HTML_PRE==pColl->GetPoolFmtId()) || bNoBreak )
-	{
-		rMinNoAlignCnts = rMaxNoAlignCnts;
-		rAbsMinNoAlignCnts = rMaxNoAlignCnts;
-	}
-#ifdef FIX41370
-	else if( pColl && RES_POOLCOLL_HTML_HR==pColl->GetPoolFmtId() )
-	{
-		rHR |= !pTxtNd->HasSwAttrSet() ||
-				SFX_ITEM_SET != pTxtNd->GetpSwAttrSet()
-									  ->GetItemState( RES_LR_SPACE, sal_False );
-	}
-#endif
-}
 
 void SwHTMLTableLayout::AutoLayoutPass1()
 {
@@ -514,254 +368,6 @@ void SwHTMLTableLayout::AutoLayoutPass1()
 			SwHTMLTableLayoutCell *pCell = GetCell(j,i);
 			SwHTMLTableLayoutCnts *pCnts = pCell->GetContents();
 
-			// fix #31488#: Zum Ermitteln der nächsten zu berechnenden
-			// Spalte müssen alle Zeilen herangezogen werden
-			sal_uInt16 nColSpan = pCell->GetColSpan();
-			if( nColSpan < nColSkip )
-				nColSkip = nColSpan;
-
-			if( !pCnts || (pCnts && !pCnts->IsPass1Done(nPass1Done)) )
-			{
-				// die Zelle ist leer oder ihr Inhalt wurde noch nicht
-				// bearbeitet
-				if( nColSpan < nMinColSpan )
-					nMinColSpan = nColSpan;
-
-				sal_uLong nMinNoAlignCell = 0;
-				sal_uLong nMaxNoAlignCell = 0;
-				sal_uLong nAbsMinNoAlignCell = 0;
-				sal_uLong nMaxTableCell = 0;
-				sal_uLong nAbsMinTableCell = 0;
-#ifdef FIX41370
-				sal_Bool bHR = sal_False;
-#endif
-
-				while( pCnts )
-				{
-					const SwStartNode *pSttNd = pCnts->GetStartNode();
-					if( pSttNd )
-					{
-						const SwDoc *pDoc = pSttNd->GetDoc();
-						sal_uLong nIdx = pSttNd->GetIndex();
-						while( !(pDoc->GetNodes()[nIdx])->IsEndNode() )
-						{
-							SwTxtNode *pTxtNd = (pDoc->GetNodes()[nIdx])->GetTxtNode();
-							if( pTxtNd )
-							{
-								sal_uLong nMinNoAlignCnts = 0;
-								sal_uLong nMaxNoAlignCnts = 0;
-								sal_uLong nAbsMinNoAlignCnts = 0;
-
-								lcl_GetMinMaxSize( nMinNoAlignCnts,
-												   nMaxNoAlignCnts,
-												   nAbsMinNoAlignCnts,
-#ifdef FIX41370
-												   bHR,
-#endif
-												   pTxtNd, nIdx,
-												   pCnts->HasNoBreakTag() );
-
-								if( nMinNoAlignCnts > nMinNoAlignCell )
-									nMinNoAlignCell = nMinNoAlignCnts;
-								if( nMaxNoAlignCnts > nMaxNoAlignCell )
-									nMaxNoAlignCell = nMaxNoAlignCnts;
-								if( nAbsMinNoAlignCnts > nAbsMinNoAlignCell )
-									nAbsMinNoAlignCell = nAbsMinNoAlignCnts;
-							}
-							else
-							{
-								SwTableNode *pTabNd = (pDoc->GetNodes()[nIdx])->GetTableNode();
-								if( pTabNd )
-								{
-									SwHTMLTableLayout *pChild = pTabNd->GetTable().GetHTMLTableLayout();
-									if( pChild )
-									{
-										pChild->AutoLayoutPass1();
-										sal_uLong nMaxTableCnts = pChild->nMax;
-										sal_uLong nAbsMinTableCnts = pChild->nMin;
-
-										// Eine feste Tabellen-Breite wird als Minimum
-										// und Maximum gleichzeitig übernommen
-										if( !pChild->bPrcWidthOption && pChild->nWidthOption )
-										{
-											sal_uLong nTabWidth = pChild->nWidthOption;
-											if( nTabWidth >= nAbsMinTableCnts )
-											{
-												nMaxTableCnts = nTabWidth;
-												nAbsMinTableCnts = nTabWidth;
-											}
-											else
-											{
-												nMaxTableCnts = nAbsMinTableCnts;
-											}
-										}
-
-										if( nMaxTableCnts > nMaxTableCell )
-											nMaxTableCell = nMaxTableCnts;
-										if( nAbsMinTableCnts > nAbsMinTableCell )
-											nAbsMinTableCell = nAbsMinTableCnts;
-									}
-									nIdx = pTabNd->EndOfSectionNode()->GetIndex();
-								}
-							}
-							nIdx++;
-						}
-					}
-					else
-					{
-						ASSERT( sal_False, "Sub tables in HTML import?" )
-						SwHTMLTableLayout *pChild = pCnts->GetTable();
-						pChild->AutoLayoutPass1();
-						sal_uLong nMaxTableCnts = pChild->nMax;
-						sal_uLong nAbsMinTableCnts = pChild->nMin;
-
-						// Eine feste Tabellen-Breite wird als Minimum
-						// und Maximum gleichzeitig übernommen
-						if( !pChild->bPrcWidthOption && pChild->nWidthOption )
-						{
-							sal_uLong nTabWidth = pChild->nWidthOption;
-							if( nTabWidth >= nAbsMinTableCnts )
-							{
-								nMaxTableCnts = nTabWidth;
-								nAbsMinTableCnts = nTabWidth;
-							}
-							else
-							{
-								nMaxTableCnts = nAbsMinTableCnts;
-							}
-						}
-
-						if( nMaxTableCnts > nMaxTableCell )
-							nMaxTableCell = nMaxTableCnts;
-						if( nAbsMinTableCnts > nAbsMinTableCell )
-							nAbsMinTableCell = nAbsMinTableCnts;
-					}
-					pCnts->SetPass1Done( nPass1Done );
-					pCnts = pCnts->GetNext();
-				}
-
-// War früher hinter AddBorderWidth
-				// Wenn die Breite einer Tabelle in der Zelle breiter ist als
-				// das, was wir für sonstigen Inhalt berechnet haben, müssen
-				// wir die Breite der Tabelle nutzen
-				if( nMaxTableCell > nMaxNoAlignCell )
-					nMaxNoAlignCell = nMaxTableCell;
-				if( nAbsMinTableCell > nAbsMinNoAlignCell )
-				{
-					nAbsMinNoAlignCell = nAbsMinTableCell;
-					if( nMinNoAlignCell < nAbsMinNoAlignCell )
-						nMinNoAlignCell = nAbsMinNoAlignCell;
-					if( nMaxNoAlignCell < nMinNoAlignCell )
-						nMaxNoAlignCell = nMinNoAlignCell;
-				}
-// War früher hinter AddBorderWidth
-
-				sal_Bool bRelWidth = pCell->IsPrcWidthOption();
-				sal_uInt16 nWidth = pCell->GetWidthOption();
-
-				// Eine NOWRAP-Option bezieht sich auf Text und auf
-				// Tabellen, wird aber bei fester Zellenbreite
-				// nicht übernommen. Stattdessen wirkt die angegebene
-				// Zellenbreite wie eine Mindestbreite.
-				if( pCell->HasNoWrapOption() )
-				{
-					if( nWidth==0 || bRelWidth )
-					{
-						nMinNoAlignCell = nMaxNoAlignCell;
-						nAbsMinNoAlignCell = nMaxNoAlignCell;
-					}
-					else
-					{
-						if( nWidth>nMinNoAlignCell )
-							nMinNoAlignCell = nWidth;
-						if( nWidth>nAbsMinNoAlignCell )
-							nAbsMinNoAlignCell = nWidth;
-					}
-				}
-#ifdef FIX41370
-				else if( bHR && nWidth>0 && !bRelWidth )
-				{
-					// Ein kleiner Hack, um einen Bug in Netscape 4.0
-					// nachzubilden (siehe #41370#). Wenn eine Zelle eine
-					// fixe Breite besitzt und gleichzeitig ein HR, wird
-					// sie nie schmaler als die angegebene Breite.
-					// (Genaugenomen scheint die Zelle nie schmaler zu werden
-					// als die HR-Linie, denn wenn man für die Linie eine
-					// Breite angibt, die breiter ist als die der Zelle, dann
-					// wird die Zelle so breit wie die Linie. Das bekommen wir
-					// natürlich nicht hin.)
-					if( nWidth>nMinNoAlignCell )
-						nMinNoAlignCell = nWidth;
-					if( nWidth>nAbsMinNoAlignCell )
-						nAbsMinNoAlignCell = nWidth;
-				}
-#endif
-
-				// Mindestbreite für Inhalt einhalten
-				if( nMinNoAlignCell < MINLAY )
-					nMinNoAlignCell = MINLAY;
-				if( nMaxNoAlignCell < MINLAY )
-					nMaxNoAlignCell = MINLAY;
-				if( nAbsMinNoAlignCell < MINLAY )
-					nAbsMinNoAlignCell = MINLAY;
-
-				// Umrandung und Abstand zum Inhalt beachten.
-				AddBorderWidth( nMinNoAlignCell, nMaxNoAlignCell,
-								nAbsMinNoAlignCell, i, nColSpan );
-
-				if( 1==nColSpan )
-				{
-					// die Werte direkt übernehmen
-					pColumn->MergeMinMaxNoAlign( nMinNoAlignCell,
-												 nMaxNoAlignCell,
-												 nAbsMinNoAlignCell );
-
-					// bei den WIDTH angaben gewinnt die breiteste
-					if( !HasColTags() )
-						pColumn->MergeCellWidthOption( nWidth, bRelWidth );
-				}
-				else
-				{
-					// die Angaben erst am Ende, und zwar zeilenweise von
-					// links nach rechts bearbeiten
-
-					// Wann welche Werte wie übernommen werden ist weiter
-					// unten erklärt.
-					if( !HasColTags() && nWidth && !bRelWidth )
-					{
-						sal_uLong nAbsWidth = nWidth, nDummy = 0, nDummy2 = 0;
-						AddBorderWidth( nAbsWidth, nDummy, nDummy2,
-										i, nColSpan, sal_False );
-
-						if( nAbsWidth >= nMinNoAlignCell )
-						{
-							nMaxNoAlignCell = nAbsWidth;
-							if( HasColsOption() )
-								nMinNoAlignCell = nAbsWidth;
-						}
-						else if( nAbsWidth >= nAbsMinNoAlignCell )
-						{
-							nMaxNoAlignCell = nAbsWidth;
-							nMinNoAlignCell = nAbsWidth;
-						}
-						else
-						{
-							nMaxNoAlignCell = nAbsMinNoAlignCell;
-							nMinNoAlignCell = nAbsMinNoAlignCell;
-						}
-					}
-					else if( HasColsOption() || HasColTags() )
-						nMinNoAlignCell = nAbsMinNoAlignCell;
-
-					SwHTMLTableLayoutConstraints *pConstr =
-						new SwHTMLTableLayoutConstraints( nMinNoAlignCell,
-							nMaxNoAlignCell, j, i, nColSpan );
-					if( pConstraints )
-						pConstraints = pConstraints->InsertNext( pConstr );
-					else
-						pConstraints = pConstr;
-				}
-			}
 		}
 
 		ASSERT( nMinColSpan>0 && nColSkip>0 && nColSkip <= nMinColSpan,
@@ -804,12 +410,6 @@ void SwHTMLTableLayout::AutoLayoutPass1()
 
 				if( nAbsWidth >= pColumn->GetMinNoAlign() )
 				{
-					pColumn->SetMinMax( HasColsOption() ? nAbsWidth
-												   : pColumn->GetMinNoAlign(),
-										nAbsWidth );
-				}
-				else if( nAbsWidth >= pColumn->GetAbsMinNoAlign() )
-				{
 					pColumn->SetMinMax( nAbsWidth, nAbsWidth );
 				}
 				else
@@ -820,30 +420,6 @@ void SwHTMLTableLayout::AutoLayoutPass1()
 			}
 			else
 			{
-				pColumn->SetMinMax( HasColsOption() ? pColumn->GetAbsMinNoAlign()
-											   : pColumn->GetMinNoAlign(),
-									pColumn->GetMaxNoAlign() );
-			}
-		}
-		else if( USHRT_MAX!=nMinColSpan )
-		{
-			// kann irgendwas !=0 sein, weil es durch die Constraints
-			// angepasst wird.
-			pColumn->SetMinMax( MINLAY, MINLAY );
-
-			// die nächsten Spalten müssen nicht bearbeitet werden
-			i += (nColSkip-1);
-		}
-
-		nMin += pColumn->GetMin();
-		nMax += pColumn->GetMax();
-		bFixRelWidths |= pColumn->IsRelWidthOption();
-	}
-
-	// jetzt noch die Constrains verarbeiten
-	SwHTMLTableLayoutConstraints *pConstr = pConstraints;
-	while( pConstr )
-	{
 		// Erstmal muss die Breite analog zu den den Spaltenbreiten
 		// aufbereitet werden
 		sal_uInt16 nCol = pConstr->GetColumn();
@@ -1606,41 +1182,7 @@ void SwHTMLTableLayout::AutoLayoutPass2( sal_uInt16 nAbsAvail, sal_uInt16 nRelAv
 
 static sal_Bool lcl_ResizeLine( const SwTableLine*& rpLine, void* pPara );
 
-static sal_Bool lcl_ResizeBox( const SwTableBox*& rpBox, void* pPara )
-{
-	sal_uInt16 *pWidth = (sal_uInt16 *)pPara;
 
-	if( !rpBox->GetSttNd() )
-	{
-		sal_uInt16 nWidth = 0;
-		((SwTableBox *)rpBox)->GetTabLines().ForEach( &lcl_ResizeLine, &nWidth );
-		rpBox->GetFrmFmt()->SetFmtAttr( SwFmtFrmSize( ATT_VAR_SIZE, nWidth, 0 ));
-		*pWidth	= *pWidth + nWidth;
-	}
-	else
-	{
-		*pWidth = *pWidth + (sal_uInt16)rpBox->GetFrmFmt()->GetFrmSize().GetSize().Width();
-	}
-
-	return sal_True;
-}
-
-static sal_Bool lcl_ResizeLine( const SwTableLine*& rpLine, void* pPara )
-{
-	sal_uInt16 *pWidth = (sal_uInt16 *)pPara;
-#ifdef DBG_UTIL
-	sal_uInt16 nOldWidth = *pWidth;
-#endif
-	*pWidth = 0;
-	((SwTableLine *)rpLine)->GetTabBoxes().ForEach( &lcl_ResizeBox, pWidth );
-
-#ifdef DBG_UTIL
-	ASSERT( !nOldWidth || Abs(*pWidth-nOldWidth) < COLFUZZY,
-			"Zeilen einer Box sind unterschiedlich lang" );
-#endif
-
-	return sal_True;
-}
 
 void SwHTMLTableLayout::SetWidths( sal_Bool bCallPass2, sal_uInt16 nAbsAvail,
 								   sal_uInt16 nRelAvail, sal_uInt16 nAbsLeftSpace,
@@ -1730,37 +1272,12 @@ void SwHTMLTableLayout::SetWidths( sal_Bool bCallPass2, sal_uInt16 nAbsAvail,
 		if( MayBeInFlyFrame() )
 		{
 			SwFrmFmt *pFlyFrmFmt = FindFlyFrmFmt();
-			if( pFlyFrmFmt )
-			{
-				SwFmtFrmSize aFlyFrmSize( ATT_VAR_SIZE, nRelTabWidth, MINLAY );
-
-				if( bUseRelWidth )
-				{
-					// Bei %-Angaben wird die Breite auf das Minimum gesetzt.
-					aFlyFrmSize.SetWidth( nMin > USHRT_MAX	? USHRT_MAX
-															: nMin );
-					aFlyFrmSize.SetWidthPercent( (sal_uInt8)nWidthOption );
-				}
-				pFlyFrmFmt->SetFmtAttr( aFlyFrmSize );
-			}
 		}
 
 #ifdef DBG_UTIL
 		{
 			// steht im tblrwcl.cxx
 			extern void _CheckBoxWidth( const SwTableLine&, SwTwips );
-
-			// checke doch mal ob die Tabellen korrekte Breiten haben
-			SwTwips nSize = pSwTable->GetFrmFmt()->GetFrmSize().GetWidth();
-			const SwTableLines& rLines = pSwTable->GetTabLines();
-			for( sal_uInt16 n = 0; n < rLines.Count(); ++n )
-				_CheckBoxWidth( *rLines[ n ], nSize );
-		}
-#endif
-
-	}
-	else
-	{
 		if( pLeftFillerBox )
 		{
 			pLeftFillerBox->GetFrmFmt()->SetFmtAttr(
@@ -1794,17 +1311,6 @@ void SwHTMLTableLayout::_Resize( sal_uInt16 nAbsAvail, sal_Bool bRecalc )
 		pRoot->EndAllAction( sal_True );	//True per VirDev (Browsen ruhiger)	//swmod 071108//swmod 071225
 }
 
-IMPL_STATIC_LINK( SwHTMLTableLayout, DelayedResize_Impl, void*, EMPTYARG )
-{
-#ifdef TEST_DELAYED_RESIZE
-	Sound::Beep( SOUND_WARNING );
-#endif
-	pThis->aResizeTimer.Stop();
-	pThis->_Resize( pThis->nDelayedResizeAbsAvail,
-					pThis->bDelayedResizeRecalc );
-
-	return 0;
-}
 
 
 sal_Bool SwHTMLTableLayout::Resize( sal_uInt16 nAbsAvail, sal_Bool bRecalc,

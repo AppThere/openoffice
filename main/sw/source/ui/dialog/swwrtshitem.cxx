@@ -41,7 +41,3 @@ int	SwWrtShellItem::operator==( const SfxPoolItem& rItem) const
 	return ((SwWrtShellItem&)rItem).pWrtSh == pWrtSh;
 }
 
-SfxPoolItem* SwWrtShellItem::Clone( SfxItemPool * /*pPool*/ ) const
-{
-	return new SwWrtShellItem( *this );
-}

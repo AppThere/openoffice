@@ -81,130 +81,6 @@ const sal_Char sObjectReplacements[] = "ObjectReplacements/";
 
 // ---------------------------------------------------------------------
 
-SwNoTxtNode *SwXMLTextParagraphExport::GetNoTxtNode(
-	const Reference < XPropertySet >& rPropSet ) const
-{
-	Reference<XUnoTunnel> xCrsrTunnel( rPropSet, UNO_QUERY );
-	ASSERT( xCrsrTunnel.is(), "missing XUnoTunnel for embedded" );
-	SwXFrame *pFrame = reinterpret_cast< SwXFrame * >(
-				sal::static_int_cast< sal_IntPtr >( xCrsrTunnel->getSomething( SwXFrame::getUnoTunnelId() )));
-	ASSERT( pFrame, "SwXFrame missing" );
-	SwFrmFmt *pFrmFmt = pFrame->GetFrmFmt();
-	const SwFmtCntnt& rCntnt = pFrmFmt->GetCntnt();
-	const SwNodeIndex *pNdIdx = rCntnt.GetCntntIdx();
-	return	pNdIdx->GetNodes()[pNdIdx->GetIndex() + 1]->GetNoTxtNode();
-}
-
-void SwXMLTextParagraphExport::exportStyleContent(
-		const Reference< XStyle > & rStyle )
-{
-
-	const SwXStyle* pStyle = 0;
-	Reference<XUnoTunnel> xStyleTunnel( rStyle, UNO_QUERY);
-	if( xStyleTunnel.is() )
-	{
-		pStyle = reinterpret_cast< SwXStyle * >(
-				sal::static_int_cast< sal_IntPtr >( xStyleTunnel->getSomething( SwXStyle::getUnoTunnelId() )));
-	}
-	if( pStyle && SFX_STYLE_FAMILY_PARA == pStyle->GetFamily() )
-	{
-		const SwDoc *pDoc = pStyle->GetDoc();
-		const SwTxtFmtColl *pColl =
-			pDoc->FindTxtFmtCollByName( pStyle->GetStyleName() );
-		ASSERT( pColl, "There is the text collection?" );
-		if( pColl && RES_CONDTXTFMTCOLL == pColl->Which() )
-		{
-			const SwFmtCollConditions& rConditions =
-				((const SwConditionTxtFmtColl *)pColl)->GetCondColls();
-			for( sal_uInt16 i=0; i < rConditions.Count(); i++ )
-			{
-				const SwCollCondition& rCond = *rConditions[i];
-
-				enum XMLTokenEnum eFunc = XML_TOKEN_INVALID;
-				OUStringBuffer sBuffer( 20 );
-				switch( rCond.GetCondition() )
-				{
-				case PARA_IN_LIST:
-					eFunc = XML_LIST_LEVEL;
-					sBuffer.append( (sal_Int32)(rCond.GetSubCondition()+1) );
-					break;
-				case PARA_IN_OUTLINE:
-					eFunc = XML_OUTLINE_LEVEL;
-					sBuffer.append( (sal_Int32)(rCond.GetSubCondition()+1) );
-					break;
-				case PARA_IN_FRAME:
-					eFunc = XML_TEXT_BOX;
-					break;
-				case PARA_IN_TABLEHEAD:
-					eFunc = XML_TABLE_HEADER;
-					break;
-				case PARA_IN_TABLEBODY:
-					eFunc = XML_TABLE;
-					break;
-				case PARA_IN_SECTION:
-					eFunc = XML_SECTION;
-					break;
-				case PARA_IN_FOOTENOTE:
-					eFunc = XML_FOOTNOTE;
-					break;
-				case PARA_IN_FOOTER:
-					eFunc = XML_FOOTER;
-					break;
-				case PARA_IN_HEADER:
-					eFunc = XML_HEADER;
-					break;
-				case PARA_IN_ENDNOTE:
-					eFunc = XML_ENDNOTE;
-					break;
-				}
-				OUString sVal( sBuffer.makeStringAndClear() );
-
-				DBG_ASSERT( eFunc != XML_TOKEN_INVALID,
-                            "SwXMLExport::ExportFmt: unknown condition" );
-				if( eFunc != XML_TOKEN_INVALID )
-				{
-					sBuffer.append( GetXMLToken(eFunc) );
-					sBuffer.append( (sal_Unicode)'(' );
-					sBuffer.append( (sal_Unicode)')' );
-					if( sVal.getLength() )
-					{
-						sBuffer.append( (sal_Unicode)'=' );
-						sBuffer.append( sVal );
-					}
-
-					GetExport().AddAttribute( XML_NAMESPACE_STYLE,
-								XML_CONDITION,
-								sBuffer.makeStringAndClear() );
-					String aString;
-					SwStyleNameMapper::FillProgName(
-									rCond.GetTxtFmtColl()->GetName(),
-									aString,
-									nsSwGetPoolIdFromName::GET_POOLID_TXTCOLL,
-									sal_True);
-					aString = GetExport().EncodeStyleName( aString );
-					GetExport().AddAttribute( XML_NAMESPACE_STYLE,
-								XML_APPLY_STYLE_NAME, aString );
-					SvXMLElementExport aElem( GetExport(), XML_NAMESPACE_STYLE,
-											  XML_MAP, sal_True, sal_True );
-				}
-			}
-		}
-	}
-}
-
-SwXMLTextParagraphExport::SwXMLTextParagraphExport(
-		SwXMLExport& rExp,
-	 	SvXMLAutoStylePoolP& _rAutoStylePool ) :
-	XMLTextParagraphExport( rExp, _rAutoStylePool ),
-	sTextTable( RTL_CONSTASCII_USTRINGPARAM( "TextTable" ) ),
-	sEmbeddedObjectProtocol( RTL_CONSTASCII_USTRINGPARAM( "vnd.sun.star.EmbeddedObject:" ) ),
-	sGraphicObjectProtocol( RTL_CONSTASCII_USTRINGPARAM( "vnd.sun.star.GraphicObject:" ) ),
-	aAppletClassId( SO3_APPLET_CLASSID ),
-	aPluginClassId( SO3_PLUGIN_CLASSID ),
-	aIFrameClassId( SO3_IFRAME_CLASSID ),
-	aOutplaceClassId( SO3_OUT_CLASSID )
-{
-}
 
 SwXMLTextParagraphExport::~SwXMLTextParagraphExport()
 {
@@ -239,148 +115,9 @@ void SwXMLTextParagraphExport::setTextEmbeddedGraphicURL(
 }
 
 
-static void lcl_addURL ( SvXMLExport &rExport, const String &rURL,
-						 sal_Bool bToRel = sal_True )
-{
-    String sRelURL;
 
-	if( bToRel && (rURL.Len() > 0) )
-    sRelURL = URIHelper::simpleNormalizedMakeRelative(rExport.GetOrigFileName(),
-              rURL);
-	else
-		sRelURL = rURL;
 
-    if (sRelURL.Len())
-    {
-        rExport.AddAttribute ( XML_NAMESPACE_XLINK, XML_HREF, sRelURL );
-        rExport.AddAttribute ( XML_NAMESPACE_XLINK, XML_TYPE, XML_SIMPLE );
-        rExport.AddAttribute ( XML_NAMESPACE_XLINK, XML_SHOW, XML_EMBED );
-        rExport.AddAttribute ( XML_NAMESPACE_XLINK, XML_ACTUATE, XML_ONLOAD );
-    }
-}
 
-void lcl_addAspect(
-		const svt::EmbeddedObjectRef& rObj,
-		const XMLPropertyState **pStates,
-		const UniReference < XMLPropertySetMapper >& rMapper )
-{
-	{
-		sal_Int64 nAspect = rObj.GetViewAspect();
-
-		if ( nAspect )
-		{
-			*pStates = new XMLPropertyState( rMapper->FindEntryIndex( CTF_OLE_DRAW_ASPECT ), uno::makeAny( nAspect ) );
-			pStates++;
-		}
-	}
-}
-
-void lcl_addOutplaceProperties(
-		const svt::EmbeddedObjectRef& rObj,
-		const XMLPropertyState **pStates,
-		const UniReference < XMLPropertySetMapper >& rMapper )
-{
-	{
-        MapMode aMode( MAP_100TH_MM ); // the API expects this map mode for the embedded objects
-		Size aSize = rObj.GetSize( &aMode ); // get the size in the requested map mode
-
-        if( aSize.Width() && aSize.Height() )
-		{
-			Any aAny;
-            //aAny <<= (sal_Int32)rVisArea.Left();
-            aAny <<= 0L;
-			*pStates = new XMLPropertyState( rMapper->FindEntryIndex( CTF_OLE_VIS_AREA_LEFT ), aAny );
-			pStates++;
-
-            //aAny <<= (sal_Int32)rVisArea.Top();
-            aAny <<= 0L;
-			*pStates = new XMLPropertyState( rMapper->FindEntryIndex( CTF_OLE_VIS_AREA_TOP ), aAny );
-			pStates++;
-
-            //aAny <<= (sal_Int32)rVisArea.GetWidth();
-            aAny <<= (sal_Int32)aSize.Width();
-			*pStates = new XMLPropertyState( rMapper->FindEntryIndex( CTF_OLE_VIS_AREA_WIDTH ), aAny );
-			pStates++;
-
-            //aAny <<= (sal_Int32)rVisArea.GetHeight();
-            aAny <<= (sal_Int32)aSize.Height();
-			*pStates = new XMLPropertyState( rMapper->FindEntryIndex( CTF_OLE_VIS_AREA_HEIGHT ), aAny );
-			pStates++;
-		}
-	}
-}
-
-void lcl_addFrameProperties(
-        const uno::Reference < embed::XEmbeddedObject >& xObj,
-		const XMLPropertyState **pStates,
-		const UniReference < XMLPropertySetMapper >& rMapper )
-{
-    if ( !::svt::EmbeddedObjectRef::TryRunningState( xObj ) )
-        return;
-
-    uno::Reference < beans::XPropertySet > xSet( xObj->getComponent(), uno::UNO_QUERY );
-    if ( !xSet.is() )
-        return;
-
-    ::rtl::OUString aURL;
-    Any aAny = xSet->getPropertyValue( ::rtl::OUString::createFromAscii("FrameURL") );
-    aAny >>= aURL;
-
-    ::rtl::OUString aName;
-    aAny = xSet->getPropertyValue( ::rtl::OUString::createFromAscii("FrameName") );
-    aAny >>= aName;
-
-    sal_Bool bIsAutoScroll = sal_False, bIsScrollingMode;
-    aAny = xSet->getPropertyValue( ::rtl::OUString::createFromAscii("FrameIsAutoScroll") );
-    aAny >>= bIsAutoScroll;
-    if ( !bIsAutoScroll )
-    {
-        aAny = xSet->getPropertyValue( ::rtl::OUString::createFromAscii("FrameIsScrollingMode") );
-        aAny >>= bIsScrollingMode;
-    }
-
-    sal_Bool bIsBorderSet, bIsAutoBorder = sal_False;
-    aAny = xSet->getPropertyValue( ::rtl::OUString::createFromAscii("FrameIsAutoBorder") );
-    aAny >>= bIsAutoBorder;
-    if ( !bIsAutoBorder )
-    {
-        aAny = xSet->getPropertyValue( ::rtl::OUString::createFromAscii("FrameIsBorder") );
-        aAny >>= bIsBorderSet;
-    }
-
-    sal_Int32 nWidth, nHeight;
-    aAny = xSet->getPropertyValue( ::rtl::OUString::createFromAscii("FrameMarginWidth") );
-    aAny >>= nWidth;
-    aAny = xSet->getPropertyValue( ::rtl::OUString::createFromAscii("FrameMarginHeight") );
-    aAny >>= nHeight;
-
-    if( !bIsAutoScroll )
-	{
-        Any aAny2( &bIsScrollingMode, ::getBooleanCppuType() );
-		*pStates = new XMLPropertyState( rMapper->FindEntryIndex( CTF_FRAME_DISPLAY_SCROLLBAR ), aAny2 );
-		pStates++;
-	}
-    if( !bIsAutoBorder )
-	{
-        Any aAny2( &bIsBorderSet, ::getBooleanCppuType() );
-		*pStates = new XMLPropertyState( rMapper->FindEntryIndex( CTF_FRAME_DISPLAY_BORDER ), aAny2 );
-		pStates++;
-	}
-    if( SIZE_NOT_SET != nWidth )
-	{
-		Any aAny2;
-        aAny <<= nWidth;
-		*pStates = new XMLPropertyState( rMapper->FindEntryIndex( CTF_FRAME_MARGIN_HORI ), aAny2 );
-		pStates++;
-	}
-    if( SIZE_NOT_SET != nHeight )
-	{
-		Any aAny2;
-        aAny <<= nHeight;
-		*pStates = new XMLPropertyState( rMapper->FindEntryIndex( CTF_FRAME_MARGIN_VERT ), aAny2 );
-		pStates++;
-	}
-}
 
 void SwXMLTextParagraphExport::_collectTextEmbeddedAutoStyles(
 		const Reference < XPropertySet > & rPropSet )
@@ -391,13 +128,6 @@ void SwXMLTextParagraphExport::_collectTextEmbeddedAutoStyles(
 		return;
 
 	const XMLPropertyState *aStates[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
-    SvGlobalName aClassId( rObjRef->getClassID() );
-
-    if( aIFrameClassId == aClassId )
-	{
-        lcl_addFrameProperties( rObjRef.GetObject(), aStates,
-		   	GetAutoFramePropMapper()->getPropertySetMapper() );
-	}
     else if ( !SotExchange::IsInternal( aClassId ) )
     {
         lcl_addOutplaceProperties( rObjRef, aStates,
@@ -410,11 +140,6 @@ void SwXMLTextParagraphExport::_collectTextEmbeddedAutoStyles(
 	Add( XML_STYLE_FAMILY_TEXT_FRAME, rPropSet, aStates );
 
 	const XMLPropertyState **pStates = aStates;
-	while( *pStates )
-	{
-		delete *pStates;
-		pStates++;
-	}
 }
 
 void SwXMLTextParagraphExport::_exportTextEmbedded(
@@ -427,13 +152,6 @@ void SwXMLTextParagraphExport::_exportTextEmbedded(
     if( !rObjRef.is() )
 		return;
 
-    SvGlobalName aClassId( rObjRef->getClassID() );
-
-    SvEmbeddedObjectTypes nType = SV_EMBEDDED_OWN;
-	if( aPluginClassId == aClassId )
-	{
-        nType = SV_EMBEDDED_PLUGIN;
-	}
 	else if( aAppletClassId == aClassId )
 	{
         nType = SV_EMBEDDED_APPLET;
@@ -461,27 +179,6 @@ void SwXMLTextParagraphExport::_exportTextEmbedded(
 
 	const XMLPropertyState *aStates[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
 	switch( nType )
-	{
-	case SV_EMBEDDED_FRAME:
-        lcl_addFrameProperties( rObjRef.GetObject(), aStates,
-			GetAutoFramePropMapper()->getPropertySetMapper() );
-		break;
-	case SV_EMBEDDED_OUTPLACE:
-        lcl_addOutplaceProperties( rObjRef, aStates,
-			GetAutoFramePropMapper()->getPropertySetMapper() );
-		break;
-	default:
-		;
-	}
-
-    lcl_addAspect( rObjRef, aStates,
-		GetAutoFramePropMapper()->getPropertySetMapper() );
-
-	OUString sAutoStyle( sStyle );
-	sAutoStyle = Find( XML_STYLE_FAMILY_TEXT_FRAME, rPropSet, sStyle,
-					   aStates );
-	const XMLPropertyState **pStates = aStates;
-	while( *pStates )
 	{
 		delete *pStates;
 		pStates++;
@@ -528,134 +225,6 @@ void SwXMLTextParagraphExport::_exportTextEmbedded(
 			sURL = GetExport().AddEmbeddedObject( sURL );
 			lcl_addURL( rXMLExport, sURL, sal_False );
 		}
-		if( SV_EMBEDDED_OWN == nType && pOLENd->GetChartTblName().Len() )
-		{
-			OUString sRange( pOLENd->GetChartTblName() );
-			OUStringBuffer aBuffer( sRange.getLength() + 2 );
-			for( sal_Int32 i=0; i < sRange.getLength(); i++ )
-			{
-				sal_Unicode c = sRange[i];
-				switch( c  )
-				{
-					case ' ':
-					case '.':
-					case '\'':
-					case '\\':
-						if( !aBuffer.getLength() )
-						{
-							aBuffer.append( (sal_Unicode)'\'' );
-							aBuffer.append( sRange.copy( 0, i ) );
-						}
-						if( '\'' == c || '\\' == c )
-							aBuffer.append( (sal_Unicode)'\\' );
-						// no break!
-					default:
-						if( aBuffer.getLength() )
-							aBuffer.append( c );
-				}
-			}
-			if( aBuffer.getLength() )
-			{
-				aBuffer.append( (sal_Unicode)'\'' );
-				sRange = aBuffer.makeStringAndClear();
-			}
-
-			rXMLExport.AddAttribute( XML_NAMESPACE_DRAW, XML_NOTIFY_ON_UPDATE_OF_RANGES,
-			sRange );
-		}
-		eElementName = SV_EMBEDDED_OUTPLACE==nType ? XML_OBJECT_OLE
-												   : XML_OBJECT;
-		break;
-	case SV_EMBEDDED_APPLET:
-		{
-			// It's an applet!
-            if( svt::EmbeddedObjectRef::TryRunningState( rObjRef.GetObject() ) )
-            {
-                uno::Reference < beans::XPropertySet > xSet( rObjRef->getComponent(), uno::UNO_QUERY );
-                ::rtl::OUString aStr;
-                Any aAny2 = xSet->getPropertyValue( ::rtl::OUString::createFromAscii("AppletCodeBase") );
-                aAny2 >>= aStr;
-                if (aStr.getLength() )
-                    lcl_addURL(rXMLExport, aStr);
-
-                aAny2 = xSet->getPropertyValue( ::rtl::OUString::createFromAscii("AppletName") );
-                aAny2 >>= aStr;
-                if (aStr.getLength())
-                    rXMLExport.AddAttribute( XML_NAMESPACE_DRAW, XML_APPLET_NAME, aStr );
-
-                aAny2 = xSet->getPropertyValue( ::rtl::OUString::createFromAscii("AppletCode") );
-                aAny2 >>= aStr;
-                rXMLExport.AddAttribute( XML_NAMESPACE_DRAW, XML_CODE, aStr );
-
-                sal_Bool bScript = sal_False;
-                aAny2 = xSet->getPropertyValue( ::rtl::OUString::createFromAscii("AppletIsScript") );
-                aAny2 >>= bScript;
-                rXMLExport.AddAttribute( XML_NAMESPACE_DRAW, XML_MAY_SCRIPT, bScript ? XML_TRUE : XML_FALSE );
-
-                uno::Sequence < beans::PropertyValue > aProps;
-                aAny2 = xSet->getPropertyValue( ::rtl::OUString::createFromAscii("AppletCommands") );
-                aAny2 >>= aProps;
-
-                sal_Int32 i = aProps.getLength();
-                while ( i > 0 )
-                {
-                    beans::PropertyValue& aProp = aProps[--i];
-                    sal_uInt16 nType2 = SwApplet_Impl::GetOptionType( aProp.Name, sal_True );
-                    if ( nType2 == SWHTML_OPTTYPE_TAG)
-                    {
-                        ::rtl::OUString aStr2;
-                        aProp.Value >>= aStr2;
-                        rXMLExport.AddAttribute( XML_NAMESPACE_DRAW, aProp.Name, aStr2);
-                    }
-                }
-
-                eElementName = XML_APPLET;
-            }
-		}
-		break;
-	case SV_EMBEDDED_PLUGIN:
-		{
-			// It's a plugin!
-            if ( svt::EmbeddedObjectRef::TryRunningState( rObjRef.GetObject() ) )
-            {
-                uno::Reference < beans::XPropertySet > xSet( rObjRef->getComponent(), uno::UNO_QUERY );
-                ::rtl::OUString aStr;
-                Any aAny2 = xSet->getPropertyValue( ::rtl::OUString::createFromAscii("PluginURL") );
-                aAny2 >>= aStr;
-                lcl_addURL( rXMLExport, aStr );
-
-                aAny2 = xSet->getPropertyValue( ::rtl::OUString::createFromAscii("PluginMimeType") );
-                aAny2 >>= aStr;
-                if (aStr.getLength())
-                    rXMLExport.AddAttribute( XML_NAMESPACE_DRAW, XML_MIME_TYPE, aStr );
-                eElementName = XML_PLUGIN;
-            }
-		}
-		break;
-	case SV_EMBEDDED_FRAME:
-		{
-			// It's a floating frame!
-            if ( svt::EmbeddedObjectRef::TryRunningState( rObjRef.GetObject() ) )
-            {
-                uno::Reference < beans::XPropertySet > xSet( rObjRef->getComponent(), uno::UNO_QUERY );
-                ::rtl::OUString aStr;
-                Any aAny2 = xSet->getPropertyValue( ::rtl::OUString::createFromAscii("FrameURL") );
-                aAny2 >>= aStr;
-
-                lcl_addURL( rXMLExport, aStr );
-
-                aAny2 = xSet->getPropertyValue( ::rtl::OUString::createFromAscii("FrameName") );
-                aAny2 >>= aStr;
-
-                if (aStr.getLength())
-                    rXMLExport.AddAttribute( XML_NAMESPACE_DRAW, XML_FRAME_NAME, aStr );
-                eElementName = XML_FLOATING_FRAME;
-            }
-		}
-		break;
-	default:
-		ASSERT( sal_False, "unknown object type! Base class should have been called!" );
-	}
 
 	{
 		SvXMLElementExport aElementExport( rXMLExport, XML_NAMESPACE_DRAW, eElementName,

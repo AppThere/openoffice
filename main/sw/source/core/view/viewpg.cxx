@@ -52,33 +52,7 @@
 using namespace ::com::sun::star;
 
 
-// OD 12.12.2002 #103492#
-SwPagePreviewLayout* ViewShell::PagePreviewLayout()
-{
-	return Imp()->PagePreviewLayout();
-}
 
-void ViewShell::ShowPreViewSelection( sal_uInt16 nSelPage )
-{
-	Imp()->InvalidateAccessiblePreViewSelection( nSelPage );
-}
-
-/** adjust view options for page preview
-
-	OD 09.01.2003 #i6467#
-*/
-void ViewShell::AdjustOptionsForPagePreview(SwPrintData const& rPrintOptions)
-{
-	if ( !IsPreView() )
-	{
-		ASSERT( false, "view shell doesn't belong to a page preview - no adjustment of its view options");
-		return;
-	}
-
-	PrepareForPrint( rPrintOptions );
-
-	return;
-}
 
 // print brochure
 // OD 05.05.2003 #i14016# - consider empty pages on calculation of the scaling

@@ -52,64 +52,7 @@ SwIoDetect aFilterDetect[] =
 const sal_Char* SwIoDetect::IsReader(const sal_Char* pHeader, sal_uLong nLen_,
     const String & /*rFileName*/, const String& /*rUserData*/) const
 {
-    // Filter erkennung
-    struct W1_FIB
-    {
-        SVBT16 wIdent;      // 0x0 int magic number
-        SVBT16 nFib;        // 0x2 FIB version written
-        SVBT16 nProduct;    // 0x4 product version written by
-        SVBT16 nlocale;     // 0x6 language stamp---localized version;
-        SVBT16 pnNext;      // 0x8
-        SVBT16 fFlags;
 
-        sal_uInt16 nFibGet()    { return SVBT16ToShort(nFib); }
-        sal_uInt16 wIdentGet()  { return SVBT16ToShort(wIdent); }
-        sal_uInt16 fFlagsGet()  { return SVBT16ToShort(fFlags); }
-        // SVBT16 fComplex :1;// 0004 when 1, file is in complex, fast-saved format.
-        sal_Bool fComplexGet()  { return static_cast< sal_Bool >((fFlagsGet() >> 2) & 1); }
-    };
-
-    int bRet = sal_False;
-    rtl::OString aName( pName );
-    if ( sHTML == aName )
-        bRet = HTMLParser::IsHTMLFormat( pHeader, sal_True, RTL_TEXTENCODING_DONTKNOW );
-    else if ( FILTER_RTF == aName )
-        bRet = 0 == strncmp( "{\\rtf", pHeader, 5 );
-    else if ( sWW5 == aName )
-    {
-        W1_FIB *pW1Header = (W1_FIB*)pHeader;
-        if (pW1Header->wIdentGet() == 0xA5DC && pW1Header->nFibGet() == 0x65)
-            bRet = true; /*WW5*/
-        else if (pW1Header->wIdentGet() == 0xA5DB && pW1Header->nFibGet() == 0x2D)
-            bRet = true; /*WW2*/
-    }
-    else if ( sWW1 == aName )
-    {
-        bRet = (( ((W1_FIB*)pHeader)->wIdentGet() == 0xA59C
-                    && ((W1_FIB*)pHeader)->nFibGet() == 0x21)
-                && ((W1_FIB*)pHeader)->fComplexGet() == 0);
-    }
-    else if ( FILTER_TEXT == aName )
-        bRet = SwIoSystem::IsDetectableText(pHeader, nLen_);
-    else if ( FILTER_TEXT_DLG == aName)
-        bRet = SwIoSystem::IsDetectableText( pHeader, nLen_, 0, 0, 0, true);
-    return bRet ? pName : 0;
-}
-
-const String SwIoSystem::GetSubStorageName( const SfxFilter& rFltr )
-{
-    /* bei den StorageFiltern noch den SubStorageNamen setzen */
-    const String& rUserData = rFltr.GetUserData();
-    if( rUserData.EqualsAscii(FILTER_XML) ||
-        rUserData.EqualsAscii(FILTER_XMLV) ||
-        rUserData.EqualsAscii(FILTER_XMLVW) )
-        return String::CreateFromAscii(
-                RTL_CONSTASCII_STRINGPARAM( "content.xml" ));
-    if( rUserData.EqualsAscii(sWW6) || rUserData.EqualsAscii(FILTER_WW8) )
-        return String::CreateFromAscii(
-                RTL_CONSTASCII_STRINGPARAM( "WordDocument" ));
-    return String::CreateFromAscii( RTL_CONSTASCII_STRINGPARAM( "" ));
-}
 
 const SfxFilter* SwIoSystem::GetFilterOfFormat(const String& rFmtNm,
     const SfxFilterContainer* pCnt)
@@ -580,9 +523,3 @@ bool SwIoSystem::IsDetectableText(const sal_Char* pBuf, sal_uLong &rLen,
     return bEncodedFilter || (!bIsBareUnicode && eSysLE == eLineEnd);
 }
 
-const SfxFilter* SwIoSystem::GetTextFilter( const sal_Char* pBuf, sal_uLong nLen)
-{
-    bool bAuto = IsDetectableText(pBuf, nLen);
-    const sal_Char* pNm = bAuto ? FILTER_TEXT : FILTER_TEXT_DLG;
-    return SwIoSystem::GetFilterOfFormat( String::CreateFromAscii(pNm), 0 );
-}

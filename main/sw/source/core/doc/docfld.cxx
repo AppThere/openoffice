@@ -269,423 +269,6 @@ void SwDoc::RemoveFldType(sal_uInt16 nFld)
 	}
 }
 
-const SwFldTypes* SwDoc::GetFldTypes() const
-{
-    return pFldTypes;
-}
-
-/*--------------------------------------------------------------------
-	Beschreibung: Den ersten Typen mit ResId und Namen finden
- --------------------------------------------------------------------*/
-
-SwFieldType* SwDoc::GetFldType(
-    sal_uInt16 nResId,
-    const String& rName,
-    bool bDbFieldMatching // used in some UNO calls for RES_DBFLD to use different string matching code #i51815#
-    ) const
-{
-	sal_uInt16 nSize = pFldTypes->Count(), i = 0;
-	const ::utl::TransliterationWrapper& rSCmp = GetAppCmpStrIgnore();
-
-	switch( nResId )
-	{
-	case RES_SETEXPFLD:
-			//JP 29.01.96: SequenceFelder beginnen aber bei INIT_FLDTYPES - 3!!
-			//			   Sonst gibt es doppelte Nummernkreise!!
-			//MIB 14.03.95: Ab sofort verlaesst sich auch der SW3-Reader
-			//beim Aufbau der String-Pools und beim Einlesen von SetExp-Feldern
-			//hierauf
-		i = INIT_FLDTYPES - INIT_SEQ_FLDTYPES;
-		break;
-
-	case RES_DBFLD:
-	case RES_USERFLD:
-	case RES_DDEFLD:
-	case RES_AUTHORITY:
-		i = INIT_FLDTYPES;
-		break;
-	}
-
-	SwFieldType* pRet = 0;
-	for( ; i < nSize; ++i )
-	{
-		SwFieldType* pFldType = (*pFldTypes)[i];
-
-		String aFldName( pFldType->GetName() );
-		if (bDbFieldMatching && nResId == RES_DBFLD)	// #i51815#
-			aFldName.SearchAndReplaceAll(DB_DELIM, '.');
-
-		if( nResId == pFldType->Which() &&
-			rSCmp.isEqual( rName, aFldName ))
-		{
-			pRet = pFldType;
-			break;
-		}
-	}
-	return pRet;
-}
-
-
-/*************************************************************************
-|*				  SwDoc::UpdateFlds()
-|*	  Beschreibung		Felder updaten
-*************************************************************************/
-/*
- *	  Alle sollen neu evaluiert werden.
- */
-
-void SwDoc::UpdateFlds( SfxPoolItem *pNewHt, bool bCloseDB )
-{
-    // Modify() fuer jeden Feldtypen rufen,
-	// abhaengige SwTxtFld werden benachrichtigt ...
-
-	for( sal_uInt16 i=0; i < pFldTypes->Count(); ++i)
-	{
-		switch( (*pFldTypes)[i]->Which() )
-		{
-			// Tabellen-Felder als vorletztes Updaten
-			// Referenzen als letztes Updaten
-		case RES_GETREFFLD:
-		case RES_TABLEFLD:
-		case RES_DBFLD:
-		case RES_JUMPEDITFLD:
-		case RES_REFPAGESETFLD: 	// werden nie expandiert!
-			break;
-
-		case RES_DDEFLD:
-		{
-			if( !pNewHt )
-			{
-				SwMsgPoolItem aUpdateDDE( RES_UPDATEDDETBL );
-				(*pFldTypes)[i]->ModifyNotification( 0, &aUpdateDDE );
-			}
-			else
-				(*pFldTypes)[i]->ModifyNotification( 0, pNewHt );
-			break;
-		}
-		case RES_GETEXPFLD:
-		case RES_SETEXPFLD:
-		case RES_HIDDENTXTFLD:
-		case RES_HIDDENPARAFLD:
-			// Expression-Felder werden gesondert behandelt
-			if( !pNewHt )
-				break;
-		default:
-			(*pFldTypes)[i]->ModifyNotification ( 0, pNewHt );
-		}
-	}
-
-	if( !IsExpFldsLocked() )
-		UpdateExpFlds( 0, sal_False );		// Expression-Felder Updaten
-
-	// Tabellen
-	UpdateTblFlds(pNewHt);
-
-	// Referenzen
-	UpdateRefFlds(pNewHt);
-
-	if( bCloseDB )
-		GetNewDBMgr()->CloseAll();
-
-	// Nur bei KomplettUpdate evaluieren
-	SetModified();
-}
-
-/******************************************************************************
- *						void SwDoc::UpdateUsrFlds()
- ******************************************************************************/
-
-void SwDoc::UpdateUsrFlds()
-{
-	SwCalc* pCalc = 0;
-	const SwFieldType* pFldType;
-	for( sal_uInt16 i = INIT_FLDTYPES; i < pFldTypes->Count(); ++i )
-		if( RES_USERFLD == ( pFldType = (*pFldTypes)[i] )->Which() )
-		{
-			if( !pCalc )
-				pCalc = new SwCalc( *this );
-			((SwUserFieldType*)pFldType)->GetValue( *pCalc );
-		}
-
-	if( pCalc )
-	{
-		delete pCalc;
-		SetModified();
-	}
-}
-
-/*--------------------------------------------------------------------
-	Beschreibung: Referenzfelder und TableFelder erneuern
- --------------------------------------------------------------------*/
-
-void SwDoc::UpdateRefFlds( SfxPoolItem* pHt )
-{
-	SwFieldType* pFldType;
-	for( sal_uInt16 i = 0; i < pFldTypes->Count(); ++i )
-		if( RES_GETREFFLD == ( pFldType = (*pFldTypes)[i] )->Which() )
-			pFldType->ModifyNotification( 0, pHt );
-}
-
-void SwDoc::UpdateTblFlds( SfxPoolItem* pHt )
-{
-	ASSERT( !pHt || RES_TABLEFML_UPDATE  == pHt->Which(),
-			"Was ist das fuer ein MessageItem?" );
-
-	SwFieldType* pFldType(0);
-
-	for (sal_uInt16 i = 0; i < pFldTypes->Count(); ++i)
-	{
-		if( RES_TABLEFLD == ( pFldType = (*pFldTypes)[i] )->Which() )
-		{
-			SwTableFmlUpdate* pUpdtFld = 0;
-			if( pHt && RES_TABLEFML_UPDATE == pHt->Which() )
-				pUpdtFld = (SwTableFmlUpdate*)pHt;
-
-			SwIterator<SwFmtFld,SwFieldType> aIter( *pFldType );
-			for( SwFmtFld* pFmtFld = aIter.First(); pFmtFld; pFmtFld = aIter.Next() )
-            {
-				if( pFmtFld->GetTxtFld() )
-				{
-					SwTblField* pFld = (SwTblField*)pFmtFld->GetField();
-
-					if( pUpdtFld )
-					{
-						// bestimme Tabelle, in der das Feld steht
-						const SwTableNode* pTblNd;
-						const SwTxtNode& rTxtNd = pFmtFld->GetTxtFld()->GetTxtNode();
-						if( !rTxtNd.GetNodes().IsDocNodes() ||
-							0 == ( pTblNd = rTxtNd.FindTableNode() ) )
-							continue;
-
-						switch( pUpdtFld->eFlags )
-						{
-						case TBL_CALC:
-							// setze das Value-Flag zurueck
-							// JP 17.06.96: interne Darstellung auf alle Formeln
-							//				(Referenzen auf andere Tabellen!!!)
-							if( nsSwExtendedSubType::SUB_CMD & pFld->GetSubType() )
-								pFld->PtrToBoxNm( pUpdtFld->pTbl );
-							else
-								pFld->ChgValid( sal_False );
-							break;
-						case TBL_BOXNAME:
-							// ist es die gesuchte Tabelle ??
-							if( &pTblNd->GetTable() == pUpdtFld->pTbl )
-								// zur externen Darstellung
-								pFld->PtrToBoxNm( pUpdtFld->pTbl );
-							break;
-						case TBL_BOXPTR:
-							// zur internen Darstellung
-							// JP 17.06.96: interne Darstellung auf alle Formeln
-							//				(Referenzen auf andere Tabellen!!!)
-							pFld->BoxNmToPtr( pUpdtFld->pTbl );
-							break;
-						case TBL_RELBOXNAME:
-							// ist es die gesuchte Tabelle ??
-							if( &pTblNd->GetTable() == pUpdtFld->pTbl )
-								// zur relativen Darstellung
-								pFld->ToRelBoxNm( pUpdtFld->pTbl );
-							break;
-						default:
-							break;
-						}
-					}
-					else
-						// setze bei allen das Value-Flag zurueck
-						pFld->ChgValid( sal_False );
-				}
-            }
-
-			break;
-		}
-		pFldType = 0;
-	}
-
-	// und dann noch alle Tabellen Box Formeln abklappern
-	const SfxPoolItem* pItem;
-	sal_uInt32 nMaxItems = GetAttrPool().GetItemCount2( RES_BOXATR_FORMULA );
-    for (sal_uInt32 i = 0; i < nMaxItems; ++i)
-    {
-		if( 0 != (pItem = GetAttrPool().GetItem2( RES_BOXATR_FORMULA, i ) ) &&
-			((SwTblBoxFormula*)pItem)->GetDefinedIn() )
-		{
-			((SwTblBoxFormula*)pItem)->ChangeState( pHt );
-		}
-    }
-
-
-	// alle Felder/Boxen sind jetzt invalide, also kann das Rechnen anfangen
-	if( pHt && ( RES_TABLEFML_UPDATE != pHt->Which() ||
-				TBL_CALC != ((SwTableFmlUpdate*)pHt)->eFlags ))
-		return ;
-
-	SwCalc* pCalc = 0;
-
-	if( pFldType )
-	{
-		SwIterator<SwFmtFld,SwFieldType> aIter( *pFldType );
-		for( SwFmtFld* pFmtFld = aIter.Last(); pFmtFld; pFmtFld = aIter.Previous() )
-        {
-                // start calculation at the end
-                // new fields are inserted at the beginning of the modify chain
-                // that gives faster calculation on import
-                // mba: do we really need this "optimization"? Is it still valid?
-				SwTblField* pFld;
-				if( !pFmtFld->GetTxtFld() || (nsSwExtendedSubType::SUB_CMD &
-					(pFld = (SwTblField*)pFmtFld->GetField())->GetSubType() ))
-					continue;
-
-				// muss neu berechnet werden (und ist keine textuelle Anzeige)
-				if( !pFld->IsValid() )
-				{
-					// bestimme Tabelle, in der das Feld steht
-					const SwTxtNode& rTxtNd = pFmtFld->GetTxtFld()->GetTxtNode();
-					if( !rTxtNd.GetNodes().IsDocNodes() )
-						continue;
-					const SwTableNode* pTblNd = rTxtNd.FindTableNode();
-					if( !pTblNd )
-						continue;
-
-					// falls dieses Feld nicht in der zu updatenden
-					// Tabelle steht, ueberspringen !!
-					if( pHt && &pTblNd->GetTable() !=
-											((SwTableFmlUpdate*)pHt)->pTbl )
-						continue;
-
-					if( !pCalc )
-						pCalc = new SwCalc( *this );
-
-					// bestimme die Werte aller SetExpresion Felder, die
-					// bis zur Tabelle gueltig sind
-					SwFrm* pFrm = 0;
-					if( pTblNd->GetIndex() < GetNodes().GetEndOfExtras().GetIndex() )
-					{
-						// steht im Sonderbereich, wird teuer !!
-						Point aPt;		// den im Layout 1. Frame returnen - Tab.Kopfzeile !!
-						pFrm = rTxtNd.getLayoutFrm( GetCurrentLayout(), &aPt );
-						if( pFrm )
-						{
-							SwPosition aPos( *pTblNd );
-							if( GetBodyTxtNode( *this, aPos, *pFrm ) )
-								FldsToCalc( *pCalc, _SetGetExpFld(
-									aPos.nNode, pFmtFld->GetTxtFld(),
-									&aPos.nContent ));
-							else
-								pFrm = 0;
-						}
-					}
-					if( !pFrm )
-					{
-						// einen Index fuers bestimmen vom TextNode anlegen
-						SwNodeIndex aIdx( rTxtNd );
-						FldsToCalc( *pCalc,
-							_SetGetExpFld( aIdx, pFmtFld->GetTxtFld() ));
-					}
-
-					SwTblCalcPara aPara( *pCalc, pTblNd->GetTable() );
-					pFld->CalcField( aPara );
-					if( aPara.IsStackOverFlow() )
-					{
-						if( aPara.CalcWithStackOverflow() )
-							pFld->CalcField( aPara );
-#ifdef DBG_UTIL
-						else
-						{
-							// mind. ein ASSERT
-							ASSERT( sal_False, "the chain formula could not be calculated" );
-						}
-#endif
-					}
-					pCalc->SetCalcError( CALC_NOERR );
-				}
-				pFmtFld->ModifyNotification( 0, pHt );
-        }
-	}
-
-	// dann berechene noch die Formeln an den Boxen
-    for (sal_uInt32 i = 0; i < nMaxItems; ++i )
-    {
-		if( 0 != (pItem = GetAttrPool().GetItem2( RES_BOXATR_FORMULA, i ) ) &&
-			((SwTblBoxFormula*)pItem)->GetDefinedIn() &&
-			!((SwTblBoxFormula*)pItem)->IsValid() )
-		{
-			SwTblBoxFormula* pFml = (SwTblBoxFormula*)pItem;
-			SwTableBox* pBox = pFml->GetTableBox();
-			if( pBox && pBox->GetSttNd() &&
-				pBox->GetSttNd()->GetNodes().IsDocNodes() )
-			{
-				const SwTableNode* pTblNd = pBox->GetSttNd()->FindTableNode();
-				if( !pHt || &pTblNd->GetTable() ==
-											((SwTableFmlUpdate*)pHt)->pTbl )
-				{
-					double nValue;
-					if( !pCalc )
-						pCalc = new SwCalc( *this );
-
-					// bestimme die Werte aller SetExpresion Felder, die
-					// bis zur Tabelle gueltig sind
-					SwFrm* pFrm = 0;
-					if( pTblNd->GetIndex() < GetNodes().GetEndOfExtras().GetIndex() )
-					{
-						// steht im Sonderbereich, wird teuer !!
-						Point aPt;		// den im Layout 1. Frame returnen - Tab.Kopfzeile !!
-						SwNodeIndex aCNdIdx( *pTblNd, +2 );
-						SwCntntNode* pCNd = aCNdIdx.GetNode().GetCntntNode();
-						if( !pCNd )
-							pCNd = GetNodes().GoNext( &aCNdIdx );
-
-						if( pCNd && 0 != (pFrm = pCNd->getLayoutFrm( GetCurrentLayout(), &aPt )) )
-						{
-							SwPosition aPos( *pCNd );
-							if( GetBodyTxtNode( *this, aPos, *pFrm ) )
-								FldsToCalc( *pCalc, _SetGetExpFld( aPos.nNode ));
-							else
-								pFrm = 0;
-						}
-					}
-					if( !pFrm )
-					{
-						// einen Index fuers bestimmen vom TextNode anlegen
-						SwNodeIndex aIdx( *pTblNd );
-						FldsToCalc( *pCalc, _SetGetExpFld( aIdx ));
-					}
-
-					SwTblCalcPara aPara( *pCalc, pTblNd->GetTable() );
-					pFml->Calc( aPara, nValue );
-
-					if( aPara.IsStackOverFlow() )
-					{
-						if( aPara.CalcWithStackOverflow() )
-							pFml->Calc( aPara, nValue );
-#ifdef DBG_UTIL
-						else
-						{
-							// mind. ein ASSERT
-							ASSERT( sal_False, "the chain formula could not be calculated" );
-						}
-#endif
-					}
-
-					SwFrmFmt* pFmt = pBox->ClaimFrmFmt();
-					SfxItemSet aTmp( GetAttrPool(),
-									RES_BOXATR_BEGIN,RES_BOXATR_END-1 );
-
-					if( pCalc->IsCalcError() )
-						nValue = DBL_MAX;
-					aTmp.Put( SwTblBoxValue( nValue ));
-					if( SFX_ITEM_SET != pFmt->GetItemState( RES_BOXATR_FORMAT ))
-						aTmp.Put( SwTblBoxNumFormat( 0 ));
-                    pFmt->SetFmtAttr( aTmp );
-
-					pCalc->SetCalcError( CALC_NOERR );
-				}
-			}
-		}
-    }
-
-	if( pCalc )
-		delete pCalc;
-}
 
 void SwDoc::UpdatePageFlds( SfxPoolItem* pMsgHnt )
 {
@@ -734,10 +317,6 @@ bool SwDoc::IsExpFldsLocked() const
     return 0 != nLockExpFld;
 }
 
-SwDocUpdtFld& SwDoc::GetUpdtFlds() const
-{
-    return *pUpdtFlds;
-}
 
 bool SwDoc::IsNewFldLst() const
 {
@@ -783,26 +362,6 @@ _SetGetExpFld::_SetGetExpFld( const SwNodeIndex& rNdIdx,
 		nCntnt = *rINet.GetStart();
 }
 
-	//Erweiterung fuer Sections:
-	//	diese haben immer als Content-Position 0xffff !!
-	//	Auf dieser steht nie ein Feld, maximal bis STRING_MAXLEN moeglich
-_SetGetExpFld::_SetGetExpFld( const SwSectionNode& rSectNd,
-								const SwPosition* pPos )
-{
-	eSetGetExpFldType = SECTIONNODE;
-	CNTNT.pSection = &rSectNd.GetSection();
-
-	if( pPos )
-	{
-		nNode = pPos->nNode.GetIndex();
-		nCntnt = pPos->nContent.GetIndex();
-	}
-	else
-	{
-		nNode = rSectNd.GetIndex();
-		nCntnt = 0;
-	}
-}
 
 _SetGetExpFld::_SetGetExpFld( const SwTableBox& rTBox, const SwPosition* pPos )
 {
@@ -902,14 +461,6 @@ void _SetGetExpFld::SetBodyPos( const SwCntntFrm& rFrm )
 		ASSERT( ::GetBodyTxtNode( rDoc, aPos, rFrm ), "wo steht das Feld" );
 #else
 		::GetBodyTxtNode( rDoc, aPos, rFrm );
-#endif
-		nNode = aPos.nNode.GetIndex();
-		nCntnt = aPos.nContent.GetIndex();
-	}
-}
-
-sal_Bool _SetGetExpFld::operator==( const _SetGetExpFld& rFld ) const
-{
     return nNode == rFld.nNode
            && nCntnt == rFld.nCntnt
            && ( !CNTNT.pTxtFld
@@ -967,49 +518,6 @@ sal_Bool _SetGetExpFld::operator<( const _SetGetExpFld& rFld ) const
 	return GetCntPosFromCntnt() < rFld.GetCntPosFromCntnt();
 }
 
-const SwNode* _SetGetExpFld::GetNodeFromCntnt() const
-{
-	const SwNode* pRet = 0;
-	if( CNTNT.pTxtFld )
-		switch( eSetGetExpFldType )
-		{
-		case TEXTFIELD:
-			pRet = &CNTNT.pTxtFld->GetTxtNode();
-			break;
-
-		case TEXTINET:
-			pRet = &CNTNT.pTxtINet->GetTxtNode();
-			break;
-
-		case SECTIONNODE:
-			pRet = CNTNT.pSection->GetFmt()->GetSectionNode();
-			break;
-
-		case CRSRPOS:
-			pRet = &CNTNT.pPos->nNode.GetNode();
-			break;
-
-		case TEXTTOXMARK:
-			pRet = &CNTNT.pTxtTOX->GetTxtNode();
-			break;
-
-		case TABLEBOX:
-			if( CNTNT.pTBox->GetSttNd() )
-			{
-				SwNodeIndex aIdx( *CNTNT.pTBox->GetSttNd() );
-				pRet = aIdx.GetNode().GetNodes().GoNext( &aIdx );
-			}
-			break;
-
-		case FLYFRAME:
-			{
-				SwNodeIndex aIdx( *CNTNT.pFlyFmt->GetCntnt().GetCntntIdx() );
-				pRet = aIdx.GetNode().GetNodes().GoNext( &aIdx );
-			}
-			break;
-		}
-	return pRet;
-}
 
 xub_StrLen _SetGetExpFld::GetCntPosFromCntnt() const
 {
@@ -1038,19 +546,6 @@ _HashStr::_HashStr( const String& rName, const String& rText,
 	pNext = pNxt;
 }
 
-// suche nach dem Namen, ist er vorhanden, returne seinen String, sonst
-// einen LeerString
-void LookString( SwHash** ppTbl, sal_uInt16 nSize, const String& rName,
-					String& rRet, sal_uInt16* pPos )
-{
-	rRet = rName;
-	rRet.EraseLeadingChars().EraseTrailingChars();
-	SwHash* pFnd = Find( rRet, ppTbl, nSize, pPos );
-	if( pFnd )
-		rRet = ((_HashStr*)pFnd)->aSetStr;
-	else
-		rRet.Erase();
-}
 
 /*--------------------------------------------------------------------
 	Beschreibung:
@@ -1074,90 +569,6 @@ String lcl_GetDBVarName( SwDoc& rDoc, SwDBNameInfField& rDBFld )
 	return sDBNumNm;
 }
 
-/*--------------------------------------------------------------------
-	Beschreibung:
- --------------------------------------------------------------------*/
-
-void lcl_CalcFld( SwDoc& rDoc, SwCalc& rCalc, const _SetGetExpFld& rSGEFld,
-						SwNewDBMgr* pMgr )
-{
-	const SwTxtFld* pTxtFld = rSGEFld.GetTxtFld();
-	if( !pTxtFld )
-		return ;
-
-	const SwField* pFld = pTxtFld->GetFmtFld().GetField();
-	const sal_uInt16 nFldWhich = pFld->GetTyp()->Which();
-
-	if( RES_SETEXPFLD == nFldWhich )
-	{
-		SwSbxValue aValue;
-		if( nsSwGetSetExpType::GSE_EXPR & pFld->GetSubType() )
-			aValue.PutDouble( ((SwSetExpField*)pFld)->GetValue() );
-		else
-			// Erweiterung fuers Rechnen mit Strings
-			aValue.PutString( ((SwSetExpField*)pFld)->GetExpStr() );
-
-		// setze im Calculator den neuen Wert
-		rCalc.VarChange( pFld->GetTyp()->GetName(), aValue );
-	}
-	else if( pMgr )
-	{
-		switch( nFldWhich )
-		{
-		case RES_DBNUMSETFLD:
-			{
-				SwDBNumSetField* pDBFld = (SwDBNumSetField*)pFld;
-
-				SwDBData aDBData(pDBFld->GetDBData(&rDoc));
-
-				if( pDBFld->IsCondValid() &&
-					pMgr->OpenDataSource( aDBData.sDataSource, aDBData.sCommand ))
-					rCalc.VarChange( lcl_GetDBVarName( rDoc, *pDBFld),
-									pDBFld->GetFormat() );
-			}
-			break;
-		case RES_DBNEXTSETFLD:
-			{
-				SwDBNextSetField* pDBFld = (SwDBNextSetField*)pFld;
-				SwDBData aDBData(pDBFld->GetDBData(&rDoc));
-				if( !pDBFld->IsCondValid() ||
-					!pMgr->OpenDataSource( aDBData.sDataSource, aDBData.sCommand ))
-					break;
-
-				String sDBNumNm(lcl_GetDBVarName( rDoc, *pDBFld));
-				SwCalcExp* pExp = rCalc.VarLook( sDBNumNm );
-				if( pExp )
-					rCalc.VarChange( sDBNumNm, pExp->nValue.GetLong() + 1 );
-			}
-			break;
-
-		}
-	}
-}
-
-void SwDoc::FldsToCalc( SwCalc& rCalc, const _SetGetExpFld& rToThisFld )
-{
-	// erzeuge die Sortierteliste aller SetFelder
-	pUpdtFlds->MakeFldList( *this, mbNewFldLst, GETFLD_CALC );
-	mbNewFldLst = sal_False;
-
-	SwNewDBMgr* pMgr = GetNewDBMgr();
-	pMgr->CloseAll(sal_False);
-
-	if( pUpdtFlds->GetSortLst()->Count() )
-	{
-		sal_uInt16 nLast;
-		_SetGetExpFld* pFld = (_SetGetExpFld*)&rToThisFld;
-		if( pUpdtFlds->GetSortLst()->Seek_Entry( pFld, &nLast ) )
-			++nLast;
-
-        const _SetGetExpFldPtr* ppSortLst = pUpdtFlds->GetSortLst()->GetData();
-		for( sal_uInt16 n = 0; n < nLast; ++n, ++ppSortLst )
-			lcl_CalcFld( *this, rCalc, **ppSortLst, pMgr );
-	}
-
-	pMgr->CloseAll(sal_False);
-}
 
 void SwDoc::FldsToCalc( SwCalc& rCalc, sal_uLong nLastNd, sal_uInt16 nLastCnt )
 {
@@ -1205,66 +616,6 @@ void SwDoc::FldsToExpand( SwHash**& ppHashTbl, sal_uInt16& rTblSize,
 	SwHash* pFnd;
 	String aNew;
 	const _SetGetExpFldPtr* ppSortLst = pUpdtFlds->GetSortLst()->GetData();
-	for( ; nLast; --nLast, ++ppSortLst )
-	{
-		const SwTxtFld* pTxtFld = (*ppSortLst)->GetTxtFld();
-		if( !pTxtFld )
-			continue;
-
-		const SwField* pFld = pTxtFld->GetFmtFld().GetField();
-		switch( pFld->GetTyp()->Which() )
-		{
-		case RES_SETEXPFLD:
-			if( nsSwGetSetExpType::GSE_STRING & pFld->GetSubType() )
-			{
-				// setze in der HashTabelle den neuen Wert
-				// ist die "Formel" ein Feld ??
-				SwSetExpField* pSFld = (SwSetExpField*)pFld;
-				LookString( ppHashTbl, rTblSize, pSFld->GetFormula(), aNew );
-
-                if( !aNew.Len() )               // nichts gefunden, dann ist
-                    aNew = pSFld->GetFormula(); // die Formel der neue Wert
-
-                // OD 11.02.2003 #i3141# - update expression of field as in
-                // method <SwDoc::UpdateExpFlds(..)> for string/text fields
-                pSFld->ChgExpStr( aNew );
-
-				// suche den Namen vom Feld
-				aNew = ((SwSetExpFieldType*)pSFld->GetTyp())->GetSetRefName();
-				// Eintrag vorhanden ?
-				pFnd = Find( aNew, ppHashTbl, rTblSize, &nPos );
-				if( pFnd )
-					// Eintrag in der HashTabelle aendern
-					((_HashStr*)pFnd)->aSetStr = pSFld->GetExpStr();
-				else
-					// neuen Eintrag einfuegen
-					*(ppHashTbl + nPos ) = new _HashStr( aNew,
-							pSFld->GetExpStr(), (_HashStr*)*(ppHashTbl + nPos) );
-			}
-			break;
-		case RES_DBFLD:
-			{
-				const String& rName = pFld->GetTyp()->GetName();
-
-				// Eintrag in den HashTable eintragen
-				// Eintrag vorhanden ?
-				pFnd = Find( rName, ppHashTbl, rTblSize, &nPos );
-                String const value(pFld->ExpandField(IsClipBoard()));
-				if( pFnd )
-                {
-					// Eintrag in der HashTabelle aendern
-                    static_cast<_HashStr*>(pFnd)->aSetStr = value;
-                }
-                else
-                {
-					// neuen Eintrag einfuegen
-					*(ppHashTbl + nPos ) = new _HashStr( rName,
-                        value, static_cast<_HashStr *>(*(ppHashTbl + nPos)));
-                }
-			}
-			break;
-		}
-	}
 }
 
 
@@ -1333,14 +684,6 @@ void SwDoc::UpdateExpFlds( SwTxtFld* pUpdtFld, bool bUpdRefFlds )
 	// aktuelle Datensatznummer schon vorher einstellen
 	SwNewDBMgr* pMgr = GetNewDBMgr();
 	pMgr->CloseAll(sal_False);
-/*
-	if(pMgr && pMgr->OpenDB(DBMGR_STD, GetDBDesc(), sal_False))
-	{
-		if(!pMgr->IsInMerge() )
-			pMgr->ToFirstSelectedRecord(DBMGR_STD);
-
-		aCalc.VarChange( sDBNumNm, pMgr->GetCurSelectedRecordId(DBMGR_STD));
-	}
 */
 
 	String aNew;
@@ -1408,29 +751,6 @@ void SwDoc::UpdateExpFlds( SwTxtFld* pUpdtFld, bool bUpdRefFlds )
 			// Feld Evaluieren
 			((SwDBField*)pFld)->Evaluate();
 
-			SwDBData aTmpDBData(((SwDBField*)pFld)->GetDBData());
-
-            if( pMgr->IsDataSourceOpen(aTmpDBData.sDataSource, aTmpDBData.sCommand, sal_False))
-                aCalc.VarChange( sDBNumNm, pMgr->GetSelectedRecordId(aTmpDBData.sDataSource, aTmpDBData.sCommand, aTmpDBData.nCommandType));
-
-			const String& rName = pFld->GetTyp()->GetName();
-
-			// Wert fuer den Calculator setzen
-//JP 10.02.96: GetValue macht hier doch keinen Sinn
-//			((SwDBField*)pFld)->GetValue();
-
-//!OK			aCalc.VarChange(aName, ((SwDBField*)pFld)->GetValue(aCalc));
-
-			// Eintrag in den HashTable eintragen
-			// Eintrag vorhanden ?
-			sal_uInt16 nPos;
-			SwHash* pFnd = Find( rName, pHashStrTbl, nStrFmtCnt, &nPos );
-            String const value(pFld->ExpandField(IsClipBoard()));
-			if( pFnd )
-            {
-				// Eintrag in der HashTabelle aendern
-                static_cast<_HashStr*>(pFnd)->aSetStr = value;
-            }
 			else
             {
 				// neuen Eintrag einfuegen
@@ -1446,15 +766,6 @@ void SwDoc::UpdateExpFlds( SwTxtFld* pUpdtFld, bool bUpdRefFlds )
 			{
 				if( RES_GETEXPFLD == nWhich )
 				{
-					SwGetExpField* pGFld = (SwGetExpField*)pFld;
-
-					if( (!pUpdtFld || pUpdtFld == pTxtFld )
-                        && pGFld->IsInBodyTxt() )
-					{
-						LookString( pHashStrTbl, nStrFmtCnt,
-									pGFld->GetFormula(), aNew );
-						pGFld->ChgExpStr( aNew );
-					}
 				}
 				else
 				{
@@ -1674,64 +985,12 @@ SwDBData SwDoc::GetDBData()
 	return GetDBDesc();
 }
 
-const SwDBData& SwDoc::GetDBDesc()
-{
-    if(!aDBData.sDataSource.getLength())
-    {
-        const sal_uInt16 nSize = pFldTypes->Count();
-        for(sal_uInt16 i = 0; i < nSize && !aDBData.sDataSource.getLength(); ++i)
-        {
-            SwFieldType& rFldType = *((*pFldTypes)[i]);
-            sal_uInt16 nWhich = rFldType.Which();
-            if(IsUsed(rFldType))
-            {
-                switch(nWhich)
-                {
-                    case RES_DBFLD:
-                    case RES_DBNEXTSETFLD:
-                    case RES_DBNUMSETFLD:
-                    case RES_DBSETNUMBERFLD:
-                    {
-                        SwIterator<SwFmtFld,SwFieldType> aIter( rFldType );
-                        for( SwFmtFld* pFld = aIter.First(); pFld; pFld = aIter.Next() )
-                        {
-                            if(pFld->IsFldInDoc())
-                            {
-                                if(RES_DBFLD == nWhich)
-                                    aDBData = (static_cast < SwDBFieldType * > (pFld->GetField()->GetTyp()))->GetDBData();
-                                else
-                                    aDBData = (static_cast < SwDBNameInfField* > (pFld->GetField()))->GetRealDBData();
-                                break;
-                            }
-                        }
-                    }
-                    break;
-                }
-            }
-        }
-    }
-    if(!aDBData.sDataSource.getLength())
-        aDBData = GetNewDBMgr()->GetAddressDBName();
-    return aDBData;
-}
 
 void SwDoc::SetInitDBFields( sal_Bool b )
 {
 	GetNewDBMgr()->SetInitDBFields( b );
 }
 
-/*--------------------------------------------------------------------
-	Beschreibung: Alle von Feldern verwendete Datenbanken herausfinden
- --------------------------------------------------------------------*/
-String lcl_DBDataToString(const SwDBData& rData)
-{
-	String sRet = rData.sDataSource;
-	sRet += DB_DELIM;
-	sRet += (String)rData.sCommand;
-	sRet += DB_DELIM;
-	sRet += String::CreateFromInt32(rData.nCommandType);
-	return sRet;
-}
 void SwDoc::GetAllUsedDB( SvStringsDtor& rDBNameList,
 							const SvStringsDtor* pAllDBNames )
 {
@@ -1831,39 +1090,6 @@ void SwDoc::GetAllDBNames( SvStringsDtor& rAllDBNames )
 	Beschreibung:
  --------------------------------------------------------------------*/
 
-SvStringsDtor& SwDoc::FindUsedDBs( const SvStringsDtor& rAllDBNames,
-									const String& rFormel,
-									SvStringsDtor& rUsedDBNames )
-{
-	const CharClass& rCC = GetAppCharClass();
-	String 	sFormel( rFormel);
-#ifndef UNX
-	rCC.toUpper( sFormel );
-#endif
-
-	xub_StrLen nPos;
-	for (sal_uInt16 i = 0; i < rAllDBNames.Count(); ++i )
-	{
-		const String* pStr = rAllDBNames.GetObject(i);
-
-		if( STRING_NOTFOUND != (nPos = sFormel.Search( *pStr )) &&
-			sFormel.GetChar( nPos + pStr->Len() ) == '.' &&
-			(!nPos || !rCC.isLetterNumeric( sFormel, nPos - 1 )))
-		{
-			// Tabellenname suchen
-			xub_StrLen nEndPos;
-			nPos += pStr->Len() + 1;
-			if( STRING_NOTFOUND != (nEndPos = sFormel.Search('.', nPos)) )
-			{
-				String* pDBNm = new String( *pStr );
-				pDBNm->Append( DB_DELIM );
-				pDBNm->Append( sFormel.Copy( nPos, nEndPos - nPos ));
-				rUsedDBNames.Insert( pDBNm, rUsedDBNames.Count() );
-			}
-		}
-	}
-	return rUsedDBNames;
-}
 
 /*--------------------------------------------------------------------
 	Beschreibung:
@@ -1924,12 +1150,6 @@ void SwDoc::ChangeDBFields( const SvStringsDtor& rOldNames,
 	{
 		SwSection* pSect = rArr[ --n ]->GetSection();
 
-		if( pSect )
-		{
-			sFormel = pSect->GetCondition();
-			ReplaceUsedDBs( rOldNames, rNewName, sFormel);
-			pSect->SetCondition(sFormel);
-		}
 	}
 
 	const SfxPoolItem* pItem;
@@ -1974,15 +1194,6 @@ void SwDoc::ChangeDBFields( const SvStringsDtor& rOldNames,
 								lcl_DBDataToString(((SwDBNameInfField*)pFld)->GetRealDBData())))
 				{
 					((SwDBNameInfField*)pFld)->SetDBData(aNewDBData);
-					bExpand = sal_True;
-				}
-				break;
-
-			case RES_DBNUMSETFLD:
-			case RES_DBNEXTSETFLD:
-				if( IsNameInArray( rOldNames,
-								lcl_DBDataToString(((SwDBNameInfField*)pFld)->GetRealDBData())))
-				{
 					((SwDBNameInfField*)pFld)->SetDBData(aNewDBData);
 					bExpand = sal_True;
 				}
@@ -2082,11 +1293,6 @@ void SwDoc::SetFixFields( bool bOnlyTimeDate, const DateTime* pNewDateTime )
 	sal_uLong nDate, nTime;
 	if( pNewDateTime )
 	{
-		nDate = pNewDateTime->GetDate();
-		nTime = pNewDateTime->GetTime();
-	}
-	else
-	{
 		nDate = Date().GetDate();
 		nTime = Time().GetTime();
 	}
@@ -2147,14 +1353,6 @@ void SwDoc::SetFixFields( bool bOnlyTimeDate, const DateTime* pNewDateTime )
 											pExtUserFld->GetFormat()));
 					}
 					break;
-
-				case RES_DATETIMEFLD:
-					if( ((SwDateTimeField*)pFmtFld->GetField())->IsFixed() )
-					{
-						bChgd = sal_True;
-						((SwDateTimeField*)pFmtFld->GetField())->SetDateTime(
-                                                    DateTime(Date(nDate), Time(nTime)) );
-					}
 					break;
 
 				case RES_FILENAMEFLD:
@@ -2195,32 +1393,6 @@ bool SwDoc::SetFieldsDirty( bool b, const SwNode* pChk, sal_uLong nLen )
 			++nLen;
 		sal_uLong nStt = pChk->GetIndex();
 		const SwNodes& rNds = pChk->GetNodes();
-		while( nLen-- )
-		{
-			const SwTxtNode* pTNd = rNds[ nStt++ ]->GetTxtNode();
-			if( pTNd )
-			{
-				if( //pTNd->GetFmtColl() &&		//#outline level,zhaojianwei
-				//	MAXLEVEL > pTNd->GetTxtColl()->GetOutlineLevel() )
-					pTNd->GetAttrOutlineLevel() != 0 )//<-end,zhaojianwei
-					// Kapitelfelder aktualisieren
-					b = sal_True;
-				else if( pTNd->GetpSwpHints() && pTNd->GetSwpHints().Count() )
-					for( sal_uInt16 n = 0, nEnd = pTNd->GetSwpHints().Count();
-							n < nEnd; ++n )
-					{
-						const SwTxtAttr* pAttr = pTNd->GetSwpHints()[ n ];
-						if ( pAttr->Which() == RES_TXTATR_FIELD )
-						{
-							b = sal_True;
-							break;
-						}
-					}
-
-				if( b )
-					break;
-			}
-		}
 		bFldsFnd = b;
 	}
 	GetUpdtFlds().SetFieldsDirty( b );
@@ -2304,70 +1476,6 @@ void SwDocUpdtFld::_MakeFldList( SwDoc& rDoc, int eGetMode )
 		delete pFldSortLst;
 	pFldSortLst = new _SetGetExpFlds( 64, 16 );
 
-    /// OD 09.08.2002 [#101207#,#101216#,#101778#] - consider and unhide sections
-    ///     with hide condition, only in mode GETFLD_ALL (<eGetMode == GETFLD_ALL>)
-    ///     notes by OD:
-    ///         eGetMode == GETFLD_CALC in call from methods SwDoc::FldsToCalc
-    ///         eGetMode == GETFLD_EXPAND in call from method SwDoc::FldsToExpand
-    ///         eGetMode == GETFLD_ALL in call from method SwDoc::UpdateExpFlds
-    ///         I figured out that hidden section only have to be shown,
-    ///         if fields have updated (call by SwDoc::UpdateExpFlds) and thus
-    ///         the hide conditions of section have to be updated.
-    ///         For correct updating the hide condition of a section, its position
-    ///         have to be known in order to insert the hide condition as a new
-    ///         expression field into the sorted field list (<pFldSortLst>).
-    if ( eGetMode == GETFLD_ALL )
-	// zuerst die Bereiche einsammeln. Alle die ueber Bedingung
-	// gehiddet sind, wieder mit Frames versorgen, damit die darin
-	// enthaltenen Felder richtig einsortiert werden!!!
-    {
-		// damit die Frames richtig angelegt werden, muessen sie in der
-		// Reihenfolgen von oben nach unten expandiert werden
-		SvULongs aTmpArr;
-		SwSectionFmts& rArr = rDoc.GetSections();
-		SwSectionNode* pSectNd;
-		sal_uInt16 nArrStt = 0;
-		sal_uLong nSttCntnt = rDoc.GetNodes().GetEndOfExtras().GetIndex();
-
-        for (sal_uInt16 n = rArr.Count(); n; )
-		{
-			SwSection* pSect = rArr[ --n ]->GetSection();
-            if( pSect && pSect->IsHidden() && pSect->GetCondition().Len() &&
-				0 != ( pSectNd = pSect->GetFmt()->GetSectionNode() ))
-			{
-				sal_uLong nIdx = pSectNd->GetIndex();
-				sal_uInt16 i;
-
-				for( i = 0; i < aTmpArr.Count() && aTmpArr[ i ] < nIdx; ++i )
-					;
-				aTmpArr.Insert( nIdx, i );
-				if( nIdx < nSttCntnt )
-					++nArrStt;
-			}
-		}
-
-        // erst alle anzeigen, damit die Frames vorhanden sind. Mit deren
-        // Position wird das BodyAnchor ermittelt.
-        // Dafuer erst den ContentBereich, dann die Sonderbereiche!!!
-        for (sal_uInt16 n = nArrStt; n < aTmpArr.Count(); ++n)
-        {
-            pSectNd = rDoc.GetNodes()[ aTmpArr[ n ] ]->GetSectionNode();
-            ASSERT( pSectNd, "Wo ist mein SectionNode" );
-            pSectNd->GetSection().SetCondHidden( sal_False );
-        }
-        for (sal_uInt16 n = 0; n < nArrStt; ++n)
-        {
-            pSectNd = rDoc.GetNodes()[ aTmpArr[ n ] ]->GetSectionNode();
-            ASSERT( pSectNd, "Wo ist mein SectionNode" );
-            pSectNd->GetSection().SetCondHidden( sal_False );
-        }
-
-        // so, erst jetzt alle sortiert in die Liste eintragen
-        for (sal_uInt16 n = 0; n < aTmpArr.Count(); ++n)
-        {
-            GetBodyNode( *rDoc.GetNodes()[ aTmpArr[ n ] ]->GetSectionNode() );
-        }
-    }
 
 	String sTrue( String::CreateFromAscii(
 									RTL_CONSTASCII_STRINGPARAM( "sal_True" ))),

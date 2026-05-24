@@ -41,44 +41,6 @@
  *							class DbgRect
  *************************************************************************/
 
-class DbgRect
-{
-		OutputDevice *pOut;
-public:
-		DbgRect( OutputDevice *pOut, const Rectangle &rRect,
-				 const ColorData eColor = COL_LIGHTBLUE );
-};
-
-inline DbgRect::DbgRect( OutputDevice *pOutDev, const Rectangle &rRect,
-						 const ColorData eColor )
-   :pOut( pOutDev )
-{
-	if( pOut )
-	{
-		pOut->Push( PUSH_FILLCOLOR|PUSH_LINECOLOR );
-		pOut->SetLineColor( eColor );
-		pOut->SetFillColor();
-		pOut->DrawRect( rRect );
-		pOut->Pop();
-	}
-}
-
-#endif
-
-/* class SwLayVout verwaltet das virtuelle Outputdevice
- * Es gibt von dieser Klasse einen statischen Member am RootFrm,
- * dieser wird in _FrmInit angelegt und in _FrmFinit zerstoert.
- * */
-
-sal_Bool SwRootFrm::FlushVout()
-{
-	if( SwRootFrm::pVout->IsFlushable() )
-	{
-		SwRootFrm::pVout->_Flush();
-		return sal_True;
-	}
-	return sal_False;
-}
 
 sal_Bool SwRootFrm::HasSameRect( const SwRect& rRect )
 {
@@ -112,21 +74,6 @@ sal_Bool SwRootFrm::HasSameRect( const SwRect& rRect )
     input/output parameter - instance of the mapping mode, which will be set
     at the virtual output device.
 
-    @param _rNewOrigin
-    input parameter - constant instance of the origin, which will be used in
-    the virtual output device
-*/
-// define to control, if old or new solution for setting the mapping for
-// an virtual output device is used.
-void SetMappingForVirtDev(  const Point&    _rNewOrigin,
-                            MapMode*        ,
-                            const OutputDevice* _pOrgOutDev,
-                            VirtualDevice*  _pVirDev )
-{
-        // new solution: set pixel offset at virtual output device
-        Point aPixelOffset = _pOrgOutDev->LogicToPixel( _rNewOrigin );
-        _pVirDev->SetPixelOffset( Size( -aPixelOffset.X(), -aPixelOffset.Y() ) );
-}
 
 
 /*************************************************************************
@@ -140,18 +87,6 @@ sal_Bool SwLayVout::DoesFit( const Size &rNew )
 		return sal_False;
 	if( rNew.Width() <= 0 || rNew.Height() <= 0 )
 		return sal_False;
-	if( rNew.Width() <= aSize.Width() )
-		return sal_True;
-	if( !pVirDev )
-	{
-		pVirDev = new VirtualDevice();
-		pVirDev->SetLineColor();
-		if( pOut )
-		{
-			if( pVirDev->GetFillColor() != pOut->GetFillColor() )
-				pVirDev->SetFillColor( pOut->GetFillColor() );
-		}
-	}
 
 	if( rNew.Width() > aSize.Width() )
 	{
@@ -165,74 +100,6 @@ sal_Bool SwLayVout::DoesFit( const Size &rNew )
 		}
 	}
 	return sal_True;
-}
-
-/*************************************************************************
- *						   SwLayVout::Enter
- *************************************************************************/
-/// OD 27.09.2002 #103636# - change 2nd parameter <rRect> - no longer <const>
-///     in order to return value of class member variable <aRect>, if virtual
-///     output is used.
-///     <aRect> contains the rectangle that represents the area the virtual
-///     output device is used for and that is flushed at the end.
-void SwLayVout::Enter(  ViewShell *pShell, SwRect &rRect, sal_Bool bOn )
-{
-    Flush();
-
-#ifdef DBG_UTIL
-		if( pShell->GetViewOptions()->IsTest3() )
-		{
-			++nCount;
-			return;
-		}
-#endif
-
-	bOn = bOn && !nCount && rRect.HasArea() && pShell->GetWin();
-	++nCount;
-	if( bOn )
-	{
-		pSh = pShell;
-		pOut = NULL;
-		OutputDevice *pO = pSh->GetOut();
-// Auf dem Drucker oder einem virt. Outputdevice wird nicht getrickst...
-		if( OUTDEV_WINDOW != pO->GetOutDevType() )
-			return;
-
-		pOut = pO;
-		Size aPixSz( pOut->PixelToLogic( Size( 1,1 )) );
-		SwRect aTmp( rRect );
-		aTmp.SSize().Width() += aPixSz.Width()/2 + 1;
-		aTmp.SSize().Height()+= aPixSz.Height()/2 + 1;
-		Rectangle aTmpRect( pO->LogicToPixel( aTmp.SVRect() ) );
-
-        ASSERT( !pSh->GetWin()->IsReallyVisible() ||
-                aTmpRect.GetWidth() <= pSh->GetWin()->GetOutputSizePixel().Width() + 2,
-				"Paintwidth bigger than visarea?" );
-		// Passt das Rechteck in unseren Buffer ?
-		if( !DoesFit( aTmpRect.GetSize() ) )
-		{
-			pOut = NULL;
-			return;
-		}
-
-        aRect = SwRect( pO->PixelToLogic( aTmpRect ) );
-
-		SetOutDev( pSh, pVirDev );
-
-		if( pVirDev->GetFillColor() != pOut->GetFillColor() )
-			pVirDev->SetFillColor( pOut->GetFillColor() );
-
-        MapMode aMapMode( pOut->GetMapMode() );
-        // OD 12.11.2002 #96272# - use method to set mapping
-        //aMapMode.SetOrigin( Point(0,0) - aRect.Pos() );
-        ::SetMappingForVirtDev( aRect.Pos(), &aMapMode, pOut, pVirDev );
-
-        if( aMapMode != pVirDev->GetMapMode() )
-			pVirDev->SetMapMode( aMapMode );
-
-        /// OD 27.09.2002 #103636# - set value of parameter <rRect>
-        rRect = aRect;
-	}
 }
 
 /*************************************************************************

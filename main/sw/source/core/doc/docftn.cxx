@@ -43,77 +43,6 @@
 
 /*********************** SwFtnInfo ***************************/
 
-SwEndNoteInfo& SwEndNoteInfo::operator=(const SwEndNoteInfo& rInfo)
-{
-	if( rInfo.GetFtnTxtColl() )
-		rInfo.GetFtnTxtColl()->Add(this);
-	else if ( GetRegisteredIn())
-		GetRegisteredInNonConst()->Remove(this);
-
-	if ( rInfo.aPageDescDep.GetRegisteredIn() )
-		((SwModify*)rInfo.aPageDescDep.GetRegisteredIn())->Add( &aPageDescDep );
-	else if ( aPageDescDep.GetRegisteredIn() )
-		((SwModify*)aPageDescDep.GetRegisteredIn())->Remove( &aPageDescDep );
-
-	if ( rInfo.aCharFmtDep.GetRegisteredIn() )
-		((SwModify*)rInfo.aCharFmtDep.GetRegisteredIn())->Add( &aCharFmtDep );
-	else if ( aCharFmtDep.GetRegisteredIn() )
-		((SwModify*)aCharFmtDep.GetRegisteredIn())->Remove( &aCharFmtDep );
-
-	if ( rInfo.aAnchorCharFmtDep.GetRegisteredIn() )
-		((SwModify*)rInfo.aAnchorCharFmtDep.GetRegisteredIn())->Add(
-													&aAnchorCharFmtDep );
-	else if( aAnchorCharFmtDep.GetRegisteredIn() )
-		((SwModify*)aAnchorCharFmtDep.GetRegisteredIn())->Remove(
-													&aAnchorCharFmtDep );
-
-	aFmt = rInfo.aFmt;
-	nFtnOffset = rInfo.nFtnOffset;
-    m_bEndNote = rInfo.m_bEndNote;
-	sPrefix = rInfo.sPrefix;
-	sSuffix = rInfo.sSuffix;
-	return *this;
-}
-
-
-sal_Bool SwEndNoteInfo::operator==( const SwEndNoteInfo& rInfo ) const
-{
-	return  aPageDescDep.GetRegisteredIn() ==
-								rInfo.aPageDescDep.GetRegisteredIn() &&
-			aCharFmtDep.GetRegisteredIn() ==
-								rInfo.aCharFmtDep.GetRegisteredIn() &&
-			aAnchorCharFmtDep.GetRegisteredIn() ==
-								rInfo.aAnchorCharFmtDep.GetRegisteredIn() &&
-			GetFtnTxtColl() == rInfo.GetFtnTxtColl() &&
-			aFmt.GetNumberingType() == rInfo.aFmt.GetNumberingType() &&
-			nFtnOffset == rInfo.nFtnOffset &&
-            m_bEndNote == rInfo.m_bEndNote &&
-			sPrefix == rInfo.sPrefix &&
-			sSuffix == rInfo.sSuffix;
-}
-
-
-SwEndNoteInfo::SwEndNoteInfo(const SwEndNoteInfo& rInfo) :
-	SwClient( rInfo.GetFtnTxtColl() ),
-	aPageDescDep( this, 0 ),
-	aCharFmtDep( this, 0 ),
-	aAnchorCharFmtDep( this, 0 ),
-	sPrefix( rInfo.sPrefix ),
-	sSuffix( rInfo.sSuffix ),
-    m_bEndNote( true ),
-	aFmt( rInfo.aFmt ),
-	nFtnOffset( rInfo.nFtnOffset )
-{
-	if( rInfo.aPageDescDep.GetRegisteredIn() )
-		((SwModify*)rInfo.aPageDescDep.GetRegisteredIn())->Add( &aPageDescDep );
-
-	if( rInfo.aCharFmtDep.GetRegisteredIn() )
-		((SwModify*)rInfo.aCharFmtDep.GetRegisteredIn())->Add( &aCharFmtDep );
-
-	if( rInfo.aAnchorCharFmtDep.GetRegisteredIn() )
-		((SwModify*)rInfo.aAnchorCharFmtDep.GetRegisteredIn())->Add(
-				&aAnchorCharFmtDep );
-}
 
 SwEndNoteInfo::SwEndNoteInfo(SwTxtFmtColl *pFmt) :
 	SwClient(pFmt),
@@ -126,17 +55,6 @@ SwEndNoteInfo::SwEndNoteInfo(SwTxtFmtColl *pFmt) :
 	aFmt.SetNumberingType(SVX_NUM_ROMAN_LOWER);
 }
 
-SwPageDesc *SwEndNoteInfo::GetPageDesc( SwDoc &rDoc ) const
-{
-	if ( !aPageDescDep.GetRegisteredIn() )
-	{
-		SwPageDesc *pDesc = rDoc.GetPageDescFromPool( static_cast<sal_uInt16>(
-            m_bEndNote ? RES_POOLPAGE_ENDNOTE   : RES_POOLPAGE_FOOTNOTE ) );
-		pDesc->Add( &((SwClient&)aPageDescDep) );
-	}
-
-	return (SwPageDesc*)( aPageDescDep.GetRegisteredIn() );
-}
 
 bool SwEndNoteInfo::KnowsPageDesc() const
 {
@@ -169,22 +87,6 @@ SwCharFmt* SwEndNoteInfo::GetCharFmt(SwDoc &rDoc) const
 	return (SwCharFmt*)aCharFmtDep.GetRegisteredIn();
 }
 
-void SwEndNoteInfo::SetCharFmt( SwCharFmt* pChFmt )
-{
-	DBG_ASSERT(pChFmt, "kein CharFmt?");
-	pChFmt->Add( &((SwClient&)aCharFmtDep) );
-}
-
-SwCharFmt* SwEndNoteInfo::GetAnchorCharFmt(SwDoc &rDoc) const
-{
-	if( !aAnchorCharFmtDep.GetRegisteredIn() )
-	{
-		SwCharFmt* pFmt = rDoc.GetCharFmtFromPool( static_cast<sal_uInt16>(
-            m_bEndNote ? RES_POOLCHR_ENDNOTE_ANCHOR : RES_POOLCHR_FOOTNOTE_ANCHOR ) );
-		pFmt->Add( &((SwClient&)aAnchorCharFmtDep) );
-	}
-	return (SwCharFmt*)aAnchorCharFmtDep.GetRegisteredIn();
-}
 
 void SwEndNoteInfo::SetAnchorCharFmt( SwCharFmt* pChFmt )
 {
@@ -200,52 +102,14 @@ void SwEndNoteInfo::Modify( const SfxPoolItem* pOld, const SfxPoolItem* pNew )
 		RES_FMT_CHG == nWhich )
 	{
 		SwDoc* pDoc;
-		if( aCharFmtDep.GetRegisteredIn() )
-			pDoc = ((SwCharFmt*)aCharFmtDep.GetRegisteredIn())->GetDoc();
-		else
-			pDoc = ((SwCharFmt*)aAnchorCharFmtDep.GetRegisteredIn())->GetDoc();
-		SwFtnIdxs& rFtnIdxs = pDoc->GetFtnIdxs();
-		for( sal_uInt16 nPos = 0; nPos < rFtnIdxs.Count(); ++nPos )
-		{
-			SwTxtFtn *pTxtFtn = rFtnIdxs[ nPos ];
-			const SwFmtFtn &rFtn = pTxtFtn->GetFtn();
-            if ( rFtn.IsEndNote() == m_bEndNote )
-            {
-				pTxtFtn->SetNumber( rFtn.GetNumber(), &rFtn.GetNumStr());
-            }
-		}
 	}
 	else
 		CheckRegistration( pOld, pNew );
 }
 
-SwFtnInfo& SwFtnInfo::operator=(const SwFtnInfo& rInfo)
-{
-	SwEndNoteInfo::operator=(rInfo);
-	aQuoVadis =  rInfo.aQuoVadis;
-	aErgoSum = rInfo.aErgoSum;
-	ePos = rInfo.ePos;
-	eNum = rInfo.eNum;
-	return *this;
-}
 
 
 sal_Bool SwFtnInfo::operator==( const SwFtnInfo& rInfo ) const
-{
-	return	ePos == rInfo.ePos &&
-			eNum == rInfo.eNum &&
-			SwEndNoteInfo::operator==(rInfo) &&
-			aQuoVadis == rInfo.aQuoVadis &&
-			aErgoSum == rInfo.aErgoSum;
-}
-
-
-SwFtnInfo::SwFtnInfo(const SwFtnInfo& rInfo) :
-	SwEndNoteInfo( rInfo ),
-	aQuoVadis( rInfo.aQuoVadis ),
-	aErgoSum( rInfo.aErgoSum ),
-	ePos( rInfo.ePos ),
-	eNum( rInfo.eNum )
 {
     m_bEndNote = false;
 }
@@ -274,56 +138,6 @@ void SwDoc::SetFtnInfo(const SwFtnInfo& rInfo)
             GetIDocumentUndoRedo().AppendUndo( new SwUndoFootNoteInfo(rOld) );
         }
 
-		sal_Bool bFtnPos  = rInfo.ePos != rOld.ePos;
-		sal_Bool bFtnDesc = rOld.ePos == FTNPOS_CHAPTER &&
-							rInfo.GetPageDesc( *this ) != rOld.GetPageDesc( *this );
-		sal_Bool bExtra   = rInfo.aQuoVadis != rOld.aQuoVadis ||
-							rInfo.aErgoSum != rOld.aErgoSum ||
-							rInfo.aFmt.GetNumberingType() != rOld.aFmt.GetNumberingType() ||
-							rInfo.GetPrefix() != rOld.GetPrefix() ||
-							rInfo.GetSuffix() != rOld.GetSuffix();
-		SwCharFmt *pOldChrFmt = rOld.GetCharFmt( *this ),
-				  *pNewChrFmt = rInfo.GetCharFmt( *this );
-		sal_Bool bFtnChrFmts = pOldChrFmt != pNewChrFmt;
-
-		*pFtnInfo = rInfo;
-
-		if (pTmpRoot)
-		{
-			std::set<SwRootFrm*> aAllLayouts = GetAllLayouts();//swmod 080304
-			if ( bFtnPos )
-				//pTmpRoot->RemoveFtns();
-				std::for_each( aAllLayouts.begin(), aAllLayouts.end(),std::mem_fun(&SwRootFrm::AllRemoveFtns));//swmod 080305
-			else
-			{
-				//pTmpRoot->UpdateFtnNums();
-				std::for_each( aAllLayouts.begin(), aAllLayouts.end(),std::mem_fun(&SwRootFrm::UpdateFtnNums));//swmod 080304
-				if ( bFtnDesc )
-					//pTmpRoot->CheckFtnPageDescs( FALSE );
-					std::for_each( aAllLayouts.begin(), aAllLayouts.end(),std::bind2nd(std::mem_fun(&SwRootFrm::CheckFtnPageDescs), sal_False));//swmod 080304
-				if ( bExtra )
-				{
-					//Fuer die Benachrichtung bezueglich ErgoSum usw. sparen wir uns
-					//extra-Code und nutzen die vorhandenen Wege.
-					SwFtnIdxs& rFtnIdxs = GetFtnIdxs();
-					for( sal_uInt16 nPos = 0; nPos < rFtnIdxs.Count(); ++nPos )
-					{
-						SwTxtFtn *pTxtFtn = rFtnIdxs[ nPos ];
-						const SwFmtFtn &rFtn = pTxtFtn->GetFtn();
-						if ( !rFtn.IsEndNote() )
-							pTxtFtn->SetNumber( rFtn.GetNumber(), &rFtn.GetNumStr());
-					}
-				}
-			}
-		}	//swmod 080219
-		if( FTNNUM_PAGE != rInfo.eNum )
-			GetFtnIdxs().UpdateAllFtn();
-		else if( bFtnChrFmts )
-		{
-			SwFmtChg aOld( pOldChrFmt );
-			SwFmtChg aNew( pNewChrFmt );
-			pFtnInfo->ModifyNotification( &aOld, &aNew );
-		}
 
         // --> OD 2008-01-09 #i81002#
         // no update during loading
@@ -356,36 +170,6 @@ void SwDoc::SetEndNoteInfo(const SwEndNoteInfo& rInfo)
                 ||  (rInfo.GetPrefix() != GetEndNoteInfo().GetPrefix())
                 ||  (rInfo.GetSuffix() != GetEndNoteInfo().GetSuffix())
                 );
-		sal_Bool bFtnDesc = rInfo.GetPageDesc( *this ) !=
-							GetEndNoteInfo().GetPageDesc( *this );
-		SwCharFmt *pOldChrFmt = GetEndNoteInfo().GetCharFmt( *this ),
-				  *pNewChrFmt = rInfo.GetCharFmt( *this );
-		sal_Bool bFtnChrFmts = pOldChrFmt != pNewChrFmt;
-
-		*pEndNoteInfo = rInfo;
-
-		if ( pTmpRoot )
-		{
-			if ( bFtnDesc )
-				//pTmpRoot->CheckFtnPageDescs( TRUE );
-			{
-				std::set<SwRootFrm*> aAllLayouts = GetAllLayouts();
-			    std::for_each( aAllLayouts.begin(), aAllLayouts.end(),std::bind2nd(std::mem_fun(&SwRootFrm::CheckFtnPageDescs), sal_True));//swmod 080304
-			}
-			if ( bExtra )
-			{
-				//Fuer die Benachrichtung bezueglich ErgoSum usw. sparen wir uns
-				//extra-Code und nutzen die vorhandenen Wege.
-				SwFtnIdxs& rFtnIdxs = GetFtnIdxs();
-				for( sal_uInt16 nPos = 0; nPos < rFtnIdxs.Count(); ++nPos )
-				{
-					SwTxtFtn *pTxtFtn = rFtnIdxs[ nPos ];
-					const SwFmtFtn &rFtn = pTxtFtn->GetFtn();
-					if ( rFtn.IsEndNote() )
-						pTxtFtn->SetNumber( rFtn.GetNumber(), &rFtn.GetNumStr());
-				}
-			}
-		}	//swmod 080219
 		if( bNumChg )
 			GetFtnIdxs().UpdateAllFtn();
 		else if( bFtnChrFmts )

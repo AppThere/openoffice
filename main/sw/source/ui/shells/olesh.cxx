@@ -59,18 +59,3 @@
 #include <swslots.hxx>
 
 
-SFX_IMPL_INTERFACE(SwOleShell, SwFrameShell, SW_RES(STR_SHELLNAME_OBJECT))
-{
-	SFX_POPUPMENU_REGISTRATION(SW_RES(MN_OLE_POPUPMENU));
-	SFX_OBJECTBAR_REGISTRATION(SFX_OBJECTBAR_OBJECT, SW_RES(RID_OLE_TOOLBOX));
-}
-
-
-SwOleShell::SwOleShell(SwView &_rView) :
-    SwFrameShell(_rView)
-
-{
-	SetName(String::CreateFromAscii("Object"));
-	SetHelpId(SW_OLESHELL);
-    SfxShell::SetContextName(sfx2::sidebar::EnumContext::GetContextName(sfx2::sidebar::EnumContext::Context_OLE));
-}

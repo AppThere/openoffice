@@ -42,48 +42,6 @@ const sal_uInt16 nBlockGrowSize = 20;
 
 #define CHECKIDX( p, n, i, c ) CheckIdx( p, n, i, c );
 
-void CheckIdx( BlockInfo** ppInf, sal_uInt16 nBlock, sal_uLong nSize, sal_uInt16 nCur )
-{
-	DBG_ASSERT( !nSize || nCur < nBlock, "BigPtrArray: CurIndex steht falsch" );
-
-	sal_uLong nIdx = 0;
-	for( sal_uInt16 nCnt = 0; nCnt < nBlock; ++nCnt, ++ppInf )
-	{
-		nIdx += (*ppInf)->nElem;
-		// Array mit Luecken darf es nicht geben
-		DBG_ASSERT( !nCnt || (*(ppInf-1))->nEnd + 1 == (*ppInf)->nStart,
-					"BigPtrArray: Luecke in der Verwaltung!" );
-	}
-
-	DBG_ASSERT( nIdx == nSize, "BigPtrArray: Anzahl ungueltig" );
-}
-
-#endif
-
-
-BigPtrArray::BigPtrArray()
-{
-	nBlock = nCur = 0;
-	nSize = 0;
-	nMaxBlock = nBlockGrowSize;		// == 20 * 1000 Eintraege
-	ppInf = new BlockInfo* [ nMaxBlock ];
-}
-
-
-
-BigPtrArray::~BigPtrArray()
-{
-	if( nBlock )
-	{
-		BlockInfo** pp = ppInf;
-		for( sal_uInt16 n = 0; n < nBlock; ++n, ++pp )
-		{
-			delete[] (*pp)->pData;
-			delete    *pp;
-		}
-	}
-	delete[] ppInf;
-}
 
 // Auch der Move ist schlicht. Optimieren ist hier wg. der
 // Stueckelung des Feldes zwecklos!
@@ -132,16 +90,6 @@ void BigPtrArray::ForEach( sal_uLong nStart, sal_uLong nEnd,
 }
 
 
-ElementPtr BigPtrArray::operator[]( sal_uLong idx ) const
-{
-	// weil die Funktion eben doch nicht const ist:
-	DBG_ASSERT( idx < nSize, "operator[]: Index aussserhalb" );
-	BigPtrArray* pThis = (BigPtrArray*) this;
-	sal_uInt16 cur = Index2Block( idx );
-	BlockInfo* p = ppInf[ cur ];
-	pThis->nCur = cur;
-	return p->pData[ idx - p->nStart ];
-}
 
 ///////////////////////////////////////////////////////////////////////////
 
@@ -157,46 +105,6 @@ ElementPtr BigPtrArray::operator[]( sal_uLong idx ) const
 
 
 
-sal_uInt16 BigPtrArray::Index2Block( sal_uLong pos ) const
-{
-	// zuletzt verwendeter Block?
-	BlockInfo* p = ppInf[ nCur ];
-	if( p->nStart <= pos && p->nEnd >= pos )
-		return nCur;
-	// Index = 0?
-	if( !pos )
-		return 0;
-	// Folgeblock?
-	if( nCur < ( nBlock - 1 ) )
-	{
-		p = ppInf[ nCur+1 ];
-		if( p->nStart <= pos && p->nEnd >= pos )
-			return nCur+1;
-	}
-	// vorangehender Block?
-	else if( pos < p->nStart && nCur > 0 )
-	{
-		p = ppInf[ nCur-1 ];
-		if( p->nStart <= pos && p->nEnd >= pos )
-			return nCur-1;
-	}
-	// Binaere Suche:
-	// Diese fuehrt immer zum Erfolg
-	sal_uInt16 lower = 0, upper = nBlock - 1;
-	sal_uInt16 cur = 0;
-	for(;;)
-	{
-		sal_uInt16 n = lower + ( upper - lower ) / 2;
-		cur = ( n == cur ) ? n+1 : n;
-		p = ppInf[ cur ];
-		if( p->nStart <= pos && p->nEnd >= pos )
-			return cur;
-		if( p->nStart > pos )
-			upper = cur;
-		else
-			lower = cur;
-	}
-}
 
 
 // Update aller Indexbereiche ab einer bestimmten Position
@@ -208,13 +116,6 @@ void BigPtrArray::UpdIndex( sal_uInt16 pos )
 	BlockInfo** pp = ppInf + pos;
 	sal_uLong idx = (*pp)->nEnd + 1;
 	BlockInfo* p;
-	while( ++pos < nBlock )
-	{
-		p = *++pp;
-		p->nStart = idx;
-		idx       += p->nElem;
-		p->nEnd   = idx - 1;
-	}
 }
 
 // Einrichten eines neuen Blocks an einer bestimmten Position
@@ -223,34 +124,6 @@ void BigPtrArray::UpdIndex( sal_uInt16 pos )
 
 
 
-BlockInfo* BigPtrArray::InsBlock( sal_uInt16 pos )
-{
-	if( nBlock == nMaxBlock )
-	{
-		// dann sollte wir mal das Array erweitern
-		BlockInfo** ppNew = new BlockInfo* [ nMaxBlock + nBlockGrowSize ];
-		memcpy( ppNew, ppInf, nMaxBlock * sizeof( BlockInfo* ));
-		delete[] ppInf;
-		nMaxBlock += nBlockGrowSize;
-		ppInf = ppNew;
-	}
-	if( pos != nBlock )
-		memmove( ppInf + pos+1, ppInf + pos ,
-				 ( nBlock - pos ) * sizeof (BlockInfo*) );
-	++nBlock;
-	BlockInfo* p = new BlockInfo;
-	ppInf[ pos ] = p;
-
-	if( pos )
-		p->nStart = p->nEnd = ppInf[ pos-1 ]->nEnd + 1;
-	else
-		p->nStart = p->nEnd = 0;
-	p->nEnd--;	// keine Elemente
-	p->nElem = 0;
-	p->pData = new ElementPtr [ MAXENTRY ];
-	p->pBigArr = this;
-	return p;
-}
 
 void BigPtrArray::BlockDel( sal_uInt16 nDel )
 {
@@ -274,18 +147,6 @@ void BigPtrArray::Insert( const ElementPtr& rElem, sal_uLong pos )
 
 	BlockInfo* p;
 	sal_uInt16 cur;
-	if( !nSize )
-		// Sonderfall: erstes Element einfuegen
-		p = InsBlock( cur = 0 );
-	else if( pos == nSize )
-	{
-		// Sonderfall: Einfuegen am Ende
-		cur = nBlock - 1;
-		p = ppInf[ cur ];
-		if( p->nElem == MAXENTRY )
-			// Der letzte Block ist voll, neuen anlegen
-			p = InsBlock( ++cur );
-	}
 	else
 	{
 		// Standardfall:
@@ -339,16 +200,6 @@ void BigPtrArray::Insert( const ElementPtr& rElem, sal_uLong pos )
 
 		q->pData[ 0 ] = pLast;
 		q->nElem++;
-		q->nEnd++;
-
-		p->nEnd--;
-		p->nElem--;
-	}
-	// Nun haben wir einen freien Block am Wickel: eintragen
-	pos -= p->nStart;
-	DBG_ASSERT( pos < MAXENTRY, "falsche Pos" );
-	if( pos != p->nElem )
-	{
 		int nCount = p->nElem - sal_uInt16(pos);
 		ElementPtr *pFrom = p->pData + p->nElem,
 							*pTo = pFrom + 1;

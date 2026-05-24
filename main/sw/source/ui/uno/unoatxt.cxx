@@ -66,43 +66,12 @@ SV_IMPL_REF ( SwDocShell )
 using namespace ::com::sun::star;
 using ::rtl::OUString;
 
-/******************************************************************
- *
- ******************************************************************/
-/* -----------------30.03.99 14:31-------------------
- *
- * --------------------------------------------------*/
-uno::Reference< uno::XInterface > SAL_CALL SwXAutoTextContainer_createInstance(
-    const uno::Reference< lang::XMultiServiceFactory > & ) throw( uno::Exception )
-{
-	//the module may not be loaded
-	::vos::OGuard aGuard(Application::GetSolarMutex());
-	SwDLL::Init();
-	static uno::Reference< uno::XInterface > xAText = (cppu::OWeakObject*)new SwXAutoTextContainer();
-	return xAText;
-}
 /* -----------------------------17.04.01 13:17--------------------------------
 
  ---------------------------------------------------------------------------*/
 uno::Sequence< OUString > SAL_CALL SwXAutoTextContainer_getSupportedServiceNames() throw()
 {
     OUString sService( RTL_CONSTASCII_USTRINGPARAM("com.sun.star.text.AutoTextContainer"));
-    const uno::Sequence< OUString > aSeq( &sService, 1 );
-	return aSeq;
-}
-/* -----------------------------17.04.01 13:18--------------------------------
-
- ---------------------------------------------------------------------------*/
-OUString SAL_CALL SwXAutoTextContainer_getImplementationName() throw()
-{
-    return OUString( RTL_CONSTASCII_USTRINGPARAM("SwXAutoTextContainer" ) );
-}
-
-/*-- 21.12.98 12:42:16---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-SwXAutoTextContainer::SwXAutoTextContainer()
-{
 	pGlossaries = ::GetGlossaries();
 
 }
@@ -394,43 +363,6 @@ void SwXAutoTextGroup::renameByName(const OUString& aElementName,
 		throw uno::RuntimeException();
 }
 
-sal_Bool lcl_CopySelToDoc( SwDoc* pInsDoc, OTextCursorHelper* pxCursor, SwXTextRange* pxRange)
-{
-	ASSERT( pInsDoc, "kein Ins.Dokument"  );
-
-	SwNodes& rNds = pInsDoc->GetNodes();
-
-	SwNodeIndex aIdx( rNds.GetEndOfContent(), -1 );
-	SwCntntNode * pNd = aIdx.GetNode().GetCntntNode();
-	SwPosition aPos( aIdx, SwIndex( pNd, pNd->Len() ));
-
-    bool bRet = false;
-	pInsDoc->LockExpFlds();
-	{
-        SwDoc *const pDoc((pxCursor) ? pxCursor->GetDoc() : pxRange->GetDoc());
-        SwPaM aPam(pDoc->GetNodes());
-        SwPaM * pPam(0);
-        if(pxCursor)
-        {
-            pPam = pxCursor->GetPaM();
-        }
-        else
-        {
-            if (pxRange->GetPositions(aPam))
-            {
-                pPam = & aPam;
-            }
-        }
-        if (!pPam) { return false; }
-        bRet = pDoc->CopyRange( *pPam, aPos, false ) || bRet;
-	}
-
-	pInsDoc->UnlockExpFlds();
-	if( !pInsDoc->IsExpFldsLocked() )
-		pInsDoc->UpdateExpFlds(NULL, true);
-
-	return bRet;
-}
 /*-- 21.12.98 12:42:25---------------------------------------------------
 
   -----------------------------------------------------------------------*/
@@ -446,92 +378,12 @@ uno::Reference< text::XAutoTextEntry >  SwXAutoTextGroup::insertNewByName(const 
 
 	SwTextBlocks* pGlosGroup = pGlossaries ? pGlossaries->GetGroupDoc(m_sGroupName, sal_False) : 0;
 	String sShortName(aName);
-	String sLongName(aTitle);
-    if(pGlosGroup && !pGlosGroup->GetError())
-	{
-        /*if( pGlosGroup->IsOld() && pGlosGroup->ConvertToNew())
-		{
-            throw uno::RuntimeException();
-        } */
-		uno::Reference<lang::XUnoTunnel> xRangeTunnel( xTextRange, uno::UNO_QUERY);
-		SwXTextRange* pxRange = 0;
-		OTextCursorHelper* pxCursor = 0;
-		if(xRangeTunnel.is())
-		{
-            pxRange = reinterpret_cast<SwXTextRange*>(xRangeTunnel->getSomething(
-                                    SwXTextRange::getUnoTunnelId()));
-            pxCursor = reinterpret_cast<OTextCursorHelper*>(xRangeTunnel->getSomething(
-                                    OTextCursorHelper::getUnoTunnelId()));
-		}
-
-		String sOnlyTxt;
-		String* pOnlyTxt = 0;
-		sal_Bool bNoAttr = !pxCursor && !pxRange;
-		if(bNoAttr)
-		{
-			sOnlyTxt = UniString(xTextRange->getString());
-			pOnlyTxt = &sOnlyTxt;
-		}
-
-		const SvxAutoCorrCfg* pCfg = SvxAutoCorrCfg::Get();
-
-		SwDoc* pGDoc = pGlosGroup->GetDoc();
-
-		// Bis es eine Option dafuer gibt, base util::URL loeschen
-		if(pCfg->IsSaveRelFile())
-		{
-            INetURLObject aTemp(pGlosGroup->GetFileName());
-            pGlosGroup->SetBaseURL( aTemp.GetMainURL(INetURLObject::NO_DECODE));
-		}
-		else
-            pGlosGroup->SetBaseURL( aEmptyStr );
-
-		sal_uInt16 nRet;
-		if( pOnlyTxt )
-			nRet = pGlosGroup->PutText( sShortName, sLongName, *pOnlyTxt );
-		else
-		{
-			pGlosGroup->ClearDoc();
-			if( pGlosGroup->BeginPutDoc( sShortName, sLongName ) )
-			{
-				pGDoc->SetRedlineMode_intern( nsRedlineMode_t::REDLINE_DELETE_REDLINES );
-				lcl_CopySelToDoc( pGDoc, pxCursor, pxRange );
-				pGDoc->SetRedlineMode_intern((RedlineMode_t)( 0 ));
-				nRet = pGlosGroup->PutDoc();
-			}
-			else
-				nRet = (sal_uInt16) -1;
-		}
-
-		if(nRet == (sal_uInt16) -1 )
-		{
-			throw uno::RuntimeException();
-		}
-		pGlossaries->PutGroupDoc( pGlosGroup );
-	}
 
 	uno::Reference< text::XAutoTextEntry > xEntry = pGlossaries->GetAutoTextEntry( m_sGroupName, sName, sShortName, true );
 	DBG_ASSERT( xEntry.is(), "SwXAutoTextGroup::insertNewByName: no UNO object created? How this?" );
 		// we just inserted the entry into the group, so why doesn't it exist?
 
 	return xEntry;
-}
-/*-- 21.12.98 12:42:25---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-void SwXAutoTextGroup::removeByName(const OUString& aEntryName) throw( container::NoSuchElementException, uno::RuntimeException )
-{
-	::vos::OGuard aGuard(Application::GetSolarMutex());
-	SwTextBlocks* pGlosGroup = pGlossaries ? pGlossaries->GetGroupDoc(m_sGroupName, sal_False) : 0;
-    if(pGlosGroup && !pGlosGroup->GetError())
-	{
-		sal_uInt16 nIdx = pGlosGroup->GetIndex(aEntryName);
-		if ( nIdx != USHRT_MAX )
-			pGlosGroup->Delete(nIdx);
-		delete pGlosGroup;
-	}
-	else
-		throw container::NoSuchElementException();
 }
 /*-- 21.12.98 12:42:25---------------------------------------------------
 
@@ -1179,13 +1031,6 @@ uno::Reference< container::XNameReplace > SwXAutoTextEntry::getEvents()
 }
 /* -----------------------------30.01.01 18:40--------------------------------
 
- ---------------------------------------------------------------------------*/
-const struct SvEventDescription aAutotextEvents[] =
-{
-	{ SW_EVENT_START_INS_GLOSSARY,	"OnInsertStart" },
-	{ SW_EVENT_END_INS_GLOSSARY,	"OnInsertDone" },
-	{ 0, NULL }
-};
 
 /* -----------------------------30.01.01 18:40--------------------------------
 
@@ -1239,16 +1084,6 @@ void SwAutoTextEventDescriptor::replaceByName(
     if( pBlocks && !pBlocks->GetError())
 	{
 		sal_uInt16 nIndex = pBlocks->GetIndex( rAutoTextEntry.GetEntryName() );
-		if( nIndex != USHRT_MAX )
-		{
-			SvxMacroTableDtor aMacroTable;
-			if( pBlocks->GetMacroTable( nIndex, aMacroTable ) )
-			{
-				SvxMacro* pNewMacro = new SvxMacro(rMacro);
-				aMacroTable.Replace( nEvent, pNewMacro );
-				pBlocks->SetMacroTable( nIndex, aMacroTable );
-			}
-		}
 
 		delete pBlocks;
 	}

@@ -84,275 +84,16 @@ SV_IMPL_PTRARR(SwTOXSortTabBases, SwTOXSortTabBasePtr)
 
 TYPEINIT2( SwTOXBaseSection, SwTOXBase, SwSection );	// fuers RTTI
 
-struct LinkStruct
-{
-	SwFmtINetFmt	aINetFmt;
-	xub_StrLen nStartTextPos, nEndTextPos;
-
-	LinkStruct( const String& rURL, xub_StrLen nStart, xub_StrLen nEnd )
-		: aINetFmt( rURL, aEmptyStr),
-		nStartTextPos( nStart),
-		nEndTextPos(nEnd) {}
-};
-
-typedef LinkStruct* LinkStructPtr;
-SV_DECL_PTRARR(LinkStructArr, LinkStructPtr, 0, 5 )
-SV_IMPL_PTRARR(LinkStructArr, LinkStructPtr)
-
-sal_uInt16 SwDoc::GetTOIKeys( SwTOIKeyType eTyp, SvStringsSort& rArr ) const
-{
-	if( rArr.Count() )
-		rArr.Remove( sal_uInt16(0), rArr.Count() );
-
-	// dann mal ueber den Pool und alle Primary oder Secondary heraussuchen
-	const SwTxtTOXMark* pMark;
-	const SfxPoolItem* pItem;
-    const SwTOXType* pTOXType;
-	sal_uInt32 i, nMaxItems = GetAttrPool().GetItemCount2( RES_TXTATR_TOXMARK );
-	for( i = 0; i < nMaxItems; ++i )
-		if( 0 != (pItem = GetAttrPool().GetItem2( RES_TXTATR_TOXMARK, i ) ) &&
-			0!= ( pTOXType = ((SwTOXMark*)pItem)->GetTOXType()) &&
-            TOX_INDEX == pTOXType->GetType() &&
-			0 != ( pMark = ((SwTOXMark*)pItem)->GetTxtTOXMark() ) &&
-			pMark->GetpTxtNd() &&
-			pMark->GetpTxtNd()->GetNodes().IsDocNodes() )
-		{
-			const String* pStr;
-			if( TOI_PRIMARY == eTyp )
-				pStr = &((SwTOXMark*)pItem)->GetPrimaryKey();
-			else
-				pStr = &((SwTOXMark*)pItem)->GetSecondaryKey();
-
-			if( pStr->Len() )
-				rArr.Insert( (StringPtr)pStr );
-		}
-
-	return rArr.Count();
-}
-
-/*--------------------------------------------------------------------
-	 Beschreibung: aktuelle Verzeichnismarkierungen ermitteln
- --------------------------------------------------------------------*/
-
-
-sal_uInt16 SwDoc::GetCurTOXMark( const SwPosition& rPos,
-								SwTOXMarks& rArr ) const
-{
-    // search on Position rPos for all SwTOXMarks
-    SwTxtNode *const pTxtNd = rPos.nNode.GetNode().GetTxtNode();
-	if( !pTxtNd || !pTxtNd->GetpSwpHints() )
-		return 0;
-
-	const SwpHints & rHts = *pTxtNd->GetpSwpHints();
-	const SwTxtAttr* pHt;
-	xub_StrLen nSttIdx;
-	const xub_StrLen *pEndIdx;
-
-	xub_StrLen nAktPos = rPos.nContent.GetIndex();
-
-	for( sal_uInt16 n = 0; n < rHts.Count(); ++n )
-	{
-		if( RES_TXTATR_TOXMARK != (pHt = rHts[n])->Which() )
-			continue;
-		if( ( nSttIdx = *pHt->GetStart() ) < nAktPos )
-		{
-			// pruefe Ende mit ab
-			if( 0 == ( pEndIdx = pHt->End() ) ||
-				*pEndIdx <= nAktPos )
-				continue;		// weiter suchen
-		}
-		else if( nSttIdx > nAktPos )
-			// ist Start vom Hint groesser als rPos, dann abbrechen. Denn
-			// die Attribute sind nach Start sortiert !
-			break;
-
-		const SwTOXMark* pTMark = &pHt->GetTOXMark();
-		rArr.Insert( pTMark, rArr.Count() );
-	}
-	return rArr.Count();
-}
-
 /*--------------------------------------------------------------------
 	 Beschreibung: Marke loeschen
  --------------------------------------------------------------------*/
 
-void SwDoc::DeleteTOXMark( const SwTOXMark* pTOXMark )
-{
-	// hole den TextNode und
-    const SwTxtTOXMark* pTxtTOXMark = pTOXMark->GetTxtTOXMark();
-	ASSERT( pTxtTOXMark, "Kein TxtTOXMark, kann nicht geloescht werden" );
-
-    SwTxtNode& rTxtNd = const_cast<SwTxtNode&>(pTxtTOXMark->GetTxtNode());
-	ASSERT( rTxtNd.GetpSwpHints(), "kann nicht geloescht werden" );
-
-    if (GetIDocumentUndoRedo().DoesUndo())
-    {
-        // save attributes for Undo
-        SwUndoResetAttr* pUndo = new SwUndoResetAttr(
-            SwPosition( rTxtNd, SwIndex( &rTxtNd, *pTxtTOXMark->GetStart() ) ),
-            RES_TXTATR_TOXMARK );
-        GetIDocumentUndoRedo().AppendUndo( pUndo );
-
-        SwRegHistory aRHst( rTxtNd, &pUndo->GetHistory() );
-		rTxtNd.GetpSwpHints()->Register( &aRHst );
-    }
-
-    rTxtNd.DeleteAttribute( const_cast<SwTxtTOXMark*>(pTxtTOXMark) );
-
-    if (GetIDocumentUndoRedo().DoesUndo())
-    {
-        if( rTxtNd.GetpSwpHints() )
-			rTxtNd.GetpSwpHints()->DeRegister();
-	}
-	SetModified();
-}
 
 /*--------------------------------------------------------------------
 	 Beschreibung: Traveln zwischen TOXMarks
  --------------------------------------------------------------------*/
 
-class CompareNodeCntnt
-{
-	sal_uLong nNode;
-	xub_StrLen nCntnt;
-public:
-	CompareNodeCntnt( sal_uLong nNd, xub_StrLen nCnt )
-		: nNode( nNd ), nCntnt( nCnt ) {}
 
-	int operator==( const CompareNodeCntnt& rCmp )
-		{ return nNode == rCmp.nNode && nCntnt == rCmp.nCntnt; }
-	int operator!=( const CompareNodeCntnt& rCmp )
-		{ return nNode != rCmp.nNode || nCntnt != rCmp.nCntnt; }
-	int operator< ( const CompareNodeCntnt& rCmp )
-		{ return nNode < rCmp.nNode ||
-			( nNode == rCmp.nNode && nCntnt < rCmp.nCntnt); }
-	int operator<=( const CompareNodeCntnt& rCmp )
-		{ return nNode < rCmp.nNode ||
-			( nNode == rCmp.nNode && nCntnt <= rCmp.nCntnt); }
-	int operator> ( const CompareNodeCntnt& rCmp )
-		{ return nNode > rCmp.nNode ||
-			( nNode == rCmp.nNode && nCntnt > rCmp.nCntnt); }
-	int operator>=( const CompareNodeCntnt& rCmp )
-		{ return nNode > rCmp.nNode ||
-			( nNode == rCmp.nNode && nCntnt >= rCmp.nCntnt); }
-};
-
-const SwTOXMark& SwDoc::GotoTOXMark( const SwTOXMark& rCurTOXMark,
-									SwTOXSearch eDir, sal_Bool bInReadOnly )
-{
-	const SwTxtTOXMark* pMark = rCurTOXMark.GetTxtTOXMark();
-	ASSERT(pMark, "pMark==0 Ungueltige TxtTOXMark");
-
-	const SwTxtNode *pTOXSrc = pMark->GetpTxtNd();
-
-	CompareNodeCntnt aAbsIdx( pTOXSrc->GetIndex(), *pMark->GetStart() );
-	CompareNodeCntnt aPrevPos( 0, 0 );
-	CompareNodeCntnt aNextPos( ULONG_MAX, STRING_NOTFOUND );
-	CompareNodeCntnt aMax( 0, 0 );
-	CompareNodeCntnt aMin( ULONG_MAX, STRING_NOTFOUND );
-
-	const SwTOXMark*	pNew	= 0;
-	const SwTOXMark*	pMax	= &rCurTOXMark;
-	const SwTOXMark*	pMin	= &rCurTOXMark;
-
-	const SwTOXType* pType = rCurTOXMark.GetTOXType();
-    SwTOXMarks aMarks;
-    SwTOXMark::InsertTOXMarks( aMarks, *pType );
-
-	const SwTOXMark* pTOXMark;
-	const SwCntntFrm* pCFrm;
-	Point aPt;
-	for( sal_uInt16 nMark=0; nMark<aMarks.Count(); nMark++ )
-	{
-        pTOXMark = aMarks[nMark];
-		if( pTOXMark != &rCurTOXMark &&
-			0 != ( pMark = pTOXMark->GetTxtTOXMark()) &&
-			0 != ( pTOXSrc = pMark->GetpTxtNd() ) &&
-			0 != ( pCFrm = pTOXSrc->getLayoutFrm( GetCurrentLayout(), &aPt, 0, sal_False )) &&
-			( bInReadOnly || !pCFrm->IsProtected() ))
-		{
-			CompareNodeCntnt aAbsNew( pTOXSrc->GetIndex(), *pMark->GetStart() );
-			switch( eDir )
-			{
-				//Die untenstehenden etwas komplizierter ausgefallen Ausdruecke
-				//dienen dazu auch ueber Eintraege auf der selben (!) Position
-				//traveln zu koennen. Wenn einer Zeit hat mag er sie mal
-				//optimieren.
-
-			case TOX_SAME_PRV:
-				if( pTOXMark->GetText() != rCurTOXMark.GetText() )
-					break;
-				/* no break here */
-			case TOX_PRV:
-				if ( (aAbsNew < aAbsIdx && aAbsNew > aPrevPos &&
-					  aPrevPos != aAbsIdx && aAbsNew != aAbsIdx ) ||
-					 (aAbsIdx == aAbsNew &&
-					  (sal_uLong(&rCurTOXMark) > sal_uLong(pTOXMark) &&
-					   (!pNew ||
-						(pNew && (aPrevPos < aAbsIdx ||
-								  sal_uLong(pNew) < sal_uLong(pTOXMark)))))) ||
-					 (aPrevPos == aAbsNew && aAbsIdx != aAbsNew &&
-					  sal_uLong(pTOXMark) > sal_uLong(pNew)) )
-				{
-					pNew = pTOXMark;
-					aPrevPos = aAbsNew;
-					if ( aAbsNew >= aMax )
-					{
-						aMax = aAbsNew;
-						pMax = pTOXMark;
-					}
-				}
-				break;
-
-			case TOX_SAME_NXT:
-				if( pTOXMark->GetText() != rCurTOXMark.GetText() )
-					break;
-				/* no break here */
-			case TOX_NXT:
-				if ( (aAbsNew > aAbsIdx && aAbsNew < aNextPos &&
-					  aNextPos != aAbsIdx && aAbsNew != aAbsIdx ) ||
-					 (aAbsIdx == aAbsNew &&
-					  (sal_uLong(&rCurTOXMark) < sal_uLong(pTOXMark) &&
-					   (!pNew ||
-						(pNew && (aNextPos > aAbsIdx ||
-								  sal_uLong(pNew) > sal_uLong(pTOXMark)))))) ||
-					 (aNextPos == aAbsNew && aAbsIdx != aAbsNew &&
-					  sal_uLong(pTOXMark) < sal_uLong(pNew)) )
-				{
-					pNew = pTOXMark;
-					aNextPos = aAbsNew;
-					if ( aAbsNew <= aMin )
-					{
-						aMin = aAbsNew;
-						pMin = pTOXMark;
-					}
-				}
-				break;
-			}
-		}
-	}
-
-
-	// kein Nachfolger wurde gefunden
-	// Min oder Max benutzen
-	if(!pNew)
-	{
-		switch(eDir)
-		{
-		case TOX_PRV:
-		case TOX_SAME_PRV:
-			pNew = pMax;
-			break;
-		case TOX_NXT:
-		case TOX_SAME_NXT:
-			pNew = pMin;
-			break;
-		default:
-			pNew = &rCurTOXMark;
-		}
-	}
-	return *pNew;
-}
 
 
 const SwTOXBaseSection* SwDoc::InsertTableOf( const SwPosition& rPos,
@@ -362,12 +103,9 @@ const SwTOXBaseSection* SwDoc::InsertTableOf( const SwPosition& rPos,
 {
     GetIDocumentUndoRedo().StartUndo( UNDO_INSTOX, NULL );
 
-	String sSectNm( rTOX.GetTOXName() );
 	sSectNm = GetUniqueTOXBaseName( *rTOX.GetTOXType(), &sSectNm );
 	SwPaM aPam( rPos );
     SwSectionData aSectionData( TOX_CONTENT_SECTION, sSectNm );
-    SwTOXBaseSection *const pNewSection = dynamic_cast<SwTOXBaseSection *>(
-        InsertSwSection( aPam, aSectionData, & rTOX, pSet, false ));
     if (pNewSection)
     {
         SwSectionNode *const pSectNd = pNewSection->GetFmt()->GetSectionNode();
@@ -388,74 +126,6 @@ const SwTOXBaseSection* SwDoc::InsertTableOf( const SwPosition& rPos,
 
 			SwTxtNode* pHeadNd = GetNodes().MakeTxtNode( aIdx,
 							GetTxtCollFromPool( RES_POOLCOLL_STANDARD ) );
-
-            String sNm( pNewSection->GetTOXName() );
-// ??Resource
-sNm.AppendAscii( RTL_CONSTASCII_STRINGPARAM( "_Head" ));
-
-            SwSectionData headerData( TOX_HEADER_SECTION, sNm );
-
-			SwNodeIndex aStt( *pHeadNd ); aIdx--;
-			SwSectionFmt* pSectFmt = MakeSectionFmt( 0 );
-            GetNodes().InsertTextSection(
-                    aStt, *pSectFmt, headerData, 0, &aIdx, true, false);
-        }
-    }
-
-    GetIDocumentUndoRedo().EndUndo( UNDO_INSTOX, NULL );
-
-    return pNewSection;
-}
-
-
-
-const SwTOXBaseSection* SwDoc::InsertTableOf( sal_uLong nSttNd, sal_uLong nEndNd,
-												const SwTOXBase& rTOX,
-												const SfxItemSet* pSet )
-{
-	// check for recursiv TOX
-	SwNode* pNd = GetNodes()[ nSttNd ];
-	SwSectionNode* pSectNd = pNd->FindSectionNode();
-	while( pSectNd )
-	{
-		SectionType eT = pSectNd->GetSection().GetType();
-		if( TOX_HEADER_SECTION == eT || TOX_CONTENT_SECTION == eT )
-			return 0;
-        pSectNd = pSectNd->StartOfSectionNode()->FindSectionNode();
-	}
-
-	String sSectNm( rTOX.GetTOXName() );
-	sSectNm = GetUniqueTOXBaseName(*rTOX.GetTOXType(), &sSectNm);
-
-    SwSectionData aSectionData( TOX_CONTENT_SECTION, sSectNm );
-
-	SwNodeIndex aStt( GetNodes(), nSttNd ), aEnd( GetNodes(), nEndNd );
-	SwSectionFmt* pFmt = MakeSectionFmt( 0 );
-	if(pSet)
-        pFmt->SetFmtAttr(*pSet);
-
-//	--aEnd;		// im InsertSection ist Ende inclusive
-
-    SwSectionNode *const pNewSectionNode =
-        GetNodes().InsertTextSection(aStt, *pFmt, aSectionData, &rTOX, &aEnd);
-    if (!pNewSectionNode)
-    {
-		DelSectionFmt( pFmt );
-        return 0;
-    }
-
-    SwTOXBaseSection *const pNewSection(
-        dynamic_cast<SwTOXBaseSection*>(& pNewSectionNode->GetSection()));
-    pNewSection->SetTOXName(sSectNm); // rTOX may have had no name...
-    return pNewSection;
-}
-
-/*--------------------------------------------------------------------
-	 Beschreibung: Aktuelles Verzeichnis ermitteln
- --------------------------------------------------------------------*/
-
-const SwTOXBase* SwDoc::GetCurTOX( const SwPosition& rPos ) const
-{
 	const SwNode& rNd = rPos.nNode.GetNode();
 	const SwSectionNode* pSectNd = rNd.FindSectionNode();
 	while( pSectNd )
@@ -474,36 +144,7 @@ const SwTOXBase* SwDoc::GetCurTOX( const SwPosition& rPos ) const
 	return 0;
 }
 
-const SwAttrSet& SwDoc::GetTOXBaseAttrSet(const SwTOXBase& rTOXBase) const
-{
-	ASSERT( rTOXBase.ISA( SwTOXBaseSection ), "no TOXBaseSection!" );
-	const SwTOXBaseSection& rTOXSect = (const SwTOXBaseSection&)rTOXBase;
-	SwSectionFmt* pFmt = rTOXSect.GetFmt();
-	ASSERT( pFmt, "invalid TOXBaseSection!" );
-	return pFmt->GetAttrSet();
-}
 
-const SwTOXBase* SwDoc::GetDefaultTOXBase( TOXTypes eTyp, sal_Bool bCreate )
-{
-    SwTOXBase** prBase = 0;
-	switch(eTyp)
-	{
-	case  TOX_CONTENT: 			prBase = &pDefTOXBases->pContBase; break;
-	case  TOX_INDEX:            prBase = &pDefTOXBases->pIdxBase;  break;
-	case  TOX_USER:             prBase = &pDefTOXBases->pUserBase; break;
-	case  TOX_TABLES:           prBase = &pDefTOXBases->pTblBase;  break;
-	case  TOX_OBJECTS:          prBase = &pDefTOXBases->pObjBase;  break;
-	case  TOX_ILLUSTRATIONS:    prBase = &pDefTOXBases->pIllBase;  break;
-	case  TOX_AUTHORITIES:		prBase = &pDefTOXBases->pAuthBase; break;
-	}
-	if(!(*prBase) && bCreate)
-	{
-		SwForm aForm(eTyp);
-		const SwTOXType* pType = GetTOXType(eTyp, 0);
-		(*prBase) = new SwTOXBase(pType, aForm, 0, pType->GetTypeName());
-	}
-	return (*prBase);
-}
 
 void	SwDoc::SetDefaultTOXBase(const SwTOXBase& rBase)
 {
@@ -540,74 +181,6 @@ sal_Bool SwDoc::DeleteTOX( const SwTOXBase& rTOXBase, sal_Bool bDelNodes )
     {
         GetIDocumentUndoRedo().StartUndo( UNDO_CLEARTOXRANGE, NULL );
 
-		/* Save the start node of the TOX' section. */
-		SwSectionNode * pMyNode = pFmt->GetSectionNode();
-		/* Save start node of section's surrounding. */
-        SwNode * pStartNd = pMyNode->StartOfSectionNode();
-
-		/* Look for point where to move the cursors in the area to
-		   delete to. This is done by first searching forward from the
-		   end of the TOX' section. If no content node is found behind
-		   the TOX one is searched before it. If this is not
-		   successful, too, insert new text node behind the end of
-		   the TOX' section. The cursors from the TOX' section will be
-		   moved to the content node found or the new text node. */
-
-		/* Set PaM to end of TOX' section and search following content node.
-
-		   aSearchPam will contain the point where to move the cursors
-		   to. */
-		SwPaM aSearchPam(*pMyNode->EndOfSectionNode());
-        SwPosition aEndPos(*pStartNd->EndOfSectionNode());
-		if (! aSearchPam.Move() /* no content node found */
-			|| *aSearchPam.GetPoint() >= aEndPos /* content node found
-													outside surrounding */
-			)
-		{
-			/* Set PaM to beginning of TOX' section and search previous
-			   content node */
-			SwPaM aTmpPam(*pMyNode);
-			aSearchPam = aTmpPam;
-            SwPosition aStartPos(*pStartNd);
-
-			if ( ! aSearchPam.Move(fnMoveBackward) /* no content node found */
-				 || *aSearchPam.GetPoint() <= aStartPos  /* content node
-															found outside
-															surrounding */
-				 )
-			{
-				/* There is no content node in the surrounding of
-				   TOX'. Append text node behind TOX' section. */
-
-                SwPosition aInsPos(*pMyNode->EndOfSectionNode());
-				AppendTxtNode(aInsPos);
-
-				SwPaM aTmpPam1(aInsPos);
-				aSearchPam = aTmpPam1;
-			}
-		}
-
-
-		/* PaM containing the TOX. */
-		SwPaM aPam(*pMyNode->EndOfSectionNode(), *pMyNode);
-
-		/* Move cursors contained in TOX to point determined above. */
-		PaMCorrAbs(aPam, *aSearchPam.GetPoint());
-
-		if( !bDelNodes )
-		{
-			SwSections aArr( 0, 4 );
-			sal_uInt16 nCnt = pFmt->GetChildSections( aArr, SORTSECT_NOT, sal_False );
-			for( sal_uInt16 n = 0; n < nCnt; ++n )
-			{
-				SwSection* pSect = aArr[ n ];
-				if( TOX_HEADER_SECTION == pSect->GetType() )
-				{
-					DelSectionFmt( pSect->GetFmt(), bDelNodes );
-				}
-			}
-		}
-
 		DelSectionFmt( pFmt, bDelNodes );
 
         GetIDocumentUndoRedo().EndUndo( UNDO_CLEARTOXRANGE, NULL );
@@ -629,10 +202,6 @@ sal_uInt16 SwDoc::GetTOXTypeCount(TOXTypes eTyp) const
 		if( eTyp == (*ppTTypes)->GetType() )
 			++nCnt;
 	return nCnt;
-}
-
-const SwTOXType* SwDoc::GetTOXType( TOXTypes eTyp, sal_uInt16 nId ) const
-{
 	const SwTOXTypePtr * ppTTypes = pTOXTypes->GetData();
 	sal_uInt16 nCnt = 0;
 	for( sal_uInt16 n = 0; n < pTOXTypes->Count(); ++n, ++ppTTypes )
@@ -642,12 +211,6 @@ const SwTOXType* SwDoc::GetTOXType( TOXTypes eTyp, sal_uInt16 nId ) const
 }
 
 
-const SwTOXType* SwDoc::InsertTOXType( const SwTOXType& rTyp )
-{
-	SwTOXType * pNew = new SwTOXType( rTyp );
-	pTOXTypes->Insert( pNew, pTOXTypes->Count() );
-	return pNew;
-}
 
 String SwDoc::GetUniqueTOXBaseName( const SwTOXType& rType,
 									const String* pChkStr ) const
@@ -700,46 +263,14 @@ String SwDoc::GetUniqueTOXBaseName( const SwTOXType& rType,
 	delete [] pSetFlags;
 	if( pChkStr )
 		return *pChkStr;
-	return aName += String::CreateFromInt32( ++nNum );
-}
-
-sal_Bool SwDoc::SetTOXBaseName(const SwTOXBase& rTOXBase, const String& rName)
-{
 	ASSERT( rTOXBase.ISA( SwTOXBaseSection ),
 					"keine TOXBaseSection!" );
 	SwTOXBaseSection* pTOX = (SwTOXBaseSection*)&rTOXBase;
 
-	String sTmp = GetUniqueTOXBaseName(*rTOXBase.GetTOXType(), &rName);
-	sal_Bool bRet = sTmp == rName;
-	if(bRet)
-	{
-		pTOX->SetTOXName(rName);
-        pTOX->SetSectionName(rName);
-		SetModified();
-	}
 	return bRet;
 }
 
 
-const SwTxtNode* lcl_FindChapterNode( const SwNode& rNd, sal_uInt8 nLvl = 0 )
-{
-	const SwNode* pNd = &rNd;
-	if( pNd->GetNodes().GetEndOfExtras().GetIndex() > pNd->GetIndex() )
-	{
-		// then find the "Anchor" (Body) position
-		Point aPt;
-		SwNode2Layout aNode2Layout( *pNd, pNd->GetIndex() );
-		const SwFrm* pFrm = aNode2Layout.GetFrm( &aPt, 0, sal_False );
-
-		if( pFrm )
-		{
-			SwPosition aPos( *pNd );
-			pNd = GetBodyTxtNode( *pNd->GetDoc(), aPos, *pFrm );
-			ASSERT( pNd,	"wo steht der Absatz" );
-		}
-	}
-	return pNd ? pNd->FindOutlineNodeOfLevel( nLvl ) : 0;
-}
 
 
 /*--------------------------------------------------------------------
@@ -779,20 +310,6 @@ sal_Bool SwTOXBaseSection::SetPosAtStartEnd( SwPosition& rPos, sal_Bool bAtStart
 			rPos.nNode = *pSectNd->EndOfSectionNode();
 			pCNd = pSectNd->GetDoc()->GetNodes().GoPrevious( &rPos.nNode );
 			if( pCNd ) nC = pCNd->Len();
-		}
-		rPos.nContent.Assign( pCNd, nC );
-		bRet = sal_True;
-	}
-	return bRet;
-}
-
-/*--------------------------------------------------------------------
-	 Beschreibung: Verzeichnisinhalt zusammensammeln
- --------------------------------------------------------------------*/
-
-void SwTOXBaseSection::Update(const SfxItemSet* pAttr,
-                              const bool        _bNewTOX )//swmodtest 080307
-{
     const SwSectionNode* pSectNd;
     if( !SwTOXBase::GetRegisteredIn()->GetDepends() ||
         !GetFmt() || 0 == (pSectNd = GetFmt()->GetSectionNode() ) ||
@@ -843,25 +360,6 @@ void SwTOXBaseSection::Update(const SfxItemSet* pAttr,
             const SwCntntNode* pNdAfterTOX = pSectNd->GetNodes().GoNext( &aIdx );
             const SwAttrSet& aNdAttrSet = pNdAfterTOX->GetSwAttrSet();
             const SvxBreak eBreak = aNdAttrSet.GetBreak().GetBreak();
-            if ( !( eBreak == SVX_BREAK_PAGE_BEFORE ||
-                    eBreak == SVX_BREAK_PAGE_BOTH )
-               )
-            {
-                pDefaultPageDesc = pNdAfterTOX->FindPageDesc( sal_False );
-            }
-        }
-        // OD 28.04.2003 #109166# - consider start node of content section in
-        // the node array.
-        if ( !pDefaultPageDesc &&
-             ( pSectNd->GetIndex() >
-                 (pSectNd->GetNodes().GetEndOfContent().StartOfSectionIndex() + 1) )
-           )
-        {
-            // determine page description of content before table-of-content
-            SwNodeIndex aIdx( *pSectNd );
-            pDefaultPageDesc =
-                pSectNd->GetNodes().GoPrevious( &aIdx )->FindPageDesc( sal_False );
-
         }
         if ( !pDefaultPageDesc )
         {
@@ -887,44 +385,6 @@ void SwTOXBaseSection::Update(const SfxItemSet* pAttr,
 			? ::lcl_FindChapterNode( *pSectNd, 0 )
 			: 0;
 
-	SwNode2Layout aN2L( *pSectNd );
-	((SwSectionNode*)pSectNd)->DelFrms();
-
-	// remove old content an insert one empty textnode (to hold the layout!)
-	SwTxtNode* pFirstEmptyNd;
-	{
-		pDoc->DeleteRedline( *pSectNd, true, USHRT_MAX );
-
-		SwNodeIndex aSttIdx( *pSectNd, +1 );
-		SwNodeIndex aEndIdx( *pSectNd->EndOfSectionNode() );
-		pFirstEmptyNd = pDoc->GetNodes().MakeTxtNode( aEndIdx,
-						pDoc->GetTxtCollFromPool( RES_POOLCOLL_TEXT ) );
-
-		{
-			// Task 70995 - save and restore PageDesc and Break Attributes
-			SwNodeIndex aNxtIdx( aSttIdx );
-			const SwCntntNode* pCNd = aNxtIdx.GetNode().GetCntntNode();
-			if( !pCNd )
-				pCNd = pDoc->GetNodes().GoNext( &aNxtIdx );
-            if( pCNd->HasSwAttrSet() )
-			{
-				SfxItemSet aBrkSet( pDoc->GetAttrPool(), aBreakSetRange );
-				aBrkSet.Put( *pCNd->GetpSwAttrSet() );
-				if( aBrkSet.Count() )
-                    pFirstEmptyNd->SetAttr( aBrkSet );
-			}
-		}
-		aEndIdx--;
-		SwPosition aPos( aEndIdx, SwIndex( pFirstEmptyNd, 0 ));
-		pDoc->CorrAbs( aSttIdx, aEndIdx, aPos, sal_True );
-
-		// delete all before
-		DelFlyInRange( aSttIdx, aEndIdx );
-		_DelBookmarks( aSttIdx, aEndIdx );
-
-		pDoc->GetNodes().Delete( aSttIdx, aEndIdx.GetIndex() - aSttIdx.GetIndex() );
-
-	}
 
 	//
 	// insert title of TOX
@@ -965,42 +425,6 @@ sNm.AppendAscii( RTL_CONSTASCII_STRINGPARAM( "_Head" ));
 			TOX_OBJECTS == SwTOXBase::GetType())
         UpdateCntnt( nsSwTOXElement::TOX_OLE, pOwnChapterNode );
 
-    if( GetCreateType() & nsSwTOXElement::TOX_TABLE ||
-			(TOX_TABLES == SwTOXBase::GetType() && IsFromObjectNames()) )
-		UpdateTable( pOwnChapterNode );
-
-    if( GetCreateType() & nsSwTOXElement::TOX_GRAPHIC ||
-		(TOX_ILLUSTRATIONS == SwTOXBase::GetType() && IsFromObjectNames()))
-        UpdateCntnt( nsSwTOXElement::TOX_GRAPHIC, pOwnChapterNode );
-
-	if( GetSequenceName().Len() && !IsFromObjectNames() &&
-		(TOX_TABLES == SwTOXBase::GetType() ||
-		 TOX_ILLUSTRATIONS == SwTOXBase::GetType() ) )
-		UpdateSequence( pOwnChapterNode );
-
-    if( GetCreateType() & nsSwTOXElement::TOX_FRAME )
-        UpdateCntnt( nsSwTOXElement::TOX_FRAME, pOwnChapterNode );
-
-	if(TOX_AUTHORITIES == SwTOXBase::GetType())
-		UpdateAuthorities( aIntl );
-
-	// Bei Bedarf Alphadelimitter einfuegen (nur bei Stichwoertern)
-	//
-	if( TOX_INDEX == SwTOXBase::GetType() &&
-        ( GetOptions() & nsSwTOIOptions::TOI_ALPHA_DELIMITTER ) )
-		InsertAlphaDelimitter( aIntl );
-
-	// sortierte Liste aller Verzeichnismarken und Verzeichnisbereiche
-	void* p = 0;
-	String* pStr = 0;
-	sal_uInt16 nCnt = 0, nFormMax = GetTOXForm().GetFormMax();
-	SvStringsDtor aStrArr( (sal_uInt8)nFormMax );
-	SvPtrarr aCollArr( (sal_uInt8)nFormMax );
-	for( ; nCnt < nFormMax; ++nCnt )
-	{
-		aCollArr.Insert( p, nCnt );
-		aStrArr.Insert( pStr, nCnt );
-	}
 
 	SwNodeIndex aInsPos( *pFirstEmptyNd, 1 );
 	for( nCnt = 0; nCnt < aSortArr.Count(); ++nCnt )
@@ -1088,101 +512,9 @@ sNm.AppendAscii( RTL_CONSTASCII_STRINGPARAM( "_Head" ));
 }
 
 /*--------------------------------------------------------------------
-	 Beschreibung: AlphaDelimitter einfuegen
- --------------------------------------------------------------------*/
-
-
-void SwTOXBaseSection::InsertAlphaDelimitter( const SwTOXInternational& rIntl )
-{
-	SwDoc* pDoc = (SwDoc*)GetFmt()->GetDoc();
-	String sDeli, sLastDeli;
-	sal_uInt16	i = 0;
-	while( i < aSortArr.Count() )
-	{
-		::SetProgressState( 0, pDoc->GetDocShell() );
-
-		sal_uInt16 nLevel = aSortArr[i]->GetLevel();
-
-		// Alpha-Delimitter ueberlesen
-		if( nLevel == FORM_ALPHA_DELIMITTER )
-			continue;
-
-        String sMyString, sMyStringReading;
-        aSortArr[i]->GetTxt( sMyString, sMyStringReading );
-
-        sDeli = rIntl.GetIndexKey( sMyString, sMyStringReading,
-                                   aSortArr[i]->GetLocale() );
-
-		// Delimitter schon vorhanden ??
-		if( sDeli.Len() && sLastDeli != sDeli )
-		{
-			// alle kleiner Blank wollen wir nicht haben -> sind Sonderzeichen
-			if( ' ' <= sDeli.GetChar( 0 ) )
-			{
-                SwTOXCustom* pCst = new SwTOXCustom( sDeli, aEmptyStr, FORM_ALPHA_DELIMITTER,
-                                                     rIntl, aSortArr[i]->GetLocale() );
-				aSortArr.Insert( pCst, i++ );
-			}
-			sLastDeli = sDeli;
-		}
-
-		// Skippen bis gleibhes oder kleineres Level erreicht ist
-		do {
-			i++;
-		} while (i < aSortArr.Count() && aSortArr[i]->GetLevel() > nLevel);
-	}
-}
-
-/*--------------------------------------------------------------------
 	 Beschreibung: Template  auswerten
  --------------------------------------------------------------------*/
 
-SwTxtFmtColl* SwTOXBaseSection::GetTxtFmtColl( sal_uInt16 nLevel )
-{
-	SwDoc* pDoc = (SwDoc*)GetFmt()->GetDoc();
-	const String& rName = GetTOXForm().GetTemplate( nLevel );
-	SwTxtFmtColl* pColl = rName.Len() ? pDoc->FindTxtFmtCollByName(rName) :0;
-	if( !pColl )
-	{
-        sal_uInt16 nPoolFmt = 0;
-		const TOXTypes eMyType = SwTOXBase::GetType();
-		switch( eMyType )
-		{
-		case TOX_INDEX:			nPoolFmt = RES_POOLCOLL_TOX_IDXH; 		break;
-		case TOX_USER:
-			if( nLevel < 6 )
-				nPoolFmt = RES_POOLCOLL_TOX_USERH;
-			else
-				nPoolFmt = RES_POOLCOLL_TOX_USER6 - 6;
-			break;
-		case TOX_ILLUSTRATIONS: nPoolFmt = RES_POOLCOLL_TOX_ILLUSH; 	break;
-		case TOX_OBJECTS:		nPoolFmt = RES_POOLCOLL_TOX_OBJECTH; 	break;
-		case TOX_TABLES:		nPoolFmt = RES_POOLCOLL_TOX_TABLESH; 	break;
-		case TOX_AUTHORITIES:	nPoolFmt = RES_POOLCOLL_TOX_AUTHORITIESH; break;
-
-		case TOX_CONTENT:
-			// im Content Bereich gibt es einen Sprung!
-			if( nLevel < 6 )
-				nPoolFmt = RES_POOLCOLL_TOX_CNTNTH;
-			else
-				nPoolFmt = RES_POOLCOLL_TOX_CNTNT6 - 6;
-			break;
-		}
-
-		if(eMyType == TOX_AUTHORITIES && nLevel)
-			nPoolFmt = nPoolFmt + 1;
-		else if(eMyType == TOX_INDEX && nLevel)
-		{
-			//pool: Level 1,2,3, Delimiter
-			//SwForm: Delimiter, Level 1,2,3
-			nPoolFmt += 1 == nLevel ? nLevel + 3 : nLevel - 1;
-		}
-		else
-			nPoolFmt = nPoolFmt + nLevel;
-		pColl = pDoc->GetTxtCollFromPool( nPoolFmt );
-	}
-	return pColl;
-}
 
 
 /*--------------------------------------------------------------------
@@ -1210,53 +542,6 @@ void SwTOXBaseSection::UpdateMarks( const SwTOXInternational& rIntl,
 			0 != ( pTxtMark = pMark->GetTxtTOXMark() ) )
 		{
 			const SwTxtNode* pTOXSrc = pTxtMark->GetpTxtNd();
-			// nur TOXMarks einfuegen die im Doc stehen
-			// nicht die, die im UNDO stehen
-			//
-			// if selected use marks from the same chapter only
-			if( pTOXSrc->GetNodes().IsDocNodes() &&
-				pTOXSrc->GetTxt().Len() && pTOXSrc->GetDepends() &&
-                pTOXSrc->getLayoutFrm( pDoc->GetCurrentLayout() ) &&
-               (!IsFromChapter() || ::lcl_FindChapterNode( *pTOXSrc, 0 ) == pOwnChapterNode ) &&
-               !pTOXSrc->HasHiddenParaField() &&
-               !SwScriptInfo::IsInHiddenRange( *pTOXSrc, *pTxtMark->GetStart() ) )
-			{
-				SwTOXSortTabBase* pBase = 0;
-				if(TOX_INDEX == eTOXTyp)
-				{
-					// Stichwortverzeichnismarkierung
-                    lang::Locale aLocale;
-                    if ( pBreakIt->GetBreakIter().is() )
-                    {
-                        aLocale = pBreakIt->GetLocale(
-                                        pTOXSrc->GetLang( *pTxtMark->GetStart() ) );
-                    }
-
-					pBase = new SwTOXIndex( *pTOXSrc, pTxtMark,
-                                            GetOptions(), FORM_ENTRY, rIntl, aLocale );
-					InsertSorted(pBase);
-                    if(GetOptions() & nsSwTOIOptions::TOI_KEY_AS_ENTRY &&
-						pTxtMark->GetTOXMark().GetPrimaryKey().Len())
-					{
-						pBase = new SwTOXIndex( *pTOXSrc, pTxtMark,
-                                                GetOptions(), FORM_PRIMARY_KEY, rIntl, aLocale );
-						InsertSorted(pBase);
-						if(pTxtMark->GetTOXMark().GetSecondaryKey().Len())
-						{
-							pBase = new SwTOXIndex( *pTOXSrc, pTxtMark,
-                                                    GetOptions(), FORM_SECONDARY_KEY, rIntl, aLocale );
-							InsertSorted(pBase);
-						}
-					}
-				}
-				else if( TOX_USER == eTOXTyp ||
-					pMark->GetLevel() <= GetLevel())
-				{	// Inhaltsberzeichnismarkierung
-					// also used for user marks
-					pBase = new SwTOXContent( *pTOXSrc, pTxtMark, rIntl );
-					InsertSorted(pBase);
-				}
-			}
 		}
 	}
 }
@@ -1412,54 +697,6 @@ void SwTOXBaseSection::UpdateAuthorities( const SwTOXInternational& rIntl )
 	}
 }
 
-long lcl_IsSOObject( const SvGlobalName& rFactoryNm )
-{
-	static struct _SoObjType {
-		long nFlag;
-		// GlobalNameId
-		struct _GlobalNameIds {
-			sal_uInt32 n1;
-			sal_uInt16 n2, n3;
-			sal_uInt8 b8, b9, b10, b11, b12, b13, b14, b15;
-        } aGlNmIds[4];
-	} aArr[] = {
-        { nsSwTOOElements::TOO_MATH,
-          { {SO3_SM_CLASSID_60},{SO3_SM_CLASSID_50},
-            {SO3_SM_CLASSID_40},{SO3_SM_CLASSID_30} } },
-        { nsSwTOOElements::TOO_CHART,
-          { {SO3_SCH_CLASSID_60},{SO3_SCH_CLASSID_50},
-            {SO3_SCH_CLASSID_40},{SO3_SCH_CLASSID_30} } },
-        { nsSwTOOElements::TOO_CALC,
-          { {SO3_SC_CLASSID_60},{SO3_SC_CLASSID_50},
-            {SO3_SC_CLASSID_40},{SO3_SC_CLASSID_30} } },
-        { nsSwTOOElements::TOO_DRAW_IMPRESS,
-          { {SO3_SIMPRESS_CLASSID_60},{SO3_SIMPRESS_CLASSID_50},
-            {SO3_SIMPRESS_CLASSID_40},{SO3_SIMPRESS_CLASSID_30} } },
-        { nsSwTOOElements::TOO_DRAW_IMPRESS,
-          { {SO3_SDRAW_CLASSID_60},{SO3_SDRAW_CLASSID_50}}},
-        { 0,{{0,0,0,0,0,0,0,0,0,0,0},{0,0,0,0,0,0,0,0,0,0,0},
-            {0,0,0,0,0,0,0,0,0,0,0},{0,0,0,0,0,0,0,0,0,0,0} } }
-	};
-
-	long nRet = 0;
-	for( const _SoObjType* pArr = aArr; !nRet && pArr->nFlag; ++pArr )
-        for ( int n = 0; n < 4; ++n )
-		{
-			const _SoObjType::_GlobalNameIds& rId = pArr->aGlNmIds[ n ];
-			if( !rId.n1 )
-				break;
-			SvGlobalName aGlbNm( rId.n1, rId.n2, rId.n3,
-						rId.b8, rId.b9, rId.b10, rId.b11,
-						rId.b12, rId.b13, rId.b14, rId.b15 );
-			if( rFactoryNm == aGlbNm )
-			{
-				nRet = pArr->nFlag;
-				break;
-			}
-		}
-
-	return nRet;
-}
 
 void SwTOXBaseSection::UpdateCntnt( SwTOXElement eMyType,
 									const SwTxtNode* pOwnChapterNode )
@@ -1476,53 +713,6 @@ void SwTOXBaseSection::UpdateCntnt( SwTOXElement eMyType,
 
 		SwNode* pNd = rNds[ nIdx ];
 		SwCntntNode* pCNd = 0;
-		switch( eMyType )
-		{
-        case nsSwTOXElement::TOX_FRAME:
-			if( !pNd->IsNoTxtNode() )
-			{
-				pCNd = pNd->GetCntntNode();
-				if( !pCNd )
-				{
-					SwNodeIndex aTmp( *pNd );
-					pCNd = rNds.GoNext( &aTmp );
-				}
-			}
-			break;
-        case nsSwTOXElement::TOX_GRAPHIC:
-			if( pNd->IsGrfNode() )
-				pCNd = (SwCntntNode*)pNd;
-			break;
-        case nsSwTOXElement::TOX_OLE:
-			if( pNd->IsOLENode() )
-			{
-				sal_Bool bInclude = sal_True;
-				if(TOX_OBJECTS == SwTOXBase::GetType())
-				{
-					SwOLENode* pOLENode = pNd->GetOLENode();
-					long nMyOLEOptions = GetOLEOptions();
-					SwOLEObj& rOLEObj = pOLENode->GetOLEObj();
-
-					if( rOLEObj.IsOleRef() )	//Noch nicht geladen
-					{
-                        SvGlobalName aTmpName = SvGlobalName( rOLEObj.GetOleRef()->getClassID() );
-                        long nObj = ::lcl_IsSOObject( aTmpName );
-                        bInclude = ( (nMyOLEOptions & nsSwTOOElements::TOO_OTHER) && 0 == nObj)
-                                                    || (0 != (nMyOLEOptions & nObj));
-					}
-					else
-					{
-						DBG_ERROR("OLE-object nicht geladen?");
-						bInclude = sal_False;
-					}
-				}
-
-				if(bInclude)
-					pCNd = (SwCntntNode*)pNd;
-			}
-			break;
-        default: break;
-		}
 
 		if( pCNd )
 		{
@@ -1618,23 +808,6 @@ void SwTOXBaseSection::UpdateTable( const SwTxtNode* pOwnChapterNode )
 					SonderZeichen 0-31 und 255 entfernen
  --------------------------------------------------------------------*/
 
-String lcl_GetNumString( const SwTOXSortTabBase& rBase, sal_Bool bUsePrefix, sal_uInt8 nLevel )
-{
-	String sRet;
-
-	if( !rBase.pTxtMark && rBase.aTOXSources.Count() > 0 )
-	{	// nur wenn es keine Marke ist
-		const SwTxtNode* pNd = rBase.aTOXSources[0].pNd->GetTxtNode();
-		if( pNd )
-		{
-			const SwNumRule* pRule = pNd->GetNumRule();
-
-            if( pRule && pNd->GetActualListLevel() < MAXLEVEL )
-                sRet = pNd->GetNumString(bUsePrefix, nLevel);
-        }
-	}
-	return sRet;
-}
 
 // OD 18.03.2003 #106329# - add parameter <_TOXSectNdIdx> and <_pDefaultPageDesc>
 // in order to control, which page description is used, no appropriate one is found.
@@ -1739,20 +912,6 @@ void SwTOXBaseSection::GenerateText( sal_uInt16 nArrayIdx,
 
 					if( aNdRect.IsEmpty() )
 					{
-						// dann hilft alles nichts, wir muessen ueber die Seiten-
-						// vorlage gehen.
-                        // OD 18.03.2003 #106329# - call
-                        sal_uInt32 nPgDescNdIdx = pTOXNd->GetIndex() + 1;
-                        sal_uInt32* pPgDescNdIdx = &nPgDescNdIdx;
-                        pPageDesc = pTOXNd->FindPageDesc( sal_False, pPgDescNdIdx );
-                        if ( !pPageDesc ||
-                             *pPgDescNdIdx < _nTOXSectNdIdx )
-                        {
-                            // use default page description, if none is found
-                            // or the found one is given by a node before the
-                            // table-of-content section.
-                            pPageDesc = _pDefaultPageDesc;
-                        }
 
 						const SwFrmFmt& rPgDscFmt = pPageDesc->GetMaster();
 						nRightMargin = rPgDscFmt.GetFrmSize().GetWidth() -
@@ -1768,44 +927,6 @@ void SwTOXBaseSection::GenerateText( sal_uInt16 nArrayIdx,
                         const SvxLRSpaceItem& rLRSpace = pTOXNd->GetTxtColl()->GetLRSpace();
                         nRightMargin -= rLRSpace.GetLeft();
                         nRightMargin -= rLRSpace.GetTxtFirstLineOfst();
-                    }
-
-                    aTStops.Insert( SvxTabStop( nRightMargin, SVX_TAB_ADJUST_RIGHT,
-												cDfltDecimalChar,
-												aToken.cTabFillChar ));
-				}
-				break;
-
-			case TOKEN_TEXT:
-				rTxt.Append( aToken.sText );
-				break;
-
-			case TOKEN_PAGE_NUMS:
-					// Platzhalter fuer Seitennummer(n) es wird nur der erste beachtet
-					//
-				{
-					// Die Anzahl der gleichen Eintrage bestimmt die Seitennummern-Pattern
-					//
-					sal_uInt16 nSize = rBase.aTOXSources.Count();
-					if( nSize > 0 )
-					{
-						String aInsStr( cNumRepl );
-						for(sal_uInt16 i=1; i < nSize; ++i)
-						{
-							aInsStr.AppendAscii( sPageDeli );
-							aInsStr += cNumRepl;
-						}
-						aInsStr += cEndPageNum;
-						rTxt.Append( aInsStr );
-					}
-//						// Tab entfernen, wenn keine Seitennummer
-//					else if( rTxt.Len() && '\t' == rTxt.GetChar( rTxt.Len() - 1 ))
-//						rTxt.Erase( rTxt.Len()-1, 1 );
-				}
-				break;
-
-			case TOKEN_CHAPTER_INFO:
-				{
 					// ein bischen trickreich: suche irgend einen Frame
 					const SwTOXSource* pTOXSource = 0;
 					if(rBase.aTOXSources.Count())
@@ -1973,70 +1094,6 @@ void SwTOXBaseSection::UpdatePageNum()
 		else
 			nRange = 1;
 
-		for(sal_uInt16 nRunInEntry = nCnt; nRunInEntry < nCnt + nRange; nRunInEntry++)
-		{
-			SwTOXSortTabBase* pSortBase = aSortArr[nRunInEntry];
-			sal_uInt16 nSize = pSortBase->aTOXSources.Count();
-			sal_uInt16 i;
-			for( sal_uInt16 j = 0; j < nSize; ++j )
-			{
-				::SetProgressState( 0, pDoc->GetDocShell() );
-
-				SwTOXSource& rTOXSource = pSortBase->aTOXSources[j];
-				if( rTOXSource.pNd )
-				{
-					SwCntntFrm* pFrm = rTOXSource.pNd->getLayoutFrm( pDoc->GetCurrentLayout() );
-                    ASSERT( pFrm || pDoc->IsUpdateTOX(), "TOX, no Frame found");
-                    if( !pFrm )
-                        continue;
-					if( pFrm->IsTxtFrm() && ((SwTxtFrm*)pFrm)->HasFollow() )
-					{
-						// dann suche den richtigen heraus
-						SwTxtFrm* pNext = (SwTxtFrm*)pFrm;
-						while( 0 != ( pNext = (SwTxtFrm*)pFrm->GetFollow() )
-								&& rTOXSource.nPos >= pNext->GetOfst() )
-							pFrm = pNext;
-					}
-
-					SwPageFrm*	pTmpPage = pFrm->FindPageFrm();
-					if( pTmpPage != pAktPage )
-					{
-						nPage		= pTmpPage->GetVirtPageNum();
-						pAktPage	= pTmpPage;
-					}
-
-					// sortiert einfuegen
-					for( i = 0; i < aNums.Count() && aNums[i] < nPage; ++i )
-						;
-
-					if( i >= aNums.Count() || aNums[ i ] != nPage )
-					{
-						aNums.Insert( nPage, i );
-						aDescs.Insert( (void*)pAktPage->GetPageDesc(), i );
-					}
-					// is it a main entry?
-					if(TOX_SORT_INDEX == pSortBase->GetType() &&
-						rTOXSource.bMainEntry)
-					{
-						if(!pMainNums)
-							pMainNums = new SvUShorts;
-						pMainNums->Insert(nPage, pMainNums->Count());
-					}
-				}
-			}
-			// einfuegen der Seitennummer in den Verzeichnis-Text-Node
-			const SwTOXSortTabBase* pBase = aSortArr[ nCnt ];
-			if(pBase->pTOXNd)
-			{
-				const SwTxtNode* pTxtNd = pBase->pTOXNd->GetTxtNode();
-				ASSERT( pTxtNd, "kein TextNode, falsches Verzeichnis" );
-
-				_UpdatePageNum( (SwTxtNode*)pTxtNd, aNums, aDescs, pMainNums,
-								aIntl );
-			}
-			DELETEZ(pMainNums);
-			aNums.Remove(0, aNums.Count());
-		}
 	}
 	// nach dem Setzen der richtigen Seitennummer, das Mapping-Array
 	// wieder loeschen !!
@@ -2048,14 +1105,6 @@ void SwTOXBaseSection::UpdatePageNum()
 	 Beschreibung: Austausch der Seitennummer-Platzhalter
  --------------------------------------------------------------------*/
 
-// search for the page no in the array of main entry page numbers
-sal_Bool lcl_HasMainEntry( const SvUShorts* pMainEntryNums, sal_uInt16 nToFind )
-{
-	for(sal_uInt16 i = 0; pMainEntryNums && i < pMainEntryNums->Count(); ++i)
-		if(nToFind == (*pMainEntryNums)[i])
-			return sal_True;
-	return sal_False;
-}
 
 void SwTOXBaseSection::_UpdatePageNum( SwTxtNode* pNd,
 									const SvUShorts& rNums,
@@ -2123,35 +1172,6 @@ void SwTOXBaseSection::_UpdatePageNum( SwTxtNode* pNd,
 			if(nOld == rNums[i]-1 && !bMainEntryChanges &&
                 0 != (GetOptions() & (nsSwTOIOptions::TOI_FF|nsSwTOIOptions::TOI_DASH)))
 				nCount++;
-			else
-			{
-				// ff. f. alten Wert flushen
-                if(GetOptions() & nsSwTOIOptions::TOI_FF)
-				{
-					if ( nCount >= 1 )
-						aNumStr += rIntl.GetFollowingText( nCount > 1 );
-				}
-				else
-				{
-					if(nCount >= 2 )
-						aNumStr += '-';
-					else if(nCount == 1 )
-						aNumStr.AppendAscii( sPageDeli );
-//#58127# Wenn nCount == 0, dann steht die einzige Seitenzahl schon im aNumStr!
-					if(nCount)
-						aNumStr += aType.GetNumStr( nBeg + nCount );
-				}
-
-				// neuen String anlegen
-				nBeg	 = rNums[i];
-				aNumStr.AppendAscii( sPageDeli );
-				//the change of the character style must apply after sPageDeli is appended
-				if(pCharStyleIdx && bMainEntryChanges)
-					pCharStyleIdx->Insert(aNumStr.Len(),
-													pCharStyleIdx->Count());
-				aNumStr += aType.GetNumStr( nBeg );
-				nCount	 = 0;
-			}
 			nOld = rNums[i];
 		}
 		else
@@ -2330,13 +1350,6 @@ Range SwTOXBaseSection::GetKeyRange(const String& rStr, const String& rStrReadin
 {
     const SwTOXInternational& rIntl = *rNew.pTOXIntl;
 	String sToCompare(rStr);
-    String sToCompareReading(rStrReading);
-
-    if( 0 != (nsSwTOIOptions::TOI_INITIAL_CAPS & GetOptions()) )
-	{
-		String sUpper( rIntl.ToUpper( sToCompare, 0 ));
-		sToCompare.Erase( 0, 1 ).Insert( sUpper, 0 );
-	}
 
 	ASSERT(rRange.Min() >= 0 && rRange.Max() >= 0, "Min Max < 0");
 
@@ -2402,13 +1415,6 @@ sal_Bool SwTOXBase::IsTOXBaseInReadonly() const
 	return bRet;
 }
 
-const SfxItemSet* SwTOXBase::GetAttrSet() const
-{
-	const SwTOXBaseSection *pSect = PTR_CAST(SwTOXBaseSection, this);
-	if(pSect && pSect->GetFmt())
-		return &pSect->GetFmt()->GetAttrSet();
-	return 0;
-}
 
 void SwTOXBase::SetAttrSet( const SfxItemSet& rSet )
 {
@@ -2419,15 +1425,5 @@ void SwTOXBase::SetAttrSet( const SfxItemSet& rSet )
 
 sal_Bool SwTOXBase::GetInfo( SfxPoolItem& rInfo ) const
 {
-	switch( rInfo.Which() )
-	{
-	case RES_CONTENT_VISIBLE:
-		{
-			SwTOXBaseSection *pSect = PTR_CAST(SwTOXBaseSection, this);
-			if( pSect && pSect->GetFmt() )
-				pSect->GetFmt()->GetInfo( rInfo );
-		}
-		return sal_False;
-	}
 	return sal_True;
 }

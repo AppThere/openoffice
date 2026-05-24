@@ -63,51 +63,6 @@ extern SvXMLItemMapEntry aXMLTableColItemMap[];
 extern SvXMLItemMapEntry aXMLTableRowItemMap[];
 extern SvXMLItemMapEntry aXMLTableCellItemMap[];
 
-class SwXMLImportTableItemMapper_Impl: public SvXMLImportItemMapper
-{
-
-public:
-
-	SwXMLImportTableItemMapper_Impl( SvXMLItemMapEntriesRef rMapEntries );
-	virtual ~SwXMLImportTableItemMapper_Impl();
-
-	virtual sal_Bool handleSpecialItem( const SvXMLItemMapEntry& rEntry,
-								SfxPoolItem& rItem,
-								SfxItemSet& rSet,
-								const OUString& rValue,
-								const SvXMLUnitConverter& rUnitConverter,
-                                const SvXMLNamespaceMap& rNamespaceMap );
-
-    virtual sal_Bool
-    handleNoItem(SvXMLItemMapEntry const& rEntry,
-                 SfxItemSet & rSet,
-                 ::rtl::OUString const& rValue,
-                 SvXMLUnitConverter const& rUnitConverter,
-                 SvXMLNamespaceMap const& rNamespaceMap);
-
-    virtual void finished(SfxItemSet & rSet,
-                          SvXMLUnitConverter const& rUnitConverter) const;
-
-    virtual void setMapEntries( SvXMLItemMapEntriesRef rMapEntries );
-
-private:
-    void Reset();
-
-    ::rtl::OUString m_FoMarginValue;
-    enum { LEFT = 0, RIGHT = 1, TOP = 2, BOTTOM = 3 };
-    bool m_bHaveMargin[4];
-};
-
-SwXMLImportTableItemMapper_Impl::SwXMLImportTableItemMapper_Impl(
-										SvXMLItemMapEntriesRef rMapEntries ) :
-	SvXMLImportItemMapper( rMapEntries, RES_UNKNOWNATR_CONTAINER)
-{
-    Reset();
-}
-
-SwXMLImportTableItemMapper_Impl::~SwXMLImportTableItemMapper_Impl()
-{
-}
 
 void SwXMLImportTableItemMapper_Impl::Reset()
 {
@@ -250,28 +205,6 @@ void SwXMLImportTableItemMapper_Impl::finished(
 
 // ---------------------------------------------------------------------
 
-class SwXMLItemSetContext_Impl : public SvXMLItemSetContext
-{
-	SvXMLImportContextRef xBackground;
-
-    using SvXMLItemSetContext::CreateChildContext;
-
-public:
-	SwXMLItemSetContext_Impl( SwXMLImport& rImport, sal_uInt16 nPrfx,
-				  const OUString& rLName,
-				  const Reference< xml::sax::XAttributeList > & xAttrList,
-				  SfxItemSet&  rItemSet,
-                  SvXMLImportItemMapper & rIMapper,
-				  const SvXMLUnitConverter& rUnitConv );
-	virtual ~SwXMLItemSetContext_Impl();
-
-    virtual SvXMLImportContext *CreateChildContext( sal_uInt16 nPrefix,
-                   const ::rtl::OUString& rLocalName,
-                   const ::uno::Reference< xml::sax::XAttributeList > & xAttrList,
-				   SfxItemSet&  rItemSet,
-				   const SvXMLItemMapEntry& rEntry,
-				   const SvXMLUnitConverter& rUnitConv );
-};
 
 SwXMLItemSetContext_Impl::SwXMLItemSetContext_Impl(
 				 SwXMLImport& rImport, sal_uInt16 nPrfx,
@@ -305,28 +238,6 @@ SvXMLImportContext *SwXMLItemSetContext_Impl::CreateChildContext(
 {
 	SvXMLImportContext *pContext = 0;
 
-	switch( rEntry.nWhichId )
-	{
-	case RES_BACKGROUND:
-		{
-			const SfxPoolItem *pItem;
-			if( SFX_ITEM_SET == _rItemSet.GetItemState( RES_BACKGROUND,
-													   sal_False, &pItem ) )
-			{
-				pContext = new SwXMLBrushItemImportContext(
-								GetImport(), nPrefix, rLocalName, xAttrList,
-							    _rUnitConv, *(const SvxBrushItem *)pItem );
-			}
-			else
-			{
-				pContext = new SwXMLBrushItemImportContext(
-								GetImport(), nPrefix, rLocalName, xAttrList,
-							    _rUnitConv, RES_BACKGROUND );
-			}
-			xBackground = pContext;
-		}
-		break;
-	}
 
 	if( !pContext )
 		pContext = SvXMLItemSetContext::CreateChildContext( nPrefix, rLocalName,
@@ -336,56 +247,9 @@ SvXMLImportContext *SwXMLItemSetContext_Impl::CreateChildContext(
 	return pContext;
 }
 
-// ---------------------------------------------------------------------
-
-void SwXMLImport::_InitItemImport()
-{
-	// #110680#
-	pTwipUnitConv = new SvXMLUnitConverter( MAP_TWIP, MAP_TWIP, getServiceFactory() );
-
-	xTableItemMap = new SvXMLItemMapEntries( aXMLTableItemMap );
-	xTableColItemMap = new SvXMLItemMapEntries( aXMLTableColItemMap );
-	xTableRowItemMap = new SvXMLItemMapEntries( aXMLTableRowItemMap );
-	xTableCellItemMap = new SvXMLItemMapEntries( aXMLTableCellItemMap );
-
-	pTableItemMapper = new SwXMLImportTableItemMapper_Impl( xTableItemMap );
-}
-
 void SwXMLImport::_FinitItemImport()
 {
 	delete pTableItemMapper;
 	delete pTwipUnitConv;
 }
 
-SvXMLImportContext *SwXMLImport::CreateTableItemImportContext(
-				  sal_uInt16 nPrefix,
-			      const OUString& rLocalName,
-				  const Reference< xml::sax::XAttributeList > & xAttrList,
-				  sal_uInt16 nFamily,
-				  SfxItemSet& rItemSet )
-{
-	SvXMLItemMapEntriesRef xItemMap;
-
-	switch( nFamily )
-	{
-	case XML_STYLE_FAMILY_TABLE_TABLE:
-		xItemMap = xTableItemMap;
-		break;
-	case XML_STYLE_FAMILY_TABLE_COLUMN:
-		xItemMap = xTableColItemMap;
-		break;
-	case XML_STYLE_FAMILY_TABLE_ROW:
-		xItemMap = xTableRowItemMap;
-		break;
-	case XML_STYLE_FAMILY_TABLE_CELL:
-		xItemMap = xTableCellItemMap;
-		break;
-	}
-
-	pTableItemMapper->setMapEntries( xItemMap );
-
-	return new SwXMLItemSetContext_Impl( *this, nPrefix, rLocalName,
-											xAttrList, rItemSet,
-											GetTableItemMapper(),
-											GetTwipUnitConverter() );
-}

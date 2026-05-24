@@ -107,163 +107,6 @@ sal_Int32 lcl_APIToSubType(const uno::Any& rAny)
 
 //-----------------------------------------------------------------------------
 
-void ReplacePoint( String& rTmpName, sal_Bool bWithCommandType )
-{
-    // replace first and last (if bWithCommandType: last two) dot Ersten und letzten Punkt ersetzen, da in Tabellennamen Punkte erlaubt sind
-    // since table names may contain dots
-
-	xub_StrLen nLen = rTmpName.Len();
-	sal_Unicode *pStr = rTmpName.GetBufferAccess(), *pBackStr = pStr + nLen;
-
-    long nBackCount = bWithCommandType ? 2 : 1;
-    xub_StrLen i;
-
-    for( i = nLen; i; --i, pBackStr-- )
-		if( '.' == *pBackStr )
-		{
-			*pBackStr = DB_DELIM;
-            if(!--nBackCount)
-                break;
-		}
-	for( i = 0; i < nLen; ++i, ++pStr )
-		if( '.' == *pStr )
-		{
-			*pStr = DB_DELIM;
-			break;
-		}
-}
-
-SwTxtNode* GetFirstTxtNode( const SwDoc& rDoc, SwPosition& rPos,
-							const SwCntntFrm *pCFrm, Point &rPt )
-{
-	SwTxtNode* pTxtNode = 0;
-	if ( !pCFrm )
-	{
-        const SwNodes& rNodes = rDoc.GetNodes();
-        rPos.nNode = *rNodes.GetEndOfContent().StartOfSectionNode();
-		SwCntntNode* pCNd;
-        while( 0 != (pCNd = rNodes.GoNext( &rPos.nNode ) ) &&
-				0 == ( pTxtNode = pCNd->GetTxtNode() ) )
-						;
-		ASSERT( pTxtNode, "wo ist der 1.TextNode" );
-		rPos.nContent.Assign( pTxtNode, 0 );
-	}
-	else if ( !pCFrm->IsValid() )
-	{
-		pTxtNode = (SwTxtNode*)pCFrm->GetNode();
-		rPos.nNode = *pTxtNode;
-		rPos.nContent.Assign( pTxtNode, 0 );
-	}
-	else
-	{
-		pCFrm->GetCrsrOfst( &rPos, rPt );
-		pTxtNode = rPos.nNode.GetNode().GetTxtNode();
-	}
-	return pTxtNode;
-}
-
-const SwTxtNode* GetBodyTxtNode( const SwDoc& rDoc, SwPosition& rPos,
-								const SwFrm& rFrm )
-{
-	const SwLayoutFrm* pLayout = (SwLayoutFrm*)rFrm.GetUpper();
-	const SwTxtNode* pTxtNode = 0;
-
-	while( pLayout )
-	{
-		if( pLayout->IsFlyFrm() )
-		{
-			// hole das FlyFormat
-			SwFrmFmt* pFlyFmt = ((SwFlyFrm*)pLayout)->GetFmt();
-			ASSERT( pFlyFmt, "kein FlyFormat gefunden, wo steht das Feld" );
-
-			const SwFmtAnchor &rAnchor = pFlyFmt->GetAnchor();
-
-			if( FLY_AT_FLY == rAnchor.GetAnchorId() )
-			{
-				// und der Fly muss irgendwo angehaengt sein, also
-				// den befragen
-                pLayout = (SwLayoutFrm*)((SwFlyFrm*)pLayout)->GetAnchorFrm();
-				continue;
-			}
-            else if ((FLY_AT_PARA == rAnchor.GetAnchorId()) ||
-                     (FLY_AT_CHAR == rAnchor.GetAnchorId()) ||
-                     (FLY_AS_CHAR == rAnchor.GetAnchorId()))
-			{
-				ASSERT( rAnchor.GetCntntAnchor(), "keine gueltige Position" );
-				rPos = *rAnchor.GetCntntAnchor();
-				pTxtNode = rPos.nNode.GetNode().GetTxtNode();
-                if ( FLY_AT_PARA == rAnchor.GetAnchorId() )
-                {
-                    const_cast<SwTxtNode*>(pTxtNode)->MakeStartIndex(
-                            &rPos.nContent );
-// oder doch besser das Ende vom (Anker-)TextNode nehmen ??
-//					((SwTxtNode*)pTxtNode)->MakeEndIndex( &rPos.nContent );
-                }
-
-				// noch nicht abbrechen, kann ja auch noch im
-				// Header/Footer/Footnote/Fly stehen !!
-                pLayout = ((SwFlyFrm*)pLayout)->GetAnchorFrm()
-                            ? ((SwFlyFrm*)pLayout)->GetAnchorFrm()->GetUpper() : 0;
-				continue;
-			}
-			else
-			{
-				pLayout->FindPageFrm()->GetCntntPosition(
-												pLayout->Frm().Pos(), rPos );
-				pTxtNode = rPos.nNode.GetNode().GetTxtNode();
-			}
-		}
-		else if( pLayout->IsFtnFrm() )
-		{
-			// hole den Node vom Anker
-			const SwTxtFtn* pFtn = ((SwFtnFrm*)pLayout)->GetAttr();
-			pTxtNode = &pFtn->GetTxtNode();
-			rPos.nNode = *pTxtNode;
-			rPos.nContent = *pFtn->GetStart();
-		}
-		else if( pLayout->IsHeaderFrm() || pLayout->IsFooterFrm() )
-		{
-			const SwCntntFrm* pCntFrm;
-			const SwPageFrm* pPgFrm = pLayout->FindPageFrm();
-			if( pLayout->IsHeaderFrm() )
-			{
-				const SwTabFrm *pTab;
-				if( 0 != ( pCntFrm = pPgFrm->FindFirstBodyCntnt()) &&
-					0 != (pTab = pCntFrm->FindTabFrm()) && pTab->IsFollow() &&
-                    pTab->GetTable()->GetRowsToRepeat() > 0 &&
-                    pTab->IsInHeadline( *pCntFrm ) )
-                {
-					// take the next line
-                    const SwLayoutFrm* pRow = pTab->GetFirstNonHeadlineRow();
-                    pCntFrm = pRow->ContainsCntnt();
-				}
-			}
-			else
-				pCntFrm = pPgFrm->FindLastBodyCntnt();
-
-			if( pCntFrm )
-			{
-				pTxtNode = pCntFrm->GetNode()->GetTxtNode();
-				rPos.nNode = *pTxtNode;
-				((SwTxtNode*)pTxtNode)->MakeEndIndex( &rPos.nContent );
-			}
-			else
-			{
-				Point aPt( pLayout->Frm().Pos() );
-				aPt.Y()++;		// aus dem Header raus
-				pCntFrm = pPgFrm->GetCntntPos( aPt, sal_False, sal_True, sal_False );
-				pTxtNode = GetFirstTxtNode( rDoc, rPos, pCntFrm, aPt );
-			}
-		}
-		else
-		{
-			pLayout = pLayout->GetUpper();
-			continue;
-		}
-		break;		// gefunden und beende die Schleife
-	}
-	return pTxtNode;
-}
 
 /*--------------------------------------------------------------------
 	Beschreibung: SwSetExpFieldType by JP
@@ -1133,11 +976,6 @@ SwInputFieldType::SwInputFieldType( SwDoc* pD )
 {
 }
 
-SwFieldType* SwInputFieldType::Copy() const
-{
-    SwInputFieldType* pType = new SwInputFieldType( pDoc );
-    return pType;
-}
 
 /*--------------------------------------------------------------------
 	Beschreibung: Eingabefeld
@@ -1163,10 +1001,6 @@ SwInputField::~SwInputField()
 }
 
 
-void SwInputField::SetFmtFld( SwFmtFld& rFmtFld )
-{
-    mpFmtFld = &rFmtFld;
-}
 
 SwFmtFld* SwInputField::GetFmtFld()
 {
@@ -1195,14 +1029,6 @@ void SwInputField::LockNotifyContentChange()
 
 void SwInputField::UnlockNotifyContentChange()
 {
-    if ( GetFmtFld() != NULL )
-    {
-        SwTxtInputFld* pTxtInputFld = dynamic_cast< SwTxtInputFld* >(GetFmtFld()->GetTxtFld());
-        if ( pTxtInputFld != NULL )
-        {
-            pTxtInputFld->UnlockNotifyContentChange();
-        }
-    }
 }
 
 void SwInputField::applyFieldContent( const String& rNewFieldContent )
@@ -1241,23 +1067,6 @@ String SwInputField::GetFieldName() const
     return aStr;
 }
 
-SwField* SwInputField::Copy() const
-{
-    SwInputField* pFld =
-        new SwInputField(
-            static_cast<SwInputFieldType*>(GetTyp()),
-            getContent(),
-            aPText,
-            GetSubType(),
-            GetFormat(),
-            mbIsFormField );
-
-    pFld->SetHelp( aHelp );
-    pFld->SetToolTip( aToolTip );
-
-    pFld->SetAutomaticLanguage(IsAutomaticLanguage());
-    return pFld;
-}
 
 String SwInputField::Expand() const
 {
@@ -1287,23 +1096,6 @@ bool SwInputField::isFormField() const
 
 sal_Bool SwInputField::QueryValue( uno::Any& rAny, sal_uInt16 nWhichId ) const
 {
-    switch( nWhichId )
-    {
-    case FIELD_PROP_PAR1:
-        rAny <<= OUString( getContent() );
-        break;
-    case FIELD_PROP_PAR2:
-        rAny <<= OUString( aPText );
-        break;
-    case FIELD_PROP_PAR3:
-        rAny <<= OUString( aHelp );
-        break;
-    case FIELD_PROP_PAR4:
-        rAny <<= OUString( aToolTip );
-        break;
-    default:
-        DBG_ERROR("illegal property");
-    }
     return sal_True;
 }
 
@@ -1337,10 +1129,6 @@ void SwInputField::SetPar1(const String& rStr)
 	aContent = rStr;
 }
 
-const String& SwInputField::GetPar1() const
-{
-	return getContent();
-}
 
 
 void SwInputField::SetPar2(const String& rStr)

@@ -212,85 +212,6 @@ void lcl_CopyCompatibilityOptions( SwWrtShell& rSourceShell, SwWrtShell& rTarget
  *
  * --------------------------------------------------*/
 
-class SwConnectionDisposedListener_Impl : public cppu::WeakImplHelper1
-< lang::XEventListener >
-{
-    SwNewDBMgr&     rDBMgr;
-
-    virtual void SAL_CALL disposing( const EventObject& Source ) throw (RuntimeException);
-public:
-    SwConnectionDisposedListener_Impl(SwNewDBMgr& rMgr);
-    ~SwConnectionDisposedListener_Impl();
-
-};
-// -----------------------------------------------------------------------------
-struct SwNewDBMgr_Impl
-{
-    SwDSParam*          pMergeData;
-    AbstractMailMergeDlg*     pMergeDialog;
-    uno::Reference<lang::XEventListener> xDisposeListener;
-
-    SwNewDBMgr_Impl(SwNewDBMgr& rDBMgr)
-       :pMergeData(0)
-       ,pMergeDialog(0)
-       ,xDisposeListener(new SwConnectionDisposedListener_Impl(rDBMgr))
-        {}
-};
-/*-- 24.10.2003 15:54:18---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-void lcl_InitNumberFormatter(SwDSParam& rParam, uno::Reference<XDataSource> xSource)
-{
-    uno::Reference<XMultiServiceFactory> xMgr = ::comphelper::getProcessServiceFactory();
-    if( xMgr.is() )
-    {
-        uno::Reference<XInterface> xInstance = xMgr->createInstance( C2U( "com.sun.star.util.NumberFormatter" ));
-        rParam.xFormatter = uno::Reference<util::XNumberFormatter>(xInstance, UNO_QUERY) ;
-    }
-    if(!xSource.is())
-        xSource = SwNewDBMgr::getDataSourceAsParent(rParam.xConnection, rParam.sDataSource);
-
-    uno::Reference<XPropertySet> xSourceProps(xSource, UNO_QUERY);
-    if(xSourceProps.is())
-    {
-        Any aFormats = xSourceProps->getPropertyValue(C2U("NumberFormatsSupplier"));
-        if(aFormats.hasValue())
-        {
-            uno::Reference<XNumberFormatsSupplier> xSuppl;
-            aFormats >>= xSuppl;
-            if(xSuppl.is())
-            {
-                uno::Reference< XPropertySet > xSettings = xSuppl->getNumberFormatSettings();
-                Any aNull = xSettings->getPropertyValue(C2U("NullDate"));
-                aNull >>= rParam.aNullDate;
-				if(rParam.xFormatter.is())
-					rParam.xFormatter->attachNumberFormatsSupplier(xSuppl);
-            }
-        }
-    }
-}
-/* -----------------------------17.07.00 17:04--------------------------------
-
- ---------------------------------------------------------------------------*/
-sal_Bool lcl_MoveAbsolute(SwDSParam* pParam, long nAbsPos)
-{
-	sal_Bool bRet = sal_False;
-	try
-	{
-		if(pParam->bScrollable)
-		{
-			bRet = pParam->xResultSet->absolute( nAbsPos );
-		}
-		else
-		{
-            DBG_ERROR("no absolute positioning available");
-        }
-	}
-	catch(Exception aExcept)
-	{
-	}
-	return bRet;
-}
 /* -----------------------------17.07.00 17:23--------------------------------
 
  ---------------------------------------------------------------------------*/
@@ -520,36 +441,6 @@ void SwNewDBMgr::ImportFromConnection(	SwWrtShell* pSh )
 
 --------------------------------------------------*/
 
-String 	lcl_FindColumn(const String& sFormatStr,sal_uInt16  &nUsedPos, sal_uInt8 &nSeparator)
-{
-	String sReturn;
-	sal_uInt16 nLen = sFormatStr.Len();
-	nSeparator = 0xff;
-	while(nUsedPos < nLen && nSeparator == 0xff)
-	{
-		sal_Unicode cAkt = sFormatStr.GetChar(nUsedPos);
-		switch(cAkt)
-		{
-			case ',':
-				nSeparator = DB_SEP_SPACE;
-			break;
-			case ';':
-				nSeparator = DB_SEP_RETURN;
-			break;
-			case ':':
-				nSeparator = DB_SEP_TAB;
-			break;
-			case '#':
-				nSeparator = DB_SEP_NEWLINE;
-			break;
-			default:
-				sReturn += cAkt;
-		}
-		nUsedPos++;
-
-	}
-	return sReturn;
-}
 
 /*--------------------------------------------------------------------
 	Beschreibung:
@@ -574,22 +465,6 @@ void SwNewDBMgr::ImportDBEntry(SwWrtShell* pSh)
 				if(!xCols->hasByName(sColumn))
 					return;
 				Any aCol = xCols->getByName(sColumn);
-                uno::Reference< XPropertySet > xColumnProp;
-                aCol >>= xColumnProp;
-				if(xColumnProp.is())
-				{
-					SwDBFormatData aDBFormat;
-					String sInsert = GetDBField( xColumnProp,	aDBFormat);
-					if( DB_SEP_SPACE == nSeparator )
-							sInsert += cSpace;
-					else if( DB_SEP_TAB == nSeparator)
-							sInsert += cTab;
-					pSh->Insert(sInsert);
-					if( DB_SEP_RETURN == nSeparator)
-						pSh->SplitNode();
-					else if(DB_SEP_NEWLINE == nSeparator)
-							pSh->InsertLineBreak();
-				}
 				else
 				{
 					// Spalte nicht gefunden -> Fehler anzeigen
@@ -622,56 +497,6 @@ void SwNewDBMgr::ImportDBEntry(SwWrtShell* pSh)
 			pSh->SwFEShell::SplitNode();	// Zeilenvorschub
 		}
 	}
-}
-/*--------------------------------------------------------------------
-	Beschreibung: Listbox mit Tabellenliste fuellen
- --------------------------------------------------------------------*/
-sal_Bool SwNewDBMgr::GetTableNames(ListBox* pListBox, const String& rDBName)
-{
-	sal_Bool bRet = sal_False;
-    String sOldTableName(pListBox->GetSelectEntry());
-	pListBox->Clear();
-    SwDSParam* pParam = FindDSConnection(rDBName, sal_False);
-    uno::Reference< XConnection> xConnection;
-    if(pParam && pParam->xConnection.is())
-        xConnection = pParam->xConnection;
-    else
-    {
-        rtl::OUString sDBName(rDBName);
-        if ( sDBName.getLength() )
-            xConnection = RegisterConnection( sDBName );
-    }
-	if(xConnection.is())
-	{
-        uno::Reference<XTablesSupplier> xTSupplier = uno::Reference<XTablesSupplier>(xConnection, UNO_QUERY);
-		if(xTSupplier.is())
-		{
-            uno::Reference<XNameAccess> xTbls = xTSupplier->getTables();
-            Sequence<rtl::OUString> aTbls = xTbls->getElementNames();
-            const rtl::OUString* pTbls = aTbls.getConstArray();
-			for(long i = 0; i < aTbls.getLength(); i++)
-            {
-                sal_uInt16 nEntry = pListBox->InsertEntry(pTbls[i]);
-                pListBox->SetEntryData(nEntry, (void*)0);
-            }
-		}
-        uno::Reference<XQueriesSupplier> xQSupplier = uno::Reference<XQueriesSupplier>(xConnection, UNO_QUERY);
-		if(xQSupplier.is())
-		{
-            uno::Reference<XNameAccess> xQueries = xQSupplier->getQueries();
-            Sequence<rtl::OUString> aQueries = xQueries->getElementNames();
-            const rtl::OUString* pQueries = aQueries.getConstArray();
-			for(long i = 0; i < aQueries.getLength(); i++)
-            {
-                sal_uInt16 nEntry = pListBox->InsertEntry(pQueries[i]);
-                pListBox->SetEntryData(nEntry, (void*)1);
-            }
-        }
-		if (sOldTableName.Len())
-			pListBox->SelectEntry(sOldTableName);
-		bRet = sal_True;
-	}
-	return bRet;
 }
 
 /*--------------------------------------------------------------------
@@ -1396,12 +1221,6 @@ sal_Bool SwNewDBMgr::MergeMailFiles(SwWrtShell* pSourceShell,
 	Beschreibung:
   --------------------------------------------------------------------*/
 
-IMPL_LINK_INLINE_START( SwNewDBMgr, PrtCancelHdl, Button *, pButton )
-{
-	pButton->GetParent()->Hide();
-	bCancel = sal_True;
-	return 0;
-}
 IMPL_LINK_INLINE_END( SwNewDBMgr, PrtCancelHdl, Button *, pButton )
 
 
@@ -1456,10 +1275,6 @@ sal_uLong SwNewDBMgr::GetColumnFmt( const String& rDBName,
         bool bDispose = !xColsSupp.is();
         if(bDispose)
         {
-            xColsSupp = SwNewDBMgr::GetColumnSupplier(xConnection, rTableName);
-        }
-		if(xColsSupp.is())
-		{
             uno::Reference<XNameAccess> xCols;
             try
             {
@@ -1509,29 +1324,6 @@ sal_uLong SwNewDBMgr::GetColumnFmt( uno::Reference< XDataSource> xSource,
     }
     if(xSource.is() && xConnection.is() && xColumn.is() && pNFmtr)
 	{
-		SvNumberFormatsSupplierObj* pNumFmt = new SvNumberFormatsSupplierObj( pNFmtr );
-        uno::Reference< util::XNumberFormatsSupplier >  xDocNumFmtsSupplier = pNumFmt;
-        uno::Reference< XNumberFormats > xDocNumberFormats = xDocNumFmtsSupplier->getNumberFormats();
-        uno::Reference< XNumberFormatTypes > xDocNumberFormatTypes(xDocNumberFormats, UNO_QUERY);
-
-		Locale aLocale( MsLangId::convertLanguageToLocale( (LanguageType)nLanguage ));
-
-		//get the number formatter of the data source
-        uno::Reference<XPropertySet> xSourceProps(xSource, UNO_QUERY);
-        uno::Reference< XNumberFormats > xNumberFormats;
-		if(xSourceProps.is())
-		{
-			Any aFormats = xSourceProps->getPropertyValue(C2U("NumberFormatsSupplier"));
-			if(aFormats.hasValue())
-			{
-                uno::Reference<XNumberFormatsSupplier> xSuppl;
-                aFormats >>= xSuppl;
-				if(xSuppl.is())
-				{
-					xNumberFormats = xSuppl->getNumberFormats();
-				}
-			}
-		}
         bool bUseDefault = true;
         try
         {
@@ -2234,49 +2026,9 @@ SwDSParam* SwNewDBMgr::FindDSData(const SwDBData& rData, sal_Bool bCreate)
 
  ---------------------------------------------------------------------------*/
 
-SwDSParam*  SwNewDBMgr::FindDSConnection(const rtl::OUString& rDataSource, sal_Bool bCreate)
-{
-    //prefer merge data if available
-    if(pImpl->pMergeData && rDataSource == pImpl->pMergeData->sDataSource )
-    {
-         return pImpl->pMergeData;
-    }
-	SwDSParam* pFound = 0;
-	for(sal_uInt16 nPos = 0; nPos < aDataSourceParams.Count(); nPos++)
-	{
-		SwDSParam* pParam = aDataSourceParams[nPos];
-        if(rDataSource == pParam->sDataSource)
-        {
-            pFound = pParam;
-            break;
-        }
-	}
-	if(bCreate && !pFound)
-	{
-        SwDBData aData;
-        aData.sDataSource = rDataSource;
-        pFound = new SwDSParam(aData);
-		aDataSourceParams.Insert(pFound, aDataSourceParams.Count());
-        try
-        {
-            uno::Reference<XComponent> xComponent(pFound->xConnection, UNO_QUERY);
-            if(xComponent.is())
-                xComponent->addEventListener(pImpl->xDisposeListener);
-        }
-        catch(Exception&)
-        {
-        }
-    }
-	return pFound;
-}
 
 /* -----------------------------17.07.00 14:34--------------------------------
 
- ---------------------------------------------------------------------------*/
-const SwDBData&	SwNewDBMgr::GetAddressDBName()
-{
-	return SW_MOD()->GetDBConfig()->GetAddressSource();
-}
 /* -----------------------------18.07.00 13:13--------------------------------
 
  ---------------------------------------------------------------------------*/
@@ -2334,157 +2086,6 @@ String SwNewDBMgr::LoadAndRegisterDataSource()
     xFltMgr->appendFilter( sFilterACCDB, C2U("*.accdb") );
 #endif
 
-    xFltMgr->setCurrentFilter( sFilterAll ) ;
-    String sFind;
-    bool bTextConnection = false;
-    if( ERRCODE_NONE == aDlgHelper.Execute() )
-    {
-        String sURL = xFP->getFiles().getConstArray()[0];
-        //data sources have to be registered depending on their extensions
-        INetURLObject aURL( sURL );
-        String sExt( aURL.GetExtension() );
-        Any aURLAny;
-        Any aTableFilterAny;
-        Any aSuppressVersionsAny;
-        Any aInfoAny;
-        INetURLObject aTempURL(aURL);
-        bool bStore = true;
-        if(sExt.EqualsAscii("odb"))
-        {
-            bStore = false;
-        }
-        else if(sExt.EqualsIgnoreCaseAscii("sxc")
-            || sExt.EqualsIgnoreCaseAscii("ods")
-                || sExt.EqualsIgnoreCaseAscii("xls"))
-        {
-            rtl::OUString sDBURL(C2U("sdbc:calc:"));
-            sDBURL += aTempURL.GetMainURL(INetURLObject::NO_DECODE);
-            aURLAny <<= sDBURL;
-        }
-        else if(sExt.EqualsIgnoreCaseAscii("dbf"))
-        {
-            aTempURL.removeSegment();
-            aTempURL.removeFinalSlash();
-            rtl::OUString sDBURL(C2U("sdbc:dbase:"));
-            sDBURL += aTempURL.GetMainURL(INetURLObject::NO_DECODE);
-            aURLAny <<= sDBURL;
-            //set the filter to the file name without extension
-            Sequence<rtl::OUString> aFilters(1);
-            rtl::OUString sTmp(aURL.getBase());
-            aFilters[0] = aURL.getBase();
-            aTableFilterAny <<= aFilters;
-        }
-        else if(sExt.EqualsIgnoreCaseAscii("csv") || sExt.EqualsIgnoreCaseAscii("txt"))
-        {
-            aTempURL.removeSegment();
-            aTempURL.removeFinalSlash();
-            rtl::OUString sDBURL(C2U("sdbc:flat:"));
-            //only the 'path' has to be added
-            sDBURL += aTempURL.GetMainURL(INetURLObject::NO_DECODE);
-            aURLAny <<= sDBURL;
-
-            bTextConnection = true;
-            //set the filter to the file name without extension
-            Sequence<rtl::OUString> aFilters(1);
-            rtl::OUString sTmp(aURL.getBase());
-            aFilters[0] = aURL.getBase();
-            aTableFilterAny <<= aFilters;
-        }
-#ifdef WNT
-        else if(sExt.EqualsIgnoreCaseAscii("mdb"))
-        {
-            rtl::OUString sDBURL(C2U("sdbc:ado:access:PROVIDER=Microsoft.Jet.OLEDB.4.0;DATA SOURCE="));
-            sDBURL += aTempURL.PathToFileName();
-            aURLAny <<= sDBURL;
-            aSuppressVersionsAny <<= makeAny(true);
-        }
-        else if(sExt.EqualsIgnoreCaseAscii("accdb"))
-        {
-            rtl::OUString sDBURL(C2U("sdbc:ado:PROVIDER=Microsoft.ACE.OLEDB.12.0;DATA SOURCE="));
-            sDBURL += aTempURL.PathToFileName();
-            aURLAny <<= sDBURL;
-            aSuppressVersionsAny <<= makeAny(true);
-        }
-#endif
-        try
-        {
-            Reference< XMultiServiceFactory > xMgr( ::comphelper::getProcessServiceFactory() );
-            Reference<XInterface> xInstance = xMgr->createInstance( C2U( "com.sun.star.sdb.DatabaseContext" ));
-            Reference<XNameAccess> xDBContext(xInstance, UNO_QUERY_THROW);
-            Reference<XSingleServiceFactory> xFact( xDBContext, UNO_QUERY);
-
-			String sNewName = INetURLObject::decode( aURL.getName(),
-													 INET_HEX_ESCAPE,
-													 INetURLObject::DECODE_UNAMBIGUOUS,
-													 RTL_TEXTENCODING_UTF8 );
-            xub_StrLen nExtLen = static_cast< xub_StrLen >(aURL.GetExtension().getLength());
-            sNewName.Erase( sNewName.Len() - nExtLen - 1, nExtLen + 1 );
-
-            //find a unique name if sNewName already exists
-            sFind = sNewName;
-            sal_Int32 nIndex = 0;
-            while(xDBContext->hasByName(sFind))
-            {
-                sFind = sNewName;
-                sFind += String::CreateFromInt32(++nIndex);
-            }
-
-            Reference<XInterface> xNewInstance;
-            if(!bStore)
-            {
-                //odb-file
-                Any aDataSource = xDBContext->getByName(aTempURL.GetMainURL(INetURLObject::NO_DECODE));
-                aDataSource >>= xNewInstance;
-            }
-            else
-            {
-                xNewInstance = xFact->createInstance();
-                Reference<XPropertySet> xDataProperties(xNewInstance, UNO_QUERY);
-
-                if(aURLAny.hasValue())
-                    xDataProperties->setPropertyValue(C2U("URL"), aURLAny);
-                if(aTableFilterAny.hasValue())
-                    xDataProperties->setPropertyValue(C2U("TableFilter"), aTableFilterAny);
-                if(aSuppressVersionsAny.hasValue())
-                    xDataProperties->setPropertyValue(C2U("SuppressVersionColumns"), aSuppressVersionsAny);
-                if(aInfoAny.hasValue())
-                    xDataProperties->setPropertyValue(C2U("Info"), aInfoAny);
-
-                if( bTextConnection )
-                {
-                    uno::Reference < ui::dialogs::XExecutableDialog > xSettingsDlg(
-                                xMgr->createInstance( C2U( "com.sun.star.sdb.TextConnectionSettings" ) ), uno::UNO_QUERY);
-                    if( xSettingsDlg->execute() )
-                    {
-                        uno::Any aSettings = xDataProperties->getPropertyValue( C2U( "Settings" ) );
-                        uno::Reference < beans::XPropertySet > xDSSettings;
-                        aSettings >>= xDSSettings;
-                        ::comphelper::copyProperties(
-                            uno::Reference < beans::XPropertySet >( xSettingsDlg, uno::UNO_QUERY ),
-                            xDSSettings );
-                        xDSSettings->setPropertyValue( C2U("Extension"), uno::makeAny( ::rtl::OUString( sExt )));
-                    }
-                }
-
-                Reference<XDocumentDataSource> xDS(xNewInstance, UNO_QUERY_THROW);
-                Reference<XStorable> xStore(xDS->getDatabaseDocument(), UNO_QUERY_THROW);
-                String sOutputExt = String::CreateFromAscii(".odb");
-                String sTmpName;
-                {
-                    utl::TempFile aTempFile(sNewName , &sOutputExt, &sHomePath);
-                    aTempFile.EnableKillingFile(sal_True);
-                    sTmpName = aTempFile.GetURL();
-                }
-                xStore->storeAsURL(sTmpName, Sequence< PropertyValue >());
-            }
-            Reference<XNamingService> xNaming(xDBContext, UNO_QUERY);
-            xNaming->registerObject( sFind, xNewInstance );
-
-        }
-        catch(Exception&)
-        {
-        }
-    }
     return sFind;
 
 }
@@ -2537,97 +2138,6 @@ void SwNewDBMgr::ExecuteFormLetter(	SwWrtShell& rSh,
 														xConnection,
 														bWithDataSourceBrowser ? 0 : &aSelection);
     DBG_ASSERT(pImpl->pMergeDialog, "Dialogdiet fail!");
-    if(pImpl->pMergeDialog->Execute() == RET_OK)
-	{
-		aDescriptor[daSelection] <<= pImpl->pMergeDialog->GetSelection();
-
-        uno::Reference<XResultSet> xResSet = pImpl->pMergeDialog->GetResultSet();
-        if(xResSet.is())
-			aDescriptor[daCursor] <<= xResSet;
-
-        // SfxObjectShellRef is ok, since there should be no control over the document lifetime here
-        SfxObjectShellRef xDocShell = rSh.GetView().GetViewFrame()->GetObjectShell();
-        SFX_APP()->NotifyEvent(SfxEventHint(SW_EVENT_MAIL_MERGE, SwDocShell::GetEventName(STR_SW_EVENT_MAIL_MERGE), xDocShell));
-        {
-            //copy rSh to aTempFile
-            ::rtl::OUString sTempURL;
-            const SfxFilter *pSfxFlt = SwIoSystem::GetFilterOfFormat(
-                        String::CreateFromAscii( FILTER_XML ),
-                        SwDocShell::Factory().GetFilterContainer() );
-            try
-            {
-
-                uno::Sequence< beans::PropertyValue > aValues(1);
-                beans::PropertyValue* pValues = aValues.getArray();
-                pValues[0].Name = C2U("FilterName");
-                pValues[0].Value <<= ::rtl::OUString(pSfxFlt->GetFilterName());
-                uno::Reference< frame::XStorable > xStore( xDocShell->GetModel(), uno::UNO_QUERY);
-                sTempURL = URIHelper::SmartRel2Abs( INetURLObject(), utl::TempFile::CreateTempName() );
-                xStore->storeToURL( sTempURL, aValues );
-            }
-            catch( const uno::Exception& rEx )
-            {
-                (void) rEx;
-            }
-            if( xDocShell->GetError() )
-            {
-                // error message ??
-                ErrorHandler::HandleError( xDocShell->GetError() );
-            }
-            else
-            {
-                // the shell will be explicitly closed, but it is more safe to use SfxObjectShellLock here
-                // especially for the case that the loading has failed
-                SfxObjectShellLock xWorkDocSh( new SwDocShell( SFX_CREATE_MODE_INTERNAL ));
-                SfxMedium* pWorkMed = new SfxMedium( sTempURL, STREAM_STD_READ, sal_True );
-                pWorkMed->SetFilter( pSfxFlt );
-                if( xWorkDocSh->DoLoad(pWorkMed) )
-                {
-                    SfxViewFrame *pFrame = SfxViewFrame::LoadHiddenDocument( *xWorkDocSh, 0 );
-                    SwView *pView = (SwView*) pFrame->GetViewShell();
-                    pView->AttrChangedNotify( &pView->GetWrtShell() );//Damit SelectShell gerufen wird.
-                    //set the current DBMgr
-                    SwDoc* pWorkDoc = pView->GetWrtShell().GetDoc();
-                    SwNewDBMgr* pWorkDBMgr = pWorkDoc->GetNewDBMgr();
-                    pWorkDoc->SetNewDBMgr( this );
-
-                    SwMergeDescriptor aMergeDesc( pImpl->pMergeDialog->GetMergeType(), pView->GetWrtShell(), aDescriptor );
-                    aMergeDesc.sSaveToFilter = pImpl->pMergeDialog->GetSaveFilter();
-                    aMergeDesc.bCreateSingleFile = !pImpl->pMergeDialog->IsSaveIndividualDocs();
-                    if( !aMergeDesc.bCreateSingleFile && pImpl->pMergeDialog->IsGenerateFromDataBase() )
-                    {
-                        aMergeDesc.sAddressFromColumn = pImpl->pMergeDialog->GetColumnName();
-                        aMergeDesc.sSubject = pImpl->pMergeDialog->GetPath();
-                    }
-
-                    MergeNew(aMergeDesc);
-
-                    pWorkDoc->SetNewDBMgr( pWorkDBMgr );
-                    //close the temporary file
-                    uno::Reference< util::XCloseable > xClose( xWorkDocSh->GetModel(), uno::UNO_QUERY );
-                    if (xClose.is())
-                    {
-                        try
-                        {
-                            //! 'sal_True' -> transfer ownership to vetoing object if vetoed!
-                            //! I.e. now that object is responsible for closing the model and doc shell.
-                            xClose->close( sal_True );
-                        }
-                        catch ( const uno::Exception& )
-                        {
-                        }
-                    }
-                }
-            }
-            //remove the temporary file
-            SWUnoHelper::UCB_DeleteFile( sTempURL );
-        }
-        SFX_APP()->NotifyEvent(SfxEventHint(SW_EVENT_MAIL_MERGE_END, SwDocShell::GetEventName(STR_SW_EVENT_MAIL_MERGE_END), rSh.GetView().GetViewFrame()->GetObjectShell()));
-
-		// reset the cursor inside
-		xResSet = NULL;
-		aDescriptor[daCursor] <<= xResSet;
-	}
     if(pFound)
     {
         for(sal_uInt16 nPos = 0; nPos < aDataSourceParams.Count(); nPos++)
@@ -2735,12 +2245,6 @@ void SwNewDBMgr::InsertText(SwWrtShell& rSh,
  ---------------------------------------------------------------------------*/
 SwDbtoolsClient* SwNewDBMgr::pDbtoolsClient = NULL;
 
-SwDbtoolsClient& SwNewDBMgr::GetDbtoolsClient()
-{
-    if ( !pDbtoolsClient )
-        pDbtoolsClient = new SwDbtoolsClient;
-    return *pDbtoolsClient;
-}
 /* -----------------13.05.2003 15:34-----------------
 
  --------------------------------------------------*/
@@ -2841,12 +2345,6 @@ sal_Int32 SwNewDBMgr::MergeDocuments( SwMailMergeConfigItem& rMMConfig,
         }
         else
         {
-            pImpl->pMergeData->bEndOfDB = !pImpl->pMergeData->xResultSet->first();
-            pImpl->pMergeData->CheckEndOfDB();
-        }
-    }
-    catch(Exception&)
-    {
         pImpl->pMergeData->bEndOfDB = sal_True;
         pImpl->pMergeData->CheckEndOfDB();
         DBG_ERROR("exception in MergeNew()");
@@ -3050,19 +2548,6 @@ sal_Int32 SwNewDBMgr::MergeDocuments( SwMailMergeConfigItem& rMMConfig,
 
             //restore the ole DBMgr
             pWorkDoc->SetNewDBMgr( pWorkDBMgr );
-            //now the temporary document should be closed
-            SfxObjectShellRef xDocSh(pWorkView->GetDocShell());
-            xDocSh->DoClose();
-            nEndRow = pImpl->pMergeData->xResultSet->getRow();
-            ++nDocNo;
-        } while( !bCancel &&
-                (bSynchronizedDoc && (nStartRow != nEndRow)? ExistsNextRecord() : ToNextMergeRecord()));
-
-        //deselect all, go out of the frame and go to the beginning of the document
-        Point aPt(LONG_MIN, LONG_MIN);
-        pTargetShell->SelectObj(aPt, SW_LEAVE_FRAME);
-        if (pTargetShell->IsSelFrmMode())
-        {
             pTargetShell->UnSelectFrm();
             pTargetShell->LeaveSelFrmMode();
         }

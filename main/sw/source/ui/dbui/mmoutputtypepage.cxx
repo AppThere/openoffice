@@ -84,14 +84,3 @@ SwMailMergeOutputTypePage::~SwMailMergeOutputTypePage()
 }
 /*-- 14.04.2004 14:44:07---------------------------------------------------
 
-  -----------------------------------------------------------------------*/
-IMPL_LINK( SwMailMergeOutputTypePage, TypeHdl_Impl, RadioButton*, EMPTYARG )
-{
-    bool bLetter = m_aLetterRB.IsChecked();
-        m_aHintHeaderFI.SetText(bLetter ? m_sLetterHintHeader : m_sMailHintHeader);
-        m_aHintFI.SetText(bLetter ? m_sLetterHint : m_sMailHint);
-    m_pWizard->GetConfigItem().SetOutputToLetter(bLetter);
-    m_pWizard->updateRoadmapItemLabel( MM_ADDRESSBLOCKPAGE );
-    m_pWizard->UpdateRoadmap();
-    return 0;
-}

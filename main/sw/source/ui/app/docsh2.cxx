@@ -133,107 +133,8 @@ extern sal_Bool FindPhyStyle( SwDoc& , const String& , SfxStyleFamily );
 	Beschreibung:	DocInfo kreieren (virtuell)
  --------------------------------------------------------------------*/
 
-SfxDocumentInfoDialog* SwDocShell::CreateDocumentInfoDialog(
-								Window *pParent, const SfxItemSet &rSet)
-{
-	SfxDocumentInfoDialog* pDlg = new SfxDocumentInfoDialog(pParent, rSet);
-	//nur mit Statistik, wenn dieses Doc auch angezeigt wird, nicht
-	//aus dem Doc-Manager
-	SwDocShell* pDocSh = (SwDocShell*) SfxObjectShell::Current();
-	if( pDocSh == this )
-	{
-		//Nicht fuer SourceView.
-		SfxViewShell *pVSh = SfxViewShell::Current();
-		if ( pVSh && !pVSh->ISA(SwSrcView) )
-		{
-            SwAbstractDialogFactory* pFact = SwAbstractDialogFactory::Create();
-            DBG_ASSERT(pFact, "SwAbstractDialogFactory fail!");
-			pDlg->AddTabPage(TP_DOC_STAT, SW_RESSTR(STR_DOC_STAT),pFact->GetTabPageCreatorFunc( TP_DOC_STAT ),0);
-		}
-	}
-	return pDlg;
-}
-
-// Disable "multiple layout"
-
-void    SwDocShell::ToggleBrowserMode(sal_Bool bSet, SwView* _pView )
-{
-	GetDoc()->set(IDocumentSettingAccess::BROWSE_MODE, bSet );
-	UpdateFontList();
-    SwView* pTempView = _pView ? _pView : (SwView*)GetView();
-	if( pTempView )
-	{
-        pTempView->GetViewFrame()->GetBindings().Invalidate(FN_SHADOWCURSOR);
-        if( !GetDoc()->getPrinter( false ) )
-            pTempView->SetPrinter( GetDoc()->getPrinter( false ), SFX_PRINTER_PRINTER | SFX_PRINTER_JOBSETUP );
-        GetDoc()->CheckDefaultPageFmt();
-		SfxViewFrame *pTmpFrm = SfxViewFrame::GetFirst(this, sal_False);
-		do {
-			if( pTmpFrm != pTempView->GetViewFrame() )
-			{
-				pTmpFrm->DoClose();
-				pTmpFrm = SfxViewFrame::GetFirst(this, sal_False);
-			}
-			else
-				pTmpFrm = pTmpFrm->GetNext(*pTmpFrm, this, sal_False);
-
-		} while ( pTmpFrm );
-        const SwViewOption& rViewOptions = *pTempView->GetWrtShell().GetViewOptions();
-		pTempView->GetWrtShell().CheckBrowseView( sal_True );
-		pTempView->CheckVisArea();
-		if( bSet )
-        {
-    		const SvxZoomType eType = (SvxZoomType)rViewOptions.GetZoomType();
-            if ( SVX_ZOOM_PERCENT != eType)
-			    ((SwView*)GetView())->SetZoom( eType );
-        }
-		pTempView->InvalidateBorder();
-		pTempView->SetNewWindowAllowed(!bSet);
-	}
-}
-// End of disabled "multiple layout"
-
-/// update text fields on document properties changes
-void SwDocShell::DoFlushDocInfo()
-{
-	if ( !mpDoc ) return;
-
-    bool bUnlockView(true);
-    if ( mpWrtShell ) {
-        bUnlockView = !mpWrtShell->IsViewLocked();
-        mpWrtShell->LockView( sal_True );	// lock visible section
-        mpWrtShell->StartAllAction();
-    }
-
-    mpDoc->DocInfoChgd();
-
-    if ( mpWrtShell ) {
-        mpWrtShell->EndAllAction();
-        if ( bUnlockView ) {
-            mpWrtShell->LockView( sal_False );
-        }
-    }
-}
 
 #ifdef FUTURE_VBA
-void lcl_processCompatibleSfxHint( const uno::Reference< script::vba::XVBAEventProcessor >& xVbaEvents, const SfxHint& rHint )
-{
-    using namespace com::sun::star::script::vba::VBAEventId;
-    if ( rHint.ISA( SfxEventHint ) )
-    {
-        uno::Sequence< uno::Any > aArgs;
-        sal_uLong nEventId = ((SfxEventHint&)rHint).GetEventId();
-        switch( nEventId )
-        {
-            case SFX_EVENT_CREATEDOC:
-                xVbaEvents->processVbaEvent( DOCUMENT_NEW, aArgs );
-            break;
-            case SFX_EVENT_OPENDOC:
-                xVbaEvents->processVbaEvent( DOCUMENT_OPEN, aArgs );
-            break;
-        }
-    }
-}
 #endif
 
 /*--------------------------------------------------------------------
@@ -254,17 +155,6 @@ void SwDocShell::Notify( SfxBroadcaster&, const SfxHint& rHint )
 #endif
 
     sal_uInt16 nAction = 0;
-    if( rHint.ISA(SfxSimpleHint) )
-    {
-        // swithc for more actions
-        switch( ((SfxSimpleHint&) rHint).GetId() )
-        {
-        case SFX_HINT_TITLECHANGED:
-            if( GetMedium() )
-                nAction = 2;
-            break;
-        }
-    }
     else if( rHint.ISA(SfxEventHint) &&
         ((SfxEventHint&) rHint).GetEventId() == SFX_EVENT_LOADFINISHED )
     {
@@ -303,11 +193,6 @@ void SwDocShell::Notify( SfxBroadcaster&, const SfxHint& rHint )
                 if ( bResetModified )
                     EnableSetModified( sal_True );
             }
-            break;
-        }
-
-        if( mpWrtShell )
-        {
             mpWrtShell->EndAllAction();
             if( bUnlockView )
                 mpWrtShell->LockView( sal_False );
@@ -1638,21 +1523,6 @@ void SwDocShell::UpdateChildWindows()
 		pRed->ReInitDlg( this );
 }
 
-/*--------------------------------------------------------------------
-	Beschreibung:
- --------------------------------------------------------------------*/
-// --> OD 2005-08-02 #i48748#
-class SwReloadFromHtmlReader : public SwReader
-{
-    public:
-        SwReloadFromHtmlReader( SfxMedium& _rTmpMedium,
-                                const String& _rFilename,
-                                SwDoc* _pDoc )
-            : SwReader( _rTmpMedium, _rFilename, _pDoc )
-        {
-            SetBaseURL( _rFilename );
-        }
-};
 // <--
 void SwDocShell::ReloadFromHtml( const String& rStreamName, SwSrcView* pSrcView )
 {
@@ -1695,71 +1565,6 @@ void SwDocShell::ReloadFromHtml( const String& rStreamName, SwSrcView* pSrcView 
 				}
 			}
 
-			ASSERT( pBasicMan->GetLibCount() <= 1,
-					"Loschen des Basics hat nicht geklappt" );
-		}
-	}
-    sal_Bool bWasBrowseMode = mpDoc->get(IDocumentSettingAccess::BROWSE_MODE);
-	RemoveLink();
-
-	//jetzt muss auch das UNO-Model ueber das neue Doc informiert werden #51535#
-	uno::Reference<text::XTextDocument> xDoc(GetBaseModel(), uno::UNO_QUERY);
-	text::XTextDocument* pxDoc = xDoc.get();
-	((SwXTextDocument*)pxDoc)->InitNewDoc();
-
-	AddLink();
-	//#116402# update font list when new document is created
-	UpdateFontList();
-	mpDoc->set(IDocumentSettingAccess::BROWSE_MODE, bWasBrowseMode);
-	pSrcView->SetPool(&GetPool());
-
-
-	const String& rMedname = GetMedium()->GetName();
-
-	// fix #51032#: Die HTML-Vorlage muss noch gesetzt werden
-	SetHTMLTemplate( *GetDoc() );	//Styles aus HTML.vor
-
-	SfxViewShell* pViewShell = GetView() ? (SfxViewShell*)GetView()
-										 : SfxViewShell::Current();
-	SfxViewFrame* pViewFrm = pViewShell->GetViewFrame();
-	pViewFrm->GetDispatcher()->Execute( SID_VIEWSHELL0, SFX_CALLMODE_SYNCHRON );
-
-	SubInitNew();
-
-	SfxMedium aMed( rStreamName, STREAM_READ, sal_False );
-    // --> OD 2005-08-01 #i48748# - use class <SwReloadFromHtmlReader>, because
-    // the base URL has to be set to the filename of the document <rMedname>
-    // and not to the base URL of the temporary file <aMed> in order to get
-    // the URLs of the linked graphics correctly resolved.
-    SwReloadFromHtmlReader aReader( aMed, rMedname, mpDoc );
-    // <--
-    aReader.Read( *ReadHTML );
-
-    const SwView* pCurrView = GetView();
-    //in print layout the first page(s) may have been formatted as a mix of browse
-    //and print layout
-    if(!bWasBrowseMode && pCurrView)
-    {
-        SwWrtShell& rWrtSh = pCurrView->GetWrtShell();
-        if( rWrtSh.GetLayout())
-            rWrtSh.CheckBrowseView( sal_True );
-    }
-
-
-	// MIB 23.6.97: Die HTTP-Header-Attribute wieder in die DokInfo
-	// uebernehmen. Die Base-URL ist hier egal, da TLX zum absolutieren die
-	// vom Dokument nimmt.
-	SetHeaderAttributesForSourceViewHack();
-
-	if(bModified && !IsReadOnly())
-		SetModified();
-	else
-		mpDoc->ResetModified();
-}
-
-sal_uLong SwDocShell::LoadStylesFromFile( const String& rURL,
-					SwgReaderOption& rOpt, sal_Bool bUnoCall )
-{
 	sal_uLong nErr = 0;
 
 	// Create a URL from filename
@@ -1809,64 +1614,7 @@ sal_uLong SwDocShell::LoadStylesFromFile( const String& rURL,
             }
         }
     }
-    if ( bImport )
-    // <--
-	{
-        DBG_ASSERT((pFlt ? pFlt->GetVersion() : 0) >= SOFFICE_FILEFORMAT_60, "which file version?");
-        SwRead pRead = ReadXML;
-        SwReader* pReader = 0;
-        SwPaM* pPam = 0;
-		// the SW3IO - Reader need the pam/wrtshell, because only then he
-		// insert the styles!
-		if( bUnoCall )
-		{
-			SwNodeIndex aIdx( mpDoc->GetNodes().GetEndOfContent(), -1 );
-			pPam = new SwPaM( aIdx );
-			pReader = new SwReader( aMed, rURL, *pPam );
-		}
-		else
-        {
-			pReader = new SwReader( aMed, rURL, *mpWrtShell->GetCrsr() );
-        }
-
-		pRead->GetReaderOpt().SetTxtFmts( rOpt.IsTxtFmts() );
-		pRead->GetReaderOpt().SetFrmFmts( rOpt.IsFrmFmts() );
-		pRead->GetReaderOpt().SetPageDescs( rOpt.IsPageDescs() );
-		pRead->GetReaderOpt().SetNumRules( rOpt.IsNumRules() );
-		pRead->GetReaderOpt().SetMerge( rOpt.IsMerge() );
-
-        if( bUnoCall )
-		{
-			UnoActionContext aAction( mpDoc );
-			nErr = pReader->Read( *pRead );
-		}
-		else
-		{
-			mpWrtShell->StartAllAction();
-			nErr = pReader->Read( *pRead );
-			mpWrtShell->EndAllAction();
-		}
-        delete pPam;
-        delete pReader;
-	}
 
     return nErr;
 }
 
-/*--------------------------------------------------------------------
-    Get a client for an embedded object if possible.
- --------------------------------------------------------------------*/
-SfxInPlaceClient* SwDocShell::GetIPClient( const ::svt::EmbeddedObjectRef& xObjRef )
-{
-    SfxInPlaceClient* pResult = NULL;
-
-    SwWrtShell* pShell = GetWrtShell();
-    if ( pShell )
-    {
-        pResult = pShell->GetView().FindIPClient( xObjRef.GetObject(), (Window*)&pShell->GetView().GetEditWin() );
-        if ( !pResult )
-            pResult = new SwOleClient( &pShell->GetView(), &pShell->GetView().GetEditWin(), xObjRef );
-    }
-
-    return pResult;
-}

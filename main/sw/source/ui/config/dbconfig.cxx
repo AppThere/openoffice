@@ -123,15 +123,6 @@ const SwDBData& SwDBConfig::GetAddressSource()
 		Load();
     return *pAdrImpl;
 }
-/* -----------------29.11.2002 11:43-----------------
- *
- * --------------------------------------------------*/
-const SwDBData& SwDBConfig::GetBibliographySource()
-{
-    if(!pBibImpl)
-        Load();
-    return *pBibImpl;
-}
 
 void SwDBConfig::Commit() {}
 void SwDBConfig::Notify( const ::com::sun::star::uno::Sequence< rtl::OUString >& ) {}

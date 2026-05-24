@@ -41,20 +41,6 @@ sal_uInt32 SwSortedObjs::Count() const
     return mpImpl->Count();
 }
 
-SwAnchoredObject* SwSortedObjs::operator[]( sal_uInt32 _nIndex ) const
-{
-    return (*mpImpl)[ _nIndex ];
-}
-
-bool SwSortedObjs::Insert( SwAnchoredObject& _rAnchoredObj )
-{
-    return mpImpl->Insert( _rAnchoredObj );
-}
-
-bool SwSortedObjs::Remove( SwAnchoredObject& _rAnchoredObj )
-{
-    return mpImpl->Remove( _rAnchoredObj );
-}
 
 bool SwSortedObjs::Contains( const SwAnchoredObject& _rAnchoredObj ) const
 {

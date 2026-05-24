@@ -380,73 +380,12 @@ namespace sw
         }
 
 #ifdef DEBUGDUMP
-        SvStream *CreateDebuggingStream(const String &rSuffix)
-        {
-            SvStream* pDbgOut = 0;
-            static sal_Int32 nCount;
-            String aFileName(String(RTL_CONSTASCII_STRINGPARAM("wwdbg")));
-            aFileName.Append(String::CreateFromInt32(++nCount));
-            aFileName.Append(rSuffix);
-            String aURLStr;
-            if (::utl::LocalFileHelper::ConvertPhysicalNameToURL(
-                Application::GetAppFileName(), aURLStr))
-            {
-                INetURLObject aURL(aURLStr);
-                aURL.removeSegment();
-                aURL.removeFinalSlash();
-                aURL.Append(aFileName);
-
-                pDbgOut = ::utl::UcbStreamHelper::CreateStream(
-                    aURL.GetMainURL(INetURLObject::NO_DECODE),
-                    STREAM_TRUNC | STREAM_WRITE);
-            }
-            return pDbgOut;
-        }
-
-        void DumpStream(const SvStream &rSrc, SvStream &rDest, sal_uInt32 nLen)
-        {
-            SvStream &rSource = const_cast<SvStream&>(rSrc);
-            sal_uLong nOrigPos = rSource.Tell();
-            if (nLen == STREAM_SEEK_TO_END)
-            {
-                rSource.Seek(STREAM_SEEK_TO_END);
-                nLen = rSource.Tell();
-            }
-            if (nLen - nOrigPos)
-            {
-                rSource.Seek(nOrigPos);
-                sal_Char* pDat = new sal_Char[nLen];
-                rSource.Read(pDat, nLen);
-                rDest.Write(pDat, nLen);
-                delete[] pDat;
-                rSource.Seek(nOrigPos);
-            }
-        }
-#endif
-    }
-
-    namespace util
-    {
-        SV_IMPL_OP_PTRARR_SORT(AuthorInfos, AuthorInfo_Ptr)
-
-        SwTwips MakeSafePositioningValue(SwTwips nIn)
-        {
-            if (nIn > SHRT_MAX)
-                nIn = SHRT_MAX;
-            else if (nIn < SHRT_MIN)
-                nIn = SHRT_MIN;
-            return nIn;
-        }
 
         void SetLayer::SendObjectToHell(SdrObject &rObject) const
         {
             SetObjectLayer(rObject, eHell);
         }
 
-        void SetLayer::SendObjectToHeaven(SdrObject &rObject) const
-        {
-            SetObjectLayer(rObject, eHeaven);
-        }
 
         void SetLayer::SetObjectLayer(SdrObject &rObject, Layer eLayer) const
         {
@@ -454,15 +393,6 @@ namespace sw
                 rObject.SetLayer(mnFormLayer);
             else
             {
-                switch (eLayer)
-                {
-                    case eHeaven:
-                        rObject.SetLayer(mnHeavenLayer);
-                        break;
-                    case eHell:
-                        rObject.SetLayer(mnHellLayer);
-                        break;
-                }
             }
         }
 
@@ -499,55 +429,8 @@ namespace sw
         }
         //SetLayer boilerplate end
 
-        void GetPoolItems(const SfxItemSet &rSet, PoolItems &rItems, bool bExportParentItemSet )
-        {
-            if( bExportParentItemSet )
-            {
-                sal_uInt16 nTotal = rSet.TotalCount();
-                for( sal_uInt16 nItem =0; nItem < nTotal; ++nItem )
-                {
-                    const SfxPoolItem* pItem = 0;
-                    if( SFX_ITEM_SET == rSet.GetItemState( rSet.GetWhichByPos( nItem ), true, &pItem ) )
-                    {
-                        rItems[pItem->Which()] = pItem;
-                    }
-                }
-            }
-            else if( rSet.Count())
-            {
-                SfxItemIter aIter(rSet);
-                if (const SfxPoolItem *pItem = aIter.GetCurItem())
-                {
-                    do
-                        rItems[pItem->Which()] = pItem;
-                    while (!aIter.IsAtEnd() && 0 != (pItem = aIter.NextItem()));
-                }
-            }
-        }
 
-        const SfxPoolItem *SearchPoolItems(const PoolItems &rItems,
-            sal_uInt16 eType)
-        {
-            sw::cPoolItemIter aIter = rItems.find(eType);
-            if (aIter != rItems.end())
-                return aIter->second;
-            return 0;
-        }
 
-        void ClearOverridesFromSet(const SwFmtCharFmt &rFmt, SfxItemSet &rSet)
-        {
-            if (const SwCharFmt* pCharFmt = rFmt.GetCharFmt())
-            {
-                if (pCharFmt->GetAttrSet().Count())
-                {
-                    SfxItemIter aIter(pCharFmt->GetAttrSet());
-                    const SfxPoolItem *pItem = aIter.GetCurItem();
-                    do
-                        rSet.ClearItem(pItem->Which());
-                    while (!aIter.IsAtEnd() && 0 != (pItem = aIter.NextItem()));
-                }
-            }
-        }
 
         ParaStyles GetParaStyles(const SwDoc &rDoc)
         {
@@ -577,37 +460,9 @@ namespace sw
             return pColl;
         }
 
-        SwCharFmt* GetCharStyle(SwDoc &rDoc, const String& rName)
-        {
-            SwCharFmt *pFmt = rDoc.FindCharFmtByName(rName);
-            if (!pFmt)
-            {
-                // Collection not found, try in Pool ?
-                sal_uInt16 n = SwStyleNameMapper::GetPoolIdFromUIName(rName,
-                    nsSwGetPoolIdFromName::GET_POOLID_CHRFMT);
-                if (n != SAL_MAX_UINT16)       // found or standard
-                    pFmt = rDoc.GetCharFmtFromPool(n);
-            }
-            return pFmt;
-        }
 
-        // --> OD 2009-02-04 #i98791# - adjust sorting algorithm
-        void SortByAssignedOutlineStyleListLevel(ParaStyles &rStyles)
-        {
-            std::sort(rStyles.begin(), rStyles.end(), outlinecmp());
-        }
         // <--
 
-        /*
-           Utility to extract flyfmts from a document, potentially from a
-           selection.
-           */
-        Frames GetFrames(const SwDoc &rDoc, SwPaM *pPaM /*, bool bAll*/)
-        {
-            SwPosFlyFrms aFlys(rDoc.GetAllFlyFmts(pPaM, true));
-            sw::Frames aRet(SwPosFlyFrmsToFrames(aFlys));
-            return aRet;
-        }
 
 #if 0
         Frames GetFramesBetweenNodes(const Frames &rFrames,
@@ -615,68 +470,18 @@ namespace sw
         {
             Frames aRet;
             sal_uLong nEnd = rEnd.GetIndex();
-            for (sal_uLong nI = rStart.GetIndex(); nI < nEnd; ++nI)
-            {
-                my_copy_if(rFrames.begin(), rFrames.end(),
-                    std::back_inserter(aRet), anchoredto(nI));
-            }
             return aRet;
 
         }
 #endif
-        Frames GetFramesInNode(const Frames &rFrames, const SwNode &rNode)
-        {
-            Frames aRet;
-            my_copy_if(rFrames.begin(), rFrames.end(),
-                std::back_inserter(aRet), anchoredto(rNode.GetIndex()));
-            return aRet;
-        }
 
-        const SwNumFmt* GetNumFmtFromTxtNode(const SwTxtNode &rTxtNode)
-        {
-            const SwNumRule *pRule = 0;
-            if (
-                rTxtNode.IsNumbered() && rTxtNode.IsCountedInList() &&
-                0 != (pRule = rTxtNode.GetNumRule())
-                )
-            {
-                return &(pRule->Get( static_cast< sal_uInt16 >(rTxtNode.GetActualListLevel()) ));
-            }
 
-            ASSERT(rTxtNode.GetDoc(), "No document for node?, suspicious");
-            if (!rTxtNode.GetDoc())
-                return 0;
-
-            if (
-                rTxtNode.IsNumbered() && rTxtNode.IsCountedInList() &&
-                0 != (pRule = rTxtNode.GetDoc()->GetOutlineNumRule())
-                )
-            {
-                return &(pRule->Get( static_cast< sal_uInt16 >(rTxtNode.GetActualListLevel()) ));
-            }
-
-            return 0;
-        }
-
-        const SwNumRule* GetNumRuleFromTxtNode(const SwTxtNode &rTxtNode)
-        {
-            return GetNormalNumRuleFromTxtNode(rTxtNode);
-        }
 
         const SwNumRule* GetNormalNumRuleFromTxtNode(const SwTxtNode &rTxtNode)
         {
             const SwNumRule *pRule = 0;
-
-            if (
-                rTxtNode.IsNumbered() && rTxtNode.IsCountedInList() &&
-                0 != (pRule = rTxtNode.GetNumRule())
-               )
-            {
-                return pRule;
-            }
             return 0;
         }
-
 
         SwNoTxtNode *GetNoTxtNodeFromSwFrmFmt(const SwFrmFmt &rFmt)
         {
@@ -686,52 +491,12 @@ namespace sw
                 return 0;
             SwNodeIndex aIdx(*pIndex, 1);
             return aIdx.GetNode().GetNoTxtNode();
-        }
-
-        bool HasPageBreak(const SwNode &rNd)
-        {
-            const SvxFmtBreakItem *pBreak = 0;
-            if (rNd.IsTableNode() && rNd.GetTableNode())
-            {
-                const SwTable& rTable = rNd.GetTableNode()->GetTable();
-                const SwFrmFmt* pApply = rTable.GetFrmFmt();
-                ASSERT(pApply, "impossible");
-                if (pApply)
-                    pBreak = &(ItemGet<SvxFmtBreakItem>(*pApply, RES_BREAK));
-            }
-            else if (const SwCntntNode *pNd = rNd.GetCntntNode())
-                pBreak = &(ItemGet<SvxFmtBreakItem>(*pNd, RES_BREAK));
-
-            if (pBreak && pBreak->GetBreak() == SVX_BREAK_PAGE_BEFORE)
-                return true;
-            return false;
-        }
-
-        Polygon PolygonFromPolyPolygon(const PolyPolygon &rPolyPoly)
-        {
 			if(1 == rPolyPoly.Count())
 			{
 				return rPolyPoly[0];
 			}
 			else
 			{
-				// This method will now just concatenate the polygons contained
-				// in the given PolyPolygon. Anything else which might be thought of
-				// for reducing to a single polygon will just need nore power and
-				// cannot create more correct results.
-				sal_uInt32 nPointCount(0L);
-				sal_uInt16 a;
-
-				for(a = 0; a < rPolyPoly.Count(); a++)
-				{
-					nPointCount += (sal_uInt32)rPolyPoly[a].GetSize();
-				}
-
-				if(nPointCount > 0x0000ffff)
-				{
-					DBG_ERROR("PolygonFromPolyPolygon: too many points for a single polygon (!)");
-					nPointCount = 0x0000ffff;
-				}
 
 				Polygon aRetval((sal_uInt16)nPointCount);
 				sal_uInt32 nAppendIndex(0L);
@@ -747,76 +512,15 @@ namespace sw
 				}
 
 				return aRetval;
-			}
-        }
-
-        bool IsStarSymbol(const String &rFontName)
-        {
-            String sFamilyNm(GetFontToken(rFontName, 0));
-            return (sFamilyNm.EqualsIgnoreCaseAscii("starsymbol") ||
-                sFamilyNm.EqualsIgnoreCaseAscii("opensymbol"));
-        }
-
-        Size GetSwappedInSize(const SwNoTxtNode& rNd)
-        {
-            Size aGrTwipSz(rNd.GetTwipSize());
-            if ((!aGrTwipSz.Width() || !aGrTwipSz.Height()))
-            {
-                SwGrfNode *pGrfNode = const_cast<SwGrfNode*>(rNd.GetGrfNode());
-                if (pGrfNode && (GRAPHIC_NONE != pGrfNode->GetGrf().GetType()))
-                {
-                    bool bWasSwappedOut = pGrfNode->GetGrfObj().IsSwappedOut();
-                    pGrfNode->SwapIn();
-                    aGrTwipSz = pGrfNode->GetTwipSize();
-                    if (bWasSwappedOut)
-                        pGrfNode->SwapOut();
-                }
-            }
-
-            ASSERT(aGrTwipSz.Width() && aGrTwipSz.Height(), "0 x 0 graphic ?");
-            return aGrTwipSz;
-        }
-
-        void RedlineStack::open(const SwPosition& rPos, const SfxPoolItem& rAttr)
-        {
             ASSERT(rAttr.Which() == RES_FLTR_REDLINE, "not a redline");
             maStack.push_back(new SwFltStackEntry(rPos,rAttr.Clone()));
         }
 
 
-        class SameOpenRedlineType :
-            public std::unary_function<const SwFltStackEntry*, bool>
-        {
-        private:
-            RedlineType_t meType;
-        public:
-            SameOpenRedlineType(RedlineType_t eType) : meType(eType) {}
-            bool operator()(const SwFltStackEntry *pEntry) const
-            {
-                const SwFltRedline *pTest = static_cast<const SwFltRedline *>
-                    (pEntry->pAttr);
-                return (pEntry->bLocked && (pTest->eType == meType));
-            }
-        };
 
         bool RedlineStack::close(const SwPosition& rPos, RedlineType_t eType)
         {
-            //Search from end for same type
-            myriter aResult = std::find_if(maStack.rbegin(), maStack.rend(),
-                SameOpenRedlineType(eType));
-            if (aResult != maStack.rend())
-            {
-                (*aResult)->SetEndPos(rPos);
-                return true;
-            }
             return false;
-        }
-
-
-
-        void RedlineStack::closeall(const SwPosition& rPos)
-        {
-            std::for_each(maStack.begin(), maStack.end(), CloseIfOpen(rPos));
         }
 
 
@@ -828,74 +532,8 @@ namespace sw
                 (*aRegion.GetPoint() != *aRegion.GetMark())
             )
             {
-                mrDoc.SetRedlineMode((RedlineMode_t)(nsRedlineMode_t::REDLINE_ON | nsRedlineMode_t::REDLINE_SHOW_INSERT |
-									     nsRedlineMode_t::REDLINE_SHOW_DELETE));
-                const SwFltRedline *pFltRedline = static_cast<const SwFltRedline*>
-                    (pEntry->pAttr);
-
-                if (USHRT_MAX != pFltRedline->nAutorNoPrev)
-                {
-                    SwRedlineData aData(pFltRedline->eTypePrev,
-                        pFltRedline->nAutorNoPrev, pFltRedline->aStampPrev, aEmptyStr,
-                        0);
-
-                    mrDoc.AppendRedline(new SwRedline(aData, aRegion), true);
-                }
-
-                SwRedlineData aData(pFltRedline->eType, pFltRedline->nAutorNo,
-                        pFltRedline->aStamp, aEmptyStr, 0);
-
-                mrDoc.AppendRedline(new SwRedline(aData, aRegion), true);
-                mrDoc.SetRedlineMode((RedlineMode_t)(nsRedlineMode_t::REDLINE_NONE | nsRedlineMode_t::REDLINE_SHOW_INSERT |
-				     nsRedlineMode_t::REDLINE_SHOW_DELETE ));
-            }
-            delete pEntry;
-        }
-
-
-        bool CompareRedlines::operator()(const SwFltStackEntry *pOneE,
-            const SwFltStackEntry *pTwoE) const
-        {
-            const SwFltRedline *pOne= static_cast<const SwFltRedline*>
-                (pOneE->pAttr);
-            const SwFltRedline *pTwo= static_cast<const SwFltRedline*>
-                (pTwoE->pAttr);
-
-            //Return the earlier time, if two have the same time, prioritize
-            //inserts over deletes
-            if (pOne->aStamp == pTwo->aStamp)
-                return (pOne->eType == nsRedlineType_t::REDLINE_INSERT && pTwo->eType != nsRedlineType_t::REDLINE_INSERT);
-            else
-                return (pOne->aStamp < pTwo->aStamp) ? true : false;
-        }
-
-
-        RedlineStack::~RedlineStack()
-        {
-            std::sort(maStack.begin(), maStack.end(), CompareRedlines());
-            std::for_each(maStack.begin(), maStack.end(), SetInDocAndDelete(mrDoc));
-        }
-
-        sal_uInt16 WrtRedlineAuthor::AddName( const String& rNm )
-        {
-            sal_uInt16 nRet;
-            typedef std::vector<String>::iterator myiter;
-            myiter aIter = std::find(maAuthors.begin(), maAuthors.end(), rNm);
-            if (aIter != maAuthors.end())
-                nRet = static_cast< sal_uInt16 >(aIter - maAuthors.begin());
-            else
-            {
-                nRet = static_cast< sal_uInt16 >(maAuthors.size());
-                maAuthors.push_back(rNm);
-            }
-            return nRet;
-        }
-/*
-        std::vector<String> WrtRedlineAuthor::GetNames()
-        {
             return maAuthors;
         }
 */
     }
-}
 /* vi:set tabstop=4 shiftwidth=4 expandtab: */

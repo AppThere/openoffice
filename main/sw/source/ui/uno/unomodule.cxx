@@ -50,51 +50,6 @@ uno::Sequence< rtl::OUString > SAL_CALL SwUnoModule_getSupportedServiceNames() t
 	return aSeq;
 }
 
-uno::Reference< uno::XInterface > SAL_CALL SwUnoModule_createInstance(
-				const uno::Reference< lang::XMultiServiceFactory > & rSMgr )
-{
-    ::vos::OGuard aGuard( Application::GetSolarMutex() );
-    return uno::Reference< uno::XInterface >( dynamic_cast< frame::XDispatch * >(new SwUnoModule( rSMgr )), uno::UNO_QUERY );
-}
-
-    // XNotifyingDispatch
-void SAL_CALL SwUnoModule::dispatchWithNotification( const util::URL& aURL, const uno::Sequence< beans::PropertyValue >& aArgs, const uno::Reference< frame::XDispatchResultListener >& xListener ) throw (uno::RuntimeException)
-{
-    // there is no guarantee, that we are holded alive during this method!
-    // May the outside dispatch container will be updated by a CONTEXT_CHANGED
-    // asynchronous ...
-    uno::Reference< uno::XInterface > xThis(static_cast< frame::XNotifyingDispatch* >(this));
-
-    ::vos::OGuard aGuard( Application::GetSolarMutex() );
-    SwDLL::Init();
-    const SfxSlot* pSlot = SW_MOD()->GetInterface()->GetSlot( aURL.Complete );
-
-    sal_Int16 aState = frame::DispatchResultState::DONTKNOW;
-    if ( !pSlot )
-        aState = frame::DispatchResultState::FAILURE;
-    else
-    {
-        SfxRequest aReq( pSlot, aArgs, SFX_CALLMODE_SYNCHRON, SW_MOD()->GetPool() );
-        const SfxPoolItem* pResult = SW_MOD()->ExecuteSlot( aReq );
-        if ( pResult )
-            aState = frame::DispatchResultState::SUCCESS;
-        else
-            aState = frame::DispatchResultState::FAILURE;
-    }
-
-    if ( xListener.is() )
-    {
-        xListener->dispatchFinished(
-            frame::DispatchResultEvent(
-                    xThis, aState, uno::Any()));
-    }
-}
-
-    // XDispatch
-void SAL_CALL SwUnoModule::dispatch( const util::URL& aURL, const uno::Sequence< beans::PropertyValue >& aArgs ) throw( uno::RuntimeException )
-{
-    dispatchWithNotification(aURL, aArgs, uno::Reference< frame::XDispatchResultListener >());
-}
 
 void SAL_CALL SwUnoModule::addStatusListener(
     const uno::Reference< frame::XStatusListener > & /*xControl*/,

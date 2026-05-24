@@ -69,48 +69,6 @@ using ::rtl::OUString;
 using ::rtl::OUStringBuffer;
 using namespace ::xmloff::token;
 
-class SwXMLConditionParser_Impl
-{
-	OUString sInput;
-
-	sal_uInt32 nCondition;
-	sal_uInt32 nSubCondition;
-
-	sal_Int32 nPos;
-	sal_Int32 nLength;
-
-	inline sal_Bool SkipWS();
-	inline sal_Bool MatchChar( sal_Unicode c );
-	inline sal_Bool MatchName( OUString& rName );
-	inline sal_Bool MatchNumber( sal_uInt32& rNumber );
-
-public:
-
-	SwXMLConditionParser_Impl( const OUString& rInp );
-
-	sal_Bool IsValid() const { return 0 != nCondition; }
-
-	sal_uInt32 GetCondition() const { return nCondition; }
-	sal_uInt32 GetSubCondition() const { return nSubCondition; }
-};
-
-inline sal_Bool SwXMLConditionParser_Impl::SkipWS()
-{
-	while( nPos < nLength && ' ' == sInput[nPos] )
-		nPos++;
-	return sal_True;
-}
-
-inline sal_Bool SwXMLConditionParser_Impl::MatchChar( sal_Unicode c )
-{
-	sal_Bool bRet = sal_False;
-	if(	nPos < nLength && c == sInput[nPos] )
-	{
-		nPos++;
-		bRet = sal_True;
-	}
-	return bRet;
-}
 
 inline sal_Bool SwXMLConditionParser_Impl::MatchName( OUString& rName )
 {
@@ -204,31 +162,6 @@ SwXMLConditionParser_Impl::SwXMLConditionParser_Impl( const OUString& rInp ) :
 
 // ---------------------------------------------------------------------
 
-class SwXMLConditionContext_Impl : public SvXMLImportContext
-{
-	sal_uInt32 nCondition;
-	sal_uInt32 nSubCondition;
-
-	OUString sApplyStyle;
-
-	void ParseCondition( const OUString& rCond );
-
-public:
-
-	SwXMLConditionContext_Impl(
-			SvXMLImport& rImport, sal_uInt16 nPrfx,
-			const OUString& rLName,
-			const uno::Reference< xml::sax::XAttributeList > & xAttrList );
-	virtual ~SwXMLConditionContext_Impl();
-
-	TYPEINFO();
-
-	sal_Bool IsValid() const { return 0 != nCondition; }
-
-	sal_uInt32 GetCondition() const { return nCondition; }
-	sal_uInt32 GetSubCondition() const { return nSubCondition; }
-	const OUString& GetApplyStyle() const { return sApplyStyle; }
-};
 
 SwXMLConditionContext_Impl::SwXMLConditionContext_Impl(
 			SvXMLImport& rImport, sal_uInt16 nPrfx,
@@ -253,12 +186,6 @@ SwXMLConditionContext_Impl::SwXMLConditionContext_Impl(
 		{
 			if( IsXMLToken( aLocalName, XML_CONDITION ) )
 			{
-				SwXMLConditionParser_Impl aCondParser( rValue );
-				if( aCondParser.IsValid() )
-				{
-					nCondition = aCondParser.GetCondition();
-					nSubCondition = aCondParser.GetSubCondition();
-				}
 			}
 			else if( IsXMLToken( aLocalName, XML_APPLY_STYLE_NAME ) )
 			{
@@ -268,10 +195,6 @@ SwXMLConditionContext_Impl::SwXMLConditionContext_Impl(
 	}
 }
 
-SwXMLConditionContext_Impl::~SwXMLConditionContext_Impl()
-{
-}
-
 TYPEINIT1( SwXMLConditionContext_Impl, XMLTextStyleContext );
 
 // ---------------------------------------------------------------------
@@ -279,32 +202,6 @@ TYPEINIT1( SwXMLConditionContext_Impl, XMLTextStyleContext );
 typedef SwXMLConditionContext_Impl *SwXMLConditionContextPtr;
 SV_DECL_PTRARR( SwXMLConditions_Impl, SwXMLConditionContextPtr, 5, 2 )
 
-class SwXMLTextStyleContext_Impl : public XMLTextStyleContext
-{
-	SwXMLConditions_Impl	*pConditions;
-
-protected:
-
-	virtual uno::Reference < style::XStyle > Create();
-
-public:
-
-	TYPEINFO();
-
-	SwXMLTextStyleContext_Impl( SwXMLImport& rImport, sal_uInt16 nPrfx,
-			const OUString& rLName,
-			const uno::Reference< xml::sax::XAttributeList > & xAttrList,
-			sal_uInt16 nFamily,
-			SvXMLStylesContext& rStyles );
-	virtual ~SwXMLTextStyleContext_Impl();
-
-	virtual SvXMLImportContext *CreateChildContext(
-			sal_uInt16 nPrefix,
-			const OUString& rLocalName,
-			const uno::Reference< xml::sax::XAttributeList > & xAttrList );
-
-	virtual void Finish( sal_Bool bOverwrite );
-};
 
 TYPEINIT1( SwXMLTextStyleContext_Impl, XMLTextStyleContext );
 
@@ -354,15 +251,6 @@ SwXMLTextStyleContext_Impl::~SwXMLTextStyleContext_Impl()
 			pConditions->Remove( 0UL );
 			pCond->ReleaseRef();
 		}
-		delete pConditions;
-	}
-}
-
-SvXMLImportContext *SwXMLTextStyleContext_Impl::CreateChildContext(
-		sal_uInt16 nPrefix,
-		const OUString& rLocalName,
-		const uno::Reference< xml::sax::XAttributeList > & xAttrList )
-{
 	SvXMLImportContext *pContext = 0;
 
 	if( XML_NAMESPACE_STYLE == nPrefix && IsXMLToken( rLocalName, XML_MAP ) )
@@ -376,19 +264,6 @@ SvXMLImportContext *SwXMLTextStyleContext_Impl::CreateChildContext(
 			   pConditions = new SwXMLConditions_Impl;
 			pConditions->Insert( pCond, pConditions->Count() );
 			pCond->AddRef();
-		}
-		pContext = pCond;
-	}
-
-	if( !pContext )
-		pContext = XMLTextStyleContext::CreateChildContext( nPrefix, rLocalName,
-														  xAttrList );
-
-	return pContext;
-}
-
-void SwXMLTextStyleContext_Impl::Finish( sal_Bool bOverwrite )
-{
 	XMLTextStyleContext::Finish( bOverwrite );
 
 	if( !pConditions || XML_STYLE_FAMILY_TEXT_PARAGRAPH != GetFamily() )
@@ -469,7 +344,6 @@ protected:
 
 	const SwXMLImport& GetSwImport() const
 			{ return (const SwXMLImport&)GetImport(); }
-	SwXMLImport& GetSwImport() { return (SwXMLImport&)GetImport(); }
 
 public:
 
@@ -491,7 +365,6 @@ public:
 
 	// The item set may be empty!
 	SfxItemSet *GetItemSet() { return pItemSet; }
-	const SfxItemSet *GetItemSet() const { return pItemSet; }
 
 	const OUString& GetMasterPageName() const { return sMasterPageName; }
 	sal_Bool HasMasterPageName() const { return bHasMasterPageName; }
@@ -545,34 +418,10 @@ SvXMLImportContext *SwXMLItemSetStyleContext_Impl::CreateItemSetContext(
 	SwDoc* pDoc = SwImport::GetDocFromXMLImport( GetSwImport() );
 
 	SfxItemPool& rItemPool = pDoc->GetAttrPool();
-	switch( GetFamily() )
-	{
-	case XML_STYLE_FAMILY_TABLE_TABLE:
-		pItemSet = new SfxItemSet( rItemPool, aTableSetRange );
-		break;
-	case XML_STYLE_FAMILY_TABLE_COLUMN:
-		pItemSet = new SfxItemSet( rItemPool, RES_FRM_SIZE, RES_FRM_SIZE, 0 );
-		break;
-	case XML_STYLE_FAMILY_TABLE_ROW:
-		pItemSet = new SfxItemSet( rItemPool, aTableLineSetRange );
-		break;
-	case XML_STYLE_FAMILY_TABLE_CELL:
-		pItemSet = new SfxItemSet( rItemPool, aTableBoxSetRange );
-		break;
-	default:
-		ASSERT( sal_False,
-		"SwXMLItemSetStyleContext_Impl::CreateItemSetContext: unknown family" );
-		break;
-	}
 	if( pItemSet )
 		pContext = GetSwImport().CreateTableItemImportContext(
 								nPrefix, rLName, xAttrList, GetFamily(),
 								*pItemSet );
-	if( !pContext )
-	{
-		delete pItemSet;
-		pItemSet = 0;
-	}
 
 	return pContext;
 }
@@ -592,10 +441,6 @@ SwXMLItemSetStyleContext_Impl::SwXMLItemSetStyleContext_Impl( SwXMLImport& rImpo
 	bPageDescConnected( sal_False ),
 	bDataStyleIsResolved( sal_True )
 {
-}
-
-SwXMLItemSetStyleContext_Impl::~SwXMLItemSetStyleContext_Impl()
-{
 	delete pItemSet;
 }
 
@@ -614,13 +459,6 @@ SvXMLImportContext *SwXMLItemSetStyleContext_Impl::CreateChildContext(
 
 	if( XML_NAMESPACE_STYLE == nPrefix )
 	{
-		if( IsXMLToken( rLocalName, XML_TABLE_PROPERTIES ) ||
-			IsXMLToken( rLocalName, XML_TABLE_COLUMN_PROPERTIES ) ||
-			IsXMLToken( rLocalName, XML_TABLE_ROW_PROPERTIES ) ||
-			IsXMLToken( rLocalName, XML_TABLE_CELL_PROPERTIES ) )
-		{
-			pContext = CreateItemSetContext( nPrefix, rLocalName, xAttrList );
-		}
         else if( IsXMLToken( rLocalName, XML_TEXT_PROPERTIES ) ||
                  IsXMLToken( rLocalName, XML_PARAGRAPH_PROPERTIES ))
         {
@@ -736,56 +574,9 @@ sal_Bool SwXMLItemSetStyleContext_Impl::ResolveDataStyleName()
 	}
 }
 
-// ---------------------------------------------------------------------
-//
-class SwXMLStylesContext_Impl : public SvXMLStylesContext
-{
-	SwXMLItemSetStyleContext_Impl *GetSwStyle( sal_uInt16 i ) const;
-
-	SwXMLImport& GetSwImport() { return (SwXMLImport&)GetImport(); }
-	const SwXMLImport& GetSwImport() const
-			{ return (const SwXMLImport&)GetImport(); }
-
-protected:
-
-	virtual SvXMLStyleContext *CreateStyleStyleChildContext( sal_uInt16 nFamily,
-		sal_uInt16 nPrefix, const OUString& rLocalName,
-		const uno::Reference< xml::sax::XAttributeList > & xAttrList );
-	virtual SvXMLStyleContext *CreateDefaultStyleStyleChildContext(
-		sal_uInt16 nFamily, sal_uInt16 nPrefix, const OUString& rLocalName,
-		const uno::Reference< xml::sax::XAttributeList > & xAttrList );
-	// HACK
-	virtual UniReference < SvXMLImportPropertyMapper > GetImportPropertyMapper(
-        sal_uInt16 nFamily ) const;
-
-	virtual uno::Reference < container::XNameContainer >
-		GetStylesContainer( sal_uInt16 nFamily ) const;
-	virtual ::rtl::OUString GetServiceName( sal_uInt16 nFamily ) const;
-	// HACK
-
-public:
-
-	TYPEINFO();
-
-	SwXMLStylesContext_Impl(
-			SwXMLImport& rImport, sal_uInt16 nPrfx,
-			const OUString& rLName ,
-			const uno::Reference< xml::sax::XAttributeList > & xAttrList,
-			sal_Bool bAuto );
-	virtual ~SwXMLStylesContext_Impl();
-
-	virtual sal_Bool InsertStyleFamily( sal_uInt16 nFamily ) const;
-
-	virtual void EndElement();
-};
 
 TYPEINIT1( SwXMLStylesContext_Impl, SvXMLStylesContext );
 
-inline SwXMLItemSetStyleContext_Impl *SwXMLStylesContext_Impl::GetSwStyle(
-		sal_uInt16 i ) const
-{
-	return PTR_CAST( SwXMLItemSetStyleContext_Impl, GetStyle( i ) );
-}
 
 SvXMLStyleContext *SwXMLStylesContext_Impl::CreateStyleStyleChildContext(
 		sal_uInt16 nFamily, sal_uInt16 nPrefix, const OUString& rLocalName,
@@ -823,36 +614,6 @@ SvXMLStyleContext *SwXMLStylesContext_Impl::CreateStyleStyleChildContext(
 	return pStyle;
 }
 
-SvXMLStyleContext *SwXMLStylesContext_Impl::CreateDefaultStyleStyleChildContext(
-		sal_uInt16 nFamily, sal_uInt16 nPrefix, const OUString& rLocalName,
-		const uno::Reference< xml::sax::XAttributeList > & xAttrList )
-{
-	SvXMLStyleContext *pStyle = 0;
-
-	switch( nFamily )
-	{
-	case XML_STYLE_FAMILY_TEXT_PARAGRAPH:
-    case XML_STYLE_FAMILY_TABLE_TABLE:
-	case XML_STYLE_FAMILY_TABLE_ROW:
-		pStyle = new XMLTextStyleContext( GetImport(), nPrefix, rLocalName,
-										  xAttrList, *this, nFamily,
-										  sal_True );
-		break;
-	case XML_STYLE_FAMILY_SD_GRAPHICS_ID:
-		// There are no writer specific defaults for graphic styles!
-		pStyle = new XMLGraphicsDefaultStyle( GetImport(), nPrefix,
-							rLocalName, xAttrList, *this );
-		break;
-	default:
-		pStyle = SvXMLStylesContext::CreateDefaultStyleStyleChildContext( nFamily,
-			   													nPrefix,
-															  rLocalName,
-															  xAttrList );
-		break;
-	}
-
-	return pStyle;
-}
 
 
 SwXMLStylesContext_Impl::SwXMLStylesContext_Impl(
@@ -887,40 +648,6 @@ sal_Bool SwXMLStylesContext_Impl::InsertStyleFamily( sal_uInt16 nFamily ) const
 	case XML_STYLE_FAMILY_TEXT_LIST:
 		bIns = (nStyleFamilyMask & SFX_STYLE_FAMILY_PSEUDO) != 0;
 		break;
-	case XML_STYLE_FAMILY_TEXT_OUTLINE:
-	case XML_STYLE_FAMILY_TEXT_FOOTNOTECONFIG:
-	case XML_STYLE_FAMILY_TEXT_ENDNOTECONFIG:
-	case XML_STYLE_FAMILY_TEXT_LINENUMBERINGCONFIG:
-	case XML_STYLE_FAMILY_TEXT_BIBLIOGRAPHYCONFIG:
-		bIns = !(rSwImport.IsInsertMode() || rSwImport.IsStylesOnlyMode() ||
-				 rSwImport.IsBlockMode());
-		break;
-	default:
-		bIns = SvXMLStylesContext::InsertStyleFamily( nFamily );
-		break;
-	}
-
-	return bIns;
-}
-
-UniReference < SvXMLImportPropertyMapper > SwXMLStylesContext_Impl::GetImportPropertyMapper(
-        sal_uInt16 nFamily ) const
-{
-	UniReference < SvXMLImportPropertyMapper > xMapper;
-    if( nFamily == XML_STYLE_FAMILY_TABLE_TABLE )
-        xMapper = XMLTextImportHelper::CreateTableDefaultExtPropMapper(
-            const_cast<SwXMLStylesContext_Impl*>( this )->GetImport() );
-    else if( nFamily == XML_STYLE_FAMILY_TABLE_ROW )
-        xMapper = XMLTextImportHelper::CreateTableRowDefaultExtPropMapper(
-            const_cast<SwXMLStylesContext_Impl*>( this )->GetImport() );
-    else
-        xMapper = SvXMLStylesContext::GetImportPropertyMapper( nFamily );
-	return xMapper;
-}
-
-uno::Reference < container::XNameContainer > SwXMLStylesContext_Impl::GetStylesContainer(
-												sal_uInt16 nFamily ) const
-{
 	uno::Reference < container::XNameContainer > xStyles;
 	if( XML_STYLE_FAMILY_SD_GRAPHICS_ID == nFamily )
 		xStyles = ((SvXMLImport *)&GetImport())->GetTextImport()->GetFrameStyles();
@@ -935,14 +662,6 @@ OUString SwXMLStylesContext_Impl::GetServiceName( sal_uInt16 nFamily ) const
 	String sServiceName;
 	if( XML_STYLE_FAMILY_SD_GRAPHICS_ID == nFamily )
 		sServiceName = OUString( RTL_CONSTASCII_USTRINGPARAM("com.sun.star.style.FrameStyle") );
-	else
-		sServiceName = SvXMLStylesContext::GetServiceName( nFamily );
-
-	return sServiceName;
-}
-
-void SwXMLStylesContext_Impl::EndElement()
-{
 	GetSwImport().InsertStyles( IsAutomaticStyle() );
     // --> OD 2006-10-11 #i69629#
     // assign paragraph styles to list levels of outline style after all styles
@@ -952,28 +671,6 @@ void SwXMLStylesContext_Impl::EndElement()
     // <--
 }
 
-// ---------------------------------------------------------------------
-//
-class SwXMLMasterStylesContext_Impl : public XMLTextMasterStylesContext
-{
-protected:
-	virtual sal_Bool InsertStyleFamily( sal_uInt16 nFamily ) const;
-
-	SwXMLImport& GetSwImport() { return (SwXMLImport&)GetImport(); }
-	const SwXMLImport& GetSwImport() const
-			{ return (const SwXMLImport&)GetImport(); }
-
-public:
-
-	TYPEINFO();
-
-	SwXMLMasterStylesContext_Impl(
-			SwXMLImport& rImport, sal_uInt16 nPrfx,
-			const OUString& rLName ,
-			const uno::Reference< xml::sax::XAttributeList > & xAttrList );
-	virtual ~SwXMLMasterStylesContext_Impl();
-	virtual void EndElement();
-};
 
 TYPEINIT1( SwXMLMasterStylesContext_Impl, XMLTextMasterStylesContext );
 
@@ -999,51 +696,8 @@ sal_Bool SwXMLMasterStylesContext_Impl::InsertStyleFamily( sal_uInt16 nFamily ) 
 		bIns = (nStyleFamilyMask & SFX_STYLE_FAMILY_PAGE) != 0;
 	else
 		bIns = XMLTextMasterStylesContext::InsertStyleFamily( nFamily );
-
-	return bIns;
-}
-
-void SwXMLMasterStylesContext_Impl::EndElement()
-{
 	FinishStyles( !GetSwImport().IsInsertMode() );
 	GetSwImport().FinishStyles();
-}
-// ---------------------------------------------------------------------
-
-SvXMLImportContext *SwXMLImport::CreateStylesContext(
-		const OUString& rLocalName,
-		const uno::Reference< xml::sax::XAttributeList > & xAttrList,
-		sal_Bool bAuto )
-{
-	SvXMLStylesContext *pContext =
-		new SwXMLStylesContext_Impl( *this, XML_NAMESPACE_OFFICE, rLocalName,
-								  	 xAttrList, bAuto );
-	if( bAuto )
-		SetAutoStyles( pContext );
-	else
-		SetStyles( pContext );
-
-	return pContext;
-}
-
-SvXMLImportContext *SwXMLImport::CreateMasterStylesContext(
-		const OUString& rLocalName,
-		const uno::Reference< xml::sax::XAttributeList > & xAttrList )
-{
-	SvXMLStylesContext *pContext =
-		new SwXMLMasterStylesContext_Impl( *this, XML_NAMESPACE_OFFICE, rLocalName,
-								  	    xAttrList );
-	SetMasterStyles( pContext );
-
-	return pContext;
-}
-
-void SwXMLImport::InsertStyles( sal_Bool bAuto )
-{
-	if( bAuto && GetAutoStyles() )
-		GetAutoStyles()->CopyAutoStylesToDoc();
-	if( !bAuto && GetStyles() )
-		GetStyles()->CopyStylesToDoc( !IsInsertMode(), sal_False );
 }
 
 void SwXMLImport::FinishStyles()
@@ -1062,30 +716,6 @@ void SwXMLImport::UpdateTxtCollConditions( SwDoc *pDoc )
 	for( sal_uInt16 i=0; i < nCount; i++ )
 	{
 		SwTxtFmtColl *pColl = rColls[i];
-		if( pColl && RES_CONDTXTFMTCOLL == pColl->Which() )
-		{
-			const SwFmtCollConditions& rConditions =
-				((const SwConditionTxtFmtColl *)pColl)->GetCondColls();
-			sal_Bool bSendModify = sal_False;
-			for( sal_uInt16 j=0; j < rConditions.Count() && !bSendModify; j++ )
-			{
-				const SwCollCondition& rCond = *rConditions[j];
-				switch( rCond.GetCondition() )
-				{
-				case PARA_IN_TABLEHEAD:
-				case PARA_IN_TABLEBODY:
-				case PARA_IN_FOOTER:
-				case PARA_IN_HEADER:
-					bSendModify = sal_True;
-					break;
-				}
-			}
-			if( bSendModify )
-			{
-				SwCondCollCondChg aMsg( pColl );
-				pColl->ModifyNotification( &aMsg, &aMsg );
-			}
-		}
 	}
 }
 
@@ -1104,22 +734,6 @@ sal_Bool SwXMLImport::FindAutomaticStyle(
 										   sal_True ) );
 		if( pStyle )
 		{
-			if( ppItemSet )
-			{
-				if( XML_STYLE_FAMILY_TABLE_TABLE == pStyle->GetFamily() &&
-					pStyle->HasMasterPageName() &&
-					!pStyle->IsPageDescConnected() )
-					pStyle->ConnectPageDesc();
-				(*ppItemSet) = pStyle->GetItemSet();
-
-				// resolve data style name late
-				if( XML_STYLE_FAMILY_TABLE_CELL == pStyle->GetFamily() &&
-					pStyle->ResolveDataStyleName() )
-				{
-					(*ppItemSet) = pStyle->GetItemSet();
-				}
-
-			}
 
 			if( pParent )
 				*pParent = pStyle->GetParentName();

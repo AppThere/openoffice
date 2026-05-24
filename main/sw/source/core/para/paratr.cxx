@@ -274,8 +274,3 @@ sal_Bool    SwNumRuleItem::PutValue( const uno::Any& rVal, sal_uInt8 )
 }
 /* -----------------19.05.2003 10:44-----------------
 
- --------------------------------------------------*/
-SfxPoolItem* SwParaConnectBorderItem::Clone( SfxItemPool * ) const
-{
-    return new SwParaConnectBorderItem( *this );
-}

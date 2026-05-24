@@ -155,100 +155,9 @@ Writer::~Writer()
  * Document Interface Access
  */
 IDocumentSettingAccess* Writer::getIDocumentSettingAccess() { return pDoc; }
-const IDocumentSettingAccess* Writer::getIDocumentSettingAccess() const { return pDoc; }
-IDocumentStylePoolAccess* Writer::getIDocumentStylePoolAccess() { return pDoc; }
-const IDocumentStylePoolAccess* Writer::getIDocumentStylePoolAccess() const { return pDoc; }
-
-void Writer::ResetWriter()
-{
-	if (m_pImpl->pFontRemoveLst)
-	{
-		m_pImpl->RemoveFontList( *pDoc );
-	}
-	m_pImpl.reset(new Writer_Impl);
-
-	if( pCurPam )
-	{
-		while( pCurPam->GetNext() != pCurPam )
-			delete pCurPam->GetNext();
-		delete pCurPam;
-	}
-	pCurPam = 0;
-	pOrigFileName = 0;
-	pDoc = 0;
-
-	bShowProgress = bUCS2_WithStartChar = sal_True;
-	bASCII_NoLastLineEnd = bASCII_ParaAsBlanc = bASCII_ParaAsCR =
-		bWriteClipboardDoc = bWriteOnlyFirstTable = bBlock =
-		bOrganizerMode = sal_False;
-}
-
-sal_Bool Writer::CopyNextPam( SwPaM ** ppPam )
-{
-	if( (*ppPam)->GetNext() == pOrigPam )
-	{
-		*ppPam = pOrigPam;			// wieder auf den Anfangs-Pam setzen
-		return sal_False;				// Ende vom Ring
-	}
-
-	// ansonsten kopiere den die Werte aus dem nächsten Pam
-	*ppPam = ((SwPaM*)(*ppPam)->GetNext() );
-
-	*pCurPam->GetPoint() = *(*ppPam)->Start();
-	*pCurPam->GetMark() = *(*ppPam)->End();
-
-	return sal_True;
-}
-
-// suche die nächste Bookmark-Position aus der Bookmark-Tabelle
-
-sal_Int32 Writer::FindPos_Bkmk(const SwPosition& rPos) const
-{
-	const IDocumentMarkAccess* const pMarkAccess = pDoc->getIDocumentMarkAccess();
-	const IDocumentMarkAccess::const_iterator_t ppBkmk = ::std::lower_bound(
-		pMarkAccess->getAllMarksBegin(),
-		pMarkAccess->getAllMarksEnd(),
-		rPos,
-		::boost::bind(&::sw::mark::IMark::StartsBefore, _1, _2)); // find the first Mark that does not start before
-	if(ppBkmk != pMarkAccess->getAllMarksEnd())
-		return ppBkmk - pMarkAccess->getAllMarksBegin();
-	return -1;
-}
 
 
-SwPaM *
-Writer::NewSwPaM(SwDoc & rDoc, sal_uLong const nStartIdx, sal_uLong const nEndIdx)
-{
-	SwNodes *const pNds = &rDoc.GetNodes();
 
-	SwNodeIndex aStt( *pNds, nStartIdx );
-	SwCntntNode* pCNode = aStt.GetNode().GetCntntNode();
-	if( !pCNode && 0 == ( pCNode = pNds->GoNext( &aStt )) )
-	{
-		ASSERT( false, "An StartPos kein ContentNode mehr" );
-	}
-
-	SwPaM* pNew = new SwPaM( aStt );
-	pNew->SetMark();
-	aStt = nEndIdx;
-	if( 0 == (pCNode = aStt.GetNode().GetCntntNode()) &&
-		0 == (pCNode = pNds->GoPrevious( &aStt )) )
-	{
-		ASSERT( false, "An StartPos kein ContentNode mehr" );
-	}
-	pCNode->MakeEndIndex( &pNew->GetPoint()->nContent );
-	pNew->GetPoint()->nNode = aStt;
-	return pNew;
-}
-
-/////////////////////////////////////////////////////////////////////////////
-
-// Stream-spezifisches
-SvStream& Writer::Strm()
-{
-	ASSERT( m_pImpl->m_pStream, "Oh-oh. Writer with no Stream!" );
-	return *m_pImpl->m_pStream;
-}
 
 void Writer::SetStream(SvStream *const pStream)
 { m_pImpl->m_pStream = pStream; }
@@ -274,13 +183,6 @@ SvStream& Writer::OutLong( SvStream& rStrm, long nVal )
 	sal_Char* pStr = aNToABuf + (NTOABUFLEN-1);
 
 	int bNeg = nVal < 0;
-	if( bNeg )
-		nVal = -nVal;
-
-	do {
-		*(--pStr) = (sal_Char)(nVal % 10 ) + 48;
-		nVal /= 10;
-	} while( nVal );
 
 	// Ist Zahl negativ, dann noch -
 	if( bNeg )
@@ -289,17 +191,6 @@ SvStream& Writer::OutLong( SvStream& rStrm, long nVal )
 	return rStrm << pStr;
 }
 
-SvStream& Writer::OutULong( SvStream& rStrm, sal_uLong nVal )
-{
-	// Pointer an das Bufferende setzen
-	sal_Char* pStr = aNToABuf + (NTOABUFLEN-1);
-
-	do {
-		*(--pStr) = (sal_Char)(nVal % 10 ) + 48;
-		nVal /= 10;
-	} while ( nVal );
-	return rStrm << pStr;
-}
 
 
 sal_uLong Writer::Write( SwPaM& rPaM, SvStream& rStrm, const String* pFName )
@@ -326,11 +217,6 @@ sal_uLong Writer::Write( SwPaM& rPaM, SvStream& rStrm, const String* pFName )
 
 	ResetWriter();
 
-	return nRet;
-}
-
-sal_uLong Writer::Write( SwPaM& rPam, SfxMedium& rMed, const String* pFileName )
-{
 	// This method must be overloaded in SwXMLWriter a storage from medium will be used there.
 	// The Microsoft format can write to storage but the storage will be based on the stream.
 	return Write( rPam, *rMed.GetOutStream(), pFileName );
@@ -359,23 +245,6 @@ sal_Bool Writer::CopyLocalFileToINet( String& rFileNm )
 // JP 01.11.00: what is the correct question for the portal??
 //	if( aFileUrl.GetProtocol() == aFileUrl.GetProtocol() )
 //		return bRet;
-// this is our old without the Mail-Export
-	if( ! ( INET_PROT_FILE == aFileUrl.GetProtocol() &&
-			INET_PROT_FILE != aTargetUrl.GetProtocol() &&
-			INET_PROT_FTP <= aTargetUrl.GetProtocol() &&
-			INET_PROT_NEWS >= aTargetUrl.GetProtocol() ) )
-		return bRet;
-
-	if (m_pImpl->pSrcArr)
-	{
-		// wurde die Datei schon verschoben
-		sal_uInt16 nPos;
-		if (m_pImpl->pSrcArr->Seek_Entry( &rFileNm, &nPos ))
-		{
-			rFileNm = *(*m_pImpl->pDestArr)[ nPos ];
-			return sal_True;
-		}
-	}
 	else
 	{
 		m_pImpl->pSrcArr = new SvStringsSortDtor( 4, 4 );

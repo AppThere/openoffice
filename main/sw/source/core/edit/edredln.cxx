@@ -111,33 +111,3 @@ sal_Bool SwEditShell::SetRedlineComment( const String& rS )
 	return bRet;
 }
 
-const SwRedline* SwEditShell::GetCurrRedline() const
-{
-	return GetDoc()->GetRedline( *GetCrsr()->GetPoint(), 0 );
-}
-
-void SwEditShell::UpdateRedlineAttr()
-{
-	if( ( nsRedlineMode_t::REDLINE_SHOW_INSERT | nsRedlineMode_t::REDLINE_SHOW_DELETE ) ==
-		( nsRedlineMode_t::REDLINE_SHOW_MASK & GetDoc()->GetRedlineMode() ))
-	{
-		SET_CURR_SHELL( this );
-		StartAllAction();
-
-		GetDoc()->UpdateRedlineAttr();
-
-		EndAllAction();
-	}
-}
-
-	// suche das Redline zu diesem Data und returne die Pos im Array
-	// USHRT_MAX wird returnt, falls nicht vorhanden
-sal_uInt16 SwEditShell::FindRedlineOfData( const SwRedlineData& rData ) const
-{
-	const SwRedlineTbl& rTbl = GetDoc()->GetRedlineTbl();
-
-	for( sal_uInt16 i = 0, nCnt = rTbl.Count(); i < nCnt; ++i )
-		if( &rTbl[ i ]->GetRedlineData() == &rData )
-			return i;
-	return USHRT_MAX;
-}

@@ -69,76 +69,6 @@ using sw::mark::IMark;
 
 #define S( x ) OUString( RTL_CONSTASCII_USTRINGPARAM( x ) )
 
-AttributeOutputBase& DocxExport::AttrOutput() const
-{
-	return *m_pAttrOutput;
-}
-
-MSWordSections& DocxExport::Sections() const
-{
-	return *m_pSections;
-}
-
-bool DocxExport::CollapseScriptsforWordOk( sal_uInt16 nScript, sal_uInt16 nWhich )
-{
-	// TODO FIXME is this actually true for docx? - this is ~copied from WW8
-	if ( nScript == i18n::ScriptType::ASIAN )
-	{
-		// for asian in ww8, there is only one fontsize
-		// and one fontstyle (posture/weight)
-		switch ( nWhich )
-		{
-			case RES_CHRATR_FONTSIZE:
-			case RES_CHRATR_POSTURE:
-			case RES_CHRATR_WEIGHT:
-				return false;
-			default:
-				break;
-		}
-	}
-	else if ( nScript != i18n::ScriptType::COMPLEX )
-	{
-		// for western in ww8, there is only one fontsize
-		// and one fontstyle (posture/weight)
-		switch ( nWhich )
-		{
-			case RES_CHRATR_CJK_FONTSIZE:
-			case RES_CHRATR_CJK_POSTURE:
-			case RES_CHRATR_CJK_WEIGHT:
-				return false;
-			default:
-				break;
-		}
-	}
-	return true;
-}
-
-void DocxExport::AppendBookmarks( const SwTxtNode& rNode, xub_StrLen nAktPos, xub_StrLen nLen )
-{
-	std::vector< OUString > aStarts;
-	std::vector< OUString > aEnds;
-
-	IMarkVector aMarks;
-	if ( GetBookmarks( rNode, nAktPos, nAktPos + nLen, aMarks ) )
-	{
-		for ( IMarkVector::const_iterator it = aMarks.begin(), end = aMarks.end();
-			  it < end; ++it )
-		{
-			IMark* pMark = (*it);
-
-			xub_StrLen nStart = pMark->GetMarkStart().nContent.GetIndex();
-			xub_StrLen nEnd = pMark->GetMarkEnd().nContent.GetIndex();
-
-			if ( nStart == nAktPos )
-				aStarts.push_back( pMark->GetName() );
-
-			if ( nEnd == nAktPos )
-				aEnds.push_back( pMark->GetName() );
-		}
-	}
-
-	m_pAttrOutput->WriteBookmarks_Impl( aStarts, aEnds );
-}
 
 void DocxExport::AppendBookmark( const OUString& rName, bool /*bSkip*/ )
 {
@@ -594,49 +524,8 @@ void DocxExport::WriteProperties( )
 	m_pFilter->exportDocumentProperties( xDocProps );
 }
 
-VMLExport& DocxExport::VMLExporter()
-{
-	return *m_pVMLExport;
-}
 
 void DocxExport::WriteMainText()
-{
-	// setup the namespaces
-	m_pDocumentFS->startElementNS( XML_w, XML_document,
-			FSNS( XML_xmlns, XML_o ), "urn:schemas-microsoft-com:office:office",
-			FSNS( XML_xmlns, XML_r ), "http://schemas.openxmlformats.org/officeDocument/2006/relationships",
-			FSNS( XML_xmlns, XML_v ), "urn:schemas-microsoft-com:vml",
-			FSNS( XML_xmlns, XML_w ), "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
-			FSNS( XML_xmlns, XML_w10 ), "urn:schemas-microsoft-com:office:word",
-			FSNS( XML_xmlns, XML_wp ), "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing",
-			FSEND );
-
-	// body
-	m_pDocumentFS->startElementNS( XML_w, XML_body, FSEND );
-
-	pCurPam->GetPoint()->nNode = pDoc->GetNodes().GetEndOfContent().StartOfSectionNode()->GetIndex();
-
-	// the text
-	WriteText();
-
-	// the last section info
-	const WW8_SepInfo *pSectionInfo = m_pSections? m_pSections->CurrentSectionInfo(): NULL;
-	if ( pSectionInfo )
-		SectionProperties( *pSectionInfo );
-
-	// finish body and document
-	m_pDocumentFS->endElementNS( XML_w, XML_body );
-	m_pDocumentFS->endElementNS( XML_w, XML_document );
-}
-
-DocxExport::DocxExport( DocxExportFilter *pFilter, SwDoc *pDocument, SwPaM *pCurrentPam, SwPaM *pOriginalPam )
-	: MSWordExportBase( pDocument, pCurrentPam, pOriginalPam ),
-	  m_pFilter( pFilter ),
-	  m_pAttrOutput( NULL ),
-	  m_pSections( NULL ),
-	  m_nHeaders( 0 ),
-	  m_nFooters( 0 ),
-	  m_pVMLExport( NULL )
 {
 	// Write the document properties
 	WriteProperties( );

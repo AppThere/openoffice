@@ -65,52 +65,6 @@ SwTabCols::SwTabCols( const SwTabCols& rCpy ) :
 #endif
 }
 
-SwTabCols &SwTabCols::operator=( const SwTabCols& rCpy )
-{
-	nLeftMin = rCpy.GetLeftMin();
-	nLeft	 = rCpy.GetLeft();
-	nRight	 = rCpy.GetRight();
-	nRightMax= rCpy.GetRightMax();
-    bLastRowAllowedToChange = rCpy.IsLastRowAllowedToChange();
-
-	Remove( 0, Count() );
-    aData = rCpy.GetData();
-
-    return *this;
-}
-
-sal_Bool SwTabCols::operator==( const SwTabCols& rCmp ) const
-{
-	sal_uInt16 i;
-
-	if ( !(nLeftMin == rCmp.GetLeftMin() &&
-		   nLeft	== rCmp.GetLeft()	 &&
-		   nRight	== rCmp.GetRight()	 &&
-		   nRightMax== rCmp.GetRightMax()&&
-           bLastRowAllowedToChange== rCmp.IsLastRowAllowedToChange() &&
-           Count()== rCmp.Count()) )
-		return sal_False;
-
-	for ( i = 0; i < Count(); ++i )
-    {
-        SwTabColsEntry aEntry1 = aData[i];
-        SwTabColsEntry aEntry2 = rCmp.GetData()[i];
-        if ( aEntry1.nPos != aEntry2.nPos || aEntry1.bHidden != aEntry2.bHidden  )
-			return sal_False;
-    }
-
-    return sal_True;
-}
-
-void SwTabCols::Insert( long nValue, long nMin, long nMax, sal_Bool bValue, sal_uInt16 nPos )
-{
-    SwTabColsEntry aEntry;
-    aEntry.nPos = nValue;
-    aEntry.nMin = nMin;
-    aEntry.nMax = nMax;
-    aEntry.bHidden = bValue;
-    aData.insert( aData.begin() + nPos, aEntry );
-}
 
 void SwTabCols::Insert( long nValue, sal_Bool bValue, sal_uInt16 nPos )
 {

@@ -129,25 +129,6 @@ sal_uInt16 SwEditShell::GetTblFrmFmtCount(sal_Bool bUsed) const
 	return GetDoc()->GetTblFrmFmtCount(bUsed);
 }
 
-SwFrmFmt& SwEditShell::GetTblFrmFmt(sal_uInt16 nFmt, sal_Bool bUsed ) const
-{
-	return GetDoc()->GetTblFrmFmt(nFmt, bUsed );
-}
-
-String SwEditShell::GetUniqueTblName() const
-{
-	return GetDoc()->GetUniqueTblName();
-}
-
-
-SwCharFmt* SwEditShell::MakeCharFmt( const String& rName,
-									SwCharFmt* pDerivedFrom )
-{
-	if( !pDerivedFrom )
-		pDerivedFrom = GetDoc()->GetDfltCharFmt();
-
-	return GetDoc()->MakeCharFmt( rName, pDerivedFrom );
-}
 
 //----------------------------------
 // inlines im Product
@@ -159,35 +140,10 @@ SwTxtFmtColl* SwEditShell::GetTxtCollFromPool( sal_uInt16 nId )
 }
 
 
-	// return das geforderte automatische  Format - Basis-Klasse !
-SwFmt* SwEditShell::GetFmtFromPool( sal_uInt16 nId )
-{
-	return GetDoc()->GetFmtFromPool( nId );
-}
 
 
-SwPageDesc* SwEditShell::GetPageDescFromPool( sal_uInt16 nId )
-{
-	return GetDoc()->GetPageDescFromPool( nId );
-}
 
 
-sal_Bool SwEditShell::IsUsed( const SwModify& rModify ) const
-{
-	return pDoc->IsUsed( rModify );
-}
 
-const SwFlyFrmFmt* SwEditShell::FindFlyByName( const String& rName, sal_uInt8 nNdTyp ) const
-{
-	return pDoc->FindFlyByName(rName, nNdTyp);
-}
 
-SwCharFmt* SwEditShell::FindCharFmtByName( const String& rName ) const
-{
-	return pDoc->FindCharFmtByName( rName );
-}
 
-SwTxtFmtColl* SwEditShell::FindTxtFmtCollByName( const String& rName ) const
-{
-	return pDoc->FindTxtFmtCollByName( rName );
-}

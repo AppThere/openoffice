@@ -142,170 +142,6 @@ SFX_IMPL_OBJECTFACTORY(SwDocShell, SvGlobalName(SO3_SW_CLASSID), SFXOBJECTSHELL_
  --------------------------------------------------------------------*/
 
 
-Reader* SwDocShell::StartConvertFrom(SfxMedium& rMedium, SwReader** ppRdr,
-									SwCrsrShell *pCrsrShell,
-									SwPaM* pPaM )
-{
-	sal_Bool bAPICall = sal_False;
-	const SfxPoolItem* pApiItem;
-	const SfxItemSet* pMedSet;
-	if( 0 != ( pMedSet = rMedium.GetItemSet() ) && SFX_ITEM_SET ==
-			pMedSet->GetItemState( FN_API_CALL, sal_True, &pApiItem ) )
-			bAPICall = ((const SfxBoolItem*)pApiItem)->GetValue();
-
-	const SfxFilter* pFlt = rMedium.GetFilter();
-	if( !pFlt )
-	{
-		if(!bAPICall)
-		{
-			InfoBox( 0, SW_RESSTR(STR_CANTOPEN)).Execute();
-		}
-		return 0;
-	}
-	String aFileName( rMedium.GetName() );
-	SwRead pRead = SwReaderWriter::GetReader( pFlt->GetUserData() );
-	if( !pRead )
-		return 0;
-
-	if( rMedium.IsStorage()
-		? SW_STORAGE_READER & pRead->GetReaderType()
-		: SW_STREAM_READER & pRead->GetReaderType() )
-	{
-		*ppRdr = pPaM ? new SwReader( rMedium, aFileName, *pPaM ) :
-			pCrsrShell ?
-				new SwReader( rMedium, aFileName, *pCrsrShell->GetCrsr() )
-					: new SwReader( rMedium, aFileName, mpDoc );
-	}
-	else
-		return 0;
-
-	// PassWord Checken
-	String aPasswd;
-	if ((*ppRdr)->NeedsPasswd( *pRead ))
-	{
-		if(!bAPICall)
-		{
-			SfxPasswordDialog* pPasswdDlg =
-					new SfxPasswordDialog( 0 );
-				if(RET_OK == pPasswdDlg->Execute())
-					aPasswd = pPasswdDlg->GetPassword();
-		}
-		else
-		{
-			const SfxItemSet* pSet = rMedium.GetItemSet();
-			const SfxPoolItem *pPassItem;
-			if(pSet && SFX_ITEM_SET == pSet->GetItemState(SID_PASSWORD, sal_True, &pPassItem))
-				aPasswd = ((const SfxStringItem *)pPassItem)->GetValue();
-		}
-
-		if (!(*ppRdr)->CheckPasswd( aPasswd, *pRead ))
-		{
-			InfoBox( 0, SW_RES(MSG_ERROR_PASSWD)).Execute();
-				delete *ppRdr;
-			return 0;
-		}
-	}
-
-    // #i30171# set the UpdateDocMode at the SwDocShell
-    SFX_ITEMSET_ARG( rMedium.GetItemSet(), pUpdateDocItem, SfxUInt16Item, SID_UPDATEDOCMODE, sal_False);
-    mnUpdateDocMode = pUpdateDocItem ? pUpdateDocItem->GetValue() : document::UpdateDocMode::NO_UPDATE;
-
-	if( pFlt->GetDefaultTemplate().Len() )
-		pRead->SetTemplateName( pFlt->GetDefaultTemplate() );
-
-	if( pRead == ReadAscii && 0 != rMedium.GetInStream() &&
-		pFlt->GetUserData().EqualsAscii( FILTER_TEXT_DLG ) )
-	{
-		SwAsciiOptions aOpt;
-		const SfxItemSet* pSet;
-		const SfxPoolItem* pItem;
-		if( 0 != ( pSet = rMedium.GetItemSet() ) && SFX_ITEM_SET ==
-			pSet->GetItemState( SID_FILE_FILTEROPTIONS, sal_True, &pItem ) )
-			aOpt.ReadUserData( ((const SfxStringItem*)pItem)->GetValue() );
-
-		if( pRead )
-			pRead->GetReaderOpt().SetASCIIOpts( aOpt );
-	}
-
-	return pRead;
-}
-
-/*--------------------------------------------------------------------
-	Beschreibung: Laden
- --------------------------------------------------------------------*/
-
-sal_Bool SwDocShell::ConvertFrom( SfxMedium& rMedium )
-{
-	RTL_LOGFILE_CONTEXT_AUTHOR( aLog, "SW", "JP93722",  "SwDocShell::ConvertFrom" );
-
-	SwReader* pRdr;
-	SwRead pRead = StartConvertFrom(rMedium, &pRdr);
-	if (!pRead)
-	  return sal_False; // #129881# return if no reader is found
-	SotStorageRef pStg=pRead->getSotStorageRef(); // #i45333# save sot storage ref in case of recursive calls
-
-	SwWait aWait( *this, true );
-
-		// SfxProgress unterdruecken, wenn man Embedded ist
-	SW_MOD()->SetEmbeddedLoadSave(
-							SFX_CREATE_MODE_EMBEDDED == GetCreateMode() );
-
-	pRdr->GetDoc()->set(IDocumentSettingAccess::HTML_MODE, ISA(SwWebDocShell));
-
-    // Restore the pool default if reading a saved document.
-    mpDoc->RemoveAllFmtLanguageDependencies();
-
-    // Trust links on help documents
-    String aFileName( rMedium.GetName() );
-    if (aFileName.SearchAscii("vnd.sun.star.help://") == 0) {
-        mpDoc->GetLinkManager().SetNeverAskUpdateAllLinks();
-    }
-
-	sal_uLong nErr = pRdr->Read( *pRead );
-
-	// Evtl. ein altes Doc weg
-	if ( mpDoc != pRdr->GetDoc() )
-	{
-		if( mpDoc )
-			RemoveLink();
-		mpDoc = pRdr->GetDoc();
-
-        AddLink();
-
-        if ( !mxBasePool.is() )
-			mxBasePool = new SwDocStyleSheetPool( *mpDoc, SFX_CREATE_MODE_ORGANIZER == GetCreateMode() );
-    }
-
-    UpdateFontList();
-    InitDrawModelAndDocShell(this, mpDoc ? mpDoc->GetDrawModel() : 0);
-
-	delete pRdr;
-
-	SW_MOD()->SetEmbeddedLoadSave( sal_False );
-
-	SetError( nErr, ::rtl::OUString( RTL_CONSTASCII_USTRINGPARAM( OSL_LOG_PREFIX ) ) );
-	sal_Bool bOk = !IsError( nErr );
-
-    if ( bOk && !mpDoc->IsInLoadAsynchron() )
-    {
-        LoadingFinished();
-    }
-
-	pRead->setSotStorageRef(pStg); // #i45333# save sot storage ref in case of recursive calls
-
-	return bOk;
-}
-
-
-void SwDocShell::BeforeLoading( SfxMedium&, const ::rtl::OUString &, const ::rtl::OUString & )
-{
-    if ( mpDoc == NULL )
-    {
-        return;
-    }
-
-    mpDoc->RemoveAllFmtLanguageDependencies();
-}
 
 /*--------------------------------------------------------------------
 	Beschreibung: Sichern des Default-Formats, Stg vorhanden
@@ -553,16 +389,6 @@ sal_Bool SwDocShell::SaveAs( SfxMedium& rMedium )
 	return !IsError( nErr );
 }
 
-/*--------------------------------------------------------------------
-	Beschreibung: Sichern aller Formate
- --------------------------------------------------------------------*/
-SwSrcView* lcl_GetSourceView( SwDocShell* pSh )
-{
-	// sind wir in der SourceView?
-	SfxViewFrame* pVFrame = SfxViewFrame::GetFirst( pSh );
-	SfxViewShell* pViewShell = pVFrame ? pVFrame->GetViewShell() : 0;
-	return PTR_CAST( SwSrcView, pViewShell);
-}
 
 sal_Bool SwDocShell::ConvertTo( SfxMedium& rMedium )
 {
@@ -647,16 +473,6 @@ sal_Bool SwDocShell::ConvertTo( SfxMedium& rMedium )
     SwDocStat aDocStat( mpDoc->GetDocStat() );
     mpDoc->UpdateDocStat( aDocStat );
     // <--
-	CalcLayoutForOLEObjects();	// format for OLE objets
-    // --> OD 2006-03-17 #i62875#
-    // reset compatibility flag <DoNotCaptureDrawObjsOnPage>, if possible
-    if ( mpWrtShell && mpDoc &&
-         mpDoc->get(IDocumentSettingAccess::DO_NOT_CAPTURE_DRAW_OBJS_ON_PAGE) &&
-         docfunc::AllDrawObjsOnPage( *mpDoc ) )
-    {
-        mpDoc->set(IDocumentSettingAccess::DO_NOT_CAPTURE_DRAW_OBJS_ON_PAGE, false);
-    }
-    // <--
 
 	if( xWriter->IsStgWriter() &&
         ( /*xWriter->IsSw3Writer() ||*/
@@ -727,24 +543,6 @@ sal_Bool SwDocShell::ConvertTo( SfxMedium& rMedium )
 		return bRet;
 	}
 
-	if( pFlt->GetUserData().EqualsAscii( FILTER_TEXT_DLG ) &&
-		( mpWrtShell || !::lcl_GetSourceView( this ) ))
-	{
-		SwAsciiOptions aOpt;
-		String sItemOpt;
-		const SfxItemSet* pSet;
-		const SfxPoolItem* pItem;
-		if( 0 != ( pSet = rMedium.GetItemSet() ) )
-		{
-			if( SFX_ITEM_SET == pSet->GetItemState( SID_FILE_FILTEROPTIONS,
-													sal_True, &pItem ) )
-				sItemOpt = ((const SfxStringItem*)pItem)->GetValue();
-		}
-        if(sItemOpt.Len())
-            aOpt.ReadUserData( sItemOpt );
-
-		xWriter->SetAsciiOptions( aOpt );
-	}
 
 		// SfxProgress unterdruecken, wenn man Embedded ist
 	SW_MOD()->SetEmbeddedLoadSave(
@@ -948,15 +746,7 @@ Rectangle SwDocShell::GetVisArea( sal_uInt16 nAspect ) const
     return SfxObjectShell::GetVisArea( nAspect );
 }
 
-Printer *SwDocShell::GetDocumentPrinter()
-{
-    return mpDoc->getPrinter( false );
-}
 
-OutputDevice* SwDocShell::GetDocumentRefDev()
-{
-    return mpDoc->getReferenceDevice( false );
-}
 
 void SwDocShell::OnDocumentPrinterChanged( Printer * pNewPrinter )
 {
@@ -1052,27 +842,6 @@ void SwDocShell::GetState(SfxItemSet& rSet)
         }
         break;
 
-        case SID_SOURCEVIEW:
-        {
-            SfxViewShell* pCurrView = GetView() ? (SfxViewShell*) GetView()
-                                                  :
-                                                  SfxViewShell::Current();
-            sal_Bool bSourceView = 0 != PTR_CAST( SwSrcView, pCurrView );
-            rSet.Put( SfxBoolItem( SID_SOURCEVIEW, bSourceView ) );
-        }
-        break;
-
-        case SID_HTML_MODE:
-            rSet.Put( SfxUInt16Item( SID_HTML_MODE, ::GetHtmlMode( this ) ) );
-            break;
-
-        case FN_ABSTRACT_STARIMPRESS:
-        case FN_OUTLINE_TO_IMPRESS:
-        {
-            SvtModuleOptions aMOpt;
-            if ( !aMOpt.IsImpress() )
-                rSet.DisableItem( nWhich );
-        }
         /* no break here */
         case FN_ABSTRACT_NEWDOC:
         case FN_OUTLINE_TO_CLIPBOARD:
@@ -1150,45 +919,6 @@ void SwDocShell::GetState(SfxItemSet& rSet)
  --------------------------------------------------------------------*/
 
 
-IMPL_LINK( SwDocShell, Ole2ModifiedHdl, void *, p )
-{
-	// vom Doc wird der Status mitgegeben (siehe doc.cxx)
-	// 	Bit 0:	-> alter Zustand
-	//	Bit 1: 	-> neuer Zustand
-	long nStatus = (long)p;
-	if( IsEnableSetModified() )
-		SetModified( (nStatus & 2) ? sal_True : sal_False );
-	return 0;
-}
-
-/*--------------------------------------------------------------------
-	Beschreibung:	Pool returnen Hier weil virtuelll
- --------------------------------------------------------------------*/
-
-
-SfxStyleSheetBasePool*	SwDocShell::GetStyleSheetPool()
-{
-	return mxBasePool.get();
-}
-
-
-void SwDocShell::SetView(SwView* pVw)
-{
-    if(0 != (mpView = pVw))
-    {
-        mpWrtShell = &mpView->GetWrtShell();
-    }
-    else
-    {
-        mpWrtShell = 0;
-    }
-}
-
-
-void SwDocShell::PrepareReload()
-{
-	::DelAllGrfCacheEntries( mpDoc );
-}
 
 // linked graphics are now loaded on demand.
 // Thus, loading of linked graphics no longer needed and necessary for
@@ -1225,10 +955,6 @@ void SwDocShell::CancelTransfers()
 	SfxObjectShell::CancelTransfers();
 }
 
-SwFEShell* SwDocShell::GetFEShell()
-{
-	return mpWrtShell;
-}
 
 void SwDocShell::RemoveOLEObjects()
 {
@@ -1273,34 +999,9 @@ void SwDocShell::CalcLayoutForOLEObjects()
 }
 
 
-// --> FME 2005-02-25 #i42634# Overwrites SfxObjectShell::UpdateLinks
-// This new function is necessary to trigger update of links in docs
-// read by the binary filter:
-void SwDocShell::UpdateLinks()
-{
-    GetDoc()->UpdateLinks(sal_True);
-    // --> FME 2005-07-27 #i50703# Update footnote numbers
-    SwTxtFtn::SetUniqueSeqRefNo( *GetDoc() );
-    SwNodeIndex aTmp( GetDoc()->GetNodes() );
-    GetDoc()->GetFtnIdxs().UpdateFtn( aTmp );
-    // <--
-}
 
 uno::Reference< frame::XController >
                                 SwDocShell::GetController()
-{
-    ::com::sun::star::uno::Reference< ::com::sun::star::frame::XController > aRet;
-    // --> FME 2007-10-15 #i82346# No view in page preview
-    if ( GetView() )
-    // <--
-        aRet = GetView()->GetController();
-    return aRet;
-}
-
-/* -----------------------------12.02.01 12:08--------------------------------
-
- ---------------------------------------------------------------------------*/
-void SwDocShell::setDocAccTitle( const String& rTitle )
 {
 	if ( mpDoc )
     {
@@ -1348,21 +1049,6 @@ static const char* s_EventNames[] =
 };
 static sal_Int32 const s_nEvents(sizeof(s_EventNames)/sizeof(s_EventNames[0]));
 
-Sequence< OUString >	SwDocShell::GetEventNames()
-{
-	Sequence< OUString > aRet = SfxObjectShell::GetEventNames();
-	sal_Int32 nLen = aRet.getLength();
-	aRet.realloc(nLen + 6);
-	OUString* pNames = aRet.getArray();
-    pNames[nLen++] = GetEventName(0);
-    pNames[nLen++] = GetEventName(1);
-    pNames[nLen++] = GetEventName(2);
-    pNames[nLen++] = GetEventName(3);
-    pNames[nLen++] = GetEventName(4);
-    pNames[nLen]   = GetEventName(5);
-
-	return aRet;
-}
 
 rtl::OUString SwDocShell::GetEventName( sal_Int32 nIndex )
 {
@@ -1410,31 +1096,9 @@ bool SwDocShell::SetProtectionPassword( const String &rNewPassword )
     if (pArgs && SFX_ITEM_SET == pArgs->GetItemState( FN_REDLINE_PROTECT, sal_False, &pItem )
         && ((SfxBoolItem*)pItem)->GetValue() == (aPasswd.getLength() > 0))
         return false;
-
-    bool bRes = false;
-
-    if (rNewPassword.Len())
-    {
-        // when password protection is applied change tracking must always be active
-        SetChangeRecording( true );
-
-        Sequence< sal_Int8 > aNewPasswd;
-        SvPasswordHelper::GetHashPassword( aNewPasswd, rNewPassword );
-        pIDRA->SetRedlinePassword( aNewPasswd );
-        bRes = true;
-    }
     else
     {
         pIDRA->SetRedlinePassword( Sequence< sal_Int8 >() );
-        bRes = true;
-    }
-
-    return bRes;
-}
-
-
-bool SwDocShell::GetProtectionHash( /*out*/ ::com::sun::star::uno::Sequence< sal_Int8 > &rPasswordHash )
-{
     bool bRes = false;
 
     const SfxAllItemSet aSet( GetPool() );

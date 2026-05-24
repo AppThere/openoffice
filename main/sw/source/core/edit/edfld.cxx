@@ -238,46 +238,6 @@ void SwEditShell::Insert2(SwField& rFld, const bool bForceExpandHints)
 
 
 
-/*************************************************************************
-|*
-|*					SwEditShell::UpdateFlds()
-|*
-|*	  Beschreibung	Stehen die PaMs auf Feldern ?
-|*					BP 12.05.92
-|*
-*************************************************************************/
-SwTxtFld* lcl_FindInputFld( SwDoc* pDoc, SwField& rFld )
-{
-    SwTxtFld* pTFld = 0;
-    if( RES_INPUTFLD == rFld.Which() )
-    {
-        const SfxPoolItem* pItem = NULL;
-        const sal_uInt32 nMaxItems =
-            pDoc->GetAttrPool().GetItemCount2( RES_TXTATR_INPUTFIELD );
-        for( sal_uInt32 n = 0; n < nMaxItems; ++n )
-            if( 0 != (pItem = pDoc->GetAttrPool().GetItem2( RES_TXTATR_INPUTFIELD, n ) )
-                && ((SwFmtFld*)pItem)->GetField() == &rFld )
-            {
-                pTFld = ((SwFmtFld*)pItem)->GetTxtFld();
-                break;
-            }
-    }
-    else if( RES_SETEXPFLD == rFld.Which()
-        && ((SwSetExpField&)rFld).GetInputFlag() )
-    {
-        const SfxPoolItem* pItem = NULL;
-        const sal_uInt32 nMaxItems =
-            pDoc->GetAttrPool().GetItemCount2( RES_TXTATR_FIELD );
-        for( sal_uInt32 n = 0; n < nMaxItems; ++n )
-            if( 0 != (pItem = pDoc->GetAttrPool().GetItem2( RES_TXTATR_FIELD, n ) )
-                && ((SwFmtFld*)pItem)->GetField() == &rFld )
-            {
-                pTFld = ((SwFmtFld*)pItem)->GetTxtFld();
-                break;
-            }
-    }
-    return pTFld;
-}
 
 void SwEditShell::UpdateFlds( SwField &rFld )
 {
@@ -286,84 +246,6 @@ void SwEditShell::UpdateFlds( SwField &rFld )
 	{
 		SwField *pCurFld = 0;
 
-		// Wenn es keine Selektionen gibt, gilt der Wert der aktuellen
-		// Cursor-Position.
-		SwMsgPoolItem* pMsgHnt = 0;
-		SwRefMarkFldUpdate aRefMkHt( GetOut() );
-		sal_uInt16 nFldWhich = rFld.GetTyp()->Which();
-		if( RES_GETREFFLD == nFldWhich )
-			pMsgHnt = &aRefMkHt;
-
-		SwPaM* pCrsr = GetCrsr();
-		SwTxtFld *pTxtFld;
-		SwFmtFld *pFmtFld;
-
-        if ( pCrsr->GetNext() == pCrsr && !pCrsr->HasMark())
-        {
-            pTxtFld = GetTxtFldAtPos( pCrsr->Start(), true );
-
-            if (!pTxtFld) // #i30221#
-                pTxtFld = lcl_FindInputFld( GetDoc(), rFld);
-
-            if (pTxtFld != 0)
-                GetDoc()->UpdateFld(pTxtFld, rFld, pMsgHnt, sal_True); // #111840#
-        }
-
-		// bOkay (statt return wg. EndAllAction) wird sal_False,
-		// 1) wenn nur ein Pam mehr als ein Feld enthaelt oder
-		// 2) bei gemischten Feldtypen
-		sal_Bool bOkay = sal_True;
-		sal_Bool bTblSelBreak = sal_False;
-
-		SwMsgPoolItem aFldHint( RES_TXTATR_FIELD );
-		SwMsgPoolItem aAnnotationFldHint( RES_TXTATR_ANNOTATION );
-		SwMsgPoolItem aInputFldHint( RES_TXTATR_INPUTFIELD );
-		FOREACHPAM_START(this)						// fuer jeden PaM
-			if( PCURCRSR->HasMark() && bOkay )		// ... mit Selektion
-			{
-				// Kopie des PaM
-				SwPaM aCurPam( *PCURCRSR->GetMark(), *PCURCRSR->GetPoint() );
-				SwPaM aPam( *PCURCRSR->GetPoint() );
-
-				SwPosition *pCurStt = aCurPam.Start(), *pCurEnd =
-                    aCurPam.End();
-				/*
-				 * Fuer den Fall, dass zwei aneinanderliegende Felder in einem
-				 * PaM liegen, hangelt sich aPam portionsweise bis zum Ende.
-				 * aCurPam wird dabei nach jeder Schleifenrunde verkuerzt.
-				 * Wenn aCurPam vollstaendig durchsucht wurde, ist Start = End
-				 * und die Schleife terminiert.
-				 */
-
-				// Suche nach SwTxtFld ...
-				while(	bOkay
-					 && pCurStt->nContent != pCurEnd->nContent
-					 && ( aPam.Find( aFldHint, sal_False, fnMoveForward, &aCurPam )
-                          || aPam.Find( aAnnotationFldHint, sal_False, fnMoveForward, &aCurPam )
-                          || aPam.Find( aInputFldHint, sal_False, fnMoveForward, &aCurPam ) ) )
-				{
-					//	wenn nur ein Pam mehr als ein Feld enthaelt ...
-					if( aPam.Start()->nContent != pCurStt->nContent )
-						bOkay = sal_False;
-
-					if( 0 != (pTxtFld = GetTxtFldAtPos( pCurStt, true )) )
-					{
-						pFmtFld = (SwFmtFld*)&pTxtFld->GetFmtFld();
-						pCurFld = pFmtFld->GetField();
-
-						// bei gemischten Feldtypen
-						if( pCurFld->GetTyp()->Which() !=
-                            rFld.GetTyp()->Which() )
-							bOkay = sal_False;
-
-                        bTblSelBreak = GetDoc()->UpdateFld(pTxtFld, rFld,
-                                                           pMsgHnt, sal_False); // #111840#
-					}
-					// Der Suchbereich wird um den gefundenen Bereich
-					// verkuerzt.
-					pCurStt->nContent++;
-				}
-			}
 
 			if( bTblSelBreak )		// wenn Tabellen Selektion und Tabellen-
 				break;				// Formel aktualisiert wurde -> beenden
@@ -418,18 +300,7 @@ void SwEditShell::UpdateExpFlds(sal_Bool bCloseDB)
 	EndAllAction();
 }
 
-SwNewDBMgr* SwEditShell::GetNewDBMgr() const
-{
-	return GetDoc()->GetNewDBMgr();
-}
 
-/*--------------------------------------------------------------------
-	Beschreibung: Feldtypen einfuegen
- --------------------------------------------------------------------*/
-SwFieldType* SwEditShell::InsertFldType(const SwFieldType& rFldType)
-{
-	return GetDoc()->InsertFldType(rFldType);
-}
 
 void SwEditShell::LockExpFlds()
 {
@@ -447,10 +318,6 @@ void SwEditShell::SetFldUpdateFlags( SwFldUpdateFlags eFlags )
     getIDocumentSettingAccess()->setFieldUpdateFlags( eFlags );
 }
 
-SwFldUpdateFlags SwEditShell::GetFldUpdateFlags(sal_Bool bDocSettings) const
-{
-    return getIDocumentSettingAccess()->getFieldUpdateFlags( !bDocSettings );
-}
 
 void SwEditShell::SetFixFields( sal_Bool bOnlyTimeDate,
 								const DateTime* pNewDateTime )
@@ -473,46 +340,5 @@ void SwEditShell::SetLabelDoc( sal_Bool bFlag )
 sal_Bool SwEditShell::IsLabelDoc() const
 {
     return getIDocumentSettingAccess()->get(IDocumentSettingAccess::LABEL_DOCUMENT);
-}
-/* -----------------------------21.12.99 12:53--------------------------------
-
- ---------------------------------------------------------------------------*/
-void SwEditShell::ChangeAuthorityData(const SwAuthEntry* pNewData)
-{
 	GetDoc()->ChangeAuthorityData(pNewData);
-}
-/* -----------------------------03.08.2001 12:04------------------------------
-
- ---------------------------------------------------------------------------*/
-sal_Bool SwEditShell::IsAnyDatabaseFieldInDoc()const
-{
-    const SwFldTypes * pFldTypes = GetDoc()->GetFldTypes();
-    const sal_uInt16 nSize = pFldTypes->Count();
-    for(sal_uInt16 i = 0; i < nSize; ++i)
-    {
-        SwFieldType& rFldType = *((*pFldTypes)[i]);
-        sal_uInt16 nWhich = rFldType.Which();
-        if(IsUsed(rFldType))
-        {
-            switch(nWhich)
-            {
-                case RES_DBFLD:
-                case RES_DBNEXTSETFLD:
-                case RES_DBNUMSETFLD:
-                case RES_DBSETNUMBERFLD:
-                {
-                    SwIterator<SwFmtFld,SwFieldType> aIter( rFldType );
-                    SwFmtFld* pFld = aIter.First();
-                    while(pFld)
-                    {
-                        if(pFld->IsFldInDoc())
-                            return sal_True;
-                        pFld = aIter.Next();
-                    }
-                }
-                break;
-            }
-        }
-    }
-    return sal_False;
 }

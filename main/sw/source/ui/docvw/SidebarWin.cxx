@@ -273,168 +273,6 @@ void SwSidebarWin::ShowAnchorOnly(const Point &aPoint)
         mpShadow->setVisible(false);
 }
 
-SfxItemSet SwSidebarWin::DefaultItem()
-{
-    SfxItemSet aItem( mrView.GetDocShell()->GetPool() );
-    aItem.Put(SvxFontHeightItem(200,100,EE_CHAR_FONTHEIGHT));
-    aItem.Put(SvxFontItem(FAMILY_SWISS,GetSettings().GetStyleSettings().GetFieldFont().GetName(),
-        EMPTYSTRING,PITCH_DONTKNOW,RTL_TEXTENCODING_DONTKNOW,EE_CHAR_FONTINFO));
-    return aItem;
-}
-
-void SwSidebarWin::InitControls()
-{
-    AddEventListener( LINK( this, SwSidebarWin, WindowEventListener ) );
-
-    // actual window which holds the user text
-    mpSidebarTxtControl = new SidebarTxtControl( *this,
-                                                 WB_NODIALOGCONTROL,
-                                                 mrView, mrMgr );
-    mpSidebarTxtControl->SetPointer(Pointer(POINTER_TEXT));
-
-    // window controls for author and date
-    mpMetadataAuthor = new Edit( this, 0 );
-    mpMetadataAuthor->SetAccessibleName( SW_RES( STR_ACCESS_ANNOTATION_AUTHOR_NAME ) );
-    mpMetadataAuthor->SetReadOnly();
-    mpMetadataAuthor->AlwaysDisableInput(true);
-    mpMetadataAuthor->SetCallHandlersOnInputDisabled(true);
-    mpMetadataAuthor->AddEventListener( LINK( this, SwSidebarWin, WindowEventListener ) );
-    // we should leave this setting alone, but for this we need a better layout algo
-    // with variable meta size height
-    {
-        AllSettings aSettings = mpMetadataAuthor->GetSettings();
-        StyleSettings aStyleSettings = aSettings.GetStyleSettings();
-        Font aFont = aStyleSettings.GetFieldFont();
-        aFont.SetHeight(8);
-        aStyleSettings.SetFieldFont(aFont);
-        aSettings.SetStyleSettings(aStyleSettings);
-        mpMetadataAuthor->SetSettings(aSettings);
-    }
-
-    mpMetadataDate = new Edit( this, 0 );
-    mpMetadataDate->SetAccessibleName( SW_RES( STR_ACCESS_ANNOTATION_DATE_NAME ) );
-    mpMetadataDate->SetReadOnly();
-    mpMetadataDate->AlwaysDisableInput(true);
-    mpMetadataDate->SetCallHandlersOnInputDisabled(true);
-    mpMetadataDate->AddEventListener( LINK( this, SwSidebarWin, WindowEventListener ) );
-    // we should leave this setting alone, but for this we need a better layout algo
-    // with variable meta size height
-    {
-        AllSettings aSettings = mpMetadataDate->GetSettings();
-        StyleSettings aStyleSettings = aSettings.GetStyleSettings();
-        Font aFont = aStyleSettings.GetFieldFont();
-        aFont.SetHeight(8);
-        aStyleSettings.SetFieldFont(aFont);
-        aSettings.SetStyleSettings(aStyleSettings);
-        mpMetadataDate->SetSettings(aSettings);
-    }
-
-
-    SwDocShell* aShell = mrView.GetDocShell();
-    mpOutliner = new Outliner(&aShell->GetPool(),OUTLINERMODE_TEXTOBJECT);
-    aShell->GetDoc()->SetCalcFieldValueHdl( mpOutliner );
-    mpOutliner->SetUpdateMode( sal_True );
-    Rescale();
-
-    mpOutlinerView = new OutlinerView ( mpOutliner, mpSidebarTxtControl );
-    mpOutlinerView->SetBackgroundColor(COL_TRANSPARENT);
-    mpOutliner->InsertView(mpOutlinerView );
-    mpOutlinerView->SetOutputArea( PixelToLogic( Rectangle(0,0,1,1) ) );
-
-    mpOutlinerView->SetAttribs(DefaultItem());
-
-    // TODO: ??
-    EEHorizontalTextDirection aDefHoriTextDir = Application::GetSettings().GetLayoutRTL() ? EE_HTEXTDIR_R2L : EE_HTEXTDIR_L2R;
-    mpOutliner->SetDefaultHorizontalTextDirection( aDefHoriTextDir );
-
-    //create Scrollbars
-    mpVScrollbar = new ScrollBar(this, WB_3DLOOK |WB_VSCROLL|WB_DRAG);
-    mpVScrollbar->EnableNativeWidget(false);
-    mpVScrollbar->EnableRTL( false );
-    mpVScrollbar->SetScrollHdl(LINK(this, SwSidebarWin, ScrollHdl));
-    mpVScrollbar->EnableDrag();
-    mpVScrollbar->AddEventListener( LINK( this, SwSidebarWin, WindowEventListener ) );
-
-    const SwViewOption* pVOpt = mrView.GetWrtShellPtr()->GetViewOptions();
-    sal_uLong nCntrl = mpOutliner->GetControlWord();
-    // TODO: crash when AUTOCOMPLETE enabled
-    nCntrl |= EE_CNTRL_MARKFIELDS | EE_CNTRL_PASTESPECIAL | EE_CNTRL_AUTOCORRECT  | EV_CNTRL_AUTOSCROLL | EE_CNTRL_URLSFXEXECUTE; // | EE_CNTRL_AUTOCOMPLETE;
-    if (pVOpt->IsFieldShadings())
-        nCntrl |= EE_CNTRL_MARKFIELDS;
-    else
-        nCntrl &= ~EE_CNTRL_MARKFIELDS;
-    if (pVOpt->IsOnlineSpell())
-        nCntrl |= EE_CNTRL_ONLINESPELLING;
-    else
-        nCntrl &= ~EE_CNTRL_ONLINESPELLING;
-    mpOutliner->SetControlWord(nCntrl);
-
-    sal_uInt16 aIndex = SW_MOD()->InsertRedlineAuthor(GetAuthor());
-    SetColor( mrMgr.GetColorDark(aIndex),
-              mrMgr.GetColorLight(aIndex),
-              mrMgr.GetColorAnchor(aIndex));
-
-    CheckMetaText();
-
-    mpMenuButton = CreateMenuButton();
-
-    SetLanguage(GetLanguage());
-    GetOutlinerView()->StartSpeller();
-    SetPostItText();
-    Engine()->CompleteOnlineSpelling();
-
-    mpSidebarTxtControl->Show();
-    mpMetadataAuthor->Show();
-    mpMetadataDate->Show();
-    mpVScrollbar->Show();
-}
-
-void SwSidebarWin::CheckMetaText()
-{
-    const SvtSysLocale aSysLocale;
-    const LocaleDataWrapper& rLocalData = aSysLocale.GetLocaleData();
-    String sMeta = GetAuthor();
-    if (sMeta.Len() == 0)
-    {
-        sMeta = String(SW_RES(STR_NOAUTHOR));
-    }
-    else if (sMeta.Len() > 22)
-    {
-        sMeta.Erase(20);
-        sMeta = sMeta + rtl::OUString::createFromAscii("...");
-    }
-    if ( mpMetadataAuthor->GetText() != sMeta )
-    {
-        mpMetadataAuthor->SetText(sMeta);
-    }
-
-    Date aDate = GetDate();
-    if (aDate==Date())
-    {
-        sMeta = String(SW_RES(STR_POSTIT_TODAY));
-    }
-    else if (aDate == Date(Date()-1))
-    {
-        sMeta = String(SW_RES(STR_POSTIT_YESTERDAY));
-    }
-    else if (aDate.IsValid() )
-    {
-        sMeta = rLocalData.getDate(aDate);
-    }
-    else
-    {
-        sMeta = String(SW_RES(STR_NODATE));
-    }
-    if (GetTime()!=0)
-    {
-        sMeta = sMeta + rtl::OUString::createFromAscii(" ")  + rLocalData.getTime( GetTime(),false );
-    }
-    if ( mpMetadataDate->GetText() != sMeta )
-    {
-        mpMetadataDate->SetText(sMeta);
-    }
-
-}
 
 void SwSidebarWin::Rescale()
 {
@@ -1035,10 +873,6 @@ void SwSidebarWin::ExecuteCommand(sal_uInt16 nSlot)
     }
 }
 
-SwEditWin*  SwSidebarWin::EditWin()
-{
-    return &mrView.GetEditWin();
-}
 
 long SwSidebarWin::GetPostItTextHeight()
 {
@@ -1046,13 +880,6 @@ long SwSidebarWin::GetPostItTextHeight()
 }
 
 void SwSidebarWin::SwitchToPostIt(sal_uInt16 aDirection)
-{
-    SwSidebarWin* pPostIt = mrMgr.GetNextPostIt(aDirection, this);
-    if (pPostIt)
-        pPostIt->GrabFocus();
-}
-
-IMPL_LINK( SwSidebarWin, WindowEventListener, VclSimpleEvent*, pEvent )
 {
     VclWindowEvent* pWinEvent = dynamic_cast<VclWindowEvent*>(pEvent);
     if ( pWinEvent )
@@ -1138,14 +965,6 @@ IMPL_LINK(SwSidebarWin, ModifyHdl, void*, pVoid)
     return 0;
 }
 
-IMPL_LINK(SwSidebarWin, DeleteHdl, void*, pVoid)
-{
-    // no warnings, please
-    pVoid=0;
-    mnEventId = 0;
-    Delete();
-    return 0;
-}
 
 
 void SwSidebarWin::ResetAttributes()
@@ -1158,10 +977,6 @@ void SwSidebarWin::ResetAttributes()
 sal_Int32 SwSidebarWin::GetScrollbarWidth()
 {
     return mrView.GetWrtShell().GetViewOptions()->GetZoom() / 10;
-}
-
-sal_Int32 SwSidebarWin::GetMetaButtonAreaWidth()
-{
     const Fraction& f( GetMapMode().GetScaleX() );
     if (IsPreview())
         return 3 * METABUTTON_AREA_WIDTH * f.GetNumerator() / f.GetDenominator();
@@ -1173,10 +988,6 @@ sal_Int32 SwSidebarWin::GetMetaHeight()
 {
     const Fraction& f( GetMapMode().GetScaleY() );
     return POSTIT_META_HEIGHT * f.GetNumerator() / f.GetDenominator();
-}
-
-sal_Int32 SwSidebarWin::GetMinimumSizeWithMeta()
-{
     return mrMgr.GetMinimumSizeWithMeta();
 }
 
@@ -1276,26 +1087,6 @@ void SwSidebarWin::SetViewState(ViewState bViewState)
             if ( mpShadow )
             {
                 mpShadow->SetShadowState(SS_NORMAL);
-            }
-            break;
-        }
-    }
-}
-
-SwSidebarWin* SwSidebarWin::GetTopReplyNote()
-{
-    SwSidebarWin* pTopNote = 0;
-    SwSidebarWin* pSidebarWin = IsFollow() ? mrMgr.GetNextPostIt(KEY_PAGEUP, this) : 0;
-    while (pSidebarWin)
-    {
-        pTopNote = pSidebarWin;
-        pSidebarWin = pSidebarWin->IsFollow() ? mrMgr.GetNextPostIt(KEY_PAGEUP, pSidebarWin) : 0;
-    }
-    return pTopNote;
-}
-
-void SwSidebarWin::SwitchToFieldPos()
-{
     if ( mrMgr.GetActiveSidebarWin() == this )
             mrMgr.SetActiveSidebarWin(0);
     GotoPos();
@@ -1313,13 +1104,6 @@ SvxLanguageItem SwSidebarWin::GetLanguage(void)
 void SwSidebarWin::SetChangeTracking( const SwPostItHelper::SwLayoutStatus aLayoutStatus,
                                       const Color& aChangeColor )
 {
-    if ( (mLayoutStatus != aLayoutStatus) ||
-         (mChangeColor != aChangeColor) )
-    {
-        mLayoutStatus = aLayoutStatus;
-        mChangeColor = aChangeColor;
-        Invalidate();
-    }
 }
 
 bool SwSidebarWin::HasScrollbar() const
@@ -1437,10 +1221,6 @@ void SwRedComment::ActivatePostIt()
 
 void SwRedComment::MouseButtonDown( const MouseEvent& rMEvt )
 {
-    if (mRectMetaButton.IsInside(PixelToLogic(rMEvt.GetPosPixel())) && rMEvt.IsLeft())
-    {
-        ExecuteCommand( mpButtonPopup->Execute( this,Rectangle(LogicToPixel(mRectMetaButton.BottomLeft()),LogicToPixel(mRectMetaButton.BottomLeft())),POPUPMENU_EXECUTE_DOWN | POPUPMENU_NOMOUSEUPCLOSE) );
-    }
 }
 
 void SwRedComment::Delete()

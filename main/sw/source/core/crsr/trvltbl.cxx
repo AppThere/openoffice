@@ -489,226 +489,7 @@ bool lcl_FindPrevCell( SwNodeIndex& rIdx, sal_Bool bInReadOnly  )
 }
 
 
-sal_Bool GotoPrevTable( SwPaM& rCurCrsr, SwPosTable fnPosTbl,
-						sal_Bool bInReadOnly )
-{
-	SwNodeIndex aIdx( rCurCrsr.GetPoint()->nNode );
 
-	SwTableNode* pTblNd = aIdx.GetNode().FindTableNode();
-	if( pTblNd )
-    {
-        // #i26532#: If we are inside a table, we may not go backward
-        // to the table start node, because we would miss any tables
-        // inside this table.
-    	SwTableNode* pInnerTblNd = 0;
-        SwNodeIndex aTmpIdx( aIdx );
-        while( aTmpIdx.GetIndex() &&
-                0 == ( pInnerTblNd = aTmpIdx.GetNode().StartOfSectionNode()->GetTableNode()) )
-		    aTmpIdx--;
-
-        if( pInnerTblNd == pTblNd )
-    		aIdx.Assign( *pTblNd, - 1 );
-    }
-
-	do {
-		while( aIdx.GetIndex() &&
-            0 == ( pTblNd = aIdx.GetNode().StartOfSectionNode()->GetTableNode()) )
-			aIdx--;
-
-		if( pTblNd )		// gibt einen weiteren TableNode ?
-		{
-			if( fnPosTbl == fnMoveForward )			// an Anfang ?
-			{
-				aIdx = *aIdx.GetNode().StartOfSectionNode();
-                if( !lcl_FindNextCell( aIdx, bInReadOnly ))
-				{
-					// Tabelle ueberspringen
-					aIdx.Assign( *pTblNd, -1 );
-					continue;
-				}
-			}
-			else
-			{
-				// ueberpruefe geschuetzte Zellen
-                if( !lcl_FindNextCell( aIdx, bInReadOnly ))
-				{
-					// Tabelle ueberspringen
-					aIdx.Assign( *pTblNd, -1 );
-					continue;
-				}
-			}
-
-            SwTxtNode* pTxtNode = aIdx.GetNode().GetTxtNode();
-            if ( pTxtNode )
-            {
-                rCurCrsr.GetPoint()->nNode = *pTxtNode;
-                rCurCrsr.GetPoint()->nContent.Assign( pTxtNode, fnPosTbl == fnMoveBackward ?
-                                                      pTxtNode->Len() :
-                                                      0 );
-            }
-			return sal_True;
-		}
-	} while( pTblNd );
-
-	return sal_False;
-}
-
-
-sal_Bool GotoNextTable( SwPaM& rCurCrsr, SwPosTable fnPosTbl,
-						sal_Bool bInReadOnly )
-{
-	SwNodeIndex aIdx( rCurCrsr.GetPoint()->nNode );
-	SwTableNode* pTblNd = aIdx.GetNode().FindTableNode();
-
-	if( pTblNd )
-		aIdx.Assign( *pTblNd->EndOfSectionNode(), 1 );
-
-	sal_uLong nLastNd = rCurCrsr.GetDoc()->GetNodes().Count() - 1;
-	do {
-		while( aIdx.GetIndex() < nLastNd &&
-				0 == ( pTblNd = aIdx.GetNode().GetTableNode()) )
-			aIdx++;
-		if( pTblNd )		// gibt einen weiteren TableNode ?
-		{
-			if( fnPosTbl == fnMoveForward )			// an Anfang ?
-			{
-                if( !lcl_FindNextCell( aIdx, bInReadOnly ))
-				{
-					// Tabelle ueberspringen
-					aIdx.Assign( *pTblNd->EndOfSectionNode(), + 1 );
-					continue;
-				}
-			}
-			else
-			{
-				aIdx = *aIdx.GetNode().EndOfSectionNode();
-				// ueberpruefe geschuetzte Zellen
-                if( !lcl_FindNextCell( aIdx, bInReadOnly ))
-				{
-					// Tabelle ueberspringen
-					aIdx.Assign( *pTblNd->EndOfSectionNode(), + 1 );
-					continue;
-				}
-			}
-
-            SwTxtNode* pTxtNode = aIdx.GetNode().GetTxtNode();
-            if ( pTxtNode )
-            {
-                rCurCrsr.GetPoint()->nNode = *pTxtNode;
-                rCurCrsr.GetPoint()->nContent.Assign( pTxtNode, fnPosTbl == fnMoveBackward ?
-                                                      pTxtNode->Len() :
-                                                      0 );
-            }
-			return sal_True;
-		}
-	} while( pTblNd );
-
-	return sal_False;
-}
-
-
-sal_Bool GotoCurrTable( SwPaM& rCurCrsr, SwPosTable fnPosTbl,
-						sal_Bool bInReadOnly )
-{
-	SwTableNode* pTblNd = rCurCrsr.GetPoint()->nNode.GetNode().FindTableNode();
-	if( !pTblNd )
-		return sal_False;
-
-    SwTxtNode* pTxtNode = 0;
-	if( fnPosTbl == fnMoveBackward )	// ans Ende der Tabelle
-	{
-		SwNodeIndex aIdx( *pTblNd->EndOfSectionNode() );
-        if( !lcl_FindPrevCell( aIdx, bInReadOnly ))
-			return sal_False;
-        pTxtNode = aIdx.GetNode().GetTxtNode();
-	}
-	else
-	{
-		SwNodeIndex aIdx( *pTblNd );
-        if( !lcl_FindNextCell( aIdx, bInReadOnly ))
-			return sal_False;
-        pTxtNode = aIdx.GetNode().GetTxtNode();
-	}
-
-    if ( pTxtNode )
-    {
-        rCurCrsr.GetPoint()->nNode = *pTxtNode;
-        rCurCrsr.GetPoint()->nContent.Assign( pTxtNode, fnPosTbl == fnMoveBackward ?
-                                                        pTxtNode->Len() :
-                                                        0 );
-    }
-
-    return sal_True;
-}
-
-
-sal_Bool SwCursor::MoveTable( SwWhichTable fnWhichTbl, SwPosTable fnPosTbl )
-{
-	sal_Bool bRet = sal_False;
-    SwTableCursor* pTblCrsr = dynamic_cast<SwTableCursor*>(this);
-
-	if( pTblCrsr || !HasMark() )	// nur wenn kein Mark oder ein TblCrsr
-	{
-		SwCrsrSaveState aSaveState( *this );
-		bRet = (*fnWhichTbl)( *this, fnPosTbl, IsReadOnlyAvailable() ) &&
-                !IsSelOvr( nsSwCursorSelOverFlags::SELOVER_CHECKNODESSECTION |
-                           nsSwCursorSelOverFlags::SELOVER_TOGGLE );
-	}
-	return bRet;
-}
-
-sal_Bool SwCrsrShell::MoveTable( SwWhichTable fnWhichTbl, SwPosTable fnPosTbl )
-{
-	SwCallLink aLk( *this );		// Crsr-Moves ueberwachen, evt. Link callen
-
-	SwShellCrsr* pCrsr = pTblCrsr ? pTblCrsr : pCurCrsr;
-	sal_Bool bCheckPos, bRet;
-    sal_uLong nPtNd = 0;
-    xub_StrLen nPtCnt = 0;
-
-	if( !pTblCrsr && pCurCrsr->HasMark() )		// wenn Mark und kein TblCrsr,
-	{
-		// dann auf jedenfall in den Tabellen-Modus schalten
-		pTblCrsr = new SwShellTableCrsr( *this, *pCurCrsr->GetPoint() );
-		pCurCrsr->DeleteMark();
-		pCurCrsr->SwSelPaintRects::Hide();
-		pTblCrsr->SetMark();
-		pCrsr = pTblCrsr;
-		bCheckPos = sal_False;
-	}
-	else
-	{
-		bCheckPos = sal_True;
-		nPtNd = pCrsr->GetPoint()->nNode.GetIndex();
-		nPtCnt = pCrsr->GetPoint()->nContent.GetIndex();
-	}
-
-	bRet = pCrsr->MoveTable( fnWhichTbl, fnPosTbl );
-
-	if( bRet )
-	{
-		//JP 28.10.97: Bug 45028 - die "oberste" Position setzen fuer
-		//				wiederholte Kopfzeilen
-		pCrsr->GetPtPos() = Point();
-
-		UpdateCrsr(SwCrsrShell::SCROLLWIN|SwCrsrShell::CHKRANGE|SwCrsrShell::READONLY);
-
-		if( bCheckPos &&
-			pCrsr->GetPoint()->nNode.GetIndex() == nPtNd &&
-			pCrsr->GetPoint()->nContent.GetIndex() == nPtCnt )
-			bRet = sal_False;
-	}
-	return bRet;
-}
-
-
-sal_Bool SwCrsrShell::IsTblComplex() const
-{
-	SwFrm *pFrm = GetCurrFrm( sal_False );
-	if ( pFrm && pFrm->IsInTab() )
-		return pFrm->FindTabFrm()->GetTable()->IsTblComplex();
-	return sal_False;
-}
 
 
 sal_Bool SwCrsrShell::IsTblComplexForChart()
@@ -729,13 +510,6 @@ sal_Bool SwCrsrShell::IsTblComplexForChart()
 		bRet = pTNd->GetTable().IsTblComplexForChart( sSel );
 	}
 
-	EndAction();
-
-	return bRet;
-}
-
-String SwCrsrShell::GetBoxNms() const
-{
 	String sNm;
 	const SwPosition* pPos;
 	SwFrm* pFrm;
@@ -754,10 +528,6 @@ String SwCrsrShell::GetBoxNms() const
 		ASSERT( pFrm, "kein Frame zur Box" );
 		sNm = ((SwCellFrm*)pFrm)->GetTabBox()->GetName();
 		sNm += ':';
-		pPos = pTblCrsr->End();
-	}
-	else
-	{
 		const SwTableNode* pTblNd = IsCrsrInTbl();
 		if( !pTblNd )
 			return sNm;
@@ -786,16 +556,6 @@ sal_Bool SwCrsrShell::GotoTable( const String& rName )
 	sal_Bool bRet = !pTblCrsr && pCurCrsr->GotoTable( rName );
 	if( bRet )
 	{
-		pCurCrsr->GetPtPos() = Point();
-		UpdateCrsr( SwCrsrShell::SCROLLWIN | SwCrsrShell::CHKRANGE |
-					SwCrsrShell::READONLY ); // und den akt. Updaten
-	}
-	return bRet;
-}
-
-
-sal_Bool SwCrsrShell::CheckTblBoxCntnt( const SwPosition* pPos )
-{
 	if( !pBoxIdx || !pBoxPtr || IsSelTblCells() || !IsAutoUpdateCells() )
 		return sal_False;
 

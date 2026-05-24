@@ -162,33 +162,6 @@ int SwMsgPoolItem::operator==( const SfxPoolItem& ) const
 }
 
 
-SfxPoolItem* SwMsgPoolItem::Clone( SfxItemPool* ) const
-{
-	ASSERT( sal_False, "SwMsgPoolItem kennt kein Clone" );
-	return 0;
-}
-
-/******************************************************************************
- * hole aus der Default-Attribut Tabelle ueber den Which-Wert
- * das entsprechende default Attribut.
- * Ist keines vorhanden, returnt ein 0-Pointer !!!
- * Used to be inlined (hintids.hxx) in PRODUCT.
- ******************************************************************************/
-#ifndef DBG_UTIL
-const SfxPoolItem* GetDfltAttr( sal_uInt16 nWhich )
-{
-	return aAttrTab[ nWhich - POOLATTR_BEGIN ];
-}
-#else
-const SfxPoolItem* GetDfltAttr( sal_uInt16 nWhich )
-{
-	ASSERT_ID( nWhich < POOLATTR_END && nWhich >= POOLATTR_BEGIN,
-			   ERR_OUTOFSCOPE );
-
-	SfxPoolItem *pHt = aAttrTab[ nWhich - POOLATTR_BEGIN ];
-	ASSERT( pHt, "GetDfltFmtAttr(): Dflt == 0" );
-	return pHt;
-}
 #endif
 
 

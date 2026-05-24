@@ -40,21 +40,3 @@ using namespace ::com::sun::star;
 
 // ---------------------------------------------------------------------
 
-SvXMLImportContext *SwXMLImport::CreateScriptContext(
-									   const OUString& rLocalName )
-{
-	SvXMLImportContext *pContext = 0;
-
-	if( !(IsStylesOnlyMode() || IsInsertMode()) )
-	{
-		pContext = new XMLScriptContext( *this,
-									XML_NAMESPACE_OFFICE, rLocalName,
-									GetModel() );
-	}
-
-	if( !pContext )
-		pContext = new SvXMLImportContext( *this, XML_NAMESPACE_OFFICE,
-                                            rLocalName );
-
-	return pContext;
-}

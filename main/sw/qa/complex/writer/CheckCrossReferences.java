@@ -259,29 +259,9 @@ public class CheckCrossReferences {
         }
     }
 
-    @Before public void setUpDocument() throws com.sun.star.uno.Exception {
-        document = util.WriterTools.loadTextDoc(
-            UnoRuntime.queryInterface(
-                XMultiServiceFactory.class,
-                connection.getComponentContext().getServiceManager()),
-            TestDocument.getUrl("CheckCrossReferences.odt"));
-    }
-
-    @After public void tearDownDocument() {
-        util.DesktopTools.closeDoc(document);
-    }
-
     private XTextDocument document = null;
 
-    @BeforeClass public static void setUpConnection() throws Exception {
-        connection.setUp();
-    }
 
-    @AfterClass public static void tearDownConnection()
-        throws InterruptedException, com.sun.star.uno.Exception
-    {
-        connection.tearDown();
-    }
 
     private static final OfficeConnection connection = new OfficeConnection();
 }

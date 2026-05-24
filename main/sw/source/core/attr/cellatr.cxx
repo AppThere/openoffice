@@ -97,118 +97,9 @@ SfxPoolItem* SwTblBoxFormula::Clone( SfxItemPool* ) const
 
 
 
-	// suche den Node, in dem die Formel steht:
-	//	TextFeld	-> TextNode,
-	//	BoxAttribut	-> BoxStartNode
-	// !!! MUSS VON JEDER ABLEITUNG UEBERLADEN WERDEN !!!
-const SwNode* SwTblBoxFormula::GetNodeOfFormula() const
-{
-	const SwNode* pRet = 0;
-	if( pDefinedIn )
-	{
-		SwTableBox* pBox = SwIterator<SwTableBox,SwModify>::FirstElement( *pDefinedIn );
-		if( pBox )
-			pRet = pBox->GetSttNd();
-	}
-	return pRet;
-}
 
 
-SwTableBox* SwTblBoxFormula::GetTableBox()
-{
-	SwTableBox* pBox = 0;
-	if( pDefinedIn )
-		pBox = SwIterator<SwTableBox,SwModify>::FirstElement( *pDefinedIn );
-	return pBox;
-}
 
-
-void SwTblBoxFormula::ChangeState( const SfxPoolItem* pItem )
-{
-	if( !pDefinedIn )
-		return ;
-
-	SwTableFmlUpdate* pUpdtFld;
-	if( !pItem || RES_TABLEFML_UPDATE != pItem->Which() )
-	{
-		// setze bei allen das Value-Flag zurueck
-		ChgValid( sal_False );
-		return ;
-	}
-
-	pUpdtFld = (SwTableFmlUpdate*)pItem;
-
-	// bestimme die Tabelle, in der das Attribut steht
-	const SwTableNode* pTblNd;
-	const SwNode* pNd = GetNodeOfFormula();
-	if( pNd && &pNd->GetNodes() == &pNd->GetDoc()->GetNodes() &&
-		0 != ( pTblNd = pNd->FindTableNode() ))
-	{
-		switch( pUpdtFld->eFlags )
-		{
-		case TBL_CALC:
-			// setze das Value-Flag zurueck
-			// JP 17.06.96: interne Darstellung auf alle Formeln
-			//				(Referenzen auf andere Tabellen!!!)
-//			if( VF_CMD & pFld->GetFormat() )
-//				pFld->PtrToBoxNm( pUpdtFld->pTbl );
-//			else
-				ChgValid( sal_False );
-			break;
-		case TBL_BOXNAME:
-			// ist es die gesuchte Tabelle ??
-			if( &pTblNd->GetTable() == pUpdtFld->pTbl )
-				// zur externen Darstellung
-				PtrToBoxNm( pUpdtFld->pTbl );
-			break;
-		case TBL_BOXPTR:
-			// zur internen Darstellung
-			// JP 17.06.96: interne Darstellung auf alle Formeln
-			//				(Referenzen auf andere Tabellen!!!)
-			BoxNmToPtr( &pTblNd->GetTable() );
-			break;
-		case TBL_RELBOXNAME:
-			// ist es die gesuchte Tabelle ??
-			if( &pTblNd->GetTable() == pUpdtFld->pTbl )
-				// zur relativen Darstellung
-				ToRelBoxNm( pUpdtFld->pTbl );
-			break;
-
-		case TBL_SPLITTBL:
-			if( &pTblNd->GetTable() == pUpdtFld->pTbl )
-			{
-				sal_uInt16 nLnPos = SwTableFormula::GetLnPosInTbl(
-										pTblNd->GetTable(), GetTableBox() );
-				pUpdtFld->bBehindSplitLine = USHRT_MAX != nLnPos &&
-											pUpdtFld->nSplitLine <= nLnPos;
-			}
-			else
-				pUpdtFld->bBehindSplitLine = sal_False;
-			// kein break
-		case TBL_MERGETBL:
-			if( pUpdtFld->pHistory )
-			{
-				// fuer die History brauche ich aber die unveraenderte Formel
-				SwTblBoxFormula aCopy( *this );
-				pUpdtFld->bModified = sal_False;
-				ToSplitMergeBoxNm( *pUpdtFld );
-
-				if( pUpdtFld->bModified )
-				{
-                    // und dann in der externen Darstellung
-                    aCopy.PtrToBoxNm( &pTblNd->GetTable() );
-                    pUpdtFld->pHistory->Add(
-                        &aCopy,
-                        &aCopy,
-                        pNd->FindTableBoxStartNode()->GetIndex());
-				}
-			}
-			else
-				ToSplitMergeBoxNm( *pUpdtFld );
-			break;
-		}
-	}
-}
 
 
 void SwTblBoxFormula::Calc( SwTblCalcPara& rCalcPara, double& rValue )
@@ -222,18 +113,6 @@ void SwTblBoxFormula::Calc( SwTblCalcPara& rCalcPara, double& rValue )
 			rValue = rCalcPara.rCalc.Calculate( sFml ).GetDouble();
 		else
 			rValue = DBL_MAX;
-		ChgValid( !rCalcPara.IsStackOverFlow() );		// der Wert ist wieder gueltig
-	}
-}
-
-/*************************************************************************
-|*
-*************************************************************************/
-
-
-SwTblBoxValue::SwTblBoxValue()
-	: SfxPoolItem( RES_BOXATR_VALUE ), nValue( 0 )
-{
 }
 
 
@@ -254,7 +133,3 @@ int SwTblBoxValue::operator==( const SfxPoolItem& rAttr ) const
 }
 
 
-SfxPoolItem* SwTblBoxValue::Clone( SfxItemPool* ) const
-{
-	return new SwTblBoxValue( nValue );
-}

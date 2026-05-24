@@ -148,31 +148,6 @@ Page: Dtor
 ****************************************************************************/
 
 
-__EXPORT SwCondCollPage::~SwCondCollPage()
-{
-	for(sal_uInt16 i = 0; i < aFilterLB.GetEntryCount(); ++i)
-		delete (sal_uInt16*)aFilterLB.GetEntryData(i);
-
-}
-
-
-int __EXPORT SwCondCollPage::DeactivatePage(SfxItemSet * _pSet)
-{
-    if( _pSet )
-        FillItemSet(*_pSet);
-
-	return LEAVE_PAGE;
-}
-
-/****************************************************************************
-Page: Factory
-****************************************************************************/
-
-
-SfxTabPage* __EXPORT SwCondCollPage::Create(Window *pParent, const SfxItemSet &rSet)
-{
-	return new SwCondCollPage(pParent, rSet);
-}
 
 /****************************************************************************
 Page: FillItemSet-Overload
@@ -311,50 +286,9 @@ IMPL_LINK( SwCondCollPage, AssignRemoveHdl, PushButton*, pBtn)
 ****************************************************************************/
 
 
-IMPL_LINK( SwCondCollPage, SelectHdl, ListBox*, pBox)
-{
-	if(pBox == &aFilterLB)
-	{
-		aStyleLB.Clear();
-		sal_uInt16 nSearchFlags = pBox->GetSelectEntryPos();
-		nSearchFlags = *(sal_uInt16*)aFilterLB.GetEntryData(nSearchFlags);
-		SfxStyleSheetBasePool* pPool = rSh.GetView().GetDocShell()->GetStyleSheetPool();
-		pPool->SetSearchMask(SFX_STYLE_FAMILY_PARA, nSearchFlags);
-		const SfxStyleSheetBase* pBase = pPool->First();
-		while( pBase )
-		{
-			if(!pFmt || pBase->GetName() != pFmt->GetName())
-				aStyleLB.InsertEntry(pBase->GetName());
-			pBase = pPool->Next();
-		}
-		aStyleLB.SelectEntryPos(0);
-		SelectHdl(&aStyleLB);
-
-	}
-	else
-	{
-		String sTbEntry;
-		SvLBoxEntry* pE = aTbLinks.FirstSelected();
-		if(pE)
-			sTbEntry = aTbLinks.GetEntryText(pE);
-		sTbEntry = sTbEntry.GetToken(1, '\t');
-		String sStyle = aStyleLB.GetSelectEntry();
-
-		aAssignPB.Enable( sStyle != sTbEntry && aConditionCB.IsChecked() );
-
-		if(pBox != &aStyleLB)
-			aRemovePB.Enable( aConditionCB.IsChecked() && sTbEntry.Len() );
-	}
-	return 0;
-}
 
 /****************************************************************************
 
 ****************************************************************************/
 
 
-void SwCondCollPage::SetCollection( SwFmt* pFormat, sal_Bool bNew )
-{
-	pFmt = pFormat;
-	bNewTemplate = bNew;
-}

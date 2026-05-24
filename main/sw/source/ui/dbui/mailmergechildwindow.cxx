@@ -139,131 +139,13 @@ void    SwMailMergeChildWin::FillInfo(SfxChildWinInfo& rInfo) const
 }
 /*-- 21.05.2004 14:07:37---------------------------------------------------
 
-  -----------------------------------------------------------------------*/
-struct SwSendMailDialog_Impl
-{
-    friend class SwSendMailDialog;
-    ::osl::Mutex                                aDescriptorMutex;
 
-    ::std::vector< SwMailDescriptor >           aDescriptors;
-    sal_uInt32                                  nCurrentDescriptor;
-    sal_uInt32                                  nDocumentCount;
-    ::rtl::Reference< MailDispatcher >          xMailDispatcher;
-    ::rtl::Reference< IMailDispatcherListener>  xMailListener;
-    uno::Reference< mail::XMailService >        xConnectedMailService;
-    uno::Reference< mail::XMailService >        xConnectedInMailService;
-    Timer                                       aRemoveTimer;
-
-
-    SwSendMailDialog_Impl() :
-        nCurrentDescriptor(0),
-        nDocumentCount(0)
-             {
-                aRemoveTimer.SetTimeout(500);
-             }
-
-    ~SwSendMailDialog_Impl()
-    {
-        // Shutdown must be called when the last reference to the
-        // mail dispatcher will be released in order to force a
-        // shutdown of the mail dispatcher thread.
-        // 'join' with the mail dispatcher thread leads to a
-        // deadlock (SolarMutex).
-        if( xMailDispatcher.is() && !xMailDispatcher->isShutdownRequested() )
-            xMailDispatcher->shutdown();
-    }
-    const SwMailDescriptor* GetNextDescriptor();
-};
-
-const SwMailDescriptor* SwSendMailDialog_Impl::GetNextDescriptor()
-{
-    ::osl::MutexGuard aGuard(aDescriptorMutex);
-    if(nCurrentDescriptor < aDescriptors.size())
-    {
-        ++nCurrentDescriptor;
-        return &aDescriptors[nCurrentDescriptor - 1];
-    }
-    return 0;
-}
-
-/*-- 23.06.2004 10:19:55---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-class SwMailDispatcherListener_Impl : public IMailDispatcherListener
-{
-    SwSendMailDialog* m_pSendMailDialog;
-
-public:
-    SwMailDispatcherListener_Impl(SwSendMailDialog& rParentDlg);
-    ~SwMailDispatcherListener_Impl();
-
-    virtual void started(::rtl::Reference<MailDispatcher> xMailDispatcher);
-    virtual void stopped(::rtl::Reference<MailDispatcher> xMailDispatcher);
-    virtual void idle(::rtl::Reference<MailDispatcher> xMailDispatcher);
-    virtual void mailDelivered(::rtl::Reference<MailDispatcher> xMailDispatcher,
-                uno::Reference< mail::XMailMessage> xMailMessage);
-    virtual void mailDeliveryError(::rtl::Reference<MailDispatcher> xMailDispatcher,
-                uno::Reference< mail::XMailMessage> xMailMessage, const rtl::OUString& sErrorMessage);
-
-    static void DeleteAttachments( uno::Reference< mail::XMailMessage >& xMessage );
-};
-
-/*-- 23.06.2004 10:04:48---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-SwMailDispatcherListener_Impl::SwMailDispatcherListener_Impl(SwSendMailDialog& rParentDlg) :
-    m_pSendMailDialog(&rParentDlg)
-{
-}
-/*-- 23.06.2004 10:04:48---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-SwMailDispatcherListener_Impl::~SwMailDispatcherListener_Impl()
-{
-}
-/*-- 23.06.2004 10:04:49---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-void SwMailDispatcherListener_Impl::started(::rtl::Reference<MailDispatcher> /*xMailDispatcher*/)
-{
-}
 /*-- 23.06.2004 10:04:49---------------------------------------------------
 
   -----------------------------------------------------------------------*/
 void SwMailDispatcherListener_Impl::stopped(
                         ::rtl::Reference<MailDispatcher> /*xMailDispatcher*/)
 {
-}
-/*-- 23.06.2004 10:04:49---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-void SwMailDispatcherListener_Impl::idle(::rtl::Reference<MailDispatcher> /*xMailDispatcher*/)
-{
-    vos::OGuard aGuard(Application::GetSolarMutex());
-    m_pSendMailDialog->AllMailsSent();
-}
-/*-- 23.06.2004 10:04:50---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-void SwMailDispatcherListener_Impl::mailDelivered(
-                        ::rtl::Reference<MailDispatcher> /*xMailDispatcher*/,
-                        uno::Reference< mail::XMailMessage> xMailMessage)
-{
-    vos::OGuard aGuard(Application::GetSolarMutex());
-    m_pSendMailDialog->DocumentSent( xMailMessage, true, 0 );
-    DeleteAttachments( xMailMessage );
-}
-/*-- 23.06.2004 10:04:51---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-void SwMailDispatcherListener_Impl::mailDeliveryError(
-                ::rtl::Reference<MailDispatcher> /*xMailDispatcher*/,
-                uno::Reference< mail::XMailMessage> xMailMessage,
-                const rtl::OUString& sErrorMessage)
-{
-    vos::OGuard aGuard(Application::GetSolarMutex());
-    m_pSendMailDialog->DocumentSent( xMailMessage, false, &sErrorMessage );
-    DeleteAttachments( xMailMessage );
 }
 /*-- 23.06.2004 12:30:39---------------------------------------------------
 
@@ -276,49 +158,12 @@ void SwMailDispatcherListener_Impl::DeleteAttachments( uno::Reference< mail::XMa
     {
         try
         {
-            uno::Reference< beans::XPropertySet > xTransferableProperties( aAttachments[nFile].Data, uno::UNO_QUERY_THROW);
-            if( xTransferableProperties.is() )
-            {
-                ::rtl::OUString sURL;
-                xTransferableProperties->getPropertyValue( ::rtl::OUString::createFromAscii("URL") ) >>= sURL;
-                if(sURL.getLength())
-                    SWUnoHelper::UCB_DeleteFile( sURL );
-            }
         }
         catch( const uno::Exception& rEx )
         {
             (void)rEx;
         }
     }
-}
-/*-- 07.07.2004 13:45:51---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-class SwSendWarningBox_Impl : public ModalDialog
-{
-    FixedImage      aWarningImageIM;
-    FixedInfo       aWarningFI;
-    FixedText       aDetailFT;
-    MultiLineEdit   aDetailED;
-    FixedLine       aSeparatorFL;
-    OKButton        aOKPB;
-
-public:
-    SwSendWarningBox_Impl(Window* pParent, const String& rDetails);
-    ~SwSendWarningBox_Impl();
-};
-/*-- 07.07.2004 13:52:41---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-SwSendWarningBox_Impl::SwSendWarningBox_Impl(Window* pParent, const String& rDetails) :
-    ModalDialog(pParent, SW_RES( DLG_MM_SENDWARNING )),
-    aWarningImageIM(this, SW_RES( IM_WARNING         )),
-    aWarningFI(     this, SW_RES( FI_WARNING         )),
-    aDetailFT(      this, SW_RES( FT_DETAILS         )),
-    aDetailED(      this, SW_RES( ED_DETAILS         )),
-    aSeparatorFL(   this, SW_RES( FL_SEPARATOR       )),
-    aOKPB(          this, SW_RES(PB_OK))
-{
     FreeResource();
     aWarningImageIM.SetImage(WarningBox::GetStandardImage());
     aDetailED.SetText(rDetails);
@@ -357,71 +202,6 @@ SwSendMailDialog::SwSendMailDialog(Window *pParent, SwMailMergeConfigItem& rConf
 #ifdef MSC
 #pragma warning (default : 4355)
 #endif
-    m_sMore(m_aDetailsPB.GetText()),
-    m_sLess(SW_RES(ST_LESS)),
-    m_sContinue(SW_RES( ST_CONTINUE )),
-    m_sStop(m_aStopPB.GetText()),
-    m_sSend(SW_RES(ST_SEND)),
-    m_sTransferStatus(m_aTransferStatusFT.GetText()),
-    m_sErrorStatus(   m_aErrorStatusFT.GetText()),
-    m_sSendingTo(   SW_RES(ST_SENDINGTO )),
-    m_sCompleted(   SW_RES(ST_COMPLETED )),
-    m_sFailed(      SW_RES(ST_FAILED     )),
-    m_sTerminateQuery( SW_RES( ST_TERMINATEQUERY )),
-    m_bCancel(false),
-    m_bDesctructionEnabled(false),
-    m_aImageList( SW_RES( ILIST ) ),
-    m_aImageListHC( SW_RES( ILIST_HC ) ),
-    m_pImpl(new SwSendMailDialog_Impl),
-    m_pConfigItem(&rConfigItem),
-    m_nSendCount(0),
-    m_nErrorCount(0)
-{
-    m_nStatusHeight =  m_aSeparatorFL.GetPosPixel().Y() - m_aStatusLB.GetPosPixel().Y();
-    String sTask(SW_RES(ST_TASK));
-    String sStatus(SW_RES(ST_STATUS));
-    m_aStatusLB.SetHelpId(HID_MM_SENDMAILS_STATUSLB);
-
-    FreeResource();
-
-    m_aDetailsPB.SetClickHdl(LINK( this, SwSendMailDialog, DetailsHdl_Impl));
-    m_aStopPB.SetClickHdl(LINK( this, SwSendMailDialog, StopHdl_Impl));
-    m_aClosePB.SetClickHdl(LINK( this, SwSendMailDialog, CloseHdl_Impl));
-
-
-    Size aLBSize(m_aStatusLB.GetSizePixel());
-    m_aStatusHB.SetSizePixel(aLBSize);
-    Size aHeadSize(m_aStatusHB.CalcWindowSizePixel());
-    aHeadSize.Width() = aLBSize.Width();
-    m_aStatusHB.SetSizePixel(aHeadSize);
-    Point aLBPos(m_aStatusLB.GetPosPixel());
-    m_aStatusHB.SetPosPixel(aLBPos);
-    aLBPos.Y() += aHeadSize.Height();
-    aLBSize.Height() -= aHeadSize.Height();
-    m_aStatusLB.SetPosSizePixel(aLBPos, aLBSize);
-
-    Size aSz(m_aStatusHB.GetOutputSizePixel());
-    long nPos1 = aSz.Width()/3 * 2;
-    long nPos2 = aSz.Width()/3;
-    m_aStatusHB.InsertItem( ITEMID_TASK, sTask,
-                            nPos1,
-                            HIB_LEFT | HIB_VCENTER );
-    m_aStatusHB.InsertItem( ITEMID_STATUS, sStatus,
-                            nPos2,
-                            HIB_LEFT | HIB_VCENTER );
-    m_aStatusHB.SetHelpId(HID_MM_ADDRESSLIST_HB );
-    m_aStatusHB.Show();
-
-    m_aStatusLB.SetHelpId(HID_MM_MAILSTATUS_TLB);
-    static long nTabs[] = {3, 0, nPos1, aSz.Width() };
-    m_aStatusLB.SetStyle( m_aStatusLB.GetStyle() | WB_SORT | WB_HSCROLL | WB_CLIPCHILDREN | WB_TABSTOP );
-    m_aStatusLB.SetSelectionMode( SINGLE_SELECTION );
-    m_aStatusLB.SetTabs(&nTabs[0], MAP_PIXEL);
-    m_aStatusLB.SetSpaceBetweenEntries(3);
-
-    DetailsHdl_Impl( &m_aDetailsPB );
-    UpdateTransferStatus();
-}
 /*-- 21.05.2004 14:10:39---------------------------------------------------
 
   -----------------------------------------------------------------------*/
@@ -477,15 +257,6 @@ void SwSendMailDialog::SetDocumentCount( sal_Int32 nAllDocuments )
 /*-- 21.05.2004 14:10:40---------------------------------------------------
 
   -----------------------------------------------------------------------*/
-void lcl_Move(Control& rCtrl, long nYOffset)
-{
-    Point aPos(rCtrl.GetPosPixel());
-    aPos.Y() += nYOffset;
-    rCtrl.SetPosPixel(aPos);
-}
-/*-- 21.05.2004 14:10:40---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
 IMPL_LINK( SwSendMailDialog, DetailsHdl_Impl, PushButton*, EMPTYARG )
 {
     long nMove = 0;
@@ -535,12 +306,6 @@ IMPL_LINK( SwSendMailDialog, StopHdl_Impl, PushButton*, pButton )
 }
 /*-- 21.05.2004 14:10:40---------------------------------------------------
 
-  -----------------------------------------------------------------------*/
-IMPL_LINK( SwSendMailDialog, CloseHdl_Impl, PushButton*, EMPTYARG )
-{
-    ModelessDialog::Show( sal_False );
-    return 0;
-}
 /*-- 14.06.2004 09:48:30---------------------------------------------------
 
   -----------------------------------------------------------------------*/
@@ -551,43 +316,8 @@ IMPL_STATIC_LINK_NOINSTANCE( SwSendMailDialog, StartSendMails, SwSendMailDialog*
 }
 /*-- 14.06.2004 09:48:30---------------------------------------------------
 
-  -----------------------------------------------------------------------*/
-IMPL_STATIC_LINK( SwSendMailDialog, RemoveThis, Timer*, pTimer )
-{
-    if( pThis->m_pImpl->xMailDispatcher.is() )
-    {
-        if(pThis->m_pImpl->xMailDispatcher->isStarted())
-            pThis->m_pImpl->xMailDispatcher->stop();
-        if(!pThis->m_pImpl->xMailDispatcher->isShutdownRequested())
-            pThis->m_pImpl->xMailDispatcher->shutdown();
-    }
-
-    if( pThis->m_bDesctructionEnabled &&
-            (!pThis->m_pImpl->xMailDispatcher.is() ||
-                    !pThis->m_pImpl->xMailDispatcher->isRunning()))
-    {
-        delete pThis;
-    }
-    else
-    {
-        pTimer->Start();
-    }
-    return 0;
-}
 /*-- 07.07.2004 14:34:05---------------------------------------------------
 
-  -----------------------------------------------------------------------*/
-IMPL_STATIC_LINK_NOINSTANCE( SwSendMailDialog, StopSendMails, SwSendMailDialog*, pDialog )
-{
-    if(pDialog->m_pImpl->xMailDispatcher.is() &&
-        pDialog->m_pImpl->xMailDispatcher->isStarted())
-    {
-        pDialog->m_pImpl->xMailDispatcher->stop();
-        pDialog->m_aStopPB.SetText(pDialog->m_sContinue);
-        pDialog->m_PausedFI.Show();
-    }
-    return 0;
-}
 /*-- 14.06.2004 10:38:04---------------------------------------------------
 
   -----------------------------------------------------------------------*/
@@ -655,37 +385,11 @@ void  SwSendMailDialog::IterateMails()
         pMessage->addRecipient( pCurrentMailDescriptor->sEMail );
         pMessage->SetSenderName( m_pConfigItem->GetMailDisplayName() );
         pMessage->SetSenderAddress( m_pConfigItem->GetMailAddress() );
-        if(pCurrentMailDescriptor->sAttachmentURL.getLength())
-        {
-            mail::MailAttachment aAttach;
-            aAttach.Data =
-                    new SwMailTransferable(
-                        pCurrentMailDescriptor->sAttachmentURL,
-                        pCurrentMailDescriptor->sAttachmentName,
-                        pCurrentMailDescriptor->sMimeType );
-            aAttach.ReadableName = pCurrentMailDescriptor->sAttachmentName;
-            pMessage->addAttachment( aAttach );
-        }
         pMessage->setSubject( pCurrentMailDescriptor->sSubject );
         uno::Reference< datatransfer::XTransferable> xBody =
                     new SwMailTransferable(
                         pCurrentMailDescriptor->sBodyContent,
                         pCurrentMailDescriptor->sBodyMimeType);
-        pMessage->setBody( xBody );
-
-        //CC and BCC are tokenized by ';'
-        if(pCurrentMailDescriptor->sCC.getLength())
-        {
-            String sTokens( pCurrentMailDescriptor->sCC );
-            sal_uInt16 nTokens = sTokens.GetTokenCount( ';' );
-            xub_StrLen nPos = 0;
-            for( sal_uInt16 nToken = 0; nToken < nTokens; ++nToken)
-            {
-                String sTmp = sTokens.GetToken( 0, ';', nPos);
-                if( sTmp.Len() )
-                    pMessage->addCcRecipient( sTmp );
-            }
-        }
         if(pCurrentMailDescriptor->sBCC.getLength())
         {
             String sTokens( pCurrentMailDescriptor->sBCC );
@@ -696,18 +400,6 @@ void  SwSendMailDialog::IterateMails()
                 String sTmp = sTokens.GetToken( 0, ';', nPos);
                 if( sTmp.Len() )
                     pMessage->addBccRecipient( sTmp );
-            }
-        }
-        m_pImpl->xMailDispatcher->enqueueMailMessage( xMessage );
-        pCurrentMailDescriptor = m_pImpl->GetNextDescriptor();
-    }
-    UpdateTransferStatus();
-}
-/*-- 27.08.2004 10:50:17---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-void SwSendMailDialog::ShowDialog()
-{
     Application::PostUserEvent( STATIC_LINK( this, SwSendMailDialog,
                                                 StartSendMails ), this );
     ModelessDialog::Show();

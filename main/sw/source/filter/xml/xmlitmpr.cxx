@@ -32,30 +32,6 @@ using ::xmloff::token::XML_TOKEN_INVALID;
 
 // TODO: optimize this!
 
-class SvXMLItemMapEntries_impl
-{
-public:
-	SvXMLItemMapEntry* mpEntries;
-	sal_uInt16 mnCount;
-};
-
-SvXMLItemMapEntries::SvXMLItemMapEntries( SvXMLItemMapEntry* pEntries )
-{
-	mpImpl = new SvXMLItemMapEntries_impl;
-	mpImpl->mpEntries = pEntries;
-
-	mpImpl->mnCount = 0;
-	while( pEntries->eLocalName != XML_TOKEN_INVALID )
-	{
-		pEntries++;
-		mpImpl->mnCount++;
-	}
-}
-
-SvXMLItemMapEntries::~SvXMLItemMapEntries()
-{
-	delete mpImpl;
-}
 
 SvXMLItemMapEntry* SvXMLItemMapEntries::getByName(	sal_uInt16 nNameSpace,
 													const OUString& rString,
@@ -75,10 +51,6 @@ SvXMLItemMapEntry* SvXMLItemMapEntries::getByName(	sal_uInt16 nNameSpace,
 	return (pMap->eLocalName != XML_TOKEN_INVALID) ? pMap : NULL;
 }
 
-SvXMLItemMapEntry* SvXMLItemMapEntries::getByIndex( sal_uInt16 nIndex ) const
-{
-	return &mpImpl->mpEntries[nIndex];
-}
 
 sal_uInt16 SvXMLItemMapEntries::getCount() const
 {

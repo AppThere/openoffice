@@ -388,40 +388,6 @@ SwSelectAddressBlockDialog::SwSelectAddressBlockDialog(
 #ifdef MSC
 #pragma warning (default : 4355)
 #endif
-    m_rConfig(rConfig)
-{
-    FreeResource();
-
-    Link aCustomizeHdl = LINK(this, SwSelectAddressBlockDialog, NewCustomizeHdl_Impl);
-    m_aNewPB.SetClickHdl(aCustomizeHdl);
-    m_aCustomizePB.SetClickHdl(aCustomizeHdl);
-
-    m_aDeletePB.SetClickHdl(LINK(this, SwSelectAddressBlockDialog, DeleteHdl_Impl));
-
-    Link aLk = LINK(this, SwSelectAddressBlockDialog, IncludeHdl_Impl);
-    m_aNeverRB.SetClickHdl(aLk);
-    m_aAlwaysRB.SetClickHdl(aLk);
-    m_aDependentRB.SetClickHdl(aLk);
-    m_aPreview.SetLayout(2, 2);
-    m_aPreview.EnableScrollBar();
-}
-/*-- 13.04.2004 16:01:27---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-SwSelectAddressBlockDialog::~SwSelectAddressBlockDialog()
-{
-}
-/*-- 28.04.2004 11:48:11---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-void SwSelectAddressBlockDialog::SetAddressBlocks(const uno::Sequence< ::rtl::OUString>& rBlocks,
-        sal_uInt16 nSelectedAddress)
-{
-    m_aAddressBlocks = rBlocks;
-    for(sal_Int32 nAddress = 0; nAddress < m_aAddressBlocks.getLength(); ++nAddress)
-        m_aPreview.AddAddress(m_aAddressBlocks[nAddress]);
-    m_aPreview.SelectAddress(nSelectedAddress);
-}
 /*-- 25.06.2004 10:51:36---------------------------------------------------
     return the address blocks and put the selected one to the first position
   -----------------------------------------------------------------------*/
@@ -1005,45 +971,6 @@ void SwCustomizeAddressBlockDialog::MoveFocus( Window* pMember, bool bNext )
 }
 /*-- 13.04.2004 17:49:45---------------------------------------------------
 
-  -----------------------------------------------------------------------*/
-class SwAssignFieldsControl : public Control
-{
-    friend class SwAssignFieldsDialog;
-    ScrollBar                   m_aVScroll;
-    HeaderBar                   m_aHeaderHB;
-    Window                      m_aWindow;
-
-    ::std::vector<FixedInfo*>   m_aFieldNames;
-    ::std::vector<ListBox*>     m_aMatches;
-    ::std::vector<FixedInfo*>   m_aPreviews;
-
-    SwMailMergeConfigItem&      m_rConfigItem;
-
-    Link                        m_aModifyHdl;
-
-    long                        m_nLBStartTopPos;
-    long                        m_nYOffset;
-    long                        m_nFirstYPos;
-
-    DECL_LINK(ScrollHdl_Impl, ScrollBar*);
-    DECL_LINK(MatchHdl_Impl, ListBox*);
-    DECL_LINK(GotFocusHdl_Impl, ListBox*);
-
-    virtual long        PreNotify( NotifyEvent& rNEvt );
-    virtual void        Command( const CommandEvent& rCEvt );
-
-    void                MakeVisible( sal_Int32 nIndex );
-public:
-    SwAssignFieldsControl(Window* pParent, const ResId& rResId,
-                                SwMailMergeConfigItem& rConfigItem);
-    ~SwAssignFieldsControl();
-
-    void        SetModifyHdl(const Link& rModifyHdl)
-                {
-                    m_aModifyHdl = rModifyHdl;
-                    m_aModifyHdl.Call(this);
-                }
-};
 /*-- 13.04.2004 17:51:27---------------------------------------------------
 
   -----------------------------------------------------------------------*/
@@ -1060,128 +987,6 @@ SwAssignFieldsControl::SwAssignFieldsControl(
 #ifdef MSC
 #pragma warning (default : 4355)
 #endif
-    m_rConfigItem(rConfigItem),
-    m_nLBStartTopPos(0),
-    m_nYOffset(0),
-    m_nFirstYPos(0)
-{
-    SetStyle(GetStyle()|WB_TABSTOP|WB_DIALOGCONTROL);
-    SetHelpId(HID_MM_ASSIGN_FIELDS);
-    long nHBHeight = m_aHeaderHB.CalcWindowSizePixel().Height();
-    Size aOutputSize(GetOutputSize());
-    m_aHeaderHB.SetSizePixel(
-        Size(aOutputSize.Width(), nHBHeight));
-    m_aHeaderHB.Show();
-    m_aWindow.SetPosPixel(Point( 0, nHBHeight) );
-    m_aWindow.SetSizePixel(Size(aOutputSize.Width() - m_aVScroll.GetSizePixel().Width(), aOutputSize.Height() - nHBHeight));
-    m_aWindow.Show();
-
-    //get the name of the default headers
-    const ResStringArray& rHeaders = rConfigItem.GetDefaultAddressHeaders();
-    //get the actual data
-    uno::Reference< XColumnsSupplier > xColsSupp( rConfigItem.GetResultSet(), uno::UNO_QUERY);
-    //get the name of the actual columns
-    uno::Reference <XNameAccess> xColAccess = xColsSupp.is() ? xColsSupp->getColumns() : 0;
-    uno::Sequence< ::rtl::OUString > aFields;
-    if(xColAccess.is())
-        aFields = xColAccess->getElementNames();
-    const ::rtl::OUString* pFields = aFields.getConstArray();
-
-    //get the current assignment list
-    //each position in this sequence matches the position in the header array rHeaders
-    //if no assignment is available an empty sequence will be returned
-    uno::Sequence< ::rtl::OUString> aAssignments = rConfigItem.GetColumnAssignment( rConfigItem.GetCurrentDBData() );
-    Link aMatchHdl = LINK(this, SwAssignFieldsControl, MatchHdl_Impl);
-    Link aFocusHdl = LINK(this, SwAssignFieldsControl, GotFocusHdl_Impl);
-
-    static const char* aHIDs[] =
-    {
-         HID_MM_HEADER_0,
-         HID_MM_HEADER_1,
-         HID_MM_HEADER_2,
-         HID_MM_HEADER_3,
-         HID_MM_HEADER_4,
-         HID_MM_HEADER_5,
-         HID_MM_HEADER_6,
-         HID_MM_HEADER_7,
-         HID_MM_HEADER_8,
-         HID_MM_HEADER_9,
-         HID_MM_HEADER_10,
-         HID_MM_HEADER_11,
-         HID_MM_HEADER_12,
-         HID_MM_HEADER_13
-    };
-
-    //fill the controls
-    for(sal_uInt16 i = 0; i < rHeaders.Count(); ++i)
-    {
-        const XubString& rHeader = rHeaders.GetString( i );
-        FixedInfo* pNewText = new FixedInfo(&m_aWindow, ResId( FT_FIELDS, *rResId.GetResMgr()));
-        String sLabel(String::CreateFromAscii("<>"));
-        sLabel.Insert(rHeader, 1);
-        pNewText->SetText(sLabel);
-        ListBox* pNewLB = new ListBox(&m_aWindow, ResId(LB_FIELDS, *rResId.GetResMgr()));
-        pNewLB->SetHelpId( aHIDs[i] );
-        pNewLB->SelectEntryPos(0);
-        for(sal_Int32 nField = 0; nField < aFields.getLength(); ++nField)
-            pNewLB->InsertEntry(pFields[nField]);
-        FixedInfo* pNewPreview = new FixedInfo(&m_aWindow, ResId( FT_PREVIEW, *rResId.GetResMgr() ));
-        //select the ListBox
-        //if there is an assignment
-        if(aAssignments.getLength() > i && aAssignments[i].getLength())
-            pNewLB->SelectEntry(aAssignments[i]);
-        else //otherwise the current column name may match one of the db columns
-            pNewLB->SelectEntry(rHeader);
-        //then the preview can be filled accordingly
-        if(xColAccess.is() && pNewLB->GetSelectEntryPos() > 0 &&
-                xColAccess->hasByName(pNewLB->GetSelectEntry()))
-        {
-            uno::Any aCol = xColAccess->getByName(pNewLB->GetSelectEntry());
-            uno::Reference< XColumn > xColumn;
-            aCol >>= xColumn;
-            if(xColumn.is())
-                try
-                {
-                    pNewPreview->SetText(xColumn->getString());
-                }
-                catch(SQLException& )
-                {
-                }
-        }
-        if(!i)
-        {
-            //determine the vertical offset, use the bottom position of the ListBox
-            m_nFirstYPos = m_nYOffset = pNewLB->GetPosPixel().Y();
-            m_nLBStartTopPos = m_nYOffset;
-            m_nYOffset += pNewLB->GetSizePixel().Height();
-        }
-
-        long nMove = m_nYOffset * i;
-        lcl_Move(pNewText, nMove);
-        lcl_Move(pNewLB, nMove);
-        lcl_Move(pNewPreview, nMove);
-        //set the select handler
-        pNewLB->SetSelectHdl(aMatchHdl);
-        pNewLB->SetGetFocusHdl(aFocusHdl);
-
-        m_aFieldNames.push_back(pNewText);
-        m_aMatches.push_back(pNewLB);
-        m_aPreviews.push_back(pNewPreview);
-    }
-    ListBox* pBottomBox = m_aMatches[rHeaders.Count() -1];
-    long nYBottom = pBottomBox->GetPosPixel().Y();
-    nYBottom += pBottomBox->GetDropDownPosSizePixel().GetHeight();
-    m_aVScroll.SetRange(Range(0, rHeaders.Count()));
-    m_aVScroll.SetPageSize((aOutputSize.Height() - nHBHeight - m_nLBStartTopPos)/ m_nYOffset);
-    m_aVScroll.EnableDrag();
-    m_aVScroll.SetVisibleSize(m_aVScroll.GetPageSize());
-    m_aVScroll.SetScrollHdl(LINK(this, SwAssignFieldsControl, ScrollHdl_Impl));
-
-    FreeResource();
-    m_aVScroll.SetPosPixel(Point(aOutputSize.Width() - m_aVScroll.GetSizePixel().Width(), nHBHeight));
-    m_aVScroll.SetSizePixel(Size(m_aVScroll.GetSizePixel().Width(), aOutputSize.Height() - nHBHeight));
-
-}
 /*-- 13.04.2004 17:51:28---------------------------------------------------
 
   -----------------------------------------------------------------------*/
@@ -1190,18 +995,6 @@ SwAssignFieldsControl::~SwAssignFieldsControl()
     ::std::vector<FixedInfo*>::iterator aFIIter;
     for(aFIIter = m_aFieldNames.begin(); aFIIter != m_aFieldNames.end(); ++aFIIter)
         delete *aFIIter;
-    ::std::vector<ListBox*>::iterator aLBIter;
-    for(aLBIter = m_aMatches.begin(); aLBIter != m_aMatches.end(); ++aLBIter)
-        delete *aLBIter;
-    for(aFIIter = m_aPreviews.begin(); aFIIter != m_aPreviews.end(); ++aFIIter)
-        delete *aFIIter;
-}
-
-/*-- 07.05.2004 13:11:26---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-void SwAssignFieldsControl::Command( const CommandEvent& rCEvt )
-{
     switch ( rCEvt.GetCommand() )
     {
         case COMMAND_WHEEL:
@@ -1432,15 +1225,6 @@ IMPL_LINK(SwAssignFieldsDialog, OkHdl_Impl, PushButton*, EMPTYARG)
 }
 /*-- 05.05.2004 14:37:19---------------------------------------------------
 
-  -----------------------------------------------------------------------*/
-IMPL_LINK(SwAssignFieldsDialog, AssignmentModifyHdl_Impl, void*, EMPTYARG)
-{
-    uno::Sequence< ::rtl::OUString > aAssignments = CreateAssignments();
-    String sPreview = SwAddressPreview::FillData(
-            m_rPreviewString, m_rConfigItem, &aAssignments);
-    m_aPreviewWIN.SetAddress(sPreview);
-    return 0;
-}
 
 /*-- 26.05.2004 11:20:11---------------------------------------------------
 
@@ -1496,19 +1280,6 @@ void  DDListBox::StartDrag( sal_Int8 /*nAction*/, const Point& /*rPosPixel*/ )
             }
         }
     }
-}
-/*-- 26.05.2004 13:14:53---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-AddressMultiLineEdit::AddressMultiLineEdit(SwCustomizeAddressBlockDialog* pParent, const ResId& rResId) :
-    MultiLineEdit(pParent, rResId),
-    m_pParentDialog(pParent)
-
-{
-    GetTextView()->SupportProtectAttribute(sal_True);
-    StartListening(*GetTextEngine());
-    //DisableSelectionOnFocus();
-	EnableFocusSelectionHide(sal_False);
 }
 /*-- 26.05.2004 13:14:53---------------------------------------------------
 
@@ -1639,13 +1410,6 @@ void AddressMultiLineEdit::InsertNewEntryAtPosition( const String& rStr, sal_uLo
     TextSelection aEntrySel(aInsertPos);
     ExtTextView* pTextView = GetTextView();
     pTextView->SetSelection(aEntrySel);
-    m_aSelectionLink.Call(this);
-}
-/*-- 25.06.2004 12:32:41---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-void AddressMultiLineEdit::RemoveCurrentEntry()
-{
     ExtTextEngine* pTextEngine = GetTextEngine();
     ExtTextView* pTextView = GetTextView();
     const TextSelection& rSelection = pTextView->GetSelection();

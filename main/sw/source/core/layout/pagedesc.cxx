@@ -218,82 +218,6 @@ void SwPageDesc::SetRegisterFmtColl( const SwTxtFmtColl* pFmt )
 *************************************************************************/
 
 
-const SwTxtFmtColl* SwPageDesc::GetRegisterFmtColl() const
-{
-	const SwModify* pReg = aDepend.GetRegisteredIn();
-	return (SwTxtFmtColl*)pReg;
-}
-
-/*************************************************************************
-|*
-|*                SwPageDesc::RegisterChange()
-|*
-|*    Beschreibung      benachrichtigt alle betroffenen PageFrames
-|*    Ersterstellung    AMA 22.07.96
-|*    Letzte Aenderung	AMA 22.07.96
-|*
-*************************************************************************/
-
-
-void SwPageDesc::RegisterChange()
-{
-    // --> OD 2004-06-15 #117072# - During destruction of the document <SwDoc>
-    // the page description is modified. Thus, do nothing, if the document
-    // is in destruction respectively if no viewshell exists.
-    SwDoc* pDoc = GetMaster().GetDoc();
-    if ( !pDoc || pDoc->IsInDtor() )
-    {
-        return;
-    }
-    ViewShell* pSh = 0L;
-    pDoc->GetEditShell( &pSh );
-    if ( !pSh )
-    {
-        return;
-    }
-
-    nRegHeight = 0;
-	{
-		SwIterator<SwFrm,SwFmt> aIter( GetMaster() );
-		for( SwFrm* pLast = aIter.First(); pLast; pLast = aIter.Next() )
-		{
-			if( pLast->IsPageFrm() )
-				((SwPageFrm*)pLast)->PrepareRegisterChg();
-		}
-	}
-	{
-		SwIterator<SwFrm,SwFmt> aIter( GetLeft() );
-		for( SwFrm* pLast = aIter.First(); pLast; pLast = aIter.Next() )
-		{
-			if( pLast->IsPageFrm() )
-				((SwPageFrm*)pLast)->PrepareRegisterChg();
-		}
-	}
-}
-
-/*************************************************************************
-|*
-|*                SwPageDesc::Modify()
-|*
-|*    Beschreibung      reagiert insbesondere auf Aenderungen
-|* 	                    der Vorlage fuer die Registerhaltigkeit
-|*    Ersterstellung    AMA 22.07.96
-|*    Letzte Aenderung	AMA 22.07.96
-|*
-*************************************************************************/
-
-
-void SwPageDesc::Modify( const SfxPoolItem* pOld, const SfxPoolItem *pNew )
-{
-	const sal_uInt16 nWhich = pOld ? pOld->Which() : pNew ? pNew->Which() : 0;
-	NotifyClients( pOld, pNew );
-
-    if ( (RES_ATTRSET_CHG == nWhich) || (RES_FMT_CHG == nWhich)
-        || isCHRATR(nWhich) || (RES_PARATR_LINESPACING == nWhich) )
-    {
-        RegisterChange();
-    }
-}
 
 static const SwFrm* lcl_GetFrmOfNode( const SwNode& rNd )
 {
@@ -317,80 +241,11 @@ static const SwFrm* lcl_GetFrmOfNode( const SwNode& rNd )
 				: 0;
 }
 
-const SwPageDesc* SwPageDesc::GetPageDescOfNode(const SwNode& rNd)
-{
-	const SwPageDesc* pRet = 0;
-	const SwFrm* pChkFrm = lcl_GetFrmOfNode( rNd );
-	if (pChkFrm && 0 != (pChkFrm = pChkFrm->FindPageFrm()))
-		pRet = ((const SwPageFrm*)pChkFrm)->GetPageDesc();
-	return pRet;
-}
 
-const SwFrmFmt* SwPageDesc::GetPageFmtOfNode( const SwNode& rNd,
-											  sal_Bool bCheckForThisPgDc ) const
-{
-	// welches PageDescFormat ist fuer diesen Node gueltig?
-	const SwFrmFmt* pRet;
-	const SwFrm* pChkFrm = lcl_GetFrmOfNode( rNd );
-
-	if( pChkFrm && 0 != ( pChkFrm = pChkFrm->FindPageFrm() ))
-	{
-		const SwPageDesc* pPd = bCheckForThisPgDc ? this :
-								((SwPageFrm*)pChkFrm)->GetPageDesc();
-		pRet = &pPd->GetMaster();
-		ASSERT( ((SwPageFrm*)pChkFrm)->GetPageDesc() == pPd, "Wrong node for detection of page format!" );
-		// an welchem Format haengt diese Seite?
-        if( !pChkFrm->KnowsFormat(*pRet) )
-		{
-			pRet = &pPd->GetLeft();
-			ASSERT( pChkFrm->KnowsFormat(*pRet), "Wrong node for detection of page format!" );
-		}
-	}
-	else
-		pRet = &GetMaster();
-	return pRet;
-}
 
 sal_Bool SwPageDesc::IsFollowNextPageOfNode( const SwNode& rNd ) const
 {
 	sal_Bool bRet = sal_False;
-	if( GetFollow() && this != GetFollow() )
-	{
-		const SwFrm* pChkFrm = lcl_GetFrmOfNode( rNd );
-		if( pChkFrm && 0 != ( pChkFrm = pChkFrm->FindPageFrm() ) &&
-			pChkFrm->IsPageFrm() &&
-			( !pChkFrm->GetNext() || GetFollow() ==
-						((SwPageFrm*)pChkFrm->GetNext())->GetPageDesc() ))
-			// die Seite gefunden, auf die der Follow verweist
-			bRet = sal_True;
-	}
-	return bRet;
-}
-
-/*************************************************************************
-|*
-|*	SwPageFtnInfo::SwPageFtnInfo()
-|*
-|*	Ersterstellung		MA 24. Feb. 93
-|*	Letzte Aenderung	MA 24. Feb. 93
-|*
-|*************************************************************************/
-
-
-
-SwPageFtnInfo::SwPageFtnInfo() :
-	nMaxHeight( 0 ),
-//	aPen( PEN_SOLID ),
-	nLineWidth(10),
-	aWidth( 25, 100 ),
-    nTopDist( 57 ),         //1mm
-	nBottomDist( 57 )
-{
-    eAdj = FRMDIR_HORI_RIGHT_TOP == GetDefaultFrameDirection(GetAppLanguage()) ?
-           FTNADJ_RIGHT :
-           FTNADJ_LEFT;
-//	aPen.SetWidth( 10 );
-}
 
 
 
@@ -416,17 +271,6 @@ SwPageFtnInfo::SwPageFtnInfo( const SwPageFtnInfo &rCpy ) :
 
 
 
-SwPageFtnInfo &SwPageFtnInfo::operator=( const SwPageFtnInfo& rCpy )
-{
-	nMaxHeight	= rCpy.GetHeight();
-	nLineWidth 	= rCpy.nLineWidth;
-	aLineColor 	= rCpy.aLineColor;
-	aWidth		= rCpy.GetWidth();
-	eAdj		= rCpy.GetAdj();
-	nTopDist	= rCpy.GetTopDist();
-	nBottomDist = rCpy.GetBottomDist();
-	return *this;
-}
 /*************************************************************************
 |*
 |*	SwPageFtnInfo::operator==
@@ -449,25 +293,10 @@ sal_Bool SwPageFtnInfo::operator==( const SwPageFtnInfo& rCmp ) const
 			 nBottomDist== rCmp.GetBottomDist() );
 }
 
-SwPageDescExt::SwPageDescExt(const SwPageDesc & rPageDesc, SwDoc * _pDoc)
-    : aPageDesc(rPageDesc), pDoc(_pDoc)
-{
-    SetPageDesc(rPageDesc);
-}
 
 SwPageDescExt::SwPageDescExt(const SwPageDescExt & rSrc)
     : aPageDesc(rSrc.aPageDesc), pDoc(rSrc.pDoc)
 {
-    SetPageDesc(rSrc.aPageDesc);
-}
-
-SwPageDescExt::~SwPageDescExt()
-{
-}
-
-const String & SwPageDescExt::GetName() const
-{
-    return aPageDesc.GetName();
 }
 
 void SwPageDescExt::SetPageDesc(const SwPageDesc & _aPageDesc)
@@ -485,12 +314,6 @@ SwPageDescExt & SwPageDescExt::operator = (const SwPageDesc & rSrc)
     return *this;
 }
 
-SwPageDescExt & SwPageDescExt::operator = (const SwPageDescExt & rSrc)
-{
-    SetPageDesc(rSrc.aPageDesc);
-
-    return *this;
-}
 
 SwPageDescExt::operator SwPageDesc() const
 {

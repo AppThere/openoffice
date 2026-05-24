@@ -73,58 +73,6 @@ bool lcl_BuildHiddenPortion( const SwTxtSizeInfo& rInf, xub_StrLen &rPos );
 
 #define MAX_TXTPORLEN 300
 
-inline void ClearFly( SwTxtFormatInfo &rInf )
-{
-	if( rInf.GetFly() )
-	{
-		delete rInf.GetFly();
-		rInf.SetFly(0);
-	}
-}
-
-/*************************************************************************
- *					SwTxtFormatter::CtorInitTxtFormatter()
- *************************************************************************/
-
-void SwTxtFormatter::CtorInitTxtFormatter( SwTxtFrm *pNewFrm, SwTxtFormatInfo *pNewInf )
-{
-    CtorInitTxtPainter( pNewFrm, pNewInf );
-	pInf = pNewInf;
-	pDropFmt = GetInfo().GetDropFmt();
-	pMulti = NULL;
-
-	bOnceMore = sal_False;
-    bFlyInCntBase = sal_False;
-	bChanges = sal_False;
-	bTruncLines = sal_False;
-	nCntEndHyph = 0;
-	nCntMidHyph = 0;
-	nLeftScanIdx = STRING_LEN;
-	nRightScanIdx = 0;
-    m_nHintEndIndex = 0;
-
-	if( nStart > GetInfo().GetTxt().Len() )
-	{
-		ASSERT( sal_False, "+SwTxtFormatter::CTOR: bad offset" );
-		nStart = GetInfo().GetTxt().Len();
-	}
-
-}
-
-/*************************************************************************
- *						SwTxtFormatter::DTOR
- *************************************************************************/
-
-SwTxtFormatter::~SwTxtFormatter()
-{
-	// Auesserst unwahrscheinlich aber denkbar.
-	// z.B.: Feld spaltet sich auf, Widows schlagen zu
-	if( GetInfo().GetRest() )
-	{
-		delete GetInfo().GetRest();
-		GetInfo().SetRest(0);
-	}
-}
 
 /*************************************************************************
  *						SwTxtFormatter::Insert()
@@ -833,13 +781,6 @@ void SwTxtFormatter::CalcAscent( SwTxtFormatInfo &rInf, SwLinePortion *pPor )
  *                      class SwMetaPortion
  *************************************************************************/
 
-class SwMetaPortion : public SwTxtPortion
-{
-public:
-    inline  SwMetaPortion() { SetWhichPor( POR_META ); }
-    virtual void Paint( const SwTxtPaintInfo &rInf ) const;
-//    OUTPUT_OPERATOR
-};
 
 //CLASSIO( SwMetaPortion )
 
@@ -847,22 +788,8 @@ public:
  *               virtual SwMetaPortion::Paint()
  *************************************************************************/
 
-void SwMetaPortion::Paint( const SwTxtPaintInfo &rInf ) const
-{
     if ( Width() )
     {
-        rInf.DrawViewOpt( *this, POR_META );
-        SwTxtPortion::Paint( rInf );
-    }
-}
-
-
-/*************************************************************************
- *						SwTxtFormatter::WhichTxtPor()
- *************************************************************************/
-
-SwTxtPortion *SwTxtFormatter::WhichTxtPor( SwTxtFormatInfo &rInf ) const
-{
     SwTxtPortion *pPor = 0;
     if( GetFnt()->IsTox() )
     {
@@ -891,108 +818,6 @@ SwTxtPortion *SwTxtFormatter::WhichTxtPor( SwTxtFormatInfo &rInf ) const
                     pPor = new SwFieldMarkPortion();
                 else if( rInf.GetTxt().GetChar(rInf.GetIdx())==CH_TXT_ATR_FIELDEND )
                     pPor = new SwFieldMarkPortion();
-                else if( rInf.GetTxt().GetChar(rInf.GetIdx())==CH_TXT_ATR_FORMELEMENT )
-                    pPor = new SwFieldFormPortion();
-            }
-            if( !pPor )
-            {
-                if( !rInf.X() && !pCurr->GetPortion() && !pCurr->GetLen() && !GetFnt()->IsURL() )
-                    pPor = pCurr;
-                else
-                {
-                    pPor = new SwTxtPortion;
-                    if ( GetFnt()->IsURL() )
-                    {
-                        pPor->SetWhichPor( POR_URL );
-                    }
-                }
-            }
-		}
-	}
-	return pPor;
-}
-
-/*************************************************************************
- *						SwTxtFormatter::NewTxtPortion()
- *************************************************************************/
-// Die Laenge wird ermittelt, folgende Portion-Grenzen sind definiert:
-// 1) Tabs
-// 2) Linebreaks
-// 3) CH_TXTATR_BREAKWORD / CH_TXTATR_INWORD
-// 4) naechster Attributwechsel
-
-SwTxtPortion *SwTxtFormatter::NewTxtPortion( SwTxtFormatInfo &rInf )
-{
-	// Wenn wir am Zeilenbeginn stehen, nehmen wir pCurr
-	// Wenn pCurr nicht von SwTxtPortion abgeleitet ist,
-	// muessen wir duplizieren ...
-	Seek( rInf.GetIdx() );
-	SwTxtPortion *pPor = WhichTxtPor( rInf );
-
-	// until next attribute change:
-    const xub_StrLen nNextAttr = GetNextAttr();
-	xub_StrLen nNextChg = Min( nNextAttr, rInf.GetTxt().Len() );
-
-	// end of script type:
-	const xub_StrLen nNextScript = pScriptInfo->NextScriptChg( rInf.GetIdx() );
-	nNextChg = Min( nNextChg, nNextScript );
-
-	// end of direction:
-    const xub_StrLen nNextDir = pScriptInfo->NextDirChg( rInf.GetIdx() );
-	nNextChg = Min( nNextChg, nNextDir );
-
-    // 7515, 7516, 3470, 6441 : Turbo-Boost
-	// Es wird unterstellt, dass die Buchstaben eines Fonts nicht
-	// groesser als doppelt so breit wie hoch sind.
-	// 7659: Ganz verrueckt: man muss sich auf den Ascent beziehen.
-	// Falle: GetSize() enthaelt die Wunschhoehe, die reale Hoehe
-	// ergibt sich erst im CalcAscent!
-	// 7697: Das Verhaeltnis ist noch krasser: ein Blank im Times
-	// New Roman besitzt einen Ascent von 182, eine Hoehe von 200
-	// und eine Breite von 53! Daraus folgt, dass eine Zeile mit
-	// vielen Blanks falsch eingeschaetzt wird. Wir erhoehen von
-	// Faktor 2 auf 8 (wg. negativen Kernings).
-
-	pPor->SetLen(1);
-	CalcAscent( rInf, pPor );
-
-    const SwFont* pTmpFnt = rInf.GetFont();
-    KSHORT nExpect = Min( KSHORT( ((Font *)pTmpFnt)->GetSize().Height() ),
-						  KSHORT( pPor->GetAscent() ) ) / 8;
-	if ( !nExpect )
-		nExpect = 1;
-    nExpect = (sal_uInt16)(rInf.GetIdx() + ((rInf.Width() - rInf.X()) / nExpect));
-	if( nExpect > rInf.GetIdx() && nNextChg > nExpect )
-		nNextChg = Min( nExpect, rInf.GetTxt().Len() );
-
-	// we keep an invariant during method calls:
-	// there are no portion ending characters like hard spaces
-	// or tabs in [ nLeftScanIdx, nRightScanIdx ]
-    if ( nLeftScanIdx <= rInf.GetIdx() && rInf.GetIdx() <= nRightScanIdx )
-	{
-		if ( nNextChg > nRightScanIdx )
-            nNextChg = nRightScanIdx =
-                rInf.ScanPortionEnd( nRightScanIdx, nNextChg );
-	}
-	else
-	{
-		nLeftScanIdx = rInf.GetIdx();
-        nNextChg = nRightScanIdx =
-                rInf.ScanPortionEnd( rInf.GetIdx(), nNextChg );
-	}
-
-	pPor->SetLen( nNextChg - rInf.GetIdx() );
-	rInf.SetLen( pPor->GetLen() );
-	return pPor;
-}
-
-
-/*************************************************************************
- *				   SwTxtFormatter::WhichFirstPortion()
- *************************************************************************/
-
-SwLinePortion *SwTxtFormatter::WhichFirstPortion(SwTxtFormatInfo &rInf)
-{
 	SwLinePortion *pPor = 0;
 
 	if( rInf.GetRest() )
@@ -1000,22 +825,6 @@ SwLinePortion *SwTxtFormatter::WhichFirstPortion(SwTxtFormatInfo &rInf)
 		// 5010: Tabs und Felder
 		if( '\0' != rInf.GetHookChar() )
 			return 0;
-
-		pPor = rInf.GetRest();
-		if( pPor->IsErgoSumPortion() )
-			rInf.SetErgoDone(sal_True);
-		else
-			if( pPor->IsFtnNumPortion() )
-				rInf.SetFtnDone(sal_True);
-			else
-				if( pPor->InNumberGrp() )
-					rInf.SetNumDone(sal_True);
-		if( pPor )
-		{
-			rInf.SetRest(0);
-			pCurr->SetRest( sal_True );
-			return pPor;
-		}
 	}
 
 	// ???? und ????: im Follow duerfen wir schon stehen,
@@ -1059,11 +868,6 @@ SwLinePortion *SwTxtFormatter::WhichFirstPortion(SwTxtFormatInfo &rInf)
 			{
 				pCurr->SetRest( sal_True );
 				rInf.SetRest(0);
-			}
-		}
-	}
-    else
-	{
 		// 5) Die Fussnotenzahlen
         if( !rInf.IsFtnDone() )
 		{
@@ -1160,324 +964,6 @@ sal_Bool lcl_OldFieldRest( const SwLineLayout* pCurr )
  *	  -> CalcFlyWidth emuliert ggf. die Breite und return Portion
  */
 
-SwLinePortion *SwTxtFormatter::NewPortion( SwTxtFormatInfo &rInf )
-{
-	// Underflow hat Vorrang
-	rInf.SetStopUnderFlow( sal_False );
-	if( rInf.GetUnderFlow() )
-	{
-		ASSERT( rInf.IsFull(), "SwTxtFormatter::NewPortion: underflow but not full" );
-		return UnderFlow( rInf );
-	}
-
-	// Wenn die Zeile voll ist, koennten noch Flys oder
-	// UnderFlow-LinePortions warten ...
-	if( rInf.IsFull() )
-	{
-		// ????: LineBreaks und Flys (bug05.sdw)
-		// 8450: IsDummy()
-		if( rInf.IsNewLine() && (!rInf.GetFly() || !pCurr->IsDummy()) )
-			return 0;
-
-		// Wenn der Text an den Fly gestossen ist, oder wenn
-		// der Fly als erstes drankommt, weil er ueber dem linken
-		// Rand haengt, wird GetFly() returnt.
-		// Wenn IsFull() und kein GetFly() vorhanden ist, gibt's
-		// naturgemaesz eine 0.
-		if( rInf.GetFly() )
-		{
-            if( rInf.GetLast()->IsBreakPortion() )
-            {
-                delete rInf.GetFly();
-                rInf.SetFly( 0 );
-            }
-
-            return rInf.GetFly();
-		}
-		// Ein fieser Sonderfall: ein Rahmen ohne Umlauf kreuzt den
-		// Ftn-Bereich. Wir muessen die Ftn-Portion als Zeilenrest
-		// bekanntgeben, damit SwTxtFrm::Format nicht abbricht
-		// (die Textmasse wurde ja durchformatiert).
-		if( rInf.GetRest() )
-			rInf.SetNewLine( sal_True );
-		else
-		{
-			// Wenn die naechste Zeile mit einem Rest eines Feldes beginnt,
-			// jetzt aber kein Rest mehr anliegt,
-			// muss sie auf jeden Fall neu formatiert werden!
-			if( lcl_OldFieldRest( GetCurr() ) )
-				rInf.SetNewLine( sal_True );
-			else
-			{
-				SwLinePortion *pFirst = WhichFirstPortion( rInf );
-				if( pFirst )
-				{
-					rInf.SetNewLine( sal_True );
-					if( pFirst->InNumberGrp() )
-						rInf.SetNumDone( sal_False) ;
-					delete pFirst;
-				}
-			}
-		}
-
-		return 0;
-	}
-
-	SwLinePortion *pPor = WhichFirstPortion( rInf );
-
-    // Check for Hidden Portion:
-    if ( !pPor )
-    {
-    	xub_StrLen nEnd = rInf.GetIdx();
-        if ( lcl_BuildHiddenPortion( rInf, nEnd ) )
-            pPor = new SwHiddenTextPortion( nEnd - rInf.GetIdx() );
-    }
-
-	if( !pPor )
-	{
-        if( ( !pMulti || pMulti->IsBidi() ) &&
-            // --> FME 2005-02-14 #i42734#
-            // No multi portion if there is a hook character waiting:
-            ( !rInf.GetRest() || '\0' == rInf.GetHookChar() ) )
-            // <--
-        {
-            // We open a multiportion part, if we enter a multi-line part
-			// of the paragraph.
-        	xub_StrLen nEnd = rInf.GetIdx();
-            SwMultiCreator* pCreate = rInf.GetMultiCreator( nEnd, pMulti );
-			if( pCreate )
-			{
-				SwMultiPortion* pTmp = NULL;
-
-                if ( SW_MC_BIDI == pCreate->nId )
-                    pTmp = new SwBidiPortion( nEnd, pCreate->nLevel );
-                else if ( SW_MC_RUBY == pCreate->nId )
-                {
-                    Seek( rInf.GetIdx() );
-                    sal_Bool bRubyTop;
-                    sal_Bool* pRubyPos = 0;
-
-                    if ( rInf.SnapToGrid() )
-                    {
-                        GETGRID( GetTxtFrm()->FindPageFrm() )
-                        if ( pGrid )
-                        {
-                            bRubyTop = ! pGrid->GetRubyTextBelow();
-                            pRubyPos = &bRubyTop;
-                        }
-                    }
-
-                    pTmp = new SwRubyPortion( *pCreate, *rInf.GetFont(),
-                                              *GetTxtFrm()->GetTxtNode()->getIDocumentSettingAccess(),
-                                              nEnd, 0, pRubyPos );
-                }
-				else if( SW_MC_ROTATE == pCreate->nId )
-                    pTmp = new SwRotatedPortion( *pCreate, nEnd,
-                                                 GetTxtFrm()->IsRightToLeft() );
-				else
-					pTmp = new SwDoubleLinePortion( *pCreate, nEnd );
-
-                delete pCreate;
-                CalcFlyWidth( rInf );
-
-				return pTmp;
-			}
-		}
-		// 5010: Tabs und Felder
-		xub_Unicode cChar = rInf.GetHookChar();
-
-		if( cChar )
-		{
-			/* Wir holen uns nocheinmal cChar, um sicherzustellen, dass das
-			 * Tab jetzt wirklich ansteht und nicht auf die naechste Zeile
-			 * gewandert ist ( so geschehen hinter Rahmen ).
-			 * Wenn allerdings eine FldPortion im Rest wartet, muessen wir
-			 * das cChar natuerlich aus dem Feldinhalt holen, z.B. bei
-			 * DezimalTabs und Feldern (22615)
-			*/
-			if( !rInf.GetRest() || !rInf.GetRest()->InFldGrp() )
-				cChar = rInf.GetChar( rInf.GetIdx() );
-		    rInf.ClearHookChar();
-		}
-		else
-		{
-			if( rInf.GetIdx() >= rInf.GetTxt().Len() )
-			{
-				rInf.SetFull(sal_True);
-                CalcFlyWidth( rInf );
-				return pPor;
-			}
-			cChar = rInf.GetChar( rInf.GetIdx() );
-		}
-
-        switch( cChar )
-        {
-            case CH_TAB:
-                pPor = NewTabPortion( rInf, false ); break;
-
-            case CH_BREAK:
-                pPor = new SwBreakPortion( *rInf.GetLast() ); break;
-
-            case CHAR_SOFTHYPHEN:					// soft hyphen
-                pPor = new SwSoftHyphPortion; break;
-
-            case CHAR_HARDBLANK:					// no-break space
-                pPor = new SwBlankPortion( ' ' ); break;
-
-            case CHAR_HARDHYPHEN:               // non-breaking hyphen
-                pPor = new SwBlankPortion( '-' ); break;
-
-            case CHAR_ZWSP:                     // zero width space
-            case CHAR_ZWNBSP :                  // word joiner
-                pPor = new SwControlCharPortion( cChar ); break;
-
-            case CH_TXTATR_BREAKWORD:
-            case CH_TXTATR_INWORD:
-                if( rInf.HasHint( rInf.GetIdx() ) )
-                {
-                    pPor = NewExtraPortion( rInf );
-                    break;
-                }
-                // No break
-            default 	   :
-                {
-                SwTabPortion* pLastTabPortion = rInf.GetLastTab();
-                if ( pLastTabPortion && cChar == rInf.GetTabDecimal() )
-                {
-                    // --> FME 2005-12-19 #127428# Abandon dec. tab position if line is full:
-                    // We have a decimal tab portion in the line and the next character has to be
-                    // aligned at the tab stop position. We store the width from the beginning of
-                    // the tab stop portion up to the portion containing the decimal separator:
-				  if ( GetTxtFrm()->GetTxtNode()->getIDocumentSettingAccess()->get(IDocumentSettingAccess::TAB_COMPAT) /*rInf.GetVsh()->IsTabCompat();*/ &&
-						 POR_TABDECIMAL == pLastTabPortion->GetWhichPor() )
-                    {
-                        ASSERT( rInf.X() >= pLastTabPortion->Fix(), "Decimal tab stop position cannot be calculated" )
-                        const sal_uInt16 nWidthOfPortionsUpToDecimalPosition = (sal_uInt16)(rInf.X() - pLastTabPortion->Fix() );
-                        static_cast<SwTabDecimalPortion*>(pLastTabPortion)->SetWidthOfPortionsUpToDecimalPosition( nWidthOfPortionsUpToDecimalPosition );
-                        rInf.SetTabDecimal( 0 );
-                    }
-                    // <--
-                    else
-                        rInf.SetFull( rInf.GetLastTab()->Format( rInf ) );
-                }
-
-				if( rInf.GetRest() )
-				{
-					if( rInf.IsFull() )
-					{
-						rInf.SetNewLine(sal_True);
-						return 0;
-					}
-					pPor = rInf.GetRest();
-					rInf.SetRest(0);
-				}
-				else
-				{
-					if( rInf.IsFull() )
-						return 0;
-					pPor = NewTxtPortion( rInf );
-				}
-				break;
-			}
-		}
-
-		// Wenn eine Portion erzeugt wird, obwohl eine RestPortion ansteht,
-		// dann haben wir es mit einem Feld zu tun, das sich aufgesplittet
-		// hat, weil z.B. ein Tab enthalten ist.
-		if( pPor && rInf.GetRest() )
-			pPor->SetLen( 0 );
-
-		// robust:
-		if( !pPor || rInf.IsStop() )
-		{
-			delete pPor;
-			return 0;
-		}
-	}
-
-    // Special portions containing numbers (footnote anchor, footnote number,
-    // numbering) can be contained in a rotated portion, if the user
-    // choose a rotated character attribute.
-    if ( pPor && ! pMulti )
-    {
-        if ( pPor->IsFtnPortion() )
-        {
-            const SwTxtFtn* pTxtFtn = ((SwFtnPortion*)pPor)->GetTxtFtn();
-
-            if ( pTxtFtn )
-            {
-                SwFmtFtn& rFtn = (SwFmtFtn&)pTxtFtn->GetFtn();
-                const SwDoc *pDoc = rInf.GetTxtFrm()->GetNode()->GetDoc();
-                const SwEndNoteInfo* pInfo;
-                if( rFtn.IsEndNote() )
-                    pInfo = &pDoc->GetEndNoteInfo();
-                else
-                    pInfo = &pDoc->GetFtnInfo();
-                const SwAttrSet& rSet = pInfo->GetAnchorCharFmt((SwDoc&)*pDoc)->GetAttrSet();
-
-                const SfxPoolItem* pItem;
-                sal_uInt16 nDir = 0;
-                if( SFX_ITEM_SET == rSet.GetItemState( RES_CHRATR_ROTATE,
-                    sal_True, &pItem ))
-                    nDir = ((SvxCharRotateItem*)pItem)->GetValue();
-
-                if ( 0 != nDir )
-                {
-                    delete pPor;
-                    pPor = new SwRotatedPortion( rInf.GetIdx() + 1, 900 == nDir ?
-                                                    DIR_BOTTOM2TOP :
-                                                    DIR_TOP2BOTTOM );
-                }
-            }
-        }
-        else if ( pPor->InNumberGrp() )
-        {
-            const SwFont* pNumFnt = ((SwFldPortion*)pPor)->GetFont();
-
-            if ( pNumFnt )
-            {
-                sal_uInt16 nDir = pNumFnt->GetOrientation( rInf.GetTxtFrm()->IsVertical() );
-                if ( 0 != nDir )
-                {
-                    delete pPor;
-                    pPor = new SwRotatedPortion( 0, 900 == nDir ?
-                                                    DIR_BOTTOM2TOP :
-                                                    DIR_TOP2BOTTOM );
-
-                    rInf.SetNumDone( sal_False );
-                    rInf.SetFtnDone( sal_False );
-                }
-            }
-        }
-    }
-
-    // Der Font wird im Outputdevice eingestellt,
-	// der Ascent und die Hoehe werden berechnet.
-	if( !pPor->GetAscent() && !pPor->Height() )
-		CalcAscent( rInf, pPor );
-	rInf.SetLen( pPor->GetLen() );
-
-	// In CalcFlyWidth wird Width() verkuerzt, wenn eine FlyPortion vorliegt.
-    CalcFlyWidth( rInf );
-
-	// Man darf nicht vergessen, dass pCurr als GetLast() vernuenftige
-	// Werte bereithalten muss:
-	if( !pCurr->Height() )
-	{
-		ASSERT( pCurr->Height(), "SwTxtFormatter::NewPortion: limbo dance" );
-		pCurr->Height( pPor->Height() );
-		pCurr->SetAscent( pPor->GetAscent() );
-	}
-
-	ASSERT( !pPor || pPor->Height(),
-			"SwTxtFormatter::NewPortion: something went wrong");
-	if( pPor->IsPostItsPortion() && rInf.X() >= rInf.Width() && rInf.GetFly() )
-	{
-		delete pPor;
-		pPor = rInf.GetFly();
-	}
-	return pPor;
-}
 
 /*************************************************************************
  *						SwTxtFormatter::FormatLine()
@@ -1557,18 +1043,6 @@ xub_StrLen SwTxtFormatter::FormatLine( const xub_StrLen nStartPos )
 		GetInfo().SetArrowDone( bOldArrowDone );
 		GetInfo().SetErgoDone( bOldErgoDone );
 
-        // build new portions for this line
-        BuildPortions( GetInfo() );
-
-        if( GetInfo().IsStop() )
-		{
-			pCurr->SetLen( 0 );
-			pCurr->Height( GetFrmRstHeight() + 1 );
-			pCurr->SetRealHeight( GetFrmRstHeight() + 1 );
-			pCurr->Width(0);
-			pCurr->Truncate();
-            return nStartPos;
-		}
 		else if( GetInfo().IsDropInit() )
 		{
 			DropInit();
@@ -1628,29 +1102,6 @@ xub_StrLen SwTxtFormatter::FormatLine( const xub_StrLen nStartPos )
     if ( bOptimizeRepaint )
     {
         GetInfo().SetPaintOfst( CalcOptRepaint( nOldLineEnd, pFlyStart ) );
-        if ( pFlyStart )
-            delete pFlyStart;
-    }
-    else
-        // Special case: We do not allow an optimization of the repaint
-        // area, but during formatting the repaint offset is set to indicate
-        // a maximum value for the offset. This value has to be reset:
-        GetInfo().SetPaintOfst( 0 );
-
-    // This corrects the start of the reformat range if something has
-    // moved to the next line. Otherwise IsFirstReformat in AllowRepaintOpt
-    // will give us a wrong result if we have to reformat another line
-    GetInfo().GetParaPortion()->GetReformat()->LeftMove( GetInfo().GetIdx() );
-
-    // delete master copy of rest portion
-    if ( pSaveFld )
-        delete pSaveFld;
-
-    xub_StrLen nNewStart = nStartPos + pCurr->GetLen();
-
-    // adjust text if kana compression is enabled
-    if ( GetInfo().CompressLine() )
-    {
         SwTwips nRepaintOfst = CalcKanaAdj( pCurr );
 
         // adjust repaint offset

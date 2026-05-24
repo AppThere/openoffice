@@ -246,71 +246,6 @@ sal_Bool SwEditShell::AppendTxtNode()
  ******************************************************************************/
 
 
-SwGrfNode * SwEditShell::_GetGrfNode() const
-{
-	SwGrfNode *pGrfNode = 0;
-	SwPaM* pCrsr = GetCrsr();
-	if( !pCrsr->HasMark() ||
-		pCrsr->GetPoint()->nNode == pCrsr->GetMark()->nNode )
-		pGrfNode = pCrsr->GetPoint()->nNode.GetNode().GetGrfNode();
-
-	return pGrfNode;
-}
-/******************************************************************************
- * 		liefert Pointer auf eine Graphic, wenn CurCrsr->GetPoint() auf
- * 			 einen SwGrfNode zeigt (und GetMark nicht gesetzt ist
- * 					 oder auf die gleiche Graphic zeigt)
- ******************************************************************************/
-
-// --> OD 2005-02-09 #119353# - robust
-const Graphic* SwEditShell::GetGraphic( sal_Bool bWait ) const
-{
-    SwGrfNode* pGrfNode = _GetGrfNode();
-    // --> OD 2005-02-09 #119353# - robust
-    const Graphic* pGrf( 0L );
-    if ( pGrfNode )
-    {
-        pGrf = &(pGrfNode->GetGrf());
-        // --> OD 2007-03-01 #i73788#
-        // no load of linked graphic, if its not needed now (bWait = sal_False).
-        if ( bWait )
-        {
-            if( pGrf->IsSwapOut() ||
-                ( pGrfNode->IsLinkedFile() && GRAPHIC_DEFAULT == pGrf->GetType() ) )
-            {
-#ifdef DBG_UTIL
-                ASSERT( pGrfNode->SwapIn( bWait ) || !bWait, "Grafik konnte nicht geladen werden" );
-#else
-                pGrfNode->SwapIn( bWait );
-#endif
-            }
-        }
-        else
-        {
-            if ( pGrf->IsSwapOut() && !pGrfNode->IsLinkedFile() )
-            {
-#ifdef DBG_UTIL
-                ASSERT( pGrfNode->SwapIn( bWait ) || !bWait, "Grafik konnte nicht geladen werden" );
-#else
-                pGrfNode->SwapIn( bWait );
-#endif
-            }
-        }
-        // <--
-    }
-    return pGrf;
-    // <--
-}
-
-sal_Bool SwEditShell::IsGrfSwapOut( sal_Bool bOnlyLinked ) const
-{
-	SwGrfNode *pGrfNode = _GetGrfNode();
-	return pGrfNode &&
-		(bOnlyLinked ? ( pGrfNode->IsLinkedFile() &&
-						( GRAPHIC_DEFAULT == pGrfNode->GetGrfObj().GetType()||
-						  pGrfNode->GetGrfObj().IsSwappedOut()))
-					 : pGrfNode->GetGrfObj().IsSwappedOut());
-}
 
 // --> OD 2005-02-09 #119353# - robust
 const GraphicObject* SwEditShell::GetGraphicObj() const
@@ -855,10 +790,6 @@ sal_Bool SwEditShell::DontExpandFmt()
 	return bRet;
 }
 
-SvNumberFormatter* SwEditShell::GetNumberFormatter()
-{
-	return GetDoc()->GetNumberFormatter();
-}
 
 sal_Bool SwEditShell::RemoveInvisibleContent()
 {
@@ -868,13 +799,6 @@ sal_Bool SwEditShell::RemoveInvisibleContent()
 	return bRet;
 }
 sal_Bool SwEditShell::ConvertFieldsToText()
-{
-    StartAllAction();
-    sal_Bool bRet = GetDoc()->ConvertFieldsToText();
-    EndAllAction();
-    return bRet;
-}
-void SwEditShell::SetNumberingRestart()
 {
     StartAllAction();
     Push();
@@ -920,20 +844,6 @@ void SwEditShell::SetNumberingRestart()
                                  pTxtNd->GetNum()->GetNumber() ==
                                     pNumRule->Get( static_cast<sal_uInt16>(pTxtNd->GetActualListLevel()) ).GetStart() )
                             {
-                                //now set a the start value as attribute
-                                SwPosition aCurrentNode(*pNd);
-                                GetDoc()->SetNumRuleStart( aCurrentNode, sal_True );
-                            }
-                        }
-                    }
-                    break;
-                case ND_SECTIONNODE:
-                    // jump over hidden sections  - ignore protection!
-                    if(((SwSectionNode*)pNd)->GetSection().IsHidden() )
-                        nCurrNd = pNd->EndOfSectionIndex();
-                    break;
-                case ND_ENDNODE:
-                    {
                         break;
                     }
                 }
@@ -1023,10 +933,6 @@ long SwEditShell::MergeDoc( const SwDoc& rDoc )
 }
 
 
-const SwFtnInfo& SwEditShell::GetFtnInfo() const
-{
-	return GetDoc()->GetFtnInfo();
-}
 
 void SwEditShell::SetFtnInfo(const SwFtnInfo& rInfo)
 {
@@ -1037,36 +943,15 @@ void SwEditShell::SetFtnInfo(const SwFtnInfo& rInfo)
 	EndAllAction();
 }
 
-const SwEndNoteInfo& SwEditShell::GetEndNoteInfo() const
-{
-	return GetDoc()->GetEndNoteInfo();
-}
 
 void SwEditShell::SetEndNoteInfo(const SwEndNoteInfo& rInfo)
 {
 	StartAllAction();
-	SET_CURR_SHELL( this );
-	GetDoc()->SetEndNoteInfo(rInfo);
-	EndAllAction();
-}
-
-const SwLineNumberInfo& SwEditShell::GetLineNumberInfo() const
-{
-	return GetDoc()->GetLineNumberInfo();
-}
-
-void SwEditShell::SetLineNumberInfo(const SwLineNumberInfo& rInfo)
-{
 	StartAllAction();
 	SET_CURR_SHELL( this );
 	GetDoc()->SetLineNumberInfo(rInfo);
 	AddPaintRect( GetLayout()->Frm() );
 	EndAllAction();
-}
-
-sal_uInt16 SwEditShell::GetLinkUpdMode(sal_Bool bDocSettings) const
-{
-    return getIDocumentSettingAccess()->getLinkUpdateMode( !bDocSettings );
 }
 
 void SwEditShell::SetLinkUpdMode( sal_uInt16 nMode )
@@ -1075,17 +960,7 @@ void SwEditShell::SetLinkUpdMode( sal_uInt16 nMode )
 }
 
 
-// Schnittstelle fuer die TextInputDaten - ( fuer die Texteingabe
-// von japanischen/chinesischen Zeichen)
-SwExtTextInput* SwEditShell::CreateExtTextInput(LanguageType eInputLanguage)
-{
-	SwExtTextInput* pRet = GetDoc()->CreateExtTextInput( *GetCrsr() );
-    pRet->SetLanguage(eInputLanguage);
-	pRet->SetOverwriteCursor( SwCrsrShell::IsOverwriteCrsr() );
-	return pRet;
-}
 
-String SwEditShell::DeleteExtTextInput( SwExtTextInput* pDel, sal_Bool bInsText )
 {
 	if( !pDel )
 	{
@@ -1112,19 +987,6 @@ String SwEditShell::DeleteExtTextInput( SwExtTextInput* pDel, sal_Bool bInsText 
 		SetOverwriteCrsr( pDel->IsOverwriteCursor() );
     	const SwPosition aPos( *pDel->GetPoint() );
         GetDoc()->DeleteExtTextInput( pDel );
-
-        // In this case, the "replace" function did not set the cursor
-        // to the original position. Therefore we have to do this manually.
-        if ( ! bInsText && IsOverwriteCrsr() )
-            *GetCrsr()->GetPoint() = aPos;
-
-		EndAllAction();
-	}
-    return sRet;
-}
-
-void SwEditShell::SetExtTextInputData( const CommandExtTextInputData& rData )
-{
 	const SwPosition& rPos = *GetCrsr()->GetPoint();
 	SwExtTextInput* pInput = GetDoc()->GetExtTextInput( rPos.nNode.GetNode()
 												/*, rPos.nContent.GetIndex()*/ );
@@ -1137,51 +999,6 @@ void SwEditShell::SetExtTextInputData( const CommandExtTextInputData& rData )
 			pInput->SetInputData( rData );
 		// Cursor positionieren:
 		const SwPosition& rStt = *pInput->Start();
-		xub_StrLen nNewCrsrPos = rStt.nContent.GetIndex() + rData.GetCursorPos();
-
-		// zwar unschoen aber was hilfts
-		ShowCrsr();
-		long nDiff = nNewCrsrPos - rPos.nContent.GetIndex();
-		if( 0 > nDiff )
-            Left( (xub_StrLen)-nDiff, CRSR_SKIP_CHARS );
-		else if( 0 < nDiff )
-            Right( (xub_StrLen)nDiff, CRSR_SKIP_CHARS );
-
-		SetOverwriteCrsr( rData.IsCursorOverwrite() );
-
-		EndAllAction();
-
-		if( !rData.IsCursorVisible() )	// must be called after the EndAction
-			HideCrsr();
-	}
-}
-
-void SwEditShell::TransliterateText( sal_uInt32 nType )
-{
-    utl::TransliterationWrapper aTrans( ::comphelper::getProcessServiceFactory(), nType );
-	StartAllAction();
-	SET_CURR_SHELL( this );
-
-	SwPaM* pCrsr = GetCrsr();
-	if( pCrsr->GetNext() != pCrsr )
-	{
-        GetDoc()->GetIDocumentUndoRedo().StartUndo(UNDO_EMPTY, NULL);
-		FOREACHPAM_START( this )
-
-		if( PCURCRSR->HasMark() )
-			GetDoc()->TransliterateText( *PCURCRSR, aTrans );
-
-		FOREACHPAM_END()
-        GetDoc()->GetIDocumentUndoRedo().EndUndo(UNDO_EMPTY, NULL);
-	}
-	else
-		GetDoc()->TransliterateText( *pCrsr, aTrans );
-
-	EndAllAction();
-}
-
-void SwEditShell::CountWords( SwDocStat& rStat ) const
-{
     FOREACHPAM_START( this )
 
         if( PCURCRSR->HasMark() )
@@ -1190,9 +1007,3 @@ void SwEditShell::CountWords( SwDocStat& rStat ) const
     FOREACHPAM_END()
 }
 
-void SwEditShell::ApplyViewOptions( const SwViewOption &rOpt )
-{
-	SwCrsrShell::StartAction();
-	ViewShell::ApplyViewOptions( rOpt );
-	SwEditShell::EndAction();
-}

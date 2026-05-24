@@ -54,58 +54,8 @@ using namespace ::com::sun::star;
 using namespace ::com::sun::star::lang;
 using namespace ::com::sun::star::util;
 
-SV_DECL_PTRARR_SORT( SwpFmts, SwFmt*, 0, 4 )
-SV_IMPL_PTRARR_SORT( SwpFmts, SwFmt* )
-
-	// Sonderbehandlung fuer SvxFontItem, nur den Namen vergleichen:
-int CmpAttr( const SfxPoolItem& rItem1, const SfxPoolItem& rItem2 )
-{
-	switch( rItem1.Which() )
-	{
-	case RES_CHRATR_FONT:
-		return ((SvxFontItem&)rItem1).GetFamilyName() ==
-				((SvxFontItem&)rItem2).GetFamilyName();
-
-	case RES_CHRATR_COLOR:
-		return ((SvxColorItem&)rItem1).GetValue().IsRGBEqual(
-								((SvxColorItem&)rItem2).GetValue() );
-	case RES_PAGEDESC:
-		return ((SwFmtPageDesc&)rItem1).GetNumOffset() ==
-						((SwFmtPageDesc&)rItem2).GetNumOffset() &&
-				((SwFmtPageDesc&)rItem1).GetPageDesc() ==
-						((SwFmtPageDesc&)rItem2).GetPageDesc();
-	}
-	return rItem1 == rItem2;
-}
 
 
-const SwTxtAttr* GetFrwrdTxtHint( const SwpHints& rHtsArr, sal_uInt16& rPos,
-									xub_StrLen nCntntPos )
-{
-	while( rPos < rHtsArr.Count() )
-	{
-		const SwTxtAttr *pTxtHt = rHtsArr.GetStart( rPos++ );
-		// der Start vom Attribut muss innerhalb des Bereiches liegen !!
-		if( *pTxtHt->GetStart() >= nCntntPos )
-			return pTxtHt; 		// gueltiges TextAttribut
-	}
-	return 0;			 		// kein gueltiges TextAttribut
-}
-
-
-const SwTxtAttr* GetBkwrdTxtHint( const SwpHints& rHtsArr, sal_uInt16& rPos,
-								  xub_StrLen nCntntPos )
-{
-	while( rPos > 0 )
-	{
-		//Hack mit cast fuer das Update
-		const SwTxtAttr *pTxtHt = rHtsArr.GetStart( --rPos );
-		// der Start vom Attribut muss innerhalb des Bereiches liegen !!
-		if( *pTxtHt->GetStart() < nCntntPos )
-			return pTxtHt; 		// gueltiges TextAttribut
-	}
-	return 0; 					// kein gueltiges TextAttribut
-}
 
 
 void lcl_SetAttrPam( SwPaM & rPam, xub_StrLen nStart, const xub_StrLen* pEnde,
@@ -127,115 +77,7 @@ void lcl_SetAttrPam( SwPaM & rPam, xub_StrLen nStart, const xub_StrLen* pEnde,
 	{
 		if( bTstEnde && *pEnde > nCntntPos )
 			rPam.GetPoint()->nContent = nCntntPos;
-		else
-			rPam.GetPoint()->nContent = *pEnde;
-	}
-}
-
-//------------------ Suche nach einem Text Attribut -----------------------
-
-// diese Funktion sucht in einem TextNode nach dem vorgegebenen Attribut.
-// Wird es gefunden, dann hat der SwPaM den Bereich der das Attribut
-// umspannt, unter Beachtung des Suchbereiches
-
-
-sal_Bool lcl_Search( const SwTxtNode& rTxtNd, SwPaM& rPam,
-					const SfxPoolItem& rCmpItem,
-					SwMoveFn fnMove, sal_Bool bValue )
-{
-	if ( !rTxtNd.HasHints() )
-		return sal_False;
-	const SwTxtAttr *pTxtHt = 0;
-	sal_Bool bForward = fnMove == fnMoveForward;
-	sal_uInt16 nPos = bForward ? 0 : rTxtNd.GetSwpHints().Count();
-	xub_StrLen nCntntPos = rPam.GetPoint()->nContent.GetIndex();
-
-	while( 0 != ( pTxtHt=(*fnMove->fnGetHint)(rTxtNd.GetSwpHints(),nPos,nCntntPos)))
-		if( pTxtHt->Which() == rCmpItem.Which() &&
-			( !bValue || CmpAttr( pTxtHt->GetAttr(), rCmpItem )))
-		{
-			lcl_SetAttrPam( rPam, *pTxtHt->GetStart(), pTxtHt->End(), bForward );
-			return sal_True;
-		}
-	return sal_False;
-}
-
-
-//------------------ Suche nach mehren Text Attributen -------------------
-
-struct _SwSrchChrAttr
-{
-	sal_uInt16 nWhich;
-	xub_StrLen nStt, nEnd;
-
-	_SwSrchChrAttr( const SfxPoolItem& rItem,
-					xub_StrLen nStart, xub_StrLen nAnyEnd )
-		: nWhich( rItem.Which() ), nStt( nStart ), nEnd( nAnyEnd )
-	{}
-};
-
-class SwAttrCheckArr
-{
-	_SwSrchChrAttr *pFndArr, *pStackArr;
-	xub_StrLen nNdStt, nNdEnd;
-	sal_uInt16 nArrStart, nArrLen;
-	sal_uInt16 nFound, nStackCnt;
-	SfxItemSet aCmpSet;
-	sal_Bool bNoColls;
-	sal_Bool bForward;
-
-public:
-	SwAttrCheckArr( const SfxItemSet& rSet, int bForward, int bNoCollections );
-	~SwAttrCheckArr();
-
-	void SetNewSet( const SwTxtNode& rTxtNd, const SwPaM& rPam );
-
-	// wieviele Attribute ueberhaupt ??
-	sal_uInt16 Count() const 	{ return aCmpSet.Count(); }
-	int Found() const 		{ return nFound == aCmpSet.Count(); }
-	int CheckStack();
-
-	xub_StrLen Start() const;
-	xub_StrLen End() const;
-
-	xub_StrLen GetNdStt() const { return nNdStt; }
-	xub_StrLen GetNdEnd() const { return nNdEnd; }
-
-	int SetAttrFwd( const SwTxtAttr& rAttr );
-	int SetAttrBwd( const SwTxtAttr& rAttr );
-};
-
-
-
-SwAttrCheckArr::SwAttrCheckArr( const SfxItemSet& rSet, int bFwd,
-								int bNoCollections )
-	: aCmpSet( *rSet.GetPool(), RES_CHRATR_BEGIN, RES_TXTATR_END-1 )
-{
 	aCmpSet.Put( rSet, sal_False );
-	bNoColls = 0 != bNoCollections;
-
-	bForward = 0 != bFwd;
-
-	// Bestimmen den Bereich des Fnd/Stack-Arrays (Min/Max)
-	SfxItemIter aIter( aCmpSet );
-	nArrStart = aCmpSet.GetWhichByPos( aIter.GetFirstPos() );
-	nArrLen = aCmpSet.GetWhichByPos( aIter.GetLastPos() ) - nArrStart+1;
-
-    char* pFndChar  = new char[ nArrLen * sizeof(_SwSrchChrAttr) ];
-    char* pStackChar = new char[ nArrLen * sizeof(_SwSrchChrAttr) ];
-
-    pFndArr = (_SwSrchChrAttr*)pFndChar;
-    pStackArr = (_SwSrchChrAttr*)pStackChar;
-}
-
-SwAttrCheckArr::~SwAttrCheckArr()
-{
-    delete[] (char*)pFndArr;
-    delete[] (char*)pStackArr;
-}
-
-void SwAttrCheckArr::SetNewSet( const SwTxtNode& rTxtNd, const SwPaM& rPam )
-{
 	memset( pFndArr, 0, nArrLen * sizeof(_SwSrchChrAttr) );
 	memset( pStackArr, 0, nArrLen * sizeof(_SwSrchChrAttr) );
 	nFound = 0;
@@ -251,85 +93,6 @@ void SwAttrCheckArr::SetNewSet( const SwTxtNode& rTxtNd, const SwPaM& rPam )
 	else
 	{
 		nNdEnd = rPam.GetPoint()->nContent.GetIndex();
-		nNdStt = rPam.GetPoint()->nNode == rPam.GetMark()->nNode
-				? rPam.GetMark()->nContent.GetIndex()
-				: 0;
-	}
-
-    if( bNoColls && !rTxtNd.HasSwAttrSet() )
-		return ;
-
-	const SfxItemSet& rSet = rTxtNd.GetSwAttrSet();
-//	if( !rSet.Count() )
-//		return;
-
-	SfxItemIter aIter( aCmpSet );
-	const SfxPoolItem* pItem = aIter.GetCurItem();
-	const SfxPoolItem* pFndItem;
-	sal_uInt16 nWhich;
-
-	while( sal_True )
-	{
-		// nur testen, ob vorhanden ist ?
-		if( IsInvalidItem( pItem ) )
-		{
-			nWhich = aCmpSet.GetWhichByPos( aIter.GetCurPos() );
-			if( RES_TXTATR_END <= nWhich )
-				break;				// Ende der TextAttribute
-
-			if( SFX_ITEM_SET == rSet.GetItemState( nWhich, !bNoColls, &pFndItem )
-				&& !CmpAttr( *pFndItem, rSet.GetPool()->GetDefaultItem( nWhich ) ))
-			{
-				pFndArr[ nWhich - nArrStart ] =
-					_SwSrchChrAttr( *pFndItem, nNdStt, nNdEnd );
-				nFound++;
-			}
-		}
-		else
-		{
-			if( RES_TXTATR_END <= (nWhich = pItem->Which() ))
-				break;				// Ende der TextAttribute
-
-//JP 27.02.95: wenn nach defaults gesucht wird, dann muss man bis zum Pool
-//				runter
-//			if( SFX_ITEM_SET == rSet.GetItemState( nWhich, !bNoColls, &pFndItem )
-//                && *pFndItem == *pItem )
-			if( CmpAttr( rSet.Get( nWhich, !bNoColls ), *pItem ) )
-			{
-				pFndArr[ nWhich - nArrStart ] =
-					_SwSrchChrAttr( *pItem, nNdStt, nNdEnd );
-				nFound++;
-			}
-		}
-
-		if( aIter.IsAtEnd() )
-			break;
-		pItem = aIter.NextItem();
-	}
-}
-
-static bool
-lcl_IsAttributeIgnorable(xub_StrLen const nNdStart, xub_StrLen const nNdEnd,
-        _SwSrchChrAttr const& rTmp)
-{
-    // #i115528#: if there is a paragraph attribute, it has been added by the
-    // SwAttrCheckArr ctor, and nFound is 1.
-    // if the paragraph is entirely covered by hints that override the paragraph
-    // attribute, then this function must find an attribute to decrement nFound!
-    // so check for an empty search range, let attributes that start/end there
-    // cover it, and hope for the best...
-    return ((nNdEnd == nNdStart)
-            ? ((rTmp.nEnd <  nNdStart) || (nNdEnd <  rTmp.nStt))
-            : ((rTmp.nEnd <= nNdStart) || (nNdEnd <= rTmp.nStt)));
-}
-
-int SwAttrCheckArr::SetAttrFwd( const SwTxtAttr& rAttr )
-{
-	_SwSrchChrAttr aTmp( rAttr.GetAttr(), *rAttr.GetStart(), *rAttr.GetAnyEnd() );
-
-    // ignore all attributes not in search range
-    if (lcl_IsAttributeIgnorable(nNdStt, nNdEnd, aTmp))
-    {
         return Found();
     }
 
@@ -374,109 +137,6 @@ int SwAttrCheckArr::SetAttrFwd( const SwTxtAttr& rAttr )
 			_SwSrchChrAttr* pArrPtr;
 			if( nFound )
 				for( pArrPtr = pFndArr, n = 0; n < nArrLen;
-					++n, ++pArrPtr )
-					if( pArrPtr->nWhich && pArrPtr->nEnd <= aTmp.nStt )
-					{
-						pArrPtr->nWhich = 0;		// geloescht
-						nFound--;
-					}
-
-			// loesche erstmal alle, die bis zu der Start Position schon wieder
-			// ungueltig sind. Und verschiebe alle die "offen" sind, heisst ueber
-			// die Start Position ragen, vom Stack in den FndSet
-
-			if( nStackCnt )
-				for( pArrPtr = pStackArr, n=0; n < nArrLen; ++n, ++pArrPtr )
-				{
-					if( !pArrPtr->nWhich )
-						continue;
-
-					if( pArrPtr->nEnd <= aTmp.nStt )
-					{
-						pArrPtr->nWhich = 0;		// geloescht
-						if( !--nStackCnt )
-							break;
-					}
-					else if( pArrPtr->nStt <= aTmp.nStt )
-					{
-						if( ( pCmp = &pFndArr[ n ])->nWhich )
-						{
-							if( pCmp->nEnd < pArrPtr->nEnd )		// erweitern
-								pCmp->nEnd = pArrPtr->nEnd;
-						}
-						else
-						{
-							*pCmp = *pArrPtr;
-							nFound++;
-						}
-						pArrPtr->nWhich = 0;
-						if( !--nStackCnt )
-							break;
-					}
-				}
-
-			sal_Bool bContinue = sal_False;
-
-			if( SFX_ITEM_DONTCARE == eState  )
-			{
-				// wird Attribut gueltig ?
-				if( !CmpAttr( aCmpSet.GetPool()->GetDefaultItem( nWhch ),
-					*pTmpItem ))
-				{
-					// suche das Attribut und erweiter es gegebenenfalls
-					if( !( pCmp = &pFndArr[ nWhch - nArrStart ])->nWhich )
-					{
-						*pCmp = aTmp;				// nicht gefunden, eintragen
-						nFound++;
-					}
-					else if( pCmp->nEnd < aTmp.nEnd )		// erweitern ?
-						pCmp->nEnd = aTmp.nEnd;
-
-					bContinue = sal_True;
-				}
-			}
-			// wird Attribut gueltig ?
-			else if(  CmpAttr( *pItem, *pTmpItem ) )
-			{
-				pFndArr[ nWhch - nArrStart ] = aTmp;
-				++nFound;
-				bContinue = sal_True;
-			}
-
-			// tja, dann muss es auf den Stack
-			if( !bContinue && ( pCmp = &pFndArr[ nWhch - nArrStart ])->nWhich )
-			{
-				// vorhanden, auf den Stack. Aber nur wenn es noch grosser ist
-				if( pCmp->nEnd > aTmp.nEnd )
-				{
-					ASSERT( !pStackArr[ nWhch - nArrStart ].nWhich,
-									"Stack-Platz ist noch belegt" );
-
-		// ---------
-		// JP 22.08.96: nur Ende manipulieren reicht nicht. Bug 30547
-		//			pCmp->nStt = aTmp.nEnd;
-					if( aTmp.nStt <= pCmp->nStt )
-						pCmp->nStt = aTmp.nEnd;
-					else
-						pCmp->nEnd = aTmp.nStt;
-		// ---------
-
-					pStackArr[ nWhch - nArrStart ] = *pCmp;
-					nStackCnt++;
-				}
-				pCmp->nWhich = 0;
-				nFound--;
-			}
-		}
-		if( pIter )
-		{
-			nWhch = pIter->NextWhich();
-			while( nWhch &&
-				SFX_ITEM_SET != pSet->GetItemState( nWhch, sal_True, &pTmpItem ) )
-				nWhch = pIter->NextWhich();
-			if( !nWhch )
-				break;
-		}
 		else
 			break;
 	}
@@ -529,18 +189,6 @@ int SwAttrCheckArr::SetAttrBwd( const SwTxtAttr& rAttr )
 		{
 			sal_uInt16 n;
 			_SwSrchChrAttr* pCmp;
-
-			// loesche erstmal alle, die bis zu der Start Position schon wieder
-			// ungueltig sind:
-
-			_SwSrchChrAttr* pArrPtr;
-			if( nFound )
-				for( pArrPtr = pFndArr, n = 0; n < nArrLen; ++n, ++pArrPtr )
-					if( pArrPtr->nWhich && pArrPtr->nStt >= aTmp.nEnd )
-					{
-						pArrPtr->nWhich = 0;		// geloescht
-						nFound--;
-					}
 
 			// loesche erstmal alle, die bis zu der Start Position schon wieder
 			// ungueltig sind. Und verschiebe alle die "offen" sind, heisst ueber
@@ -705,158 +353,8 @@ int SwAttrCheckArr::CheckStack()
 
 
 
-int lcl_SearchForward( const SwTxtNode& rTxtNd, SwAttrCheckArr& rCmpArr,
-							SwPaM& rPam )
-{
-	xub_StrLen nEndPos, nSttPos;
-	rCmpArr.SetNewSet( rTxtNd, rPam );
-	if( !rTxtNd.HasHints() )
-	{
-		if( !rCmpArr.Found() )
-			return sal_False;
-		nEndPos = rCmpArr.GetNdEnd();
-		lcl_SetAttrPam( rPam, rCmpArr.GetNdStt(), &nEndPos, sal_True );
-		return sal_True;
-	}
-
-	// dann gehe mal durch das nach "Start" sortierte Array
-	const SwpHints& rHtArr = rTxtNd.GetSwpHints();
-	const SwTxtAttr* pAttr;
-	sal_uInt16 nPos = 0;
-
-	// sollte jetzt schon alles vorhanden sein, dann teste, mit welchem
-	// das wieder beendet wird.
-	if( rCmpArr.Found() )
-	{
-		for( ; nPos < rHtArr.Count(); ++nPos )
-			if( !rCmpArr.SetAttrFwd( *( pAttr = rHtArr.GetStart( nPos )) ) )
-			{
-				if( rCmpArr.GetNdStt() < *pAttr->GetStart() )
-				{
-					// dann haben wir unser Ende:
-					lcl_SetAttrPam( rPam, rCmpArr.GetNdStt(),
-								pAttr->GetStart(), sal_True );
-					return sal_True;
-				}
-				// ansonsten muessen wir weiter suchen
-				break;
-			}
-
-		if( nPos == rHtArr.Count() && rCmpArr.Found() )
-		{
-			// dann haben wir unseren Bereich
-			nEndPos = rCmpArr.GetNdEnd();
-			lcl_SetAttrPam( rPam, rCmpArr.GetNdStt(), &nEndPos, sal_True );
-			return sal_True;
-		}
-	}
-
-	for( ; nPos < rHtArr.Count(); ++nPos )
-		if( rCmpArr.SetAttrFwd( *( pAttr = rHtArr.GetStart( nPos )) ) )
-		{
-			// sollten noch mehr auf der gleichen Position anfangen ??
-			// auch die noch mit testen !!
-			nSttPos = *pAttr->GetStart();
-			while( ++nPos < rHtArr.Count() && nSttPos ==
-					*( pAttr = rHtArr.GetStart( nPos ))->GetStart() &&
-					rCmpArr.SetAttrFwd( *pAttr ) )
-				;
-			if( !rCmpArr.Found() )
-				continue;
-
-			// dann haben wir den Bereich zusammen
-			if( (nSttPos = rCmpArr.Start()) > (nEndPos = rCmpArr.End()) )
-				return sal_False;
-			lcl_SetAttrPam( rPam, nSttPos, &nEndPos, sal_True );
-			return sal_True;
-		}
-
-	if( !rCmpArr.CheckStack() ||
-		(nSttPos = rCmpArr.Start()) > (nEndPos = rCmpArr.End()) )
-		return sal_False;
-	lcl_SetAttrPam( rPam, nSttPos, &nEndPos, sal_True );
-	return sal_True;
-}
 
 
-int lcl_SearchBackward( const SwTxtNode& rTxtNd, SwAttrCheckArr& rCmpArr,
-							SwPaM& rPam )
-{
-	xub_StrLen nEndPos, nSttPos;
-	rCmpArr.SetNewSet( rTxtNd, rPam );
-	if( !rTxtNd.HasHints() )
-	{
-		if( !rCmpArr.Found() )
-			return sal_False;
-		nEndPos = rCmpArr.GetNdEnd();
-		lcl_SetAttrPam( rPam, rCmpArr.GetNdStt(), &nEndPos, sal_False );
-		return sal_True;
-	}
-
-	// dann gehe mal durch das nach "Start" sortierte Array
-	const SwpHints& rHtArr = rTxtNd.GetSwpHints();
-	const SwTxtAttr* pAttr;
-	sal_uInt16 nPos = rHtArr.Count();
-
-	// sollte jetzt schon alles vorhanden sein, dann teste, mit welchem
-	// das wieder beendet wird.
-	if( rCmpArr.Found() )
-	{
-		while( nPos )
-			if( !rCmpArr.SetAttrBwd( *( pAttr = rHtArr.GetEnd( --nPos )) ) )
-			{
-				nSttPos = *pAttr->GetAnyEnd();
-				if( nSttPos < rCmpArr.GetNdEnd() )
-				{
-					// dann haben wir unser Ende:
-					nEndPos = rCmpArr.GetNdEnd();
-					lcl_SetAttrPam( rPam, nSttPos, &nEndPos, sal_False );
-					return sal_True;
-				}
-
-				// ansonsten muessen wir weiter suchen
-				break;
-			}
-
-		if( !nPos && rCmpArr.Found() )
-		{
-			// dann haben wir unseren Bereich
-			nEndPos = rCmpArr.GetNdEnd();
-			lcl_SetAttrPam( rPam, rCmpArr.GetNdStt(), &nEndPos, sal_False );
-			return sal_True;
-		}
-	}
-
-	while( nPos )
-		if( rCmpArr.SetAttrBwd( *( pAttr = rHtArr.GetEnd( --nPos )) ) )
-		{
-			// sollten noch mehr auf der gleichen Position anfangen ??
-			// auch die noch mit testen !!
-			if( nPos )
-			{
-				nEndPos = *pAttr->GetAnyEnd();
-				while( --nPos && nEndPos ==
-						*( pAttr = rHtArr.GetEnd( nPos ))->GetAnyEnd() &&
-						rCmpArr.SetAttrBwd( *pAttr ) )
-					;
-			}
-			if( !rCmpArr.Found() )
-				continue;
-
-
-			// dann haben wir den Bereich zusammen
-			if( (nSttPos = rCmpArr.Start()) > (nEndPos = rCmpArr.End()) )
-				return sal_False;
-			lcl_SetAttrPam( rPam, nSttPos, &nEndPos, sal_False );
-			return sal_True;
-		}
-
-	if( !rCmpArr.CheckStack() ||
-		(nSttPos = rCmpArr.Start()) > (nEndPos = rCmpArr.End()) )
-		return sal_False;
-	lcl_SetAttrPam( rPam, nSttPos, &nEndPos, sal_False );
-	return sal_True;
-}
 
 
 int lcl_Search( const SwCntntNode& rCNd, const SfxItemSet& rCmpSet, sal_Bool bNoColls )
@@ -957,14 +455,6 @@ sal_Bool SwPaM::Find( const SfxPoolItem& rAttr, sal_Bool bValue, SwMoveFn fnMove
         if( !pNode->HasSwAttrSet() )
 		{
 			const SwFmt* pTmpFmt = pNode->GetFmtColl();
-			if( aFmtArr.Count() && aFmtArr.Seek_Entry( pTmpFmt ))
-				continue; 	// die Collection wurde schon mal befragt
-			aFmtArr.Insert( pTmpFmt );
-		}
-
-		if( SFX_ITEM_SET == pNode->GetSwAttrSet().GetItemState( nWhich,
-			sal_True, &pItem ) && ( !bValue || *pItem == rAttr ) )
-		{
 			// FORWARD:  Point an das Ende, GetMark zum Anfanf vom Node
 			// BACKWARD: Point zum Anfang,	GetMark an das Ende vom Node
 			// und immer nach der Logik: inkl. Start, exkl. End !!!
@@ -1030,20 +520,6 @@ sal_Bool SwPaM::Find( const SfxItemSet& rSet, sal_Bool bNoColls, SwMoveFn fnMove
 	{
 		if( aCmpArr.Count() )
 		{
-			if( !pNode->IsTxtNode() )       // CharAttr sind nur in TextNodes
-				continue;
-
-			if( (!aOtherSet.Count() ||
-                lcl_Search( *pNode, aOtherSet, bNoColls )) &&
-				(*fnSearch)( *(SwTxtNode*)pNode, aCmpArr, *pPam ))
-			{
-				// setze auf die Werte vom Attribut
-				SetMark();
-				*GetPoint() = *pPam->GetPoint();
-				*GetMark() = *pPam->GetMark();
-				bFound = sal_True;
-				break;
-			}
 			continue;		// TextAttribute
 		}
 
@@ -1083,26 +559,6 @@ sal_Bool SwPaM::Find( const SfxItemSet& rSet, sal_Bool bNoColls, SwMoveFn fnMove
 
 //------------------ Methoden vom SwCursor ---------------------------
 
-// Parameter fuer das Suchen vom Attributen
-struct SwFindParaAttr : public SwFindParas
-{
-	sal_Bool bValue;
-	const SfxItemSet *pSet, *pReplSet;
-	const SearchOptions *pSearchOpt;
-	SwCursor& rCursor;
-	utl::TextSearch* pSTxt;
-
-	SwFindParaAttr( const SfxItemSet& rSet, sal_Bool bNoCollection,
-					const SearchOptions* pOpt, const SfxItemSet* pRSet,
-					SwCursor& rCrsr )
-        : bValue( bNoCollection ), pSet( &rSet ), pReplSet( pRSet ),
-          pSearchOpt( pOpt ), rCursor( rCrsr ),pSTxt( 0 ) {}
-
-    virtual ~SwFindParaAttr()   { delete pSTxt; }
-
-	virtual int Find( SwPaM* , SwMoveFn , const SwPaM*, sal_Bool bInReadOnly );
-	virtual int IsReplaceMode() const;
-};
 
 
 int SwFindParaAttr::Find( SwPaM* pCrsr, SwMoveFn fnMove, const SwPaM* pRegion,
@@ -1117,8 +573,6 @@ int SwFindParaAttr::Find( SwPaM* pCrsr, SwMoveFn fnMove, const SwPaM* pRegion,
 	if( bInReadOnly && (bReplaceAttr || bReplaceTxt ))
 		bInReadOnly = sal_False;
 
-	// wir suchen nach Attributen, soll zusaetzlich Text gesucht werden ?
-	{
 		SwPaM aRegion( *pRegion->GetMark(), *pRegion->GetPoint() );
 		SwPaM* pTextRegion = &aRegion;
 		SwPaM aSrchPam( *pCrsr->GetPoint() );
@@ -1192,20 +646,6 @@ int SwFindParaAttr::Find( SwPaM* pCrsr, SwMoveFn fnMove, const SwPaM* pRegion,
 					}
 					else
 						bCheckRegion = sal_False;
-				}
-				if( !bCheckRegion || *aRegion.GetPoint() <= *pPos )
-					return FIND_NOT_FOUND;		// nicht gefunden
-			}*/
-			*aRegion.GetMark() = *aSrchPam.GetPoint();
-		}
-
-		*pCrsr->GetPoint() = *aSrchPam.GetPoint();
-		pCrsr->SetMark();
-		*pCrsr->GetMark() = *aSrchPam.GetMark();
-	}
-
-	if( bReplaceTxt )
-	{
         const bool bRegExp(
                 SearchAlgorithms_REGEXP == pSearchOpt->algorithmType);
 		SwIndex& rSttCntIdx = pCrsr->Start()->nContent;

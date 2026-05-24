@@ -66,82 +66,6 @@
 #define FIND_MAX_GLOS 20
 
 
-struct TripleString
-{
-	String sGroup;
-	String sBlock;
-	String sShort;
-};
-
-typedef TripleString* TripleStringPtr;
-SV_DECL_PTRARR_DEL( TripleStrings, TripleStringPtr, 0, 4 )
-SV_IMPL_PTRARR( TripleStrings, TripleStringPtr )
-
-class SwGlossDecideDlg : public ModalDialog
-{
-	OKButton 		aOk;
-	CancelButton 	aCancel;
-	HelpButton		aHelp;
-	ListBox			aListLB;
-    FixedLine       aFL;
-
-	DECL_LINK(DoubleClickHdl, ListBox*);
-	DECL_LINK(SelectHdl, ListBox*);
-
-	public:
-		SwGlossDecideDlg(Window* pParent);
-	ListBox& 	GetListBox() {return aListLB;}
-};
-
-/*-----------------21.01.97 13.25-------------------
-
---------------------------------------------------*/
-
-SwGlossDecideDlg::SwGlossDecideDlg(Window* pParent) :
-	ModalDialog(pParent, SW_RES(DLG_GLOSSARY_DECIDE_DLG)),
-	aOk(this, 		SW_RES(PB_OK)),
-	aCancel(this, 	SW_RES(PB_CANCEL)),
-	aHelp(this, 	SW_RES(PB_HELP)),
-	aListLB(this, 	SW_RES(LB_LIST)),
-    aFL(this,    SW_RES(FL_GLOSS))
-{
-	FreeResource();
-	aListLB.SetDoubleClickHdl(LINK(this, SwGlossDecideDlg, DoubleClickHdl));
-	aListLB.SetSelectHdl(LINK(this, SwGlossDecideDlg, SelectHdl));
-}
-
-/*-----------------21.01.97 13.25-------------------
-
---------------------------------------------------*/
-
-IMPL_LINK(SwGlossDecideDlg, DoubleClickHdl, ListBox*, EMPTYARG)
-{
-	EndDialog(RET_OK);
-	return 0;
-}
-/*-----------------21.01.97 13.29-------------------
-
---------------------------------------------------*/
-
-IMPL_LINK(SwGlossDecideDlg, SelectHdl, ListBox*, EMPTYARG)
-{
-	aOk.Enable(LISTBOX_ENTRY_NOTFOUND != aListLB.GetSelectEntryPos());
-	return 0;
-}
-
-/********************************************************************
-
-********************************************************************/
-
-
-SwGlossaryList::SwGlossaryList() :
-	bFilled(sal_False)
-{
-	SvtPathOptions aPathOpt;
-	sPath = aPathOpt.GetAutoTextPath();
-	SetTimeout(GLOS_TIMEOUT);
-}
-
 /********************************************************************
 
 ********************************************************************/
@@ -149,23 +73,9 @@ SwGlossaryList::SwGlossaryList() :
 
 SwGlossaryList::~SwGlossaryList()
 {
-	ClearGroups();
-}
-
-/********************************************************************
- * Wenn der GroupName bereits bekannt ist, dann wird nur
- * rShortName gefuellt, sonst wird rGroupName ebenfals gesetzt und
- * bei Bedarf nach der richtigen Gruppe gefragt
-********************************************************************/
-
-
-sal_Bool SwGlossaryList::GetShortName(const String& rLongName,
-								String& rShortName, String& rGroupName )
-{
 	if(!bFilled)
 		Update();
 
-	TripleStrings aTripleStrings;
 
 	sal_uInt16 nCount = aGroupArr.Count();
 	sal_uInt16 nFound = 0;
@@ -178,19 +88,6 @@ sal_Bool SwGlossaryList::GetShortName(const String& rLongName,
 				String sLong = pGroup->sLongNames.GetToken(j, STRING_DELIM);
 				if((rLongName == sLong))
 				{
-					TripleString* pTriple = new TripleString;
-					pTriple->sGroup = pGroup->sName;
-					pTriple->sBlock = sLong;
-					pTriple->sShort = pGroup->sShortNames.GetToken(j, STRING_DELIM);
-					aTripleStrings.Insert(pTriple, nFound++);
-				}
-			}
-	}
-
-	sal_Bool bRet = sal_False;
-	nCount = aTripleStrings.Count();
-	if(1 == nCount )
-	{
 		TripleString* pTriple = aTripleStrings[0];
 		rShortName = pTriple->sShort;
 		rGroupName = pTriple->sGroup;
@@ -209,14 +106,6 @@ sal_Bool SwGlossaryList::GetShortName(const String& rLongName,
 			rLB.InsertEntry(aTripleStrings[i]->sGroup.GetToken(0, GLOS_DELIM));
 
 		rLB.SelectEntryPos(0);
-		if(RET_OK == aDlg.Execute() &&
-			LISTBOX_ENTRY_NOTFOUND != rLB.GetSelectEntryPos())
-		{
-			TripleString* pTriple = aTripleStrings[rLB.GetSelectEntryPos()];
-			rShortName = pTriple->sShort;
-			rGroupName = pTriple->sGroup;
-			bRet = sal_True;
-		}
 		else
 			bRet = sal_False;
 	}
@@ -426,16 +315,6 @@ void SwGlossaryList::Timeout()
 ********************************************************************/
 
 
-AutoTextGroup*	SwGlossaryList::FindGroup(const String& rGroupName)
-{
-	for(sal_uInt16 i = 0; i < aGroupArr.Count(); i++)
-	{
-		AutoTextGroup* pRet = aGroupArr.GetObject(i);
-		if(pRet->sName == rGroupName)
-			return pRet;
-	}
-	return 0;
-}
 
 /********************************************************************
 
@@ -460,39 +339,6 @@ void SwGlossaryList::FillGroup(AutoTextGroup* pGroup, SwGlossaries* pGlossaries)
 	pGlossaries->PutGroupDoc(pBlock);
 }
 
-/********************************************************************
-	Alle (nicht mehr als FIND_MAX_GLOS) gefunden Bausteine mit
-	passendem Anfang zurueckgeben
-********************************************************************/
-
-sal_Bool SwGlossaryList::HasLongName(const String& rBegin, SvStringsISortDtor* pLongNames )
-{
-	if(!bFilled)
-		Update();
-	sal_uInt16 nFound = 0;
-	sal_uInt16 nCount = aGroupArr.Count();
-	sal_uInt16 nBeginLen = rBegin.Len();
-	const ::utl::TransliterationWrapper& rSCmp = GetAppCmpStrIgnore();
-
-	for(sal_uInt16 i = 0; i < nCount; i++ )
-	{
-		AutoTextGroup* pGroup = aGroupArr.GetObject(i);
-		for(sal_uInt16 j = 0; j < pGroup->nCount; j++)
-		{
-			String sBlock = pGroup->sLongNames.GetToken(j, STRING_DELIM);
-			if( rSCmp.isEqual( sBlock.Copy(0, nBeginLen), rBegin ) &&
-				nBeginLen + 1 < sBlock.Len())
-			{
-				String* pBlock = new String(sBlock);
-				pLongNames->Insert(pBlock);
-				nFound++;
-				if(FIND_MAX_GLOS == nFound)
-					break;
-			}
-		}
-	}
-	return nFound > 0;
-}
 
 /********************************************************************
 

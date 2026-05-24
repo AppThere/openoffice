@@ -53,40 +53,6 @@ void lcl_FillGreetingsBox(ListBox& rBox,
         rBox.InsertEntry(rEntries[nEntry]);
     rBox.SelectEntryPos((sal_uInt16)rConfig.GetCurrentGreeting(eType));
 }
-// -----------------------------------------------------------------------
-void lcl_FillGreetingsBox(ComboBox& rBox,
-                        SwMailMergeConfigItem& rConfig,
-                        SwMailMergeConfigItem::Gender eType)
-{
-    const Sequence< ::rtl::OUString> rEntries = rConfig.GetGreetings(eType);
-    for(sal_Int32 nEntry = 0; nEntry < rEntries.getLength(); ++nEntry)
-        rBox.InsertEntry(rEntries[nEntry]);
-    rBox.SelectEntryPos((sal_uInt16)rConfig.GetCurrentGreeting(eType));
-}
-// -----------------------------------------------------------------------
-void lcl_StoreGreetingsBox(ListBox& rBox,
-                        SwMailMergeConfigItem& rConfig,
-                        SwMailMergeConfigItem::Gender eType)
-{
-    Sequence< ::rtl::OUString> aEntries(rBox.GetEntryCount());
-    ::rtl::OUString* pEntries = aEntries.getArray();
-    for(sal_uInt16 nEntry = 0; nEntry < rBox.GetEntryCount(); ++nEntry)
-        pEntries[nEntry] = rBox.GetEntry(nEntry);
-    rConfig.SetGreetings(eType, aEntries);
-    rConfig.SetCurrentGreeting(eType, rBox.GetSelectEntryPos());
-}
-// -----------------------------------------------------------------------
-void lcl_StoreGreetingsBox(ComboBox& rBox,
-                        SwMailMergeConfigItem& rConfig,
-                        SwMailMergeConfigItem::Gender eType)
-{
-    Sequence< ::rtl::OUString> aEntries(rBox.GetEntryCount());
-    ::rtl::OUString* pEntries = aEntries.getArray();
-    for(sal_uInt16 nEntry = 0; nEntry < rBox.GetEntryCount(); ++nEntry)
-        pEntries[nEntry] = rBox.GetEntry(nEntry);
-    rConfig.SetGreetings(eType, aEntries);
-    rConfig.SetCurrentGreeting(eType, rBox.GetSelectEntryPos());
-}
 /*-- 30.04.2004 10:42:57---------------------------------------------------
 
   -----------------------------------------------------------------------*/
@@ -584,31 +550,3 @@ IMPL_LINK(SwMailBodyDialog, ContainsHdl_Impl, CheckBox*, pBox)
 }
 /*-- 28.06.2004 11:22:42---------------------------------------------------
 
-  -----------------------------------------------------------------------*/
-IMPL_LINK(SwMailBodyDialog, OKHdl, PushButton*, EMPTYARG)
-{
-    SwMailMergeConfigItem& rConfigItem = m_pWizard->GetConfigItem();
-    rConfigItem.SetGreetingLine(
-                m_aGreetingLineCB.IsChecked(), sal_False);
-    rConfigItem.SetIndividualGreeting(
-                m_aPersonalizedCB.IsChecked(), sal_False);
-
-    if(m_aFemaleColumnLB.GetSelectEntryPos() != m_aFemaleColumnLB.GetSavedValue())
-    {
-        const SwDBData& rDBData = rConfigItem.GetCurrentDBData();
-        Sequence< ::rtl::OUString> aAssignment = rConfigItem.GetColumnAssignment( rDBData );
-        sal_Int32 nPos = m_aFemaleColumnLB.GetSelectEntryPos();
-        if(aAssignment.getLength() < MM_PART_GENDER)
-            aAssignment.realloc(MM_PART_GENDER);
-        if( nPos > 0 )
-            aAssignment[MM_PART_GENDER] = m_aFemaleColumnLB.GetSelectEntry();
-        else
-            aAssignment[MM_PART_GENDER] = ::rtl::OUString();
-        rConfigItem.SetColumnAssignment( rDBData, aAssignment );
-    }
-    if(m_aFemaleFieldCB.GetText() != m_aFemaleFieldCB.GetSavedValue())
-        rConfigItem.SetFemaleGenderValue(m_aFemaleFieldCB.GetText());
-
-    EndDialog(RET_OK);
-    return 0;
-}

@@ -127,248 +127,7 @@ String lcl_GetValidShortCut( const String& rName )
 
 /* -----------------------------08.02.00 10:28--------------------------------
 
- ---------------------------------------------------------------------------*/
-struct GroupUserData
-{
-	String 		sGroupName;
-	sal_uInt16 	nPathIdx;
-	sal_Bool 		bReadonly;
 
-	GroupUserData()
-		: nPathIdx(0),
-		  bReadonly(sal_False)	{}
-};
-
-/*------------------------------------------------------------------------
- Beschreibung:	Dialog fuer neuen Bausteinnamen
-------------------------------------------------------------------------*/
-class SwNewGlosNameDlg : public ModalDialog
-{
-	FixedText		aNNFT;
-	Edit			aNewName;
-	FixedText		aNSFT;
-	NoSpaceEdit		aNewShort;
-	OKButton		aOk;
-	CancelButton	aCancel;
-	FixedText		aONFT;
-	Edit			aOldName;
-	FixedText 		aOSFT;
-	Edit			aOldShort;
-	FixedLine       aFL;
-
-protected:
-	DECL_LINK( Modify, Edit * );
-	DECL_LINK( Rename, Button * );
-
-public:
-	SwNewGlosNameDlg( Window* pParent,
-					  const String& rOldName,
-					  const String& rOldShort );
-
-	String GetNewName()  const { return aNewName.GetText(); }
-	String GetNewShort() const { return aNewShort.GetText(); }
-};
-
-SwNewGlosNameDlg::SwNewGlosNameDlg(Window* pParent,
-							const String& rOldName,
-							const String& rOldShort ) :
-	ModalDialog( pParent, SW_RES( DLG_RENAME_GLOS ) ),
-    aNNFT   (this, SW_RES( FT_NN    )),
-    aNewName(this, SW_RES( ED_NN    )),
-    aNSFT   (this, SW_RES( FT_NS    )),
-    aNewShort(this,SW_RES( ED_NS    )),
-	aOk		(this, SW_RES( BT_OKNEW)),
-	aCancel	(this, SW_RES( BT_CANCEL)),
-	aONFT	(this, SW_RES( FT_ON	)),
-    aOldName(this, SW_RES( ED_ON    )),
-	aOSFT	(this, SW_RES( FT_OS	)),
-    aOldShort(this,SW_RES( ED_OS    )),
-    aFL    (this, SW_RES( FL_NN    ))
-
-{
-	FreeResource();
-	aOldName.SetText( rOldName );
-	aOldShort.SetText( rOldShort );
-	aNewShort.SetMaxTextLen(SHORT_LENGTH);
-	aNewName.SetMaxTextLen(LONG_LENGTH);
-	aNewName.SetModifyHdl(LINK(this, SwNewGlosNameDlg, Modify ));
-	aNewShort.SetModifyHdl(LINK(this, SwNewGlosNameDlg, Modify ));
-	aOk.SetClickHdl(LINK(this, SwNewGlosNameDlg, Rename ));
-	aNewName.GrabFocus();
-}
-
-/*------------------------------------------------------------------------
- Beschreibung:	aktuell eingestellte Gruppe erfragen / setzen
-------------------------------------------------------------------------*/
-
-String SwGlossaryDlg::GetCurrGroup()
-{
-	if( ::GetCurrGlosGroup() && ::GetCurrGlosGroup()->Len() )
-		return *(::GetCurrGlosGroup());
-	return SwGlossaries::GetDefName();
-}
-
-
-
-void SwGlossaryDlg::SetActGroup(const String &rGrp)
-{
-	if( !::GetCurrGlosGroup() )
-		::SetCurrGlosGroup( new String );
-	*(::GetCurrGlosGroup()) = rGrp;
-}
-
-
-
-SwGlossaryDlg::SwGlossaryDlg(SfxViewFrame* pViewFrame,
-							SwGlossaryHdl * pGlosHdl, SwWrtShell *pWrtShell) :
-
-	SvxStandardDialog(&pViewFrame->GetWindow(), SW_RES(DLG_GLOSSARY)),
-
-    aInsertTipCB  (this, SW_RES(CB_INSERT_TIP)),
-	aNameLbl	  (this, SW_RES(FT_NAME)),
-	aNameED       (this, SW_RES(ED_NAME)),
-	aShortNameLbl (this, SW_RES(FT_SHORTNAME)),
-	aShortNameEdit(this, SW_RES(ED_SHORTNAME)),
-	aCategoryBox  (this, SW_RES(LB_BIB)),
-    aRelativeFL   (this, SW_RES(FL_RELATIVE)),
-    aFileRelCB    (this, SW_RES(CB_FILE_REL)),
-	aNetRelCB     (this, SW_RES(CB_NET_REL)),
-    aExampleWIN   (this, SW_RES(WIN_EXAMPLE )),
-    aExampleDummyWIN(this, SW_RES(WIN_EXAMPLE_DUMMY )),
-    aShowExampleCB(this, SW_RES(CB_SHOW_EXAMPLE )),
-    aInsertBtn    (this, SW_RES(PB_INSERT)),
-    aCloseBtn     (this, SW_RES(PB_CLOSE)),
-    aHelpBtn      (this, SW_RES(PB_HELP)),
-    aEditBtn      (this, SW_RES(PB_EDIT)),
-	aBibBtn		  (this, SW_RES(PB_BIB)),
-	aPathBtn	  (this, SW_RES(PB_PATH)),
-
-    sReadonlyPath (SW_RES(ST_READONLY_PATH)),
-    pExampleFrame(0),
-
-    pMenu         (new PopupMenu(SW_RES(MNU_EDIT))),
-	pGlossaryHdl  (pGlosHdl),
-
-    bResume(sal_False),
-
-    bSelection( pWrtShell->IsSelection() ),
-    bReadOnly( sal_False ),
-    bIsOld( sal_False ),
-    bIsDocReadOnly(sal_False),
-
-    pSh           (pWrtShell)
-{
-    SvtLinguConfig aLocalLinguConfig;
-
-    // Static-Pointer initialisieren
-	if( !::GetCurrGlosGroup() )
-		::SetCurrGlosGroup(new String);//(SwGlossaries::GetDefName());
-
-	pMenu->SetActivateHdl(LINK(this,SwGlossaryDlg,EnableHdl));
-	pMenu->SetSelectHdl(LINK(this,SwGlossaryDlg,MenuHdl));
-	aEditBtn.SetPopupMenu(pMenu);
-	aEditBtn.SetSelectHdl(LINK(this,SwGlossaryDlg,EditHdl));
-	aPathBtn.SetClickHdl(LINK(this, SwGlossaryDlg, PathHdl));
-
-	aNameED.SetModifyHdl(LINK(this,SwGlossaryDlg,NameModify));
-	aShortNameEdit.SetModifyHdl(LINK(this,SwGlossaryDlg,NameModify));
-
-	aCategoryBox.SetDoubleClickHdl(LINK(this,SwGlossaryDlg, NameDoubleClick));
-	aCategoryBox.SetSelectHdl(LINK(this,SwGlossaryDlg,GrpSelect));
-	aBibBtn.SetClickHdl(LINK(this,SwGlossaryDlg,BibHdl));
-	aShowExampleCB.SetClickHdl(LINK(this, SwGlossaryDlg, ShowPreviewHdl));
-
-	aShortNameEdit.SetMaxTextLen(SHORT_LENGTH);
-	aNameED.SetMaxTextLen(LONG_LENGTH);
-	FreeResource();
-
-	const SvxAutoCorrCfg* pCfg = SvxAutoCorrCfg::Get();
-
-	aShowExampleCB.Check( pCfg->IsAutoTextPreview());
-	ShowPreviewHdl(&aShowExampleCB);
-
-	bIsDocReadOnly = pSh->GetView().GetDocShell()->IsReadOnly() ||
-					  pSh->HasReadonlySel();
-	if( bIsDocReadOnly )
-		aInsertBtn.Enable(sal_False);
-	aNameED.GrabFocus();
-	aCategoryBox.SetHelpId(HID_MD_GLOS_CATEGORY);
-	aCategoryBox.SetStyle(aCategoryBox.GetStyle()|WB_HASBUTTONS|WB_HASBUTTONSATROOT|WB_HSCROLL|WB_VSCROLL|WB_CLIPCHILDREN|WB_SORT);
-	aCategoryBox.GetModel()->SetSortMode(SortAscending);
-	aCategoryBox.SetHighlightRange();	// ueber volle Breite selektieren
-	aCategoryBox.SetNodeDefaultImages( );
-	aCategoryBox.SetAccessibleName(SW_RES(STR_ACCESS_SW_CATEGORY));
-	aCategoryBox.SetAccessibleRelationLabeledBy(&aInsertTipCB);
-
-	Init();
-}
-/*--------------------------------------------------------------------
-	 Beschreibung:
- --------------------------------------------------------------------*/
-
-
-SwGlossaryDlg::~SwGlossaryDlg()
-{
-	SvxAutoCorrCfg* pCfg = SvxAutoCorrCfg::Get();
-	pCfg->SetAutoTextPreview(aShowExampleCB.IsChecked()) ;
-
-	aCategoryBox.Clear();
-	aEditBtn.SetPopupMenu(0);
-	delete pMenu;
-	delete pExampleFrame;
-}
-/*------------------------------------------------------------------------
- Beschreibung:	Auswahl neue Gruppe
-------------------------------------------------------------------------*/
-
-
-IMPL_LINK( SwGlossaryDlg, GrpSelect, SvTreeListBox *, pBox )
-{
-	SvLBoxEntry* pEntry = pBox->FirstSelected();
-	if(!pEntry)
-		return 0;
-	SvLBoxEntry* pParent = pBox->GetParent(pEntry) ? pBox->GetParent(pEntry) : pEntry;
-	GroupUserData* pGroupData = (GroupUserData*)pParent->GetUserData();
-	String *pGlosGroup = ::GetCurrGlosGroup();
-	(*pGlosGroup) = pGroupData->sGroupName;
-	(*pGlosGroup) += GLOS_DELIM;
-	(*pGlosGroup) += String::CreateFromInt32(pGroupData->nPathIdx);
-	pGlossaryHdl->SetCurGroup(*pGlosGroup);
-	// Aktuellen Textbaustein setzen
-	bReadOnly = pGlossaryHdl->IsReadOnly();
-	EnableShortName( !bReadOnly );
-	aEditBtn.Enable(!bReadOnly);
-	bIsOld = pGlossaryHdl->IsOld();
-	if( pParent != pEntry)
-	{
-		String aName(pBox->GetEntryText(pEntry));
-		aNameED.SetText(aName);
-		aShortNameEdit.SetText(*(String*)pEntry->GetUserData());
-		pEntry = pBox->GetParent(pEntry);
-		aInsertBtn.Enable( !bIsDocReadOnly);
-		ShowAutoText(*::GetCurrGlosGroup(), aShortNameEdit.GetText());
-	}
-	else
-	{
-		aNameED.SetText(aEmptyStr);
-		aShortNameEdit.SetText(aEmptyStr);
-		aInsertBtn.Enable(sal_False);
-		ShowAutoText(aEmptyStr, aEmptyStr);
-	}
-	//Controls aktualisieren
-	NameModify(&aShortNameEdit);
-    if( SfxRequest::HasMacroRecorder( pSh->GetView().GetViewFrame() ) )
-	{
-        SfxRequest aReq( pSh->GetView().GetViewFrame(), FN_SET_ACT_GLOSSARY );
-		String sTemp(*::GetCurrGlosGroup());
-		// der nullte Pfad wird nicht aufgezeichnet!
-        if('0' == sTemp.GetToken(1, GLOS_DELIM).GetChar(0))
-			sTemp = sTemp.GetToken(0, GLOS_DELIM);
-		aReq.AppendItem(SfxStringItem(FN_SET_ACT_GLOSSARY, sTemp));
-		aReq.Done();
-	}
-	return 0;
-}
 /*--------------------------------------------------------------------
 	 Beschreibung:
  --------------------------------------------------------------------*/
@@ -399,31 +158,6 @@ void SwGlossaryDlg::Apply()
 	aShortNameEdit.Enable(bOn);
 }
 
-/* -----------------26.11.98 16:15-------------------
- * existiert der Titel in der ausgewaehlten Gruppe?
- * --------------------------------------------------*/
-SvLBoxEntry* SwGlossaryDlg::DoesBlockExist(const String& rBlock,
-				const String& rShort)
-{
-	//evtl. vorhandenen Eintrag in der TreeListBox suchen
-	SvLBoxEntry* pEntry = aCategoryBox.FirstSelected();
-    if(pEntry)
-    {
-        if(aCategoryBox.GetParent(pEntry))
-            pEntry = aCategoryBox.GetParent(pEntry);
-        sal_uInt32 nChildCount = aCategoryBox.GetChildCount( pEntry );
-        for(sal_uInt32 i = 0; i < nChildCount; i++)
-        {
-            SvLBoxEntry* pChild = aCategoryBox.GetEntry( pEntry, i );
-            if(rBlock == aCategoryBox.GetEntryText(pChild) &&
-                (!rShort.Len() || rShort == *(String*)pChild->GetUserData()))
-            {
-                return pChild;
-            }
-        }
-    }
-	return 0;
-}
 
 /*--------------------------------------------------------------------
 	 Beschreibung:
@@ -467,19 +201,6 @@ IMPL_LINK( SwGlossaryDlg, NameModify, Edit *, pEdit )
 		if(!bNotFound)
 		{
 			sal_Bool bEnable = !bNotFound;
-			bEnable &= !bIsDocReadOnly;
-			aInsertBtn.Enable(bEnable);
-		}
-	}
-	return 0;
-}
-/*--------------------------------------------------------------------
-	 Beschreibung:
- --------------------------------------------------------------------*/
-
-
-IMPL_LINK_INLINE_START( SwGlossaryDlg, NameDoubleClick, SvTreeListBox*, pBox )
-{
 	SvLBoxEntry* pEntry = pBox->FirstSelected();
 	if(pBox->GetParent(pEntry) && !bIsDocReadOnly)
 		EndDialog( RET_OK );
@@ -525,53 +246,6 @@ IMPL_LINK( SwGlossaryDlg, MenuHdl, Menu *, pMn )
 
 	switch(pMn->GetCurItemId())
 	{
-		case FN_GL_REPLACE:
-		case FN_GL_REPLACE_TEXT:
-			pGlossaryHdl->NewGlossary(	aNameED.GetText(),
-										aShortNameEdit.GetText(),
-										sal_False,
-										pMn->GetCurItemId() == FN_GL_REPLACE_TEXT);
-		break;
-		case FN_GL_DEFINE_TEXT:
-			bNoAttr = sal_True;
-			// Kein break!!!
-		case FN_GL_DEFINE:
-		{
-			const String aStr(aNameED.GetText());
-			const String aShortName(aShortNameEdit.GetText());
-			if(pGlossaryHdl->HasShortName(aShortName))
-			{
-				InfoBox(this, SW_RES(MSG_DOUBLE_SHORTNAME)).Execute();
-				aShortNameEdit.SetSelection(Selection(0, SELECTION_MAX));
-				aShortNameEdit.GrabFocus();
-				break;
-			}
-			if(pGlossaryHdl->NewGlossary(aStr, aShortName, sal_False, bNoAttr ))
-			{
-				SvLBoxEntry* pEntry = aCategoryBox.FirstSelected();
-				if(aCategoryBox.GetParent(pEntry))
-					pEntry = aCategoryBox.GetParent(pEntry);
-
-				SvLBoxEntry* pChild = aCategoryBox.InsertEntry(aStr, pEntry);
-				pChild->SetUserData(new String(aShortName));
-				aNameED.SetText(aStr);
-				aShortNameEdit.SetText(aShortName);
-				NameModify(&aNameED);		// fuer Schalten der Buttons
-
-                if( SfxRequest::HasMacroRecorder( pSh->GetView().GetViewFrame() ) )
-				{
-                    SfxRequest aReq(pSh->GetView().GetViewFrame(), FN_NEW_GLOSSARY);
-					String sTemp(*::GetCurrGlosGroup());
-					// der nullte Pfad wird nicht aufgezeichnet!
-                    if('0' == sTemp.GetToken(1, GLOS_DELIM).GetChar(0))
-						sTemp = sTemp.GetToken(0, GLOS_DELIM);
-					aReq.AppendItem(SfxStringItem(FN_NEW_GLOSSARY, sTemp));
-					aReq.AppendItem(SfxStringItem(FN_PARAM_1, aShortName));
-					aReq.AppendItem(SfxStringItem(FN_PARAM_2, aStr));
-					aReq.Done();
-				}
-			}
-		}
 		break;
 		case FN_GL_COPY_TO_CLIPBOARD :
 		{
@@ -878,19 +552,6 @@ void SwGlossaryDlg::Init()
 ------------------------------------------------------------------------*/
 
 
-IMPL_LINK_INLINE_START( SwGlossaryDlg, EditHdl, Button *, EMPTYARG )
-{
-//EndDialog darf nicht im MenuHdl aufgerufen werden
-	if(aEditBtn.GetCurItemId() == FN_GL_EDIT )
-	{
-		SwTextBlocks *pGroup = ::GetGlossaries()->GetGroupDoc (  GetCurrGrpName () );
-		sal_Bool bRet = pGlossaryHdl->ConvertToNew ( *pGroup );
-		delete pGroup;
-		if ( bRet )
-			EndDialog(RET_EDIT);
-	}
-	return 0;
-}
 IMPL_LINK_INLINE_END( SwGlossaryDlg, EditHdl, Button *, EMPTYARG )
 
 /*------------------------------------------------------------------------
@@ -956,14 +617,6 @@ SwGlTreeListBox::SwGlTreeListBox(Window* pParent, const ResId& rResId) :
 	sReadonly	  (SW_RES(ST_READONLY)),
 	pDragEntry(0)
 {
-	FreeResource();
-	SetDragDropMode( SV_DRAGDROP_CTRL_MOVE|SV_DRAGDROP_CTRL_COPY );
-}
-/* -----------------30.11.98 10:49-------------------
- *
- * --------------------------------------------------*/
-void SwGlTreeListBox::Clear()
-{
 	SvLBoxEntry* pEntry = First();
 	while(pEntry)
 	{
@@ -1025,47 +678,6 @@ void SwGlTreeListBox::RequestHelp( const HelpEvent& rHEvt )
 			}
 			else
 				sMsg = *(String*)pEntry->GetUserData();
-			Help::ShowQuickHelp( this, aItemRect, sMsg,
-						QUICKHELP_LEFT|QUICKHELP_VCENTER );
-		}
-	}
-}
-/* -----------------26.11.98 14:42-------------------
- *
- * --------------------------------------------------*/
-DragDropMode SwGlTreeListBox::NotifyStartDrag(
-                    TransferDataContainer& /*rContainer*/,
-					SvLBoxEntry* pEntry )
-{
-	DragDropMode  eRet;
-	pDragEntry = pEntry;
-	if(!GetParent(pEntry))
-		eRet = SV_DRAGDROP_NONE;
-	else
-	{
-		SwGlossaryDlg* pDlg = (SwGlossaryDlg*)Window::GetParent();
-		SvLBoxEntry* pParent = GetParent(pEntry);
-
-		GroupUserData* pGroupData = (GroupUserData*)pParent->GetUserData();
-		String sEntry(pGroupData->sGroupName);
-		sEntry += GLOS_DELIM;
-		sEntry += String::CreateFromInt32(pGroupData->nPathIdx);
-        sal_Int8 nDragOption = DND_ACTION_COPY;
-		eRet = SV_DRAGDROP_CTRL_COPY;
-		if(!pDlg->pGlossaryHdl->IsReadOnly(&sEntry))
-		{
-			eRet |= SV_DRAGDROP_CTRL_MOVE;
-            nDragOption |= DND_ACTION_MOVE;
-		}
-        SetDragOptions( nDragOption );
-	}
-	return eRet;
-}
-/* -----------------27.11.98 09:35-------------------
- *
- * --------------------------------------------------*/
-sal_Bool    SwGlTreeListBox::NotifyAcceptDrop( SvLBoxEntry* pEntry)
-{
 	// TODO: Readonly - Ueberpruefung fehlt noch!
 	SvLBoxEntry* pSrcParent = GetParent(pEntry) ? GetParent(pEntry) : pEntry;
 	SvLBoxEntry* pDestParent =
@@ -1141,33 +753,6 @@ sal_Bool  SwGlTreeListBox::NotifyCopying(   SvLBoxEntry*  pTarget,
 	SvLBoxEntry* pDestParent =
 		GetParent(pTarget) ? GetParent(pTarget) : pTarget;
 	sal_Bool bRet = sal_False;
-	if(pDestParent != pSrcParent)
-	{
-		SwGlossaryDlg* pDlg = (SwGlossaryDlg*)Window::GetParent();
-		SwWait aWait( *pDlg->pSh->GetView().GetDocShell(), true );
-
-		GroupUserData* pGroupData = (GroupUserData*)pSrcParent->GetUserData();
-		String sSourceGroup(pGroupData->sGroupName);
-		sSourceGroup += GLOS_DELIM;
-		sSourceGroup += String::CreateFromInt32(pGroupData->nPathIdx);
-
-		pDlg->pGlossaryHdl->SetCurGroup(sSourceGroup);
-		String sTitle(GetEntryText(pEntry));
-		String sShortName(*(String*)pEntry->GetUserData());
-
-		GroupUserData* pDestData = (GroupUserData*)pDestParent->GetUserData();
-		String sDestName = pDestData->sGroupName;
-		sDestName += GLOS_DELIM;
-		sDestName += String::CreateFromInt32(pDestData->nPathIdx);
-
-		bRet = pDlg->pGlossaryHdl->CopyOrMove( sSourceGroup,  sShortName,
-						sDestName, sTitle, sal_False );
-		if(bRet)
-		{
-			SvLBoxEntry* pChild = InsertEntry(sTitle, pDestParent);
-			pChild->SetUserData(new String(sShortName));
-		}
-	}
 	return sal_False; //sonst wird der Eintrag automatisch vorgenommen
 }
 
@@ -1238,29 +823,6 @@ IMPL_LINK( SwGlossaryDlg, ShowPreviewHdl, CheckBox *, pBox )
 
     sal_Bool bShow = pBox->IsChecked() && !bCreated;
     aExampleWIN.Show( bShow );
-    aExampleDummyWIN.Show(!bShow);
-	if( ::GetCurrGlosGroup() )
-		ShowAutoText(*::GetCurrGlosGroup(), aShortNameEdit.GetText());
-
-	return 0;
-};
-/* -----------------18.11.99 17:09-------------------
-
- --------------------------------------------------*/
-IMPL_LINK( SwGlossaryDlg, PreviewLoadedHdl,  void *, EMPTYARG )
-{
-    sal_Bool bShow = aShowExampleCB.IsChecked();
-    aExampleWIN.Show( bShow );
-    aExampleDummyWIN.Show(!bShow);
-    ResumeShowAutoText();
-	return 0;
-}
-
-/* -----------------28.07.99 16:28-------------------
-
- --------------------------------------------------*/
-void SwGlossaryDlg::ShowAutoText(const String& rGroup, const String& rShortName)
-{
 	if(aExampleWIN.IsVisible())
 	{
 		SetResumeData(rGroup, rShortName);

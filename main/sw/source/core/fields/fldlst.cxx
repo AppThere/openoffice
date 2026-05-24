@@ -105,27 +105,6 @@ sal_uInt16 SwInputFieldList::Count() const
 }
 
 
-SwField* SwInputFieldList::GetField(sal_uInt16 nId)
-{
-	const SwTxtFld* pTxtFld = (*pSrtLst)[ nId ]->GetTxtFld();
-	ASSERT( pTxtFld, "kein TextFld" );
-	return (SwField*)pTxtFld->GetFmtFld().GetField();
-}
-
-/*--------------------------------------------------------------------
-	Beschreibung: Cursor sichern
- --------------------------------------------------------------------*/
-
-void SwInputFieldList::PushCrsr()
-{
-	pSh->Push();
-	pSh->ClearMark();
-}
-
-void SwInputFieldList::PopCrsr()
-{
-	pSh->Pop(sal_False);
-}
 
 /*--------------------------------------------------------------------
 	Beschreibung: Position eines Feldes ansteuern
@@ -191,7 +170,7 @@ sal_uInt16 SwInputFieldList::BuildSortLst()
 }
 
 /*--------------------------------------------------------------------
-	Beschreibung: Alle Felder auáerhalb von Selektionen aus Liste entfernen
+	Beschreibung: Alle Felder auerhalb von Selektionen aus Liste entfernen
  --------------------------------------------------------------------*/
 
 void SwInputFieldList::RemoveUnselectedFlds()

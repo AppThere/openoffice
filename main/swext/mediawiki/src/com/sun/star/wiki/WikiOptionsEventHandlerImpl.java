@@ -60,64 +60,6 @@ public final class WikiOptionsEventHandlerImpl extends WeakBase
 
     Settings m_aSettings;
 
-    public WikiOptionsEventHandlerImpl( XComponentContext xContext )
-    {
-        m_xContext = xContext;
-    }
-
-    protected XPropertySet GetPropSet( String sControl )
-    {
-        if ( m_xControlContainer != null )
-        {
-            XControl xControl = m_xControlContainer.getControl(sControl);
-            XPropertySet xListProps = (XPropertySet)UnoRuntime.queryInterface(XPropertySet.class, xControl.getModel() );
-            return xListProps;
-        }
-
-        return null;
-    }
-
-    private void RefreshView()
-    {
-        if ( m_aSettings != null )
-        {
-            String[] pWikiList = m_aSettings.getWikiURLs();
-            XPropertySet xListProps = GetPropSet( "WikiList" );
-            if ( xListProps != null )
-            {
-                try
-                {
-                    xListProps.setPropertyValue( "StringItemList", pWikiList );
-                }
-                catch ( Exception ex )
-                {
-                    ex.printStackTrace();
-                }
-            }
-        }
-    }
-
-    private void CheckButtonState()
-    {
-        XPropertySet xListProps = GetPropSet( "WikiList" );
-        if ( xListProps != null )
-        {
-            try
-            {
-                short [] pSel = (short []) xListProps.getPropertyValue( "SelectedItems" );
-                XPropertySet xEditProps = GetPropSet( "EditButton" );
-                XPropertySet xRemoveProps = GetPropSet( "RemoveButton" );
-                Boolean bState = new Boolean( pSel.length != 0 );
-
-                xEditProps.setPropertyValue( "Enabled", bState );
-                xRemoveProps.setPropertyValue( "Enabled", bState );
-            }
-            catch ( Exception ex )
-            {
-                ex.printStackTrace();
-            }
-        }
-    }
 
     private void AddSetting()
     {
@@ -291,8 +233,4 @@ public final class WikiOptionsEventHandlerImpl extends WeakBase
         return true;
     }
 
-    public String[] getSupportedMethodNames()
-    {
-        return new String[] { sExternalEvent, sAdd, sEdit, sRemove };
-    }
 }

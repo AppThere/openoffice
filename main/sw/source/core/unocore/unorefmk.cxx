@@ -151,34 +151,6 @@ SwXReferenceMark::GetReferenceMark(
     return 0;
 }
 
-SwXReferenceMark *
-SwXReferenceMark::CreateXReferenceMark(
-        SwDoc & rDoc, SwFmtRefMark const& rMarkFmt)
-{
-    SwXReferenceMark *const pXMark(
-        GetReferenceMark(*rDoc.GetUnoCallBack(), rMarkFmt) );
-    return (pXMark)
-        ?   pXMark
-        :   new SwXReferenceMark(&rDoc, &rMarkFmt);
-}
-
-/* -----------------------------13.03.00 12:15--------------------------------
-
- ---------------------------------------------------------------------------*/
-const uno::Sequence< sal_Int8 > & SwXReferenceMark::getUnoTunnelId()
-{
-    static uno::Sequence< sal_Int8 > aSeq = ::CreateUnoTunnelId();
-	return aSeq;
-}
-/* -----------------------------10.03.00 18:04--------------------------------
-
- ---------------------------------------------------------------------------*/
-sal_Int64 SAL_CALL
-SwXReferenceMark::getSomething(const uno::Sequence< sal_Int8 >& rId)
-throw (uno::RuntimeException)
-{
-    return ::sw::UnoTunnelImpl<SwXReferenceMark>(rId, this);
-}
 /* -----------------------------06.04.00 16:41--------------------------------
 
  ---------------------------------------------------------------------------*/
@@ -218,17 +190,6 @@ throw (uno::RuntimeException)
 
 /* -----------------03.11.99 14:14-------------------
 
- --------------------------------------------------*/
-template<typename T> struct NotContainedIn
-{
-    ::std::vector<T> const& m_rVector;
-    explicit NotContainedIn(::std::vector<T> const& rVector)
-        : m_rVector(rVector) { }
-    bool operator() (T const& rT) {
-        return ::std::find(m_rVector.begin(), m_rVector.end(), rT)
-                    == m_rVector.end();
-    }
-};
 
 void SwXReferenceMark::Impl::InsertRefMark(SwPaM& rPam,
         SwXTextCursor const*const pCursor)
@@ -240,48 +201,10 @@ void SwXReferenceMark::Impl::InsertRefMark(SwPaM& rPam,
 
 	UnoActionContext aCont(pDoc2);
     SwFmtRefMark aRefMark(m_sMarkName);
-	sal_Bool bMark = *rPam.GetPoint() != *rPam.GetMark();
-
-    const bool bForceExpandHints( (!bMark && pCursor)
-            ? pCursor->IsAtEndOfMeta() : false );
-    const SetAttrMode nInsertFlags = (bForceExpandHints)
-        ?   ( nsSetAttrMode::SETATTR_FORCEHINTEXPAND
-            | nsSetAttrMode::SETATTR_DONTEXPAND)
-        : nsSetAttrMode::SETATTR_DONTEXPAND;
-
-    ::std::vector<SwTxtAttr *> oldMarks;
-    if (bMark)
-    {
-        oldMarks = rPam.GetNode()->GetTxtNode()->GetTxtAttrsAt(
-            rPam.GetPoint()->nContent.GetIndex(), RES_TXTATR_REFMARK);
-    }
-
-    pDoc2->InsertPoolItem( rPam, aRefMark, nInsertFlags );
-
-	if( bMark && *rPam.GetPoint() > *rPam.GetMark())
-    {
-		rPam.Exchange();
-    }
 
     // aRefMark was copied into the document pool; now retrieve real format...
     SwTxtAttr * pTxtAttr(0);
     if (bMark)
-    {
-        // #i107672#
-        // ensure that we do not retrieve a different mark at the same position
-        ::std::vector<SwTxtAttr *> const newMarks(
-            rPam.GetNode()->GetTxtNode()->GetTxtAttrsAt(
-                rPam.GetPoint()->nContent.GetIndex(), RES_TXTATR_REFMARK));
-        ::std::vector<SwTxtAttr *>::const_iterator const iter(
-            ::std::find_if(newMarks.begin(), newMarks.end(),
-                NotContainedIn<SwTxtAttr *>(oldMarks)));
-        OSL_ASSERT(newMarks.end() != iter);
-        if (newMarks.end() != iter)
-        {
-            pTxtAttr = *iter;
-        }
-    }
-    else
     {
         pTxtAttr = rPam.GetNode()->GetTxtNode()->GetTxtAttrForCharAt(
                 rPam.GetPoint()->nContent.GetIndex() - 1, RES_TXTATR_REFMARK);
@@ -600,50 +523,6 @@ throw (beans::UnknownPropertyException, lang::WrappedTargetException,
  * SwXMetaText
  ******************************************************************/
 
-class SwXMetaText
-    : public SwXText
-{
-private:
-    SwXMeta & m_rMeta;
-
-    virtual void PrepareForAttach(uno::Reference< text::XTextRange > & xRange,
-            const SwPaM & rPam);
-
-    virtual bool CheckForOwnMemberMeta(const SwPaM & rPam, const bool bAbsorb)
-        throw (lang::IllegalArgumentException, uno::RuntimeException);
-
-protected:
-    virtual const SwStartNode *GetStartNode() const;
-    virtual uno::Reference< text::XTextCursor >
-        CreateCursor() throw (uno::RuntimeException);
-
-public:
-    SwXMetaText(SwDoc & rDoc, SwXMeta & rMeta);
-
-    /// make available for SwXMeta
-    void Invalidate() { SwXText::Invalidate(); };
-
-    // XInterface
-    virtual void SAL_CALL acquire() throw()
-        { OSL_ENSURE(false, "ERROR: SwXMetaText::acquire"); }
-    virtual void SAL_CALL release() throw()
-        { OSL_ENSURE(false, "ERROR: SwXMetaText::release"); }
-
-    // XTypeProvider
-    virtual uno::Sequence< sal_Int8 > SAL_CALL
-        getImplementationId() throw (uno::RuntimeException);
-
-    // XText
-    virtual uno::Reference< text::XTextCursor >  SAL_CALL
-        createTextCursor() throw (uno::RuntimeException);
-    virtual uno::Reference< text::XTextCursor >  SAL_CALL
-        createTextCursorByRange(
-            const uno::Reference< text::XTextRange > & xTextPosition)
-        throw (uno::RuntimeException);
-
-    SwXMeta & GetXMeta() { return m_rMeta; }
-
-};
 
 SwXMetaText::SwXMetaText(SwDoc & rDoc, SwXMeta & rMeta)
     : SwXText(&rDoc, CURSOR_META)
@@ -651,12 +530,6 @@ SwXMetaText::SwXMetaText(SwDoc & rDoc, SwXMeta & rMeta)
 {
 }
 
-const SwStartNode *SwXMetaText::GetStartNode() const
-{
-    SwXText const * const pParent(
-            dynamic_cast<SwXText*>(m_rMeta.GetParentText().get()));
-    return (pParent) ? pParent->GetStartNode() : 0;
-}
 
 void SwXMetaText::PrepareForAttach( uno::Reference<text::XTextRange> & xRange,
         const SwPaM & rPam)
@@ -671,11 +544,6 @@ bool SwXMetaText::CheckForOwnMemberMeta(const SwPaM & rPam, const bool bAbsorb)
     throw (lang::IllegalArgumentException, uno::RuntimeException)
 {
     return m_rMeta.CheckForOwnMemberMeta(rPam, bAbsorb);
-}
-
-uno::Reference< text::XTextCursor > SwXMetaText::CreateCursor()
-throw (uno::RuntimeException)
-{
     uno::Reference< text::XTextCursor > xRet;
     if (IsValid())
     {
@@ -707,66 +575,6 @@ SwXMetaText::createTextCursor() throw (uno::RuntimeException)
     return CreateCursor();
 }
 
-uno::Reference< text::XTextCursor > SAL_CALL
-SwXMetaText::createTextCursorByRange(
-        const uno::Reference<text::XTextRange> & xTextPosition)
-    throw (uno::RuntimeException)
-{
-    const uno::Reference<text::XTextCursor> xCursor( CreateCursor() );
-    xCursor->gotoRange(xTextPosition, sal_False);
-    return xCursor;
-}
-
-/******************************************************************
- * SwXMeta
- ******************************************************************/
-
-// the Meta has a cached list of text portions for its contents
-// this list is created by SwXTextPortionEnumeration
-// the Meta listens at the SwTxtNode and throws away the cache when it changes
-
-class SwXMeta::Impl
-    : public SwClient
-{
-
-public:
-
-    SwEventListenerContainer m_ListenerContainer;
-    ::std::auto_ptr<const TextRangeList_t> m_pTextPortions;
-    // 3 possible states: not attached, attached, disposed
-    bool m_bIsDisposed;
-    bool m_bIsDescriptor;
-    uno::Reference<text::XText> m_xParentText;
-    SwXMetaText m_Text;
-
-    Impl(   SwXMeta & rThis, SwDoc & rDoc,
-            ::sw::Meta * const pMeta,
-            uno::Reference<text::XText> const& xParentText,
-            TextRangeList_t const * const pPortions)
-        : SwClient(pMeta)
-        , m_ListenerContainer(static_cast< ::cppu::OWeakObject* >(&rThis))
-        , m_pTextPortions( pPortions )
-        , m_bIsDisposed( false )
-        // #i111177# unxsols4 (Sun C++ 5.9 SunOS_sparc) may generate wrong code
-        , m_bIsDescriptor((0 == pMeta) ? true : false)
-        , m_xParentText(xParentText)
-        , m_Text(rDoc, rThis)
-    {
-    }
-
-    inline const ::sw::Meta * GetMeta() const;
-    // only for SwXMetaField!
-    inline const ::sw::MetaField * GetMetaField() const;
-protected:
-    // SwClient
-    virtual void Modify( const SfxPoolItem* pOld, const SfxPoolItem *pNew);
-
-};
-
-inline const ::sw::Meta * SwXMeta::Impl::GetMeta() const
-{
-    return static_cast< const ::sw::Meta * >(GetRegisteredIn());
-}
 
 // SwModify
 void SwXMeta::Impl::Modify( const SfxPoolItem* pOld, const SfxPoolItem *pNew )
@@ -800,39 +608,12 @@ SwXMeta::SwXMeta(SwDoc *const pDoc)
 {
 }
 
-SwXMeta::~SwXMeta()
-{
-}
 
 uno::Reference<rdf::XMetadatable>
 SwXMeta::CreateXMeta(::sw::Meta & rMeta,
             uno::Reference<text::XText> const& i_xParent,
             ::std::auto_ptr<TextRangeList_t const> pPortions)
 {
-    // re-use existing SwXMeta
-    // #i105557#: do not iterate over the registered clients: race condition
-    uno::Reference<rdf::XMetadatable> xMeta(rMeta.GetXMeta());
-    if (xMeta.is())
-    {
-        if (pPortions.get()) // set cache in the XMeta to the given portions
-        {
-            const uno::Reference<lang::XUnoTunnel> xUT(xMeta, uno::UNO_QUERY);
-            SwXMeta *const pXMeta(
-                ::sw::UnoTunnelGetImplementation<SwXMeta>(xUT));
-            OSL_ENSURE(pXMeta, "no pXMeta?");
-            // NB: the meta must always be created with the complete content
-            // if SwXTextPortionEnumeration is created for a selection,
-            // it must be checked that the Meta is contained in the selection!
-            pXMeta->m_pImpl->m_pTextPortions = pPortions;
-            // ??? is this necessary?
-            if (pXMeta->m_pImpl->m_xParentText.get() != i_xParent.get())
-            {
-                OSL_ENSURE(false, "SwXMeta with different parent?");
-                pXMeta->m_pImpl->m_xParentText.set(i_xParent);
-            }
-        }
-        return xMeta;
-    }
 
     // create new SwXMeta
     SwTxtNode * const pTxtNode( rMeta.GetTxtNode() );
@@ -904,15 +685,6 @@ bool SwXMeta::CheckForOwnMemberMeta(const SwPaM & rPam, const bool bAbsorb)
     }
     bool bForceExpandHints(false);
     const xub_StrLen nStartPos(pStartPos->nContent.GetIndex());
-    // not <= but < because nMetaStart is behind dummy char!
-    // not >= but > because == means insert at end!
-    if ((nStartPos < nMetaStart) || (nStartPos > nMetaEnd))
-    {
-        throw lang::IllegalArgumentException(
-            C2U("trying to insert into a nesting text content, but start "
-                "of text range not inside text content"),
-                0, 0);
-    }
     else if (nStartPos == nMetaEnd)
     {
         bForceExpandHints = true;
@@ -1637,35 +1409,6 @@ lcl_getPrefixOrSuffix(
     return ::rtl::OUString();
 }
 
-void
-getPrefixAndSuffix(
-        const uno::Reference<frame::XModel>& xModel,
-        const uno::Reference<rdf::XMetadatable>& xMetaField,
-        ::rtl::OUString *const o_pPrefix, ::rtl::OUString *const o_pSuffix)
-{
-    try {
-        const uno::Reference<rdf::XRepositorySupplier> xRS(
-                xModel, uno::UNO_QUERY_THROW);
-        const uno::Reference<rdf::XRepository> xRepo(
-                xRS->getRDFRepository(), uno::UNO_SET_THROW);
-        const uno::Reference<rdf::XResource> xMeta(
-                xMetaField, uno::UNO_QUERY_THROW);
-        if (o_pPrefix)
-        {
-            *o_pPrefix = lcl_getPrefixOrSuffix(xRepo, xMeta, lcl_getURI(true));
-        }
-        if (o_pSuffix)
-        {
-            *o_pSuffix = lcl_getPrefixOrSuffix(xRepo, xMeta, lcl_getURI(false));
-        }
-    } catch (uno::RuntimeException &) {
-        throw;
-    } catch (uno::Exception & e) {
-        throw lang::WrappedTargetRuntimeException(
-            ::rtl::OUString::createFromAscii("getPrefixAndSuffix: exception"),
-            0, uno::makeAny(e));
-    }
-}
 
 // XTextField
 ::rtl::OUString SAL_CALL

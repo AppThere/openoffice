@@ -324,80 +324,9 @@ IMPL_LINK( SwEnvPage, FieldHdl, Button *, EMPTYARG )
 
 
 
-IMPL_LINK( SwEnvPage, SenderHdl, Button *, EMPTYARG )
-{
-	const sal_Bool bEnable = aSenderBox.IsChecked();
-	GetParent()->aEnvItem.bSend = bEnable;
-	aSenderEdit.Enable(bEnable);
-	if ( bEnable )
-    {
-		aSenderEdit.GrabFocus();
-        if(!aSenderEdit.GetText().Len())
-            aSenderEdit.SetText(MakeSender());
-    }
-	aPreview.Invalidate();
-	return 0;
-}
 
 // --------------------------------------------------------------------------
 
-
-
-void SwEnvPage::InitDatabaseBox()
-{
-	if (pSh->GetNewDBMgr())
-	{
-		aDatabaseLB.Clear();
-		Sequence<OUString> aDataNames = SwNewDBMgr::GetExistingDatabaseNames();
-		const OUString* pDataNames = aDataNames.getConstArray();
-		for (long i = 0; i < aDataNames.getLength(); i++)
-			aDatabaseLB.InsertEntry(pDataNames[i]);
-
-		String sDBName = sActDBName.GetToken( 0, DB_DELIM );
-		String sTableName = sActDBName.GetToken( 1, DB_DELIM );
-		aDatabaseLB.SelectEntry(sDBName);
-		if (pSh->GetNewDBMgr()->GetTableNames(&aTableLB, sDBName))
-		{
-			aTableLB.SelectEntry(sTableName);
-            pSh->GetNewDBMgr()->GetColumnNames(&aDBFieldLB, sDBName, sTableName);
-		}
-		else
-			aDBFieldLB.Clear();
-
-	}
-}
-
-// --------------------------------------------------------------------------
-
-
-
-SfxTabPage* SwEnvPage::Create(Window* pParent, const SfxItemSet& rSet)
-{
-	return new SwEnvPage(pParent, rSet);
-}
-
-// --------------------------------------------------------------------------
-
-
-
-void SwEnvPage::ActivatePage(const SfxItemSet& rSet)
-{
-	SfxItemSet aSet(rSet);
-	aSet.Put(GetParent()->aEnvItem);
-	Reset(aSet);
-}
-
-// --------------------------------------------------------------------------
-
-
-
-int SwEnvPage::DeactivatePage(SfxItemSet* _pSet)
-{
-	FillItem(GetParent()->aEnvItem);
-    if( _pSet )
-        FillItemSet(*_pSet);
-	return SfxTabPage::LEAVE_PAGE;
-}
 
 // --------------------------------------------------------------------------
 
@@ -425,11 +354,3 @@ sal_Bool SwEnvPage::FillItemSet(SfxItemSet& rSet)
 
 
 
-void SwEnvPage::Reset(const SfxItemSet& rSet)
-{
-	SwEnvItem aItem = (const SwEnvItem&) rSet.Get(FN_ENVELOP);
-	aAddrEdit  .SetText(String(aItem.aAddrText).ConvertLineEnd());
-	aSenderEdit.SetText(String(aItem.aSendText).ConvertLineEnd());
-	aSenderBox .Check  (aItem.bSend);
-	aSenderBox.GetClickHdl().Call(&aSenderBox);
-}

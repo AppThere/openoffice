@@ -860,46 +860,7 @@ sal_uInt16 SwTOXAuthority::GetLevel() const
 }
 /*-- 15.09.99 14:28:08---------------------------------------------------
 
-  -----------------------------------------------------------------------*/
-static String lcl_GetText(SwFmtFld const& rField)
-{
-    return rField.GetField()->ExpandField(true);
-}
 
-void SwTOXAuthority::GetText_Impl( String& rTxt, String& ) const
-{
-    rTxt = lcl_GetText(m_rField);
-}
-
-/* -----------------21.09.99 12:50-------------------
-
- --------------------------------------------------*/
-void 	SwTOXAuthority::FillText( SwTxtNode& rNd,
-						const SwIndex& rInsPos, sal_uInt16 nAuthField ) const
-{
-	SwAuthorityField* pField = (SwAuthorityField*)m_rField.GetField();
-	String sText;
-	if(AUTH_FIELD_IDENTIFIER == nAuthField)
-	{
-        sText = lcl_GetText(m_rField);
-        const SwAuthorityFieldType* pType = (const SwAuthorityFieldType*)pField->GetTyp();
-        sal_Unicode cChar = pType->GetPrefix();
-        if(cChar && cChar != ' ')
-            sText.Erase(0, 1);
-        cChar = pType->GetSuffix();
-        if(cChar && cChar != ' ')
-            sText.Erase(sText.Len() - 1, 1);
-	}
-	else if(AUTH_FIELD_AUTHORITY_TYPE == nAuthField)
-	{
-		sal_uInt16 nLevel = GetLevel();
-		if(nLevel)
-			sText = SwAuthorityFieldType::GetAuthTypeName((ToxAuthorityType) --nLevel);
-	}
-	else
-		sText = (pField->GetFieldText((ToxAuthorityField) nAuthField));
-    rNd.InsertText( sText, rInsPos );
-}
 /* -----------------14.10.99 09:35-------------------
 
  --------------------------------------------------*/

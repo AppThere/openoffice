@@ -99,53 +99,7 @@ const sal_Char __FAR_DATA sCalc_Date[]	=	"date";
 
 
 
-//!!!!! ACHTUNG - Sortierte Liste aller Operatoren !!!!!
-struct _CalcOp
-{
-	union{
-		const sal_Char* pName;
-		const String* pUName;
-	};
-	SwCalcOper eOp;
-};
 
-_CalcOp	__READONLY_DATA aOpTable[] = {
-/* ACOS */    {{sCalc_Acos},       CALC_ACOS},  // Arcuscosinus
-/* ADD */     {{sCalc_Add},        CALC_PLUS},  // Addition
-/* AND */     {{sCalc_And},        CALC_AND},  	// log. und
-/* ASIN */    {{sCalc_Asin},       CALC_ASIN},  // Arcussinus
-/* ATAN */    {{sCalc_Atan},       CALC_ATAN},  // Arcustangens
-/* COS */     {{sCalc_Cos},        CALC_COS},  	// Cosinus
-/* DATE */    {{sCalc_Date},       CALC_DATE},	// Date
-/* DIV */     {{sCalc_Div},        CALC_DIV},   // Dividieren
-/* EQ */      {{sCalc_Eq},         CALC_EQ},   	// gleich
-/* G */       {{sCalc_G},          CALC_GRE},  	// groesser
-/* GEQ */     {{sCalc_Geq},        CALC_GEQ},  	// groesser gleich
-/* L */       {{sCalc_L},          CALC_LES},  	// kleiner
-/* LEQ */     {{sCalc_Leq},        CALC_LEQ},  	// kleiner gleich
-/* MAX */     {{sCalc_Max},        CALC_MAX},  	// Maximalwert
-/* MEAN */    {{sCalc_Mean},       CALC_MEAN},  // Mittelwert
-/* MIN */     {{sCalc_Min},        CALC_MIN},  	// Minimalwert
-/* MUL */     {{sCalc_Mul},        CALC_MUL},  	// Multiplizieren
-/* NEQ */     {{sCalc_Neq},        CALC_NEQ},  	// nicht gleich
-/* NOT */     {{sCalc_Not},        CALC_NOT},  	// log. nicht
-/* OR */      {{sCalc_Or},         CALC_OR},   	// log. oder
-/* PHD */     {{sCalc_Phd},        CALC_PHD},   // Prozent
-/* POW */     {{sCalc_Pow},        CALC_POW},	// Potenzieren
-/* ROUND */   {{sCalc_Round},      CALC_ROUND},	// Runden
-/* SIN */     {{sCalc_Sin},        CALC_SIN},  	// Sinus
-/* SQRT */    {{sCalc_Sqrt},       CALC_SQRT},	// Wurzel
-/* SUB */     {{sCalc_Sub},        CALC_MINUS},	// Subtraktion
-/* SUM */     {{sCalc_Sum},        CALC_SUM},  	// Summe
-/* TAN */     {{sCalc_Tan},        CALC_TAN},  	// Tangens
-/* XOR */     {{sCalc_Xor},        CALC_XOR}  	// log. xoder
-};
-
-double __READONLY_DATA nRoundVal[] = {
-	5.0e+0,	0.5e+0,	0.5e-1,	0.5e-2,	0.5e-3,	0.5e-4,	0.5e-5,	0.5e-6,
-	0.5e-7,	0.5e-8,	0.5e-9,	0.5e-10,0.5e-11,0.5e-12,0.5e-13,0.5e-14,
-	0.5e-15,0.5e-16
-};
 
 double __READONLY_DATA nKorrVal[] = {
 	9, 9e-1, 9e-2, 9e-3, 9e-4, 9e-5, 9e-6, 9e-7, 9e-8,
@@ -172,72 +126,14 @@ static int
 #if defined( ICC )
  _Optlink
 #endif
-	OperatorCompare( const void *pFirst, const void *pSecond)
-{
-    int nRet = 0;
-    if( CALC_NAME == ((_CalcOp*)pFirst)->eOp )
-    {
-        if( CALC_NAME == ((_CalcOp*)pSecond)->eOp )
-            nRet = ((_CalcOp*)pFirst)->pUName->CompareTo(
-                            *((_CalcOp*)pSecond)->pUName );
-        else
-            nRet = ((_CalcOp*)pFirst)->pUName->CompareToAscii(
-                            ((_CalcOp*)pSecond)->pName );
-    }
-    else
-    {
-        if( CALC_NAME == ((_CalcOp*)pSecond)->eOp )
-            nRet = -1 * ((_CalcOp*)pSecond)->pUName->CompareToAscii(
-                            ((_CalcOp*)pFirst)->pName );
-        else
-            nRet = strcmp( ((_CalcOp*)pFirst)->pName,
-                            ((_CalcOp*)pSecond)->pName );
-    }
-	return nRet;
-}
 
 }// extern "C"
 
-_CalcOp* FindOperator( const String& rSrch )
-{
-	_CalcOp aSrch;
-	aSrch.pUName = &rSrch;
-	aSrch.eOp = CALC_NAME;
-
-	return (_CalcOp*)bsearch(   (void*) &aSrch,
-								(void*) aOpTable,
-								sizeof( aOpTable ) / sizeof( _CalcOp ),
-								sizeof( _CalcOp ),
-								OperatorCompare );
-}
 
 
 //-----------------------------------------------------------------------------
 
-SwHash* Find( const String& rStr, SwHash** ppTable, sal_uInt16 nTblSize,
-				sal_uInt16* pPos )
-{
-	sal_uLong ii = 0;
-	for( xub_StrLen n = 0; n < rStr.Len(); ++n )
-		ii = ii << 1 ^ rStr.GetChar( n );
-	ii %= nTblSize;
 
-	if( pPos )
-		*pPos = (sal_uInt16)ii;
-
-	for( SwHash* pEntry = *(ppTable+ii); pEntry; pEntry = pEntry->pNext )
-		if( rStr == pEntry->aStr )
-			return pEntry;
-	return 0;
-}
-
-inline LanguageType GetDocAppScriptLang( SwDoc& rDoc )
-{
-	return ((SvxLanguageItem&)rDoc.GetDefault(
-							GetWhichOfScript( RES_CHRATR_LANGUAGE,
-                                GetI18NScriptTypeOfLanguage( (sal_uInt16)GetAppLanguage() ))
-			)).GetLanguage();
-}
 
 double lcl_ConvertToDateValue( SwDoc& rDoc, sal_Int32 nDate )
 {
@@ -249,29 +145,6 @@ double lcl_ConvertToDateValue( SwDoc& rDoc, sal_Int32 nDate )
         Date aDate( nDate >> 24, (nDate & 0x00FF0000) >> 16, nDate & 0x0000FFFF );
         nRet = aDate - *pNull;
     }
-    return nRet;
-}
-
-//-----------------------------------------------------------------------------
-
-/******************************************************************************
-|*
-|*	SwCalc::SwCalc( SwDoc* pD ) :
-|*
-|*	Erstellung			OK 12-02-93 11:04am
-|*	Letzte Aenderung	JP 03.11.95
-|*
-|******************************************************************************/
-
-SwCalc::SwCalc( SwDoc& rD )
-	:
-	aErrExpr( aEmptyStr, SwSbxValue(), 0 ),
-	rDoc( rD ),
-	pLclData( m_aSysLocale.GetLocaleDataPtr() ),
-	pCharClass( &GetAppCharClass() ),
-	nListPor( 0 ),
-	eError( CALC_NOERR )
-{
 	aErrExpr.aStr.AssignAscii( "~C_ERR~" );
 	memset( VarTable, 0, sizeof(VarTable) );
 	LanguageType eLang = GetDocAppScriptLang( rDoc );
@@ -282,47 +155,6 @@ SwCalc::SwCalc( SwDoc& rD )
 		STAR_NMSPC::lang::Locale aLocale( SvxCreateLocale( eLang ));
 		STAR_REFERENCE( lang::XMultiServiceFactory ) xMSF(
 							::comphelper::getProcessServiceFactory() );
-		pCharClass = new CharClass( xMSF, aLocale );
-		pLclData = new LocaleDataWrapper( xMSF, aLocale );
-	}
-
-	sCurrSym = pLclData->getCurrSymbol();
-	sCurrSym.EraseLeadingChars().EraseTrailingChars();
-	pCharClass->toLower( sCurrSym );
-
-static sal_Char __READONLY_DATA
-	sNType0[] = "false",
-	sNType1[] = "true",
-	sNType2[] = "pi",
-	sNType3[] = "e",
-	sNType4[] = "tables",
-	sNType5[] = "graf",
-	sNType6[] = "ole",
-	sNType7[] = "page",
-	sNType8[] = "para",
-	sNType9[] = "word",
-	sNType10[]= "char",
-
-	sNType11[] = "user_firstname" ,
-	sNType12[] = "user_lastname" ,
-	sNType13[] = "user_initials" ,
-	sNType14[] = "user_company" ,
-	sNType15[] = "user_street" ,
-	sNType16[] = "user_country" ,
-	sNType17[] = "user_zipcode" ,
-	sNType18[] = "user_city" ,
-	sNType19[] = "user_title" ,
-	sNType20[] = "user_position" ,
-	sNType21[] = "user_tel_work" ,
-	sNType22[] = "user_tel_home" ,
-	sNType23[] = "user_fax" ,
-	sNType24[] = "user_email" ,
-	sNType25[] = "user_state" ,
-	sNType26[] = "graph"
-	;
-
-static const sal_Char* __READONLY_DATA sNTypeTab[ 27 ] =
-{
 	sNType0, sNType1, sNType2, sNType3, sNType4, sNType5,
 	sNType6, sNType7, sNType8, sNType9, sNType10, sNType11,
 	sNType12, sNType13, sNType14, sNType15, sNType16, sNType17,
@@ -333,13 +165,6 @@ static const sal_Char* __READONLY_DATA sNTypeTab[ 27 ] =
 	sNType25, sNType26
 };
 static sal_uInt16 __READONLY_DATA aHashValue[ 27 ] =
-{
-	34, 38, 43,  7, 18, 32, 22, 29, 30, 33,  3,
-	28, 24, 40,  9, 11, 26, 45,  4, 23, 36, 44, 19,  5,  1,
-	// diese sind mit doppelten HashIds
-	11, 38
-};
-static sal_uInt16 __READONLY_DATA aAdrToken[ 12 ] =
 {
     USER_OPT_COMPANY, USER_OPT_STREET, USER_OPT_COUNTRY, USER_OPT_ZIP,
     USER_OPT_CITY, USER_OPT_TITLE, USER_OPT_POSITION, USER_OPT_TELEPHONEWORK,
@@ -360,17 +185,6 @@ static sal_uLong SwDocStat::* __READONLY_DATA aDocStat2[ 4 ] =
 #error Alle Hashwerte angepasst?
 #endif
 
-	const SwDocStat& rDocStat = rDoc.GetDocStat();
-
-	SwSbxValue nVal;
-	String sTmpStr;
-	sal_uInt16 n;
-
-	for( n = 0; n < 25; ++n )
-	{
-		sTmpStr.AssignAscii( sNTypeTab[ n ] );
-		VarTable[ aHashValue[ n ] ] = new SwCalcExp( sTmpStr, nVal, 0 );
-	}
 
 	((SwCalcExp*)VarTable[ aHashValue[ 0 ] ])->nValue.PutBool( sal_False );
 	((SwCalcExp*)VarTable[ aHashValue[ 1 ] ])->nValue.PutBool( sal_True );
@@ -393,27 +207,6 @@ static sal_uLong SwDocStat::* __READONLY_DATA aDocStat2[ 4 ] =
                                         (String)rUserOptions.GetToken( aAdrToken[ n ] ));
 
     nVal.PutString( (String)rUserOptions.GetToken( aAdrToken[ 11 ] ));
-	sTmpStr.AssignAscii( sNTypeTab[ 25 ] );
-	VarTable[ aHashValue[ 25 ] ]->pNext = new SwCalcExp( sTmpStr, nVal, 0 );
-
-// at time its better not to use "graph", because then the im-/export have
-// to change in all formulas this name.
-//	nVal.PutLong( rDocStat.*aDocStat1[ 1 ]  );
-//	VarTable[ aHashValue[ 26 ] ]->pNext = new SwCalcExp(
-//												sNTypeTab[ 26 ], nVal, 0 );
-}
-
-/******************************************************************************
-|*
-|*	SwCalc::~SwCalc()
-|*
-|*	Erstellung			OK 12-02-93 11:04am
-|*	Letzte Aenderung	OK 12-02-93 11:04am
-|*
-|******************************************************************************/
-
-SwCalc::~SwCalc()
-{
 	for( sal_uInt16 n = 0; n < TBLSZ; ++n )
 		delete VarTable[n];
 	if( pLclData != m_aSysLocale.GetLocaleDataPtr() )
@@ -516,162 +309,6 @@ SwCalcExp* SwCalc::VarInsert( const String &rStr )
 	return VarLook( aStr, 1 );
 }
 
-/******************************************************************************
-|*
-|*	SwCalcExp* SwCalc::VarLook( const String& , sal_uInt16 ins )
-|*
-|*	Erstellung			OK 12-02-93 11:04am
-|*	Letzte Aenderung	JP 15.11.99
-|*
-|******************************************************************************/
-SwCalcExp* SwCalc::VarLook( const String& rStr, sal_uInt16 ins )
-{
-    aErrExpr.nValue.SetVoidValue(false);
-
-    sal_uInt16 ii = 0;
-    String aStr( rStr );
-	pCharClass->toLower( aStr );
-
-    SwHash* pFnd = Find( aStr, VarTable, TBLSZ, &ii );
-
-	if( !pFnd )
-	{
-		// dann sehen wir mal im Doc nach:
-		SwHash** ppDocTbl = rDoc.GetUpdtFlds().GetFldTypeTable();
-		for( SwHash* pEntry = *(ppDocTbl+ii); pEntry; pEntry = pEntry->pNext )
-            if( aStr == pEntry->aStr )
-			{
-				// dann hier zufuegen
-                pFnd = new SwCalcExp( aStr, SwSbxValue(),
-									((SwCalcFldType*)pEntry)->pFldType );
-				pFnd->pNext = *(VarTable+ii);
-				*(VarTable+ii) = pFnd;
-				break;
-			}
-	}
-
-	if( pFnd )
-	{
-		SwCalcExp* pFndExp = (SwCalcExp*)pFnd;
-
-		if( pFndExp->pFldType && pFndExp->pFldType->Which() == RES_USERFLD )
-		{
-			SwUserFieldType* pUFld = (SwUserFieldType*)pFndExp->pFldType;
-			if( nsSwGetSetExpType::GSE_STRING & pUFld->GetType() )
-				pFndExp->nValue.PutString( pUFld->GetContent() );
-			else if( !pUFld->IsValid() )
-			{
-				// Die aktuellen Werte sichern . . .
-				sal_uInt16			nOld_ListPor		= nListPor;
-				SwSbxValue		nOld_LastLeft		= nLastLeft;
-				SwSbxValue		nOld_NumberValue	= nNumberValue;
-				xub_StrLen		nOld_CommandPos		= nCommandPos;
-				SwCalcOper		eOld_CurrOper	  	= eCurrOper;
-				SwCalcOper		eOld_CurrListOper	= eCurrListOper;
-
-				pFndExp->nValue.PutDouble( pUFld->GetValue( *this ) );
-
-				// . . . und zurueck damit.
-				nListPor		= nOld_ListPor;
-				nLastLeft		= nOld_LastLeft;
-				nNumberValue	= nOld_NumberValue;
-				nCommandPos		= nOld_CommandPos;
-				eCurrOper		= eOld_CurrOper;
-				eCurrListOper	= eOld_CurrListOper;
-			}
-			else
-				pFndExp->nValue.PutDouble( pUFld->GetValue() );
-		}
-		return pFndExp;
-	}
-
-	// Name(p)=Adress.PLZ oder Adress.DATENSATZNUMMER
-	// DBSETNUMBERFLD = DatenSATZ-nummernfeld (NICHT "setze Datensatznummer!!!")
-    // #101436#: At this point the "real" case variable has to be used
-    String sTmpName( rStr );
-	::ReplacePoint( sTmpName );
-
-	if( !ins )
-	{
-		SwNewDBMgr *pMgr = rDoc.GetNewDBMgr();
-
-		// Name(p)=Adress.PLZ oder Adress.DATENSATZNUMMER
-		// DBSETNUMBERFLD = DatenSATZ-nummernfeld (NICHT "setze Datensatznummer!!!")
-		String sDBName(GetDBName( sTmpName ));
-		String sSourceName(sDBName.GetToken(0, DB_DELIM));
-		String sTableName(sDBName.GetToken(0).GetToken(1, DB_DELIM));
-		if( pMgr && sSourceName.Len() && sTableName.Len() &&
-            pMgr->OpenDataSource(sSourceName, sTableName, -1, false))
-		{
-			String sColumnName( GetColumnName( sTmpName ));
-			ASSERT (sColumnName.Len(), "DB-Spaltenname fehlt!");
-
-			String sDBNum( SwFieldType::GetTypeStr(TYP_DBSETNUMBERFLD) );
-			pCharClass->toLower(sDBNum);
-
-			// Hier nochmal initialisieren, da das nicht mehr in docfld
-			// fuer Felder != RES_DBFLD geschieht. Z.B. wenn ein Expressionfield
-			// vor einem DB_Field in einem Dok vorkommt.
-			VarChange( sDBNum, pMgr->GetSelectedRecordId(sSourceName, sTableName));
-
-			if( sDBNum.EqualsIgnoreCaseAscii(sColumnName) )
-			{
-				aErrExpr.nValue.PutLong(long(pMgr->GetSelectedRecordId(sSourceName, sTableName)));
-				return &aErrExpr;
-			}
-
-			sal_uLong nTmpRec = 0;
-			if( 0 != ( pFnd = Find( sDBNum, VarTable, TBLSZ ) ) )
-				nTmpRec = ((SwCalcExp*)pFnd)->nValue.GetULong();
-
-			String sResult;
-			double nNumber = DBL_MAX;
-
-			long nLang = SvxLocaleToLanguage( pLclData->getLocale() );
-			if(pMgr->GetColumnCnt( sSourceName, sTableName, sColumnName,
-									nTmpRec, nLang, sResult, &nNumber ))
-			{
-				if (nNumber != DBL_MAX)
-					aErrExpr.nValue.PutDouble( nNumber );
-				else
-					aErrExpr.nValue.PutString( sResult );
-
-				return &aErrExpr;
-			}
-		}
-        else
-        {
-            //data source was not available - set return to "NoValue"
-            aErrExpr.nValue.SetVoidValue(true);
-        }
-        // auf keinen fall eintragen!!
-		return &aErrExpr;
-	}
-
-
-    SwCalcExp* pNewExp = new SwCalcExp( aStr, SwSbxValue(), 0 );
-	pNewExp->pNext = VarTable[ ii ];
-	VarTable[ ii ] = pNewExp;
-
-	String sColumnName( GetColumnName( sTmpName ));
-	ASSERT( sColumnName.Len(), "DB-Spaltenname fehlt!" );
-	if( sColumnName.EqualsIgnoreCaseAscii(
-							SwFieldType::GetTypeStr( TYP_DBSETNUMBERFLD ) ))
-	{
-		SwNewDBMgr *pMgr = rDoc.GetNewDBMgr();
-		String sDBName(GetDBName( sTmpName ));
-		String sSourceName(sDBName.GetToken(0, DB_DELIM));
-		String sTableName(sDBName.GetToken(0).GetToken(1, DB_DELIM));
-		if( pMgr && sSourceName.Len() && sTableName.Len() &&
-            pMgr->OpenDataSource(sSourceName, sTableName, -1, false) &&
-			!pMgr->IsInMerge())
-			pNewExp->nValue.PutULong( pMgr->GetSelectedRecordId(sSourceName, sTableName));
-        else
-            pNewExp->nValue.SetVoidValue(true);
-    }
-
-	return pNewExp;
-}
 
 /******************************************************************************
 |*
@@ -724,21 +361,6 @@ sal_Bool SwCalc::Push( const VoidPtr pPtr )
 	return sal_True;
 }
 
-/******************************************************************************
-|*
-|*	void SwCalc::Pop( const void* pPtr )
-|*
-|*	Erstellung			OK 12-02-93 11:05am
-|*	Letzte Aenderung	OK 12-02-93 11:05am
-|*
-|******************************************************************************/
-
-void SwCalc::Pop( const VoidPtr )
-{
-    ASSERT( aRekurStk.Count(), "SwCalc: Pop auf ungueltigen Ptr" );
-
-	aRekurStk.Remove( aRekurStk.Count() - 1 );
-}
 
 
 /******************************************************************************
@@ -856,22 +478,6 @@ if( !nUseOld )
 				case ')':	eCurrOper = SwCalcOper(ch);
 							break;
 
-				case '=':
-				case '!':
-						{
-							SwCalcOper eTmp2;
-							if( '=' == ch )
-								eCurrOper = SwCalcOper('='), eTmp2 = CALC_EQ;
-							else
-								eCurrOper = CALC_NOT, eTmp2 = CALC_NEQ;
-
-							if( aRes.EndPos < sCommand.Len() &&
-								'=' == sCommand.GetChar( (xub_StrLen)aRes.EndPos ) )
-							{
-								eCurrOper = eTmp2;
-								++aRes.EndPos;
-							}
-						}
 						break;
 
 				case cListDelim :
@@ -1608,23 +1214,6 @@ String SwCalc::GetDBName(const String& rName)
 namespace
 {
 
-static bool
-lcl_Str2Double( const String& rCommand, xub_StrLen& rCommandPos, double& rVal,
-        const LocaleDataWrapper* const pLclData )
-{
-    OSL_ASSERT(pLclData);
-	const xub_Unicode nCurrCmdPos = rCommandPos;
-    rtl_math_ConversionStatus eStatus;
-    const sal_Unicode* pEnd;
-    rVal = rtl_math_uStringToDouble( rCommand.GetBuffer() + rCommandPos,
-            rCommand.GetBuffer() + rCommand.Len(),
-            pLclData->getNumDecimalSep().GetChar(0),
-            pLclData->getNumThousandSep().GetChar(0),
-            &eStatus, &pEnd );
-	rCommandPos = static_cast<xub_StrLen>(pEnd - rCommand.GetBuffer());
-
-	return rtl_math_ConversionStatus_Ok == eStatus && nCurrCmdPos != rCommandPos;
-}
 
 }
 
@@ -1715,12 +1304,6 @@ SwHash::~SwHash()
 		delete pNext;
 }
 
-void DeleteHashTable( SwHash **ppHashTable, sal_uInt16 nCount )
-{
-	for ( sal_uInt16 i = 0; i < nCount; ++i )
-		delete *(ppHashTable+i);
-	delete [] ppHashTable;
-}
 
 SwCalcExp::SwCalcExp( const String& rStr, const SwSbxValue& rVal,
 					const SwFieldType* pType )

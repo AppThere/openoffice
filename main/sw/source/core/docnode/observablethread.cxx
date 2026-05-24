@@ -47,31 +47,6 @@ oslInterlockedCount ObservableThread::acquire()
     return osl_incrementInterlockedCount( &mnRefCount );
 }
 
-oslInterlockedCount ObservableThread::release()
-{
-    oslInterlockedCount nCount( osl_decrementInterlockedCount( &mnRefCount ) );
-    if ( nCount == 0 )
-    {
-        delete this;
-        return nCount;
-    }
-
-    return nCount;
-}
-
-void ObservableThread::SetListener( boost::weak_ptr< IFinishedThreadListener > pThreadListener,
-                                    const oslInterlockedCount nThreadID )
-{
-    mpThreadListener = pThreadListener;
-    mnThreadID = nThreadID;
-}
-
-void SAL_CALL ObservableThread::run()
-{
-    acquire();
-
-    threadFunction();
-}
 
 void SAL_CALL ObservableThread::onTerminated()
 {

@@ -408,9 +408,3 @@ const struct  SvXMLEnumMapEntry aXMLTableVAlignMap[] =
 	{ XML_TOKEN_INVALID, 0 }
 };
 
-const struct SvXMLEnumMapEntry aXML_KeepTogetherType[] =
-{
-        { XML_ALWAYS,       0 },
-        { XML_AUTO,         1 },
-        { XML_TOKEN_INVALID, 0}
-};

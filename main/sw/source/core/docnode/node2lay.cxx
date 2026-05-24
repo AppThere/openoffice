@@ -38,104 +38,9 @@
 #include "section.hxx"
 #include "node2lay.hxx"
 
-/* -----------------25.02.99 10:31-------------------
- * Die SwNode2LayImpl-Klasse erledigt die eigentliche Arbeit,
- * die SwNode2Layout-Klasse ist nur die der Oefffentlichkeit bekannte Schnittstelle
- * --------------------------------------------------*/
-class SwNode2LayImpl
-{
-	SwIterator<SwFrm,SwModify>* pIter;
-    SwModify* pMod;
-	SvPtrarr *pUpperFrms;// Zum Einsammeln der Upper
-	sal_uLong nIndex;        // Der Index des einzufuegenden Nodes
-	sal_Bool bMaster	: 1; // sal_True => nur Master , sal_False => nur Frames ohne Follow
-	sal_Bool bInit		: 1; // Ist am SwClient bereits ein First()-Aufruf erfolgt?
-public:
-	SwNode2LayImpl( const SwNode& rNode, sal_uLong nIdx, sal_Bool bSearch );
-	~SwNode2LayImpl() { delete pIter; delete pUpperFrms; }
-	SwFrm* NextFrm(); // liefert den naechsten "sinnvollen" Frame
-	SwLayoutFrm* UpperFrm( SwFrm* &rpFrm, const SwNode &rNode );
-	void SaveUpperFrms(); // Speichert (und lockt ggf.) die pUpper
-	// Fuegt unter jeden pUpper des Arrays einen Frame ein.
-	void RestoreUpperFrms( SwNodes& rNds, sal_uLong nStt, sal_uLong nEnd );
 
-	SwFrm* GetFrm( const Point* pDocPos = 0,
-					const SwPosition *pPos = 0,
-					const sal_Bool bCalcFrm = sal_True ) const;
-};
 
-/* -----------------25.02.99 10:38-------------------
- * Hauptaufgabe des Ctor: Das richtige SwModify zu ermitteln,
- * ueber das iteriert wird.
- * Uebergibt man bSearch == sal_True, so wird der naechste Cntnt- oder TableNode
- * gesucht, der Frames besitzt ( zum Einsammeln der pUpper ), ansonsten wird
- * erwartet, das rNode bereits auf einem solchen Cntnt- oder TableNode sitzt,
- * vor oder hinter den eingefuegt werden soll.
- * --------------------------------------------------*/
 
-SwNode* GoNextWithFrm(const SwNodes& rNodes, SwNodeIndex *pIdx)
-{
-	if( pIdx->GetIndex() >= rNodes.Count() - 1 )
-		return 0;
-
-	SwNodeIndex aTmp(*pIdx, +1);
-    SwNode* pNd = 0;
-	while( aTmp < rNodes.Count()-1 )
-	{
-		pNd = &aTmp.GetNode();
-        bool bFound = false;
-		if ( pNd->IsCntntNode() )
-			bFound = ( SwIterator<SwFrm,SwCntntNode>::FirstElement(*(SwCntntNode*)pNd) != 0);
-		else if ( pNd->IsTableNode() )
-			bFound = ( SwIterator<SwFrm,SwFmt>::FirstElement(*((SwTableNode*)pNd)->GetTable().GetFrmFmt()) != 0 );
-        else if( pNd->IsEndNode() && !pNd->StartOfSectionNode()->IsSectionNode() )
-		{
-			pNd = 0;
-			break;
-		}
-		if ( bFound )
-				break;
-		aTmp++;
-	}
-
-	if( aTmp == rNodes.Count()-1 )
-		pNd = 0;
-	else if( pNd )
-		(*pIdx) = aTmp;
-	return pNd;
-}
-
-SwNode* GoPreviousWithFrm(SwNodeIndex *pIdx)
-{
-	if( !pIdx->GetIndex() )
-		return 0;
-
-	SwNodeIndex aTmp( *pIdx, -1 );
-	SwNode* pNd(0);
-	while( aTmp.GetIndex() )
-	{
-		pNd = &aTmp.GetNode();
-        bool bFound = false;
-		if ( pNd->IsCntntNode() )
-			bFound = ( SwIterator<SwFrm,SwCntntNode>::FirstElement(*(SwCntntNode*)pNd) != 0);
-		else if ( pNd->IsTableNode() )
-			bFound = ( SwIterator<SwFrm,SwFmt>::FirstElement(*((SwTableNode*)pNd)->GetTable().GetFrmFmt()) != 0 );
-		else if( pNd->IsStartNode() && !pNd->IsSectionNode() )
-		{
-			pNd = 0;
-			break;
-		}
-		if ( bFound )
-				break;
-		aTmp--;
-	}
-
-	if( !aTmp.GetIndex() )
-		pNd = 0;
-	else if( pNd )
-		(*pIdx) = aTmp;
-	return pNd;
-}
 
 
 SwNode2LayImpl::SwNode2LayImpl( const SwNode& rNode, sal_uLong nIdx, sal_Bool bSearch )
@@ -159,24 +64,11 @@ SwNode2LayImpl::SwNode2LayImpl( const SwNode& rNode, sal_uLong nIdx, sal_Bool bS
 			SwNodeIndex aTmp( rNode, -1 );
 			pNd = GoNextWithFrm( rNode.GetNodes(), &aTmp );
 			bMaster = sal_True;
-			if( !bSearch && pNd && rNode.EndOfSectionIndex() < pNd->GetIndex() )
-				pNd = NULL; // Nicht ueber den Bereich hinausschiessen
-		}
-	}
-	else
-	{
 		pNd = &rNode;
 		bMaster = nIndex < rNode.GetIndex();
 	}
 	if( pNd )
 	{
-		if( pNd->IsCntntNode() )
-			pMod = (SwModify*)pNd->GetCntntNode();
-		else
-		{
-			ASSERT( pNd->IsTableNode(), "For Tablenodes only" );
-			pMod = pNd->GetTableNode()->GetTable().GetFrmFmt();
-		}
 		pIter = new SwIterator<SwFrm,SwModify>( *pMod );
 	}
 	else
@@ -186,75 +78,6 @@ SwNode2LayImpl::SwNode2LayImpl( const SwNode& rNode, sal_uLong nIdx, sal_Bool bS
     }
 }
 
-/* -----------------25.02.99 10:41-------------------
- * SwNode2LayImpl::NextFrm() liefert den naechsten "sinnvollen" Frame,
- * beim ersten Aufruf wird am eigentlichen Iterator ein First gerufen,
- * danach die Next-Methode. Das Ergebnis wird auf Brauchbarkeit untersucht,
- * so werden keine Follows akzeptiert, ein Master wird beim Einsammeln der
- * pUpper und beim Einfuegen vor ihm akzeptiert. Beim Einfuegen dahinter
- * wird vom Master ausgehend der letzte Follow gesucht und zurueckgegeben.
- * Wenn der Frame innerhalb eines SectionFrms liegt, wird noch festgestellt,
- * ob statt des Frames der SectionFrm der geeignete Rueckgabewert ist, dies
- * ist der Fall, wenn der neu einzufuegende Node ausserhalb des Bereichs liegt.
- * --------------------------------------------------*/
-SwFrm* SwNode2LayImpl::NextFrm()
-{
-	SwFrm* pRet;
-	if( !pIter )
-		return NULL;
-	if( !bInit )
-	{
-		 pRet = pIter->First();
-		 bInit = sal_True;
-	}
-	else
-		pRet = pIter->Next();
-	while( pRet )
-	{
-		SwFlowFrm* pFlow = SwFlowFrm::CastFlowFrm( pRet );
-		ASSERT( pFlow, "Cntnt or Table expected?!" );
-		// Follows sind fluechtige Gestalten, deshalb werden sie ignoriert.
-		// Auch wenn wir hinter dem Frame eingefuegt werden sollen, nehmen wir
-		// zunaechst den Master, hangeln uns dann aber zum letzten Follow durch.
-		if( !pFlow->IsFollow() )
-		{
-			if( !bMaster )
-			{
-				while( pFlow->HasFollow() )
-					pFlow = pFlow->GetFollow();
-				pRet = pFlow->GetFrm();
-			}
-			if( pRet->IsInSct() )
-			{
-				SwSectionFrm* pSct = pRet->FindSctFrm();
-				// Vorsicht: Wenn wir in einer Fussnote sind, so kann diese
-				// Layoutmaessig in einem spaltigen Bereich liegen, obwohl
-				// sie nodemaessig ausserhalb liegt. Deshalb muss bei Fussnoten
-				// ueberprueft werden, ob auch der SectionFrm in der Fussnote
-				// und nicht ausserhalb liegt.
-				if( !pRet->IsInFtn() || pSct->IsInFtn() )
-				{
-					ASSERT( pSct && pSct->GetSection(), "Where's my section?" );
-					SwSectionNode* pNd = pSct->GetSection()->GetFmt()->GetSectionNode();
-					ASSERT( pNd, "Lost SectionNode" );
-					// Wenn der erhaltene Frame in einem Bereichsframe steht,
-					// dessen Bereich den Ausgangsnode nicht umfasst, so kehren
-					// wir mit dem SectionFrm zurueck, sonst mit dem Cntnt/TabFrm
-					if( bMaster )
-					{
-						if( pNd->GetIndex() >= nIndex )
-							pRet = pSct;
-					}
-					else if( pNd->EndOfSectionIndex() < nIndex )
-						pRet = pSct;
-				}
-			}
-			return pRet;
-		}
-		pRet = pIter->Next();
-	}
-	return NULL;
-}
 
 void SwNode2LayImpl::SaveUpperFrms()
 {
@@ -270,19 +93,6 @@ void SwNode2LayImpl::SaveUpperFrms()
 				((SwFtnFrm*)pFrm)->ColLock();
 			else if( pFrm->IsInSct() )
 				pFrm->FindSctFrm()->ColLock();
-			if( pPrv && pPrv->IsSctFrm() )
-				((SwSectionFrm*)pPrv)->LockJoin();
-			pUpperFrms->Insert( (void*)pPrv, pUpperFrms->Count() );
-			pUpperFrms->Insert( (void*)pFrm, pUpperFrms->Count() );
-		}
-	}
-	delete pIter;
-	pIter = NULL;
-    pMod = 0;
-}
-
-SwLayoutFrm* SwNode2LayImpl::UpperFrm( SwFrm* &rpFrm, const SwNode &rNode )
-{
 	rpFrm = NextFrm();
 	if( !rpFrm )
 		return NULL;
@@ -448,19 +258,9 @@ SwFrm* SwNode2Layout::NextFrm()
 	return pImpl->NextFrm();
 }
 
-SwLayoutFrm* SwNode2Layout::UpperFrm( SwFrm* &rpFrm, const SwNode &rNode )
-{
-	return pImpl->UpperFrm( rpFrm, rNode );
-}
 
 SwNode2Layout::~SwNode2Layout()
 {
 	delete pImpl;
 }
 
-SwFrm* SwNode2Layout::GetFrm( const Point* pDocPos,
-								const SwPosition *pPos,
-								const sal_Bool bCalcFrm ) const
-{
-	return pImpl->GetFrm( pDocPos, pPos, bCalcFrm );
-}

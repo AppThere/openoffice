@@ -70,20 +70,8 @@ SwTableOptimizeCtrl::~SwTableOptimizeCtrl()
 
 
 
-SfxPopupWindow* SwTableOptimizeCtrl::CreatePopupWindow()
-{
-    rtl::OUString aToolBarResStr( RTL_CONSTASCII_USTRINGPARAM( "private:resource/toolbar/optimizetablebar" ));
-    createAndPositionSubToolBar( aToolBarResStr );
-    return NULL;
-}
-
-/**********************************************************************
 
 **********************************************************************/
 
 
 
-SfxPopupWindowType	SwTableOptimizeCtrl::GetPopupWindowType() const
-{
-	return SFX_POPUPWINDOW_ONCLICK;
-}

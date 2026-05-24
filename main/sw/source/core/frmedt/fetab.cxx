@@ -76,29 +76,6 @@ using namespace ::com::sun::star;
 //siehe auch swtable.cxx
 #define COLFUZZY 20L
 
-inline sal_Bool IsSame( long nA, long nB ) { return  Abs(nA-nB) <= COLFUZZY; }
-inline sal_Bool IsNear( long nA, long nB, long nTolerance ) { return Abs( nA - nB ) <= nTolerance; }
-
-// table column cache
-SwTabCols *pLastCols   = 0;
-const SwTable   *pColumnCacheLastTable  = 0;
-const SwTabFrm  *pColumnCacheLastTabFrm = 0;
-const SwFrm     *pColumnCacheLastCellFrm = 0;
-
-// table row cache
-SwTabCols *pLastRows   = 0;
-const SwTable   *pRowCacheLastTable  = 0;
-const SwTabFrm  *pRowCacheLastTabFrm = 0;
-const SwFrm     *pRowCacheLastCellFrm = 0;
-
-
-class TblWait
-{
-	SwWait *pWait;
-public:
-	TblWait( sal_uInt16 nCnt, SwFrm *pFrm, SwDocShell &rDocShell, sal_uInt16 nCnt2 = 0);
-	~TblWait() { delete pWait; }
-};
 
 TblWait::TblWait( sal_uInt16 nCnt, SwFrm *pFrm, SwDocShell &rDocShell, sal_uInt16 nCnt2):
 	pWait( 0 )
@@ -1506,271 +1483,13 @@ sal_uInt16 SwFEShell::GetCurTabColNum() const
 |*
 |*************************************************************************/
 
-const SwFrm *lcl_FindFrmInTab( const SwLayoutFrm *pLay, const Point &rPt, SwTwips nFuzzy )
-{
-	const SwFrm *pFrm = pLay->Lower();
 
-    while( pFrm && pLay->IsAnLower( pFrm ) )
-	{
-        if ( pFrm->Frm().IsNear( rPt, nFuzzy ) )
-		{
-			if ( pFrm->IsLayoutFrm() )
-			{
-				const SwFrm *pTmp = ::lcl_FindFrmInTab( (SwLayoutFrm*)pFrm, rPt, nFuzzy );
-				if ( pTmp )
-					return pTmp;
-			}
 
-            return pFrm;
-        }
-
-		pFrm = pFrm->FindNext();
-    }
-
-	return 0;
-}
-
-const SwCellFrm *lcl_FindFrm( const SwLayoutFrm *pLay, const Point &rPt,
-                              SwTwips nFuzzy, bool* pbRow, bool* pbCol )
-{
-    // bMouseMoveRowCols :
-    // Method is called for
-    // - Moving columns/rows with the mouse or
-    // - Enhanced table selection
-    const bool bMouseMoveRowCols = 0 == pbCol;
-
-    bool bCloseToRow = false;
-    bool bCloseToCol = false;
-
-    const SwFrm *pFrm = pLay->ContainsCntnt();
-    const SwFrm* pRet = 0;
-
-    if ( pFrm )
-	{
-		do
-		{
-			if ( pFrm->IsInTab() )
-				pFrm = ((SwFrm*)pFrm)->ImplFindTabFrm();
-
-            if ( pFrm->IsTabFrm() )
-			{
-                Point aPt( rPt );
-                bool bSearchForFrmInTab = true;
-                SwTwips nTmpFuzzy = nFuzzy;
-
-                if ( !bMouseMoveRowCols )
-                {
-                    // We ignore nested tables for the enhanced table selection:
-                    while ( pFrm->GetUpper()->IsInTab() )
-                        pFrm = pFrm->GetUpper()->FindTabFrm();
-
-                    // We first check if the given point is 'close' to the left or top
-                    // border of the table frame:
-                    ASSERT( pFrm, "Nested table frame without outer table" )
-                    SWRECTFN( pFrm )
-                    const bool bRTL = pFrm->IsRightToLeft();
-
-                    SwRect aTabRect = pFrm->Prt();
-                    aTabRect.Pos() += pFrm->Frm().Pos();
-
-                    const SwTwips nLeft = bRTL ?
-                                          (aTabRect.*fnRect->fnGetRight)() :
-                                          (aTabRect.*fnRect->fnGetLeft)();
-                    const SwTwips nTop  = (aTabRect.*fnRect->fnGetTop)();
-
-                    SwTwips& rPointX = bVert ? aPt.Y() : aPt.X();
-                    SwTwips& rPointY = bVert ? aPt.X() : aPt.Y();
-
-                    const SwTwips nXDiff = (*fnRect->fnXDiff)( nLeft, rPointX ) * ( bRTL ? (-1) : 1 );
-                    const SwTwips nYDiff = (*fnRect->fnYDiff)( nTop, rPointY );
-
-                    bCloseToRow = nXDiff >= 0 && nXDiff < nFuzzy;
-                    bCloseToCol = nYDiff >= 0 && nYDiff < nFuzzy;
-
-                    if ( bCloseToCol && 2 * nYDiff > nFuzzy )
-                    {
-                        const SwFrm* pPrev = pFrm->GetPrev();
-                        if ( pPrev )
-                        {
-                            SwRect aPrevRect = pPrev->Prt();
-                            aPrevRect.Pos() += pPrev->Frm().Pos();
-
-                            if( aPrevRect.IsInside( rPt ) )
-                            {
-                                bCloseToCol = false;
-                            }
-                        }
-
-                    }
-
-                    // If we found the point to be 'close' to the left or top border
-                    // of the table frame, we adjust the point to be on that border:
-                    if ( bCloseToRow && bCloseToCol )
-                        aPt = bRTL ? aTabRect.TopRight() : (aTabRect.*fnRect->fnGetPos)();
-                    else if ( bCloseToRow )
-                        rPointX = nLeft;
-                    else if ( bCloseToCol )
-                        rPointY = nTop;
-
-                    if ( !bCloseToRow && !bCloseToCol )
-                        bSearchForFrmInTab = false;
-
-                    // Since the point has been adjusted, we call lcl_FindFrmInTab()
-                    // with a fuzzy value of 1:
-                    nTmpFuzzy = 1;
-                }
-
-                const SwFrm* pTmp = bSearchForFrmInTab ?
-                                    ::lcl_FindFrmInTab( (SwLayoutFrm*)pFrm, aPt, nTmpFuzzy ) :
-                                    0;
-
-                if ( pTmp )
-                {
-                    pFrm = pTmp;
-                    break;
-                }
-			}
-			pFrm = pFrm->FindNextCnt();
-
-		} while ( pFrm && pLay->IsAnLower( pFrm ) );
-	}
-
-    if ( pFrm && pFrm->IsInTab() && pLay->IsAnLower( pFrm ) )
-	{
-		do
-        {
-            // We allow mouse drag of table borders within nested tables,
-            // but disallow hotspot selection of nested tables.
-            if ( bMouseMoveRowCols )
-            {
-                // find the next cell frame
-                while ( pFrm && !pFrm->IsCellFrm() )
-                    pFrm = pFrm->GetUpper();
-            }
-            else
-            {
-                // find the most upper cell frame:
-                while ( pFrm &&
-                        ( !pFrm->IsCellFrm() ||
-                          !pFrm->GetUpper()->GetUpper()->IsTabFrm() ||
-                           pFrm->GetUpper()->GetUpper()->GetUpper()->IsInTab() ) )
-                    pFrm = pFrm->GetUpper();
-            }
-
-            if ( pFrm ) // Note: this condition should be the same like the while condition!!!
-			{
-                // --> FME 2004-07-30 #i32329# Enhanced table selection
-                // used for hotspot selection of tab/cols/rows
-                if ( !bMouseMoveRowCols )
-                {
-
-                    ASSERT( pbCol && pbRow, "pbCol or pbRow missing" )
-
-                    if ( bCloseToRow || bCloseToCol )
-                    {
-                        *pbRow = bCloseToRow;
-                        *pbCol = bCloseToCol;
-                        pRet = pFrm;
-                        break;
-                    }
-                }
-                // <--
-                else
-                {
-                    // used for mouse move of columns/rows
-                    const SwTabFrm* pTabFrm = pFrm->FindTabFrm();
-                    SwRect aTabRect = pTabFrm->Prt();
-                    aTabRect.Pos() += pTabFrm->Frm().Pos();
-
-                    SWRECTFN( pTabFrm )
-
-                    const SwTwips nTabTop  = (aTabRect.*fnRect->fnGetTop)();
-                    const SwTwips nMouseTop  = bVert ? rPt.X() : rPt.Y();
-
-                    // Do not allow to drag upper table border:
-                    if ( !::IsSame( nTabTop, nMouseTop ) )
-                    {
-                        if ( ::IsSame( pFrm->Frm().Left(), rPt.X() ) ||
-                             ::IsSame( pFrm->Frm().Right(),rPt.X() ) )
-                        {
-                            if ( pbRow ) *pbRow = false;
-                            pRet = pFrm;
-                            break;
-                        }
-                        if ( ::IsSame( pFrm->Frm().Top(), rPt.Y() ) ||
-                             ::IsSame( pFrm->Frm().Bottom(),rPt.Y() ) )
-                        {
-                            if ( pbRow ) *pbRow = true;
-                            pRet = pFrm;
-                            break;
-                        }
-                    }
-                }
-
-                pFrm = pFrm->GetUpper();
-			}
-		} while ( pFrm );
-	}
-
-    // robust:
-    ASSERT( !pRet || pRet->IsCellFrm(), "lcl_FindFrm() is supposed to find a cell frame!" )
-    return pRet && pRet->IsCellFrm() ? static_cast<const SwCellFrm*>(pRet) : 0;
-}
-
-//
 // pbCol  = 0 => Used for moving table rows/cols with mouse
 // pbCol != 0 => Used for selecting table/rows/cols
 //
 #define ENHANCED_TABLE_SELECTION_FUZZY 10
 
-const SwFrm* SwFEShell::GetBox( const Point &rPt, bool* pbRow, bool* pbCol ) const
-{
-	const SwPageFrm *pPage = (SwPageFrm*)GetLayout()->Lower();
-	Window* pOutWin = GetWin();
-    SwTwips nFuzzy = COLFUZZY;
-	if( pOutWin )
-	{
-        // --> FME 2004-07-30 #i32329# Enhanced table selection
-        SwTwips nSize = pbCol ? ENHANCED_TABLE_SELECTION_FUZZY : RULER_MOUSE_MARGINWIDTH;
-        // <--
-        Size aTmp( nSize, nSize );
-        aTmp = pOutWin->PixelToLogic( aTmp );
-        nFuzzy = aTmp.Width();
-	}
-
-    while ( pPage && !pPage->Frm().IsNear( rPt, nFuzzy ) )
-		pPage = (SwPageFrm*)pPage->GetNext();
-
-    const SwCellFrm *pFrm = 0;
-	if ( pPage )
-	{
-		//Per GetCrsrOfst oder GetCntntPos koennen wir hier die Box leider
-		//nicht suchen. Das wuerde zu einem Performance-Zusammenbruch bei
-		//Dokumenten mit vielen Absaetzen/Tabellen auf einer Seite fuehren
-		//(BrowseMode!)
-
-		//Erst die Flys checken.
-		if ( pPage->GetSortedObjs() )
-		{
-			for ( sal_uInt16 i = 0; !pFrm && i < pPage->GetSortedObjs()->Count(); ++i )
-			{
-                SwAnchoredObject* pObj = (*pPage->GetSortedObjs())[i];
-                if ( pObj->ISA(SwFlyFrm) )
-				{
-                    pFrm = lcl_FindFrm( static_cast<SwFlyFrm*>(pObj),
-                                        rPt, nFuzzy, pbRow, pbCol );
-				}
-            }
-		}
-		const SwLayoutFrm *pLay = (SwLayoutFrm*)pPage->Lower();
-		while ( pLay && !pFrm )
-		{
-            pFrm = lcl_FindFrm( pLay, rPt, nFuzzy, pbRow, pbCol );
-            pLay = (SwLayoutFrm*)pLay->GetNext();
-		}
-	}
-	return pFrm;
-}
 
 /* Helper function*/
 /* calculated the distance between Point rC and Line Segment (rA, rB) */
@@ -1795,111 +1514,6 @@ double lcl_DistancePoint2Segment( const Point& rA, const Point& rB, const Point&
         else
         {
             const double nDiv = aAB.getLength();
-            nRet = nDiv ? aAB.cross( aAC ) / nDiv : 0;
-        }
-    }
-
-    return Abs(nRet);
-}
-
-/* Helper function*/
-Point lcl_ProjectOntoClosestTableFrm( const SwTabFrm& rTab, const Point& rPoint, bool bRowDrag )
-{
-    Point aRet( rPoint );
-    const SwTabFrm* pCurrentTab = &rTab;
-    const bool bVert = pCurrentTab->IsVertical();
-    const bool bRTL = pCurrentTab->IsRightToLeft();
-
-    // Western Layout:
-    // bRowDrag = true => compare to left border of table
-    // bRowDrag = false => compare to top border of table
-
-    // Asian Layout:
-    // bRowDrag = true => compare to right border of table
-    // bRowDrag = false => compare to top border of table
-
-    // RTL Layout:
-    // bRowDrag = true => compare to right border of table
-    // bRowDrag = false => compare to top border of table
-    bool bLeft = false;
-    bool bRight = false;
-
-    if ( bRowDrag )
-    {
-        if ( bVert || bRTL )
-            bRight = true;
-        else
-            bLeft = true;
-    }
-
-    // used to find the minimal distance
-    double nMin = -1;
-    Point aMin1;
-    Point aMin2;
-
-    Point aS1;
-    Point aS2;
-
-    while ( pCurrentTab )
-    {
-        SwRect aTabRect( pCurrentTab->Prt() );
-        aTabRect += pCurrentTab->Frm().Pos();
-
-        if ( bLeft )
-        {
-            // distance to left table border
-            aS1 = aTabRect.TopLeft();
-            aS2 = aTabRect.BottomLeft();
-        }
-        else if ( bRight )
-        {
-            // distance to right table border
-            aS1 = aTabRect.TopRight();
-            aS2 = aTabRect.BottomRight();
-        }
-        else //if ( bTop )
-        {
-            // distance to top table border
-            aS1 = aTabRect.TopLeft();
-            aS2 = aTabRect.TopRight();
-        }
-
-        const double nDist = lcl_DistancePoint2Segment( aS1, aS2, rPoint );
-
-        if ( nDist < nMin || -1 == nMin )
-        {
-            aMin1 = aS1;
-            aMin2 = aS2;
-            nMin = nDist;
-        }
-
-        pCurrentTab = pCurrentTab->GetFollow();
-    }
-
-    // project onto closest line:
-    if ( bLeft || bRight )
-    {
-        aRet.X() = aMin1.X();
-        if ( aRet.Y() > aMin2.Y() )
-            aRet.Y() = aMin2.Y();
-        else if ( aRet.Y() < aMin1.Y() )
-            aRet.Y() = aMin1.Y();
-    }
-    else //if ( bTop )
-    {
-        aRet.Y() = aMin1.Y();
-        if ( aRet.X() > aMin2.X() )
-            aRet.X() = aMin2.X();
-        else if ( aRet.X() < aMin1.X() )
-            aRet.X() = aMin1.X();
-    }
-
-    return aRet;
-}
-
-// --> FME 2004-07-30 #i32329# Enhanced table selection
-bool SwFEShell::SelTblRowCol( const Point& rPt, const Point* pEnd, bool bRowDrag )
-{
     bool bRet = false;
     Point aEndPt;
     if ( pEnd )
@@ -1969,20 +1583,6 @@ bool SwFEShell::SelTblRowCol( const Point& rPt, const Point* pEnd, bool bRowDrag
 
             if ( ppPos[1] )
             {
-                if ( ppPos[1]->nNode.GetNode().StartOfSectionNode() !=
-                     aOldPos.nNode.GetNode().StartOfSectionNode() )
-                {
-                    pCrsr->SetMark();
-                    SwCrsrSaveState aSaveState2( *pCrsr );
-                    *pCrsr->GetPoint() = *ppPos[1];
-                    pCrsr->GetPtPos() = paPt[1];
-
-                    if ( pCrsr->IsInProtectTable( sal_False, sal_False ) )
-                    {
-                        pCrsr->RestoreSavePos();
-                        bNewSelection = false;
-                    }
-                }
                 else
                 {
                     pCrsr->RestoreSavePos();
@@ -2101,25 +1701,6 @@ sal_uInt8 SwFEShell::WhichMouseTabCol( const Point &rPt ) const
         }
     }
 
-    return nRet;
-}
-
-// -> #i23726#
-SwTxtNode * SwFEShell::GetNumRuleNodeAtPos( const Point &rPt)
-{
-    SwTxtNode * pResult = NULL;
-
-    SwContentAtPos aCntntAtPos
-        (SwContentAtPos::SW_NUMLABEL);
-
-    if( GetContentAtPos(rPt, aCntntAtPos) && aCntntAtPos.aFnd.pNode)
-        pResult = aCntntAtPos.aFnd.pNode->GetTxtNode();
-
-    return pResult;
-}
-
-sal_Bool SwFEShell::IsNumLabel( const Point &rPt, int nMaxOffset )
-{
     sal_Bool bResult = sal_False;
 
     SwContentAtPos aCntntAtPos
@@ -2193,19 +1774,6 @@ void SwFEShell::SetMouseTabCols( const SwTabCols &rNew, sal_Bool bCurRowOnly,
 	}
 }
 
-/*************************************************************************
-|*
-|*	SwFEShell::GetMouseColNum(), GetMouseTabColNum()
-|*
-|*	Ersterstellung		MA 04. Jul. 95
-|*	Letzte Aenderung	MA 04. Jul. 95
-|
-|*************************************************************************/
-sal_uInt16 SwFEShell::GetCurMouseColNum( const Point &rPt,
-									SwGetCurColNumPara* pPara ) const
-{
-	return _GetCurColNum( GetBox( rPt ), pPara );
-}
 
 sal_uInt16 SwFEShell::GetCurMouseTabColNum( const Point &rPt ) const
 {
@@ -2284,28 +1852,6 @@ bool lcl_GoTableRow( SwCrsrShell* pShell, bool bUp )
 
     bool bRet = false;
 
-    SwPaM* pPam = pShell->GetCrsr();
-    const SwStartNode* pTableBox = pPam->GetNode()->FindTableBoxStartNode();
-    ASSERT( pTableBox != NULL, "I'm living in a box... NOT!" );
-
-    // move cursor to start node of table box
-    pPam->GetPoint()->nNode = pTableBox->GetIndex();
-    pPam->GetPoint()->nContent.Assign( NULL, 0 );
-    GoInCntnt( *pPam, fnMoveForward );
-
-    // go to beginning end of table box
-    SwPosSection fnPosSect = bUp ? fnSectionStart : fnSectionEnd;
-    pShell->MoveSection( fnSectionCurr, fnPosSect );
-
-    // and go up/down into next content
-    bRet = bUp ? pShell->Up() : pShell->Down();
-
-    return bRet;
-}
-
-	// aender eine  Zellenbreite/-Hoehe/Spaltenbreite/Zeilenhoehe
-sal_Bool SwFEShell::SetColRowWidthHeight( sal_uInt16 eType, sal_uInt16 nDiff )
-{
 	SwFrm *pFrm = GetCurrFrm();
 	if( !pFrm || !pFrm->IsInTab() )
 		return sal_False;
@@ -2411,25 +1957,6 @@ sal_Bool SwFEShell::SetColRowWidthHeight( sal_uInt16 eType, sal_uInt16 nDiff )
 	return bRet;
 }
 
-sal_Bool lcl_IsFormulaSelBoxes( const SwTable& rTbl, const SwTblBoxFormula& rFml,
-							SwCellFrms& rCells )
-{
-	SwTblBoxFormula aTmp( rFml );
-	SwSelBoxes aBoxes;
-	for( sal_uInt16 nSelBoxes = aTmp.GetBoxesOfFormula( rTbl,aBoxes ); nSelBoxes; )
-	{
-		SwTableBox* pBox = aBoxes[ --nSelBoxes ];
-		sal_uInt16 i;
-		for( i = 0; i < rCells.Count(); ++i )
-			if( rCells[ i ]->GetTabBox() == pBox )
-				break;		// gefunden
-
-		if( i == rCells.Count() )
-			return sal_False;
-	}
-
-	return sal_True;
-}
 
 	// erfrage die Formel fuer die Autosumme
 sal_Bool SwFEShell::GetAutoSum( String& rFml ) const
@@ -2536,14 +2063,6 @@ sal_Bool SwFEShell::GetAutoSum( String& rFml ) const
 		{
 			rFml += ')';
 
-/*
-			// TabellenSelektion erzeugen??
-			SwTblBoxFormula aTmp( rFml );
-			SwSelBoxes aBoxes;
-			for( sal_uInt16 nSelBoxes = aTmp.GetBoxesOfFormula( rTbl,aBoxes );
-					nSelBoxes; )
-			{
-			}
 */
 		}
 	}

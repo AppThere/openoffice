@@ -166,271 +166,7 @@ String lcl_CreateAutoMarkFileDlg( const String& rURL,
 }
 /* -----------------------------19.01.00 11:09--------------------------------
 
- ---------------------------------------------------------------------------*/
-struct AutoMarkEntry
-{
-	String sSearch;
-	String sAlternative;
-	String sPrimKey;
-	String sSecKey;
-	String sComment;
-	sal_Bool 	bCase;
-	sal_Bool 	bWord;
-
-	AutoMarkEntry() :
-		bCase(sal_False),
-		bWord(sal_False){}
-};
 typedef AutoMarkEntry* AutoMarkEntryPtr;
-SV_DECL_PTRARR_DEL(AutoMarkEntryArr, AutoMarkEntryPtr, 0, 4)
-SV_IMPL_PTRARR(AutoMarkEntryArr, AutoMarkEntryPtr);
-
-typedef ::svt::EditBrowseBox SwEntryBrowseBox_Base;
-class SwEntryBrowseBox : public SwEntryBrowseBox_Base
-{
-	Edit 					aCellEdit;
-	::svt::CheckBoxControl 	aCellCheckBox;
-
-	String 	sSearch;
-	String 	sAlternative;
-	String 	sPrimKey;
-	String 	sSecKey;
-	String 	sComment;
-	String 	sCaseSensitive;
-	String 	sWordOnly;
-	String 	sYes;
-	String 	sNo;
-
-	AutoMarkEntryArr	aEntryArr;
-
-	::svt::CellControllerRef	xController;
-	::svt::CellControllerRef	xCheckController;
-
-	long 	nCurrentRow;
-	sal_Bool	bModified;
-
-
-	void						SetModified() {bModified = sal_True;}
-
-protected:
-	virtual sal_Bool    			SeekRow( long nRow );
-//	virtual void    			PaintField( OutputDevice& rDev, const awt::Rectangle& rRect,
-//											sal_uInt16 nColumnId ) const;
-	virtual void 					PaintCell(OutputDevice& rDev, const Rectangle& rRect, sal_uInt16 nColId) const;
-	virtual void 					InitController(::svt::CellControllerRef& rController, long nRow, sal_uInt16 nCol);
-	virtual ::svt::CellController* 	GetController(long nRow, sal_uInt16 nCol);
-	virtual sal_Bool 				SaveModified();
-
-public:
-					SwEntryBrowseBox(Window* pParent, const ResId& rId,
-							   BrowserMode nMode = 0 );
-	void	ReadEntries(SvStream& rInStr);
-	void	WriteEntries(SvStream& rOutStr);
-
-	sal_Bool						IsModified()const;
-
-    virtual String GetCellText( long nRow, sal_uInt16 nColumn ) const;
-};
-
-class SwAutoMarkDlg_Impl : public ModalDialog
-{
-	OKButton 			aOKPB;
-	CancelButton 		aCancelPB;
-	HelpButton			aHelpPB;
-
-	SwEntryBrowseBox	aEntriesBB;
-    FixedLine           aEntriesFL;
-
-	String 				sAutoMarkURL;
-	const String 		sAutoMarkType;
-
-	sal_Bool				bCreateMode;
-
-	DECL_LINK(OkHdl, OKButton*);
-public:
-	SwAutoMarkDlg_Impl(Window* pParent, const String& rAutoMarkURL,
-						const String& rAutoMarkType, sal_Bool bCreate);
-	~SwAutoMarkDlg_Impl();
-
-};
-/* -----------------04.11.99 11:02-------------------
-
- --------------------------------------------------*/
-sal_uInt16 CurTOXType::GetFlatIndex() const
-{
-    sal_uInt16 nRet = static_cast< sal_uInt16 >(eType);
-	if(eType == TOX_USER && nIndex)
-	{
-        nRet = static_cast< sal_uInt16 >(TOX_AUTHORITIES + nIndex);
-	}
-	return nRet;
-}
-/*************************************************************************
-
-*************************************************************************/
-#define EDIT_MINWIDTH 15
-
-/* -----------------14.06.99 12:12-------------------
-
- --------------------------------------------------*/
-SwMultiTOXTabDialog::SwMultiTOXTabDialog(Window* pParent, const SfxItemSet& rSet,
-					SwWrtShell &rShell,
-					SwTOXBase* pCurTOX,
-					sal_uInt16 nToxType, sal_Bool bGlobal) :
-		SfxTabDialog(	pParent, SW_RES(DLG_MULTI_TOX), &rSet),
-		aExampleContainerWIN(this, SW_RES(WIN_EXAMPLE)),
-        aExampleWIN( &aExampleContainerWIN, 0 ),
-        aShowExampleCB( this, SW_RES(CB_SHOWEXAMPLE)),
-        pMgr( new SwTOXMgr( &rShell ) ),
-        rSh(rShell),
-        pExampleFrame(0),
-        pParamTOXBase(pCurTOX),
-        sUserDefinedIndex(SW_RES(ST_USERDEFINEDINDEX)),
-		nInitialTOXType(nToxType),
-
-        bEditTOX(sal_False),
-		bExampleCreated(sal_False),
-		bGlobalFlag(bGlobal)
-{
-	FreeResource();
-
-	aExampleWIN.SetPosSizePixel(aExampleContainerWIN.GetPosPixel(),
-								aExampleContainerWIN.GetSizePixel());
-
-    eCurrentTOXType.eType = TOX_CONTENT;
-	eCurrentTOXType.nIndex = 0;
-
-	sal_uInt16 nUserTypeCount = rSh.GetTOXTypeCount(TOX_USER);
-	nTypeCount = nUserTypeCount + 6;
-	pFormArr = new SwForm*[nTypeCount];
-	pDescArr = new SwTOXDescription*[nTypeCount];
-	pxIndexSectionsArr = new SwIndexSections_Impl*[nTypeCount];
-	//the standard user index is on position TOX_USER
-	//all user user indexes follow after position TOX_AUTHORITIES
-	if(pCurTOX)
-	{
-		bEditTOX = sal_True;
-	}
-	for(int i = nTypeCount - 1; i > -1; i--)
-	{
-		pFormArr[i] = 0;
-		pDescArr[i] = 0;
-		pxIndexSectionsArr[i] = new SwIndexSections_Impl;
-		if(pCurTOX)
-		{
-			eCurrentTOXType.eType = pCurTOX->GetType();
-            sal_uInt16 nArrayIndex = static_cast< sal_uInt16 >(eCurrentTOXType.eType);
-			if(eCurrentTOXType.eType == TOX_USER)
-			{
-				//which user type is it?
-				for(sal_uInt16 nUser = 0; nUser < nUserTypeCount; nUser++)
-				{
-					const SwTOXType* pTemp = rSh.GetTOXType(TOX_USER, nUser);
-					if(pCurTOX->GetTOXType() == pTemp)
-					{
-						eCurrentTOXType.nIndex = nUser;
-                        nArrayIndex = static_cast< sal_uInt16 >(nUser > 0 ? TOX_AUTHORITIES + nUser : TOX_USER);
-						break;
-					}
-				}
-			}
-			pFormArr[nArrayIndex] = new SwForm(pCurTOX->GetTOXForm());
-			pDescArr[nArrayIndex] = CreateTOXDescFromTOXBase(pCurTOX);
-			if(TOX_AUTHORITIES == eCurrentTOXType.eType)
-			{
-				const SwAuthorityFieldType* pFType = (const SwAuthorityFieldType*)
-												rSh.GetFldType(RES_AUTHORITY, aEmptyStr);
-				if(pFType)
-				{
-					String sBrackets;
-                    if(pFType->GetPrefix())
-						sBrackets += pFType->GetPrefix();
-					if(pFType->GetSuffix())
-						sBrackets += pFType->GetSuffix();
-					pDescArr[nArrayIndex]->SetAuthBrackets(sBrackets);
-					pDescArr[nArrayIndex]->SetAuthSequence(pFType->IsSequence());
-				}
-				else
-				{
-					pDescArr[nArrayIndex]->SetAuthBrackets(C2S("[]"));
-				}
-			}
-		}
-	}
-    SfxAbstractDialogFactory* pFact = SfxAbstractDialogFactory::Create();
-    DBG_ASSERT(pFact, "Dialogdiet fail!");
-	AddTabPage(TP_TOX_SELECT, SwTOXSelectTabPage::Create, 0);
-	AddTabPage(TP_TOX_STYLES, SwTOXStylesTabPage::Create, 0);
-	AddTabPage(TP_COLUMN,	SwColumnPage::Create,  	 0);
-    AddTabPage(TP_BACKGROUND, pFact->GetTabPageCreatorFunc( RID_SVXPAGE_BACKGROUND ),  0 );
-	AddTabPage(TP_TOX_ENTRY, SwTOXEntryTabPage::Create, 	0);
-	if(!pCurTOX)
-		SetCurPageId(TP_TOX_SELECT);
-
-	aShowExampleCB.SetClickHdl(LINK(this, SwMultiTOXTabDialog, ShowPreviewHdl));
-
-	aShowExampleCB.Check( SW_MOD()->GetModuleConfig()->IsShowIndexPreview());
-
-	aExampleContainerWIN.SetAccessibleName(aShowExampleCB.GetText());
-    SetViewAlign( WINDOWALIGN_LEFT );
-	// SetViewWindow does not work if the dialog is visible!
-
-    if(!aShowExampleCB.IsChecked())
-        SetViewWindow( &aExampleContainerWIN );
-
-    Point aOldPos = GetPosPixel();
-	ShowPreviewHdl(0);
- 	Point aNewPos = GetPosPixel();
-	//72040: initial position may be left of the view - that has to be corrected
-	if(aNewPos.X() < 0)
-		SetPosPixel(aOldPos);
-}
-/*-- 14.06.99 13:11:40---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-SwMultiTOXTabDialog::~SwMultiTOXTabDialog()
-{
-	SW_MOD()->GetModuleConfig()->SetShowIndexPreview(aShowExampleCB.IsChecked());
-
-	for(sal_uInt16 i = 0; i < nTypeCount; i++)
-	{
-		delete pFormArr[i];
-		delete pDescArr[i];
-		delete pxIndexSectionsArr[i];
-	}
-    delete[] pxIndexSectionsArr;
-
-    delete[] pFormArr;
-    delete[] pDescArr;
-	delete pMgr;
-	delete pExampleFrame;
-}
-/*-- 14.06.99 13:11:40---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-void	SwMultiTOXTabDialog::PageCreated( sal_uInt16 nId, SfxTabPage &rPage )
-{
-	if( TP_BACKGROUND == nId  )
-    {
-		SfxAllItemSet aSet(*(GetInputSetImpl()->GetPool()));
-		aSet.Put (SfxUInt32Item(SID_FLAG_TYPE, SVX_SHOW_SELECTOR));
-		rPage.PageCreated(aSet);
-	}
-	else if(TP_COLUMN == nId )
-	{
-		const SwFmtFrmSize& rSize = (const SwFmtFrmSize&)GetInputSetImpl()->Get(RES_FRM_SIZE);
-
-		((SwColumnPage&)rPage).SetPageWidth(rSize.GetWidth());
-	}
-	else if(TP_TOX_ENTRY == nId)
-		((SwTOXEntryTabPage&)rPage).SetWrtShell(rSh);
-	if(TP_TOX_SELECT == nId)
-	{
-		((SwTOXSelectTabPage&)rPage).SetWrtShell(rSh);
-		if(USHRT_MAX != nInitialTOXType)
-			((SwTOXSelectTabPage&)rPage).SelectType((TOXTypes)nInitialTOXType);
-	}
-}
 /*-- 14.06.99 13:11:40---------------------------------------------------
 
   -----------------------------------------------------------------------*/
@@ -448,37 +184,6 @@ short	SwMultiTOXTabDialog::Ok()
 
 	if(pFormArr[nIndex])
 	{
-		rDesc.SetForm(*pFormArr[nIndex]);
-		aNewDef.SetTOXForm(*pFormArr[nIndex]);
-	}
-	rDesc.ApplyTo(aNewDef);
-	if(!bGlobalFlag)
-		pMgr->UpdateOrInsertTOX(
-				rDesc, 0, GetOutputItemSet());
-	else if(bEditTOX)
-		pMgr->UpdateOrInsertTOX(
-				rDesc, &pParamTOXBase, GetOutputItemSet());
-
-	if(!eCurrentTOXType.nIndex)
-		rSh.SetDefaultTOXBase(aNewDef);
-
-	return nRet;
-}
-/* -----------------16.06.99 11:59-------------------
-
- --------------------------------------------------*/
-SwForm* SwMultiTOXTabDialog::GetForm(CurTOXType eType)
-{
-	sal_uInt16 nIndex = eType.GetFlatIndex();
-	if(!pFormArr[nIndex])
-		pFormArr[nIndex] = new SwForm(eType.eType);
-	return pFormArr[nIndex];
-}
-/* -----------------09.09.99 11:29-------------------
-
- --------------------------------------------------*/
-SwTOXDescription&	SwMultiTOXTabDialog::GetTOXDescription(CurTOXType eType)
-{
 	sal_uInt16 nIndex = eType.GetFlatIndex();
 	if(!pDescArr[nIndex])
 	{
@@ -518,34 +223,6 @@ SwTOXDescription&	SwMultiTOXTabDialog::GetTOXDescription(CurTOXType eType)
 }
 /* -----------------09.09.99 11:36-------------------
 
- --------------------------------------------------*/
-SwTOXDescription* SwMultiTOXTabDialog::CreateTOXDescFromTOXBase(
-			const SwTOXBase*pCurTOX)
-{
-	SwTOXDescription * pDesc = new SwTOXDescription(pCurTOX->GetType());
-	for(sal_uInt16 i = 0; i < MAXLEVEL; i++)
-		pDesc->SetStyleNames(pCurTOX->GetStyleNames(i), i);
-	pDesc->SetAutoMarkURL(rSh.GetTOIAutoMarkURL());
-	pDesc->SetTitle(pCurTOX->GetTitle());
-
-
-	pDesc->SetContentOptions(pCurTOX->GetCreateType());
-	if(pDesc->GetTOXType() == TOX_INDEX)
-		pDesc->SetIndexOptions(pCurTOX->GetOptions());
-	pDesc->SetMainEntryCharStyle(pCurTOX->GetMainEntryCharStyle());
-	if(pDesc->GetTOXType() != TOX_INDEX)
-        pDesc->SetLevel((sal_uInt8)pCurTOX->GetLevel());
-	pDesc->SetCreateFromObjectNames(pCurTOX->IsFromObjectNames());
-	pDesc->SetSequenceName(pCurTOX->GetSequenceName());
-	pDesc->SetCaptionDisplay(pCurTOX->GetCaptionDisplay());
-	pDesc->SetFromChapter(pCurTOX->IsFromChapter());
-	pDesc->SetReadonly(pCurTOX->IsProtected());
-	pDesc->SetOLEOptions(pCurTOX->GetOLEOptions());
-	pDesc->SetLevelFromChapter(pCurTOX->IsLevelFromChapter());
-    pDesc->SetLanguage(pCurTOX->GetLanguage());
-    pDesc->SetSortAlgorithm(pCurTOX->GetSortAlgorithm());
-	return pDesc;
-}
 
 /* -----------------------------29.12.99 09:53--------------------------------
 
@@ -584,12 +261,6 @@ IMPL_LINK( SwMultiTOXTabDialog, ShowPreviewHdl, CheckBox *, pBox )
 				// 5.0 (extension .vor)
 				sTemplate = sTemplateWithoutExt;
 				sTemplate.AppendAscii( RTL_CONSTASCII_STRINGPARAM(".sdw") );
-				bExist = aOpt.SearchFile( sTemplate, SvtPathOptions::PATH_TEMPLATE );
-			}
-#endif
-
-			if(!bExist)
-			{
 				String sInfo(SW_RES(STR_FILE_NOT_FOUND));
 				sInfo.SearchAndReplaceAscii( "%1", sTemplate );
 				sInfo.SearchAndReplaceAscii( "%2", aOpt.GetTemplatePath() );
@@ -634,36 +305,8 @@ IMPL_LINK( SwMultiTOXTabDialog, ShowPreviewHdl, CheckBox *, pBox )
 
 /* -----------------05.07.99 09:49-------------------
 
- --------------------------------------------------*/
-sal_Bool SwMultiTOXTabDialog::IsNoNum(SwWrtShell& rSh, const String& rName)
-{
-	SwTxtFmtColl* pColl = rSh.GetParaStyle(rName);
-	//if(pColl && pColl->GetOutlineLevel() == NO_NUMBERING)		//#outline level,zhaojianwei
-	if(pColl && ! pColl->IsAssignedToListLevelOfOutlineStyle())	//<-end,zhaojianwei
-		return sal_True;
-
-	sal_uInt16 nId = SwStyleNameMapper::GetPoolIdFromUIName(rName, nsSwGetPoolIdFromName::GET_POOLID_TXTCOLL);
-	if(nId != USHRT_MAX &&
-		//rSh.GetTxtCollFromPool(nId)->GetOutlineLevel() == NO_NUMBERING)		//#outline level,zhaojianwei
-		! rSh.GetTxtCollFromPool(nId)->IsAssignedToListLevelOfOutlineStyle())	//<-end,zhaojianwei
-		return sal_True;
-
-	return sal_False;
-}
 /* -----------------14.07.99 16:01-------------------
 
- --------------------------------------------------*/
-class SwIndexTreeLB : public SvTreeListBox
-{
-	const HeaderBar* pHeaderBar;
-public:
-	SwIndexTreeLB(Window* pWin, const ResId& rResId) :
-		SvTreeListBox(pWin, rResId), pHeaderBar(0){}
-
-	virtual void	KeyInput( const KeyEvent& rKEvt );
-	virtual long    GetTabPos( SvLBoxEntry*, SvLBoxTab* );
-	void			SetHeaderBar(const HeaderBar* pHB) {pHeaderBar = pHB;}
-};
 /* -----------------14.07.99 16:03-------------------
 
  --------------------------------------------------*/
@@ -719,20 +362,6 @@ void	SwIndexTreeLB::KeyInput( const KeyEvent& rKEvt )
 
 /* -----------------16.07.99 10:01-------------------
 
- --------------------------------------------------*/
-class SwHeaderTree : public Control
-{
-	HeaderBar		aStylesHB;
-	SwIndexTreeLB 	aStylesTLB;
-
-public:
-	SwHeaderTree(Window* pParent, const ResId rResId);
-
-	HeaderBar&		GetHeaderBar() {return aStylesHB;}
-	SwIndexTreeLB& 	GetTreeListBox() { return aStylesTLB;}
-
-	virtual void	GetFocus();
-};
 /* -----------------16.07.99 10:11-------------------
 
  --------------------------------------------------*/
@@ -762,118 +391,8 @@ void	SwHeaderTree::GetFocus()
 }
 /* -----------------13.07.99 15:29-------------------
 
- --------------------------------------------------*/
-class SwAddStylesDlg_Impl : public SfxModalDialog
-{
-	OKButton		aOk;
-	CancelButton	aCancel;
-	HelpButton 		aHelp;
-
-    FixedLine       aStylesFL;
-	SwHeaderTree	aHeaderTree;
-    ImageButton     aLeftPB;
-    ImageButton      aRightPB;
-
-	String 			sHBFirst;
-	String*			pStyleArr;
-
-	DECL_LINK(OkHdl, OKButton*);
-	DECL_LINK(LeftRightHdl, PushButton*);
-	DECL_LINK(HeaderDragHdl, HeaderBar*);
-
-public:
-	SwAddStylesDlg_Impl(Window* pParent, SwWrtShell& rWrtSh, String rStringArr[]);
-	~SwAddStylesDlg_Impl();
-};
 /* -----------------13.07.99 15:39-------------------
 
- --------------------------------------------------*/
-SwAddStylesDlg_Impl::SwAddStylesDlg_Impl(Window* pParent,
-			SwWrtShell& rWrtSh, String rStringArr[]) :
-	SfxModalDialog(pParent, SW_RES(DLG_ADD_IDX_STYLES)),
-    aOk(        this, SW_RES(PB_OK      )),
-    aCancel(    this, SW_RES(PB_CANCEL  )),
-    aHelp(      this, SW_RES(PB_HELP        )),
-
-    aStylesFL(  this, SW_RES(FL_STYLES   )),
-    aHeaderTree(this, SW_RES(TR_HEADER   )),
-    aLeftPB(    this, SW_RES(PB_LEFT     )),
-    aRightPB(   this, SW_RES(PB_RIGHT    )),
-
-    sHBFirst(   SW_RES(ST_HB_FIRST)),
-    pStyleArr(rStringArr)
-{
-	FreeResource();
-
-	aHeaderTree.SetAccessibleRelationMemberOf(&aStylesFL);
-	aLeftPB.SetAccessibleRelationMemberOf(&aStylesFL);
-	aRightPB.SetAccessibleRelationMemberOf(&aStylesFL);
-
-	aLeftPB.SetModeImage( Image( SW_RES( IMG_ALL_LEFT_HC ) ), BMP_COLOR_HIGHCONTRAST );
-	aRightPB.SetModeImage( Image( SW_RES( IMG_ALL_RIGHT_HC ) ), BMP_COLOR_HIGHCONTRAST );
-
-	aOk.SetClickHdl(LINK(this, SwAddStylesDlg_Impl, OkHdl));
-	aLeftPB.SetClickHdl(LINK(this, SwAddStylesDlg_Impl, LeftRightHdl));
-	aRightPB.SetClickHdl(LINK(this, SwAddStylesDlg_Impl, LeftRightHdl));
-
-	HeaderBar& rHB = aHeaderTree.GetHeaderBar();
-	rHB.SetEndDragHdl(LINK(this, SwAddStylesDlg_Impl, HeaderDragHdl));
-
-	long nWidth = rHB.GetSizePixel().Width();
-	sal_uInt16 i;
-
-	nWidth /= 14;
-	nWidth--;
-	rHB.InsertItem( 100, sHBFirst,	4 * nWidth );
-	for( i = 1; i <= MAXLEVEL; i++)
-		rHB.InsertItem( 100 + i, String::CreateFromInt32(i), nWidth );
-	rHB.Show();
-
-	SwIndexTreeLB& rTLB = aHeaderTree.GetTreeListBox();
-	rTLB.SetStyle(rTLB.GetStyle()|WB_CLIPCHILDREN|WB_SORT);
-	//aStylesTLB.SetSelectHdl(LINK(this, SwAddStylesDlg_Impl, SelectHdl));
-	rTLB.GetModel()->SetSortMode(SortAscending);
-	for(i = 0; i < MAXLEVEL; ++i)
-	{
-		String sStyles(rStringArr[i]);
-		for(sal_uInt16 nToken = 0; nToken < sStyles.GetTokenCount(TOX_STYLE_DELIMITER); nToken++)
-		{
-			String sTmp(sStyles.GetToken(nToken, TOX_STYLE_DELIMITER));
-			SvLBoxEntry* pEntry = rTLB.InsertEntry(sTmp);
-            pEntry->SetUserData(reinterpret_cast<void*>(i));
-		}
-	}
-	// now the other styles
-	//
-	const SwTxtFmtColl *pColl 	= 0;
-	const sal_uInt16 nSz = rWrtSh.GetTxtFmtCollCount();
-
-	for ( sal_uInt16 j = 0;j < nSz; ++j )
-	{
-		pColl = &rWrtSh.GetTxtFmtColl(j);
-		if(pColl->IsDefault())
-			continue;
-
-		const String& rName = pColl->GetName();
-
-		if(rName.Len() > 0)
-		{
-			SvLBoxEntry* pEntry = rTLB.First();
-			sal_Bool bFound = sal_False;
-			while(pEntry && !bFound)
-			{
-				if(rTLB.GetEntryText(pEntry) == rName)
-					bFound = sal_True;
-				pEntry = rTLB.Next(pEntry);
-			}
-			if(!bFound)
-			{
-				rTLB.InsertEntry(rName)->SetUserData((void*)USHRT_MAX);
-			}
-		}
-	}
-	rTLB.GetModel()->Resort();
-}
 
 /* -----------------13.07.99 15:39-------------------
 
@@ -886,36 +405,6 @@ SwAddStylesDlg_Impl::~SwAddStylesDlg_Impl()
  --------------------------------------------------*/
 IMPL_LINK(SwAddStylesDlg_Impl, OkHdl, OKButton*, EMPTYARG)
 {
-	for(sal_uInt16 i = 0; i < MAXLEVEL; i++)
-		pStyleArr[i].Erase();
-
-	SwIndexTreeLB& rTLB = aHeaderTree.GetTreeListBox();
-	SvLBoxEntry* pEntry = rTLB.First();
-	while(pEntry)
-	{
-		long nLevel = (long)pEntry->GetUserData();
-		if(nLevel != USHRT_MAX)
-		{
-			String sName(rTLB.GetEntryText(pEntry));
-			if(pStyleArr[nLevel].Len())
-				pStyleArr[nLevel] += TOX_STYLE_DELIMITER;
-			pStyleArr[nLevel] += sName;
-		}
-		pEntry = rTLB.Next(pEntry);
-	}
-
-	//TODO write back style names
-	EndDialog(RET_OK);
-	return 0;
-}
-/* -----------------16.07.99 09:27-------------------
-
- --------------------------------------------------*/
-IMPL_LINK(SwAddStylesDlg_Impl, HeaderDragHdl, HeaderBar*, EMPTYARG)
-{
-	aHeaderTree.GetTreeListBox().Invalidate();
-	return 0;
-}
 /* -----------------13.07.99 15:39-------------------
 
  --------------------------------------------------*/
@@ -925,21 +414,6 @@ IMPL_LINK(SwAddStylesDlg_Impl, LeftRightHdl, PushButton*, pBtn)
 	SvLBoxEntry* pEntry = aHeaderTree.GetTreeListBox().FirstSelected();
 	if(pEntry)
 	{
-		long nLevel = (long)pEntry->GetUserData();
-		if(bLeft)
-		{
-			if(!nLevel)
-				nLevel = USHRT_MAX;
-			else if(nLevel != USHRT_MAX)
-				nLevel--;
-		}
-		else
-		{
-			if(nLevel < MAXLEVEL - 1)
-				nLevel++;
-			else if(nLevel == USHRT_MAX)
-				nLevel = 0;
-		}
 		pEntry->SetUserData((void*)nLevel);
 		aHeaderTree.GetTreeListBox().Invalidate();
 	}
@@ -1066,33 +540,6 @@ SwTOXSelectTabPage::SwTOXSelectTabPage(Window* pParent, const SfxItemSet& rAttrS
 	aInitialCapsCB	.SetClickHdl(aLk);
 	aKeyAsEntryCB	.SetClickHdl(aLk);
 
-	Link aModifyLk = LINK(this, SwTOXSelectTabPage, ModifyHdl);
-	aTitleED.SetModifyHdl(aModifyLk);
-	aLevelNF.SetModifyHdl(aModifyLk);
-    aSortAlgorithmLB.SetSelectHdl(aModifyLk);
-
-	aLk =  LINK(this, SwTOXSelectTabPage, RadioButtonHdl);
-	aFromCaptionsRB.SetClickHdl(aLk);
-	aFromObjectNamesRB.SetClickHdl(aLk);
-	RadioButtonHdl(&aFromCaptionsRB);
-
-    aLanguageLB.SetSelectHdl(LINK(this, SwTOXSelectTabPage, LanguageHdl));
-	aTypeLB.SelectEntryPos(0);
-	aTitleED.SaveValue();
-}
-/*-- 14.06.99 13:11:41---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-SwTOXSelectTabPage::~SwTOXSelectTabPage()
-{
-    delete pIndexRes;
-    delete pIndexEntryWrapper;
-}
-/* -----------------21.10.99 17:03-------------------
-
- --------------------------------------------------*/
-void SwTOXSelectTabPage::SetWrtShell(SwWrtShell& rSh)
-{
 	sal_uInt16 nUserTypeCount = rSh.GetTOXTypeCount(TOX_USER);
 	if(nUserTypeCount > 1)
 	{
@@ -1117,27 +564,6 @@ sal_Bool SwTOXSelectTabPage::FillItemSet( SfxItemSet& )
 }
 /* -----------------25.08.99 14:31-------------------
 
- --------------------------------------------------*/
-long lcl_TOXTypesToUserData(CurTOXType eType)
-{
-    sal_uInt16 nRet = TOX_INDEX;
-	switch(eType.eType)
-	{
-		case TOX_INDEX       : nRet = TO_INDEX; 	break;
-		case TOX_USER        :
-		{
-			nRet = eType.nIndex << 8;
-			nRet |= TO_USER;
-		}
-		break;
-		case TOX_CONTENT     : nRet = TO_CONTENT; 	break;
-		case TOX_ILLUSTRATIONS:nRet = TO_ILLUSTRATION; break;
-		case TOX_OBJECTS     : nRet = TO_OBJECT; 	break;
-		case TOX_TABLES      : nRet = TO_TABLE; 	break;
-		case TOX_AUTHORITIES : nRet = TO_AUTHORITIES; break;
-	}
-	return nRet;
-}
 //-----------------------------------------------------------------
 void SwTOXSelectTabPage::SelectType(TOXTypes eSet)
 {
@@ -1152,147 +578,12 @@ void SwTOXSelectTabPage::SelectType(TOXTypes eSet)
 
 /*-- 14.06.99 13:10:45---------------------------------------------------
 
-  -----------------------------------------------------------------------*/
-//-----------------------------------------------------------------
-CurTOXType lcl_UserData2TOXTypes(sal_uInt16 nData)
 {
 	CurTOXType eRet;
 
 	switch(nData&0xff)
 	{
 		case TO_INDEX 	   	: eRet.eType = TOX_INDEX;       break;
-		case TO_USER 		:
-		{
-			eRet.eType = TOX_USER;
-			eRet.nIndex  = (nData&0xff00) >> 8;
-		}
-		break;
-		case TO_CONTENT 	: eRet.eType = TOX_CONTENT;     break;
-		case TO_ILLUSTRATION: eRet.eType = TOX_ILLUSTRATIONS; break;
-		case TO_OBJECT 	  	: eRet.eType = TOX_OBJECTS;     break;
-		case TO_TABLE 	   	: eRet.eType = TOX_TABLES;      break;
-		case TO_AUTHORITIES	: eRet.eType = TOX_AUTHORITIES; break;
-		default: DBG_ERROR("what a type?");
-	}
-	return eRet;
-}
-/* -----------------02.09.99 08:16-------------------
-
- --------------------------------------------------*/
-void	SwTOXSelectTabPage::ApplyTOXDescription()
-{
-	SwMultiTOXTabDialog* pTOXDlg = (SwMultiTOXTabDialog*)GetTabDialog();
-	const CurTOXType aCurType = pTOXDlg->GetCurrentTOXType();
-	SwTOXDescription& rDesc = pTOXDlg->GetTOXDescription(aCurType);
-	aReadOnlyCB.Check(rDesc.IsReadonly());
-	if(aTitleED.GetText() == aTitleED.GetSavedValue())
-	{
-		if(rDesc.GetTitle())
-			aTitleED.SetText(*rDesc.GetTitle());
-		else
-			aTitleED.SetText(aEmptyStr);
-		aTitleED.SaveValue();
-	}
-
-	aAreaLB.SelectEntryPos(rDesc.IsFromChapter() ? 1 : 0);
-
-	if(aCurType.eType != TOX_INDEX)
-		aLevelNF.SetValue(rDesc.GetLevel());   //content, user
-
-	sal_uInt16 nCreateType = rDesc.GetContentOptions();
-
-	//user + content
-	sal_Bool bHasStyleNames = sal_False;
-	sal_uInt16 i;
-
-	for( i = 0; i < MAXLEVEL; i++)
-		if(rDesc.GetStyleNames(i).Len())
-		{
-			bHasStyleNames = sal_True;
-			break;
-		}
-    aAddStylesCB.Check(bHasStyleNames && (nCreateType & nsSwTOXElement::TOX_TEMPLATE));
-
-    aFromOLECB.     Check( 0 != (nCreateType & nsSwTOXElement::TOX_OLE) );
-    aFromTablesCB.  Check( 0 != (nCreateType & nsSwTOXElement::TOX_TABLE) );
-    aFromGraphicsCB.Check( 0 != (nCreateType & nsSwTOXElement::TOX_GRAPHIC) );
-    aFromFramesCB.  Check( 0 != (nCreateType & nsSwTOXElement::TOX_FRAME) );
-
-	aLevelFromChapterCB.Check(rDesc.IsLevelFromChapter());
-
-	//all but illustration and table
-    aTOXMarksCB.Check( 0 != (nCreateType & nsSwTOXElement::TOX_MARK) );
-
-	//content
-	if(TOX_CONTENT == aCurType.eType)
-	{
-        aFromHeadingsCB.Check( 0 != (nCreateType & nsSwTOXElement::TOX_OUTLINELEVEL) );
-		//aChapterDlgPB.Enable(aFromHeadingsCB.IsChecked());//#outline level,removed by zhaojianwei
-		aAddStylesCB.SetText(sAddStyleContent);
-		aAddStylesPB.Enable(aAddStylesCB.IsChecked());
-	}
-	//index only
-	else if(TOX_INDEX == aCurType.eType)
-	{
-		sal_uInt16 nIndexOptions = rDesc.GetIndexOptions();
-        aCollectSameCB.     Check( 0 != (nIndexOptions & nsSwTOIOptions::TOI_SAME_ENTRY) );
-        aUseFFCB.           Check( 0 != (nIndexOptions & nsSwTOIOptions::TOI_FF) );
-        aUseDashCB.         Check( 0 != (nIndexOptions & nsSwTOIOptions::TOI_DASH) );
-		if(aUseFFCB.IsChecked())
-			aUseDashCB.Enable(sal_False);
-		else if(aUseDashCB.IsChecked())
-			aUseFFCB.Enable(sal_False);
-
-        aCaseSensitiveCB.   Check( 0 != (nIndexOptions & nsSwTOIOptions::TOI_CASE_SENSITIVE) );
-        aInitialCapsCB.     Check( 0 != (nIndexOptions & nsSwTOIOptions::TOI_INITIAL_CAPS) );
-        aKeyAsEntryCB.      Check( 0 != (nIndexOptions & nsSwTOIOptions::TOI_KEY_AS_ENTRY) );
-	}
-	else if(TOX_ILLUSTRATIONS == aCurType.eType ||
-		TOX_TABLES == aCurType.eType)
-	{
-		aFromObjectNamesRB.Check(rDesc.IsCreateFromObjectNames());
-		aFromCaptionsRB.Check(!rDesc.IsCreateFromObjectNames());
-		aCaptionSequenceLB.SelectEntry(rDesc.GetSequenceName());
-        aDisplayTypeLB.SelectEntryPos( static_cast< sal_uInt16 >(rDesc.GetCaptionDisplay()) );
-		RadioButtonHdl(&aFromCaptionsRB);
-
-	}
-	else if(TOX_OBJECTS == aCurType.eType)
-	{
-		long nOLEData = rDesc.GetOLEOptions();
-        for(sal_uInt16 nFromObj = 0; nFromObj < aFromObjCLB.GetEntryCount(); nFromObj++)
-		{
-            long nData = (long)aFromObjCLB.GetEntryData(nFromObj);
-            aFromObjCLB.CheckEntryPos(nFromObj, 0 != (nData & nOLEData));
-		}
-	}
-	else if(TOX_AUTHORITIES == aCurType.eType)
-	{
-        String sBrackets(rDesc.GetAuthBrackets());
-        if(!sBrackets.Len() || sBrackets.EqualsAscii("  "))
-            aBracketLB.SelectEntryPos(0);
-        else
-            aBracketLB.SelectEntry(sBrackets);
-		aSequenceCB.Check(rDesc.IsAuthSequence());
-	}
-	aAutoMarkPB.Enable(aFromFileCB.IsChecked());
-
-	for(i = 0; i < MAXLEVEL; i++)
-		aStyleArr[i] = rDesc.GetStyleNames(i);
-
-    aLanguageLB.SelectLanguage(rDesc.GetLanguage());
-    LanguageHdl(0);
-    for( long nCnt = 0; nCnt < aSortAlgorithmLB.GetEntryCount(); ++nCnt )
-	{
-        const String* pEntryData = (const String*)aSortAlgorithmLB.GetEntryData( (sal_uInt16)nCnt );
-        DBG_ASSERT(pEntryData, "no entry data available");
-        if( pEntryData && *pEntryData == rDesc.GetSortAlgorithm())
-        {
-            aSortAlgorithmLB.SelectEntryPos( (sal_uInt16)nCnt );
-            break;
-        }
-	}
-}
 /* -----------------09.09.99 11:57-------------------
 
  --------------------------------------------------*/
@@ -1304,82 +595,6 @@ void SwTOXSelectTabPage::FillTOXDescription()
 	rDesc.SetTitle(aTitleED.GetText());
 	rDesc.SetFromChapter(1 == aAreaLB.GetSelectEntryPos());
 	sal_uInt16 nContentOptions = 0;
-	if(aTOXMarksCB.IsVisible() && aTOXMarksCB.IsChecked())
-        nContentOptions |= nsSwTOXElement::TOX_MARK;
-
-    sal_uInt16 nIndexOptions = rDesc.GetIndexOptions()&nsSwTOIOptions::TOI_ALPHA_DELIMITTER;
-	switch(rDesc.GetTOXType())
-	{
-		case TOX_CONTENT:
-			if(aFromHeadingsCB.IsChecked())
-                nContentOptions |= nsSwTOXElement::TOX_OUTLINELEVEL;
-		break;
-		case TOX_USER:
-		{
-			rDesc.SetTOUName(aTypeLB.GetSelectEntry());
-
-			if(aFromOLECB.IsChecked())
-                nContentOptions |= nsSwTOXElement::TOX_OLE;
-			if(aFromTablesCB.IsChecked())
-                nContentOptions |= nsSwTOXElement::TOX_TABLE;
-			if(aFromFramesCB.IsChecked())
-                nContentOptions |= nsSwTOXElement::TOX_FRAME;
-			if(aFromGraphicsCB.IsChecked())
-                nContentOptions |= nsSwTOXElement::TOX_GRAPHIC;
-		}
-		break;
-		case  TOX_INDEX:
-		{
-            nContentOptions = nsSwTOXElement::TOX_MARK;
-
-			if(aCollectSameCB.IsChecked())
-                nIndexOptions |= nsSwTOIOptions::TOI_SAME_ENTRY;
-			if(aUseFFCB.IsChecked())
-                nIndexOptions |= nsSwTOIOptions::TOI_FF;
-			if(aUseDashCB.IsChecked())
-                nIndexOptions |= nsSwTOIOptions::TOI_DASH;
-			if(aCaseSensitiveCB.IsChecked())
-                nIndexOptions |= nsSwTOIOptions::TOI_CASE_SENSITIVE;
-			if(aInitialCapsCB.IsChecked())
-                nIndexOptions |= nsSwTOIOptions::TOI_INITIAL_CAPS;
-			if(aKeyAsEntryCB.IsChecked())
-                nIndexOptions |= nsSwTOIOptions::TOI_KEY_AS_ENTRY;
-			if(aFromFileCB.IsChecked())
-				rDesc.SetAutoMarkURL(sAutoMarkURL);
-			else
-				rDesc.SetAutoMarkURL(aEmptyStr);
-		}
-		break;
-		case TOX_ILLUSTRATIONS:
-		case TOX_TABLES :
-			rDesc.SetCreateFromObjectNames(aFromObjectNamesRB.IsChecked());
-			rDesc.SetSequenceName(aCaptionSequenceLB.GetSelectEntry());
-			rDesc.SetCaptionDisplay((SwCaptionDisplay)aDisplayTypeLB.GetSelectEntryPos());
-		break;
-		case TOX_OBJECTS:
-		{
-			long nOLEData = 0;
-			for(sal_uInt16 i = 0; i < aFromObjCLB.GetEntryCount(); i++)
-			{
-				if(aFromObjCLB.IsChecked(i))
-				{
-					long nData = (long)aFromObjCLB.GetEntryData(i);
-					nOLEData |= nData;
-				}
-			}
-            rDesc.SetOLEOptions((sal_uInt16)nOLEData);
-		}
-		break;
-		case TOX_AUTHORITIES:
-		{
-            if(aBracketLB.GetSelectEntryPos())
-                rDesc.SetAuthBrackets(aBracketLB.GetSelectEntry());
-            else
-                rDesc.SetAuthBrackets(aEmptyStr);
-			rDesc.SetAuthSequence(aSequenceCB.IsChecked());
-		}
-		break;
-	}
 
 	rDesc.SetLevelFromChapter(	aLevelFromChapterCB.IsVisible() &&
 								aLevelFromChapterCB.IsChecked());
@@ -1628,16 +843,6 @@ IMPL_LINK(SwTOXSelectTabPage, CheckBoxHdl, 	CheckBox*, pBox	)
 		aAutoMarkPB.Enable(aFromFileCB.IsChecked());
 		aUseFFCB.Enable(aCollectSameCB.IsChecked() && !aUseDashCB.IsChecked());
 		aUseDashCB.Enable(aCollectSameCB.IsChecked() && !aUseFFCB.IsChecked());
-		aCaseSensitiveCB.Enable(aCollectSameCB.IsChecked());
-	}
-	ModifyHdl(0);
-	return 0;
-};
-/* -----------------14.07.99 14:21-------------------
-
- --------------------------------------------------*/
-IMPL_LINK(SwTOXSelectTabPage, RadioButtonHdl, RadioButton*, EMPTYARG )
-{
 	sal_Bool bEnable = aFromCaptionsRB.IsChecked();
 	aCaptionSequenceFT.Enable(bEnable);
 	aCaptionSequenceLB.Enable(bEnable);
@@ -1795,44 +1000,6 @@ IMPL_LINK(SwTOXSelectTabPage, MenuExecuteHdl, Menu*, pMenu)
 
 /* -----------------16.06.99 10:46-------------------
 
- --------------------------------------------------*/
-class SwTOXEdit : public Edit
-{
-	SwFormToken	aFormToken;
-	Link		aPrevNextControlLink;
-   	sal_Bool		bNextControl;
-	SwTokenWindow* m_pParent;
-public:
-	SwTOXEdit( Window* pParent, SwTokenWindow* pTokenWin,
-				const SwFormToken& aToken)
-		: Edit( pParent, WB_BORDER|WB_TABSTOP|WB_CENTER),
-        aFormToken(aToken),
-		bNextControl(sal_False),
-		m_pParent( pTokenWin )
-	{
-		SetHelpId( HID_TOX_ENTRY_EDIT );
-	}
-
-	virtual void	KeyInput( const KeyEvent& rKEvt );
-	virtual void	RequestHelp( const HelpEvent& rHEvt );
-
-	sal_Bool	IsNextControl() const {return bNextControl;}
-	void SetPrevNextLink( const Link& rLink )	{aPrevNextControlLink = rLink;}
-
-	const SwFormToken&	GetFormToken()
-		{
-			aFormToken.sText = GetText();
-			return aFormToken;
-		}
-
-	void	SetCharStyleName(const String& rSet, sal_uInt16 nPoolId)
-		{
-			aFormToken.sCharStyleName = rSet;
-			aFormToken.nPoolId = nPoolId;
-		}
-
-	void 	AdjustSize();
-};
 
 //---------------------------------------------------
 void	SwTOXEdit::RequestHelp( const HelpEvent& rHEvt )
@@ -1885,101 +1052,6 @@ void SwTOXEdit::AdjustSize()
 	SetSizePixel(aSize);
 }
 
-//---------------------------------------------------
-//---------------------------------------------------
-class SwTOXButton : public PushButton
-{
-	SwFormToken	aFormToken;
-	Link		aPrevNextControlLink;
-	sal_Bool		bNextControl;
-	SwTokenWindow* m_pParent;
-public:
-	SwTOXButton( Window* pParent, SwTokenWindow* pTokenWin,
-				const SwFormToken& rToken)
-		: PushButton(pParent, WB_BORDER|WB_TABSTOP),
-        aFormToken(rToken),
-		bNextControl(sal_False),
-		m_pParent(pTokenWin)
-	{
-		SetHelpId(HID_TOX_ENTRY_BUTTON);
-	}
-
-	virtual void	KeyInput( const KeyEvent& rKEvt );
-	virtual void	RequestHelp( const HelpEvent& rHEvt );
-
-	sal_Bool IsNextControl() const 			{return bNextControl;}
-	void SetPrevNextLink(const Link& rLink) {aPrevNextControlLink = rLink;}
-	const SwFormToken& GetFormToken() const	{return aFormToken;}
-
-	void SetCharStyleName(const String& rSet, sal_uInt16 nPoolId)
-		{
-			aFormToken.sCharStyleName = rSet;
-			aFormToken.nPoolId = nPoolId;
-		}
-
-	void SetTabPosition(SwTwips nSet)
-		{ aFormToken.nTabStopPosition = nSet; }
-
-	void SetFillChar( sal_Unicode cSet )
-		{ aFormToken.cTabFillChar = cSet; }
-
-	void SetTabAlign(SvxTabAdjust eAlign)
-		 {	aFormToken.eTabAlign = eAlign;}
-
-//---> i89791
-    //used for entry number format, in TOC only
-    //needed for different UI dialog position
-    void SetEntryNumberFormat(sal_uInt16 nSet) {
-        switch(nSet)
-        {
-        default:
-        case 0:
-            aFormToken.nChapterFormat = CF_NUMBER;
-            break;
-        case 1:
-            aFormToken.nChapterFormat = CF_NUM_NOPREPST_TITLE;
-            break;
-        }
-    }
-
-    void SetChapterInfo(sal_uInt16 nSet) {
-        switch(nSet)
-        {
-        default:
-        case 0:
-            aFormToken.nChapterFormat = CF_NUM_NOPREPST_TITLE;
-            break;
-        case 1:
-            aFormToken.nChapterFormat = CF_TITLE;
-            break;
-        case 2:
-            aFormToken.nChapterFormat = CF_NUMBER_NOPREPST;
-            break;
-        }
-    }
-//<---
-	sal_uInt16 GetChapterInfo() const{ return aFormToken.nChapterFormat;}
-
-    void SetOutlineLevel( sal_uInt16 nSet ) { aFormToken.nOutlineLevel = nSet;}//i53420
-    sal_uInt16 GetOutlineLevel() const{ return aFormToken.nOutlineLevel;}
-
-	void SetLinkEnd()
-		{
-			DBG_ASSERT(TOKEN_LINK_START == aFormToken.eTokenType,
-									"call SetLinkEnd for link start only!");
-			aFormToken.eTokenType = TOKEN_LINK_END;
-			aFormToken.sText.AssignAscii(SwForm::aFormLinkEnd);
-			SetText(aFormToken.sText);
-		}
-	void SetLinkStart()
-		{
-			DBG_ASSERT(TOKEN_LINK_END == aFormToken.eTokenType,
-									"call SetLinkStart for link start only!");
-			aFormToken.eTokenType = TOKEN_LINK_START;
-			aFormToken.sText.AssignAscii(SwForm::aFormLinkStt);
-			SetText(aFormToken.sText);
-		}
-};
 
 //---------------------------------------------------
 void	SwTOXButton::KeyInput( const KeyEvent& rKEvt )
@@ -2116,191 +1188,6 @@ SwTOXEntryTabPage::SwTOXEntryTabPage(Window* pParent, const SfxItemSet& rAttrSet
     aAlphaDelimCB(this,         SW_RES(CB_ALPHADELIM            )),
     aCommaSeparatedCB(this,     SW_RES(CB_COMMASEPARATED        )),
 
-    aSortDocPosRB(this,         SW_RES(RB_DOCPOS                )),
-    aSortContentRB(this,        SW_RES(RB_SORTCONTENT       )),
-    aSortingFL(this,            SW_RES(FL_SORTING            )),
-
-    aFirstKeyFT(this,           SW_RES(FT_FIRSTKEY          )),
-    aFirstKeyLB(this,           SW_RES(LB_FIRSTKEY          )),
-    aFirstSortUpRB(this,        SW_RES(RB_SORTUP1            )),
-    aFirstSortDownRB(this,      SW_RES(RB_SORTDOWN1          )),
-
-    aSecondKeyFT(this,          SW_RES(FT_SECONDKEY          )),
-    aSecondKeyLB(this,          SW_RES(LB_SECONDKEY         )),
-    aSecondSortUpRB(this,       SW_RES(RB_SORTUP2            )),
-    aSecondSortDownRB(this,     SW_RES(RB_SORTDOWN2          )),
-
-    aThirdKeyFT(this,           SW_RES(FT_THIRDDKEY          )),
-    aThirdKeyLB(this,           SW_RES(LB_THIRDKEY           )),
-    aThirdSortUpRB(this,        SW_RES(RB_SORTUP3           )),
-    aThirdSortDownRB(this,      SW_RES(RB_SORTDOWN3          )),
-
-    aSortKeyFL(this,            SW_RES(FL_SORTKEY            )),
-
-    sDelimStr(                  SW_RES(STR_DELIM)),
-    sAuthTypeStr(               SW_RES(ST_AUTHTYPE)),
-
-    sNoCharStyle(               SW_RES(STR_NO_CHAR_STYLE)),
-    sNoCharSortKey(             SW_RES(STR_NOSORTKEY        )),
-    m_pCurrentForm(0),
-	bInLevelHdl(sal_False)
-{
-	aEditStylePB.SetAccessibleRelationMemberOf(&aEntryFL);
-	aHyperLinkPB.SetAccessibleRelationMemberOf(&aEntryFL);
-	aPageNoPB.SetAccessibleRelationMemberOf(&aEntryFL);
-	aTabPB.SetAccessibleRelationMemberOf(&aEntryFL);
-	aEntryPB.SetAccessibleRelationMemberOf(&aEntryFL);
-	aEntryNoPB.SetAccessibleRelationMemberOf(&aEntryFL);
-	aAllLevelsPB.SetAccessibleRelationMemberOf(&aEntryFL);
-	aTokenWIN.SetAccessibleRelationMemberOf(&aEntryFL);
-	aTokenWIN.SetAccessibleRelationLabeledBy(&aTokenFT);
-
-	Image aSortUpHC(SW_RES(IMG_SORTUP_HC ));
-	aFirstSortUpRB.SetModeRadioImage(aSortUpHC,BMP_COLOR_HIGHCONTRAST);
-	aSecondSortUpRB.SetModeRadioImage(aSortUpHC,BMP_COLOR_HIGHCONTRAST);
-	aThirdSortUpRB.SetModeRadioImage(aSortUpHC,BMP_COLOR_HIGHCONTRAST);
-
-	Image aSortDownHC(SW_RES(IMG_SORTDOWN_HC ));
-	aFirstSortDownRB.SetModeRadioImage(aSortDownHC,BMP_COLOR_HIGHCONTRAST);
-	aSecondSortDownRB.SetModeRadioImage(aSortDownHC,BMP_COLOR_HIGHCONTRAST);
-	aThirdSortDownRB.SetModeRadioImage(aSortDownHC,BMP_COLOR_HIGHCONTRAST);
-	FreeResource();
-
-	sLevelStr = aLevelFT.GetText();
-	aLevelLB.SetStyle( aLevelLB.GetStyle() | WB_HSCROLL );
-	aLevelLB.SetSpaceBetweenEntries(0);
-	aLevelLB.SetSelectionMode( SINGLE_SELECTION );
-	aLevelLB.SetHighlightRange();	// select full width
-	aLevelLB.SetHelpId(HID_INSERT_INDEX_ENTRY_LEVEL_LB);
-	aLevelLB.Show();
-
-	aLastTOXType.eType = (TOXTypes)USHRT_MAX;
-	aLastTOXType.nIndex = 0;
-	//aLevelGBSize = aLevelGB.GetSizePixel();
-    aLevelFLSize = aLevelFT.GetSizePixel();
-
-	SetExchangeSupport();
-	aEntryNoPB.SetClickHdl(LINK(this, SwTOXEntryTabPage, InsertTokenHdl));
-	aEntryPB.SetClickHdl(LINK(this, SwTOXEntryTabPage, InsertTokenHdl));
-	aChapterInfoPB.SetClickHdl(LINK(this, SwTOXEntryTabPage, InsertTokenHdl));
-	aPageNoPB.SetClickHdl(LINK(this, SwTOXEntryTabPage, InsertTokenHdl));
-	aTabPB.SetClickHdl(LINK(this, SwTOXEntryTabPage, InsertTokenHdl));
-	aHyperLinkPB.SetClickHdl(LINK(this, SwTOXEntryTabPage, InsertTokenHdl));
-	aEditStylePB.SetClickHdl(LINK(this, SwTOXEntryTabPage, EditStyleHdl));
-	aLevelLB.SetSelectHdl(LINK(this, SwTOXEntryTabPage, LevelHdl));
-	aTokenWIN.SetButtonSelectedHdl(LINK(this, SwTOXEntryTabPage, TokenSelectedHdl));
-	aTokenWIN.SetModifyHdl(LINK(this, SwTOXEntryTabPage, ModifyHdl));
-	aCharStyleLB.SetSelectHdl(LINK(this, SwTOXEntryTabPage, StyleSelectHdl));
-	aCharStyleLB.InsertEntry(sNoCharStyle);
-	aChapterEntryLB.SetSelectHdl(LINK(this, SwTOXEntryTabPage, ChapterInfoHdl));
-	aEntryOutlineLevelNF.SetModifyHdl(LINK(this, SwTOXEntryTabPage, ChapterInfoOutlineHdl));
-	aNumberFormatLB.SetSelectHdl(LINK(this, SwTOXEntryTabPage, NumberFormatHdl));
-
-	aTabPosMF.SetModifyHdl(LINK(this, SwTOXEntryTabPage, TabPosHdl));
-	aFillCharCB.SetModifyHdl(LINK(this, SwTOXEntryTabPage, FillCharHdl));
-	aAutoRightCB.SetClickHdl(LINK(this, SwTOXEntryTabPage, AutoRightHdl));
-	aAuthInsertPB.SetClickHdl(LINK(this, SwTOXEntryTabPage, RemoveInsertAuthHdl));
-	aAuthRemovePB.SetClickHdl(LINK(this, SwTOXEntryTabPage, RemoveInsertAuthHdl));
-	aSortDocPosRB.SetClickHdl(LINK(this, SwTOXEntryTabPage, SortKeyHdl));
-	aSortContentRB.SetClickHdl(LINK(this, SwTOXEntryTabPage, SortKeyHdl));
-	aAllLevelsPB.SetClickHdl(LINK(this, SwTOXEntryTabPage, AllLevelsHdl));
-
-	aAlphaDelimCB.SetClickHdl(LINK(this, SwTOXEntryTabPage, ModifyHdl));
-	aCommaSeparatedCB.SetClickHdl(LINK(this, SwTOXEntryTabPage, ModifyHdl));
-	aRelToStyleCB.SetClickHdl(LINK(this, SwTOXEntryTabPage, ModifyHdl));
-
-    FieldUnit aMetric = ::GetDfltMetric(sal_False);
-    SetMetric(aTabPosMF, aMetric);
-
-    aSortDocPosRB.Check();
-
-	aFillCharCB.SetMaxTextLen(1);
-	aFillCharCB.InsertEntry(' ');
-	aFillCharCB.InsertEntry('.');
-	aFillCharCB.InsertEntry('-');
-	aFillCharCB.InsertEntry('_');
-
-	aButtonPositions[0] = aEntryNoPB.GetPosPixel();
-	aButtonPositions[1] = aEntryPB.GetPosPixel();
-	aButtonPositions[2] = aChapterInfoPB.GetPosPixel();
-	aButtonPositions[3] = aPageNoPB.GetPosPixel();
-	aButtonPositions[4] = aTabPB.GetPosPixel();
-
-	aRelToStylePos = aRelToStyleCB.GetPosPixel();
-	aRelToStyleIdxPos = aCommaSeparatedCB.GetPosPixel();
-	aRelToStyleIdxPos.Y() +=
-		(aRelToStyleIdxPos.Y() - aAlphaDelimCB.GetPosPixel().Y());
-	aEditStylePB.Enable(sal_False);
-
-//get position for Numbering and other stuff
-    aChapterEntryFTPosition = aChapterEntryFT.GetPosPixel();
-    aEntryOutlineLevelFTPosition = aEntryOutlineLevelFT.GetPosPixel();
-    nBiasToEntryPoint = aEntryOutlineLevelNF.GetPosPixel().X() -
-                               aEntryOutlineLevelFT.GetPosPixel().X();
-
-	//fill the types in
-    sal_uInt16 i;
-	for( i = 0; i < AUTH_FIELD_END; i++)
-	{
-		String sTmp(SW_RES(STR_AUTH_FIELD_START + i));
-		sal_uInt16 nPos = aAuthFieldsLB.InsertEntry(sTmp);
-        aAuthFieldsLB.SetEntryData(nPos, reinterpret_cast< void * >(sal::static_int_cast< sal_uIntPtr >(i)));
-	}
-	sal_uInt16 nPos = aFirstKeyLB.InsertEntry(sNoCharSortKey);
-    aFirstKeyLB.SetEntryData(nPos, reinterpret_cast< void * >(sal::static_int_cast< sal_uIntPtr >(USHRT_MAX)));
-	nPos = aSecondKeyLB.InsertEntry(sNoCharSortKey);
-    aSecondKeyLB.SetEntryData(nPos, reinterpret_cast< void * >(sal::static_int_cast< sal_uIntPtr >(USHRT_MAX)));
-	nPos = aThirdKeyLB.InsertEntry(sNoCharSortKey);
-    aThirdKeyLB.SetEntryData(nPos, reinterpret_cast< void * >(sal::static_int_cast< sal_uIntPtr >(USHRT_MAX)));
-
-	for( i = 0; i < AUTH_FIELD_END; i++)
-	{
-		String sTmp(aAuthFieldsLB.GetEntry(i));
-		void* pEntryData = aAuthFieldsLB.GetEntryData(i);
-		nPos = aFirstKeyLB.InsertEntry(sTmp);
-		aFirstKeyLB.SetEntryData(nPos, pEntryData);
-		nPos = aSecondKeyLB.InsertEntry(sTmp);
-		aSecondKeyLB.SetEntryData(nPos, pEntryData);
-		nPos = aThirdKeyLB.InsertEntry(sTmp);
-		aThirdKeyLB.SetEntryData(nPos, pEntryData);
-	}
-	aFirstKeyLB.SelectEntryPos(0);
-	aSecondKeyLB.SelectEntryPos(0);
-	aThirdKeyLB.SelectEntryPos(0);
-}
-/* -----------------30.11.99 13:37-------------------
-	pVoid is used as signal to change all levels of the example
- --------------------------------------------------*/
-IMPL_LINK(SwTOXEntryTabPage, ModifyHdl, void*, pVoid)
-{
-	UpdateDescriptor();
-	SwMultiTOXTabDialog* pTOXDlg = (SwMultiTOXTabDialog*)GetTabDialog();
-
-	if(pTOXDlg)
-	{
-        sal_uInt16 nCurLevel = static_cast< sal_uInt16 >(aLevelLB.GetModel()->GetAbsPos(aLevelLB.FirstSelected()) + 1);
-		if(aLastTOXType.eType == TOX_CONTENT && pVoid)
-			nCurLevel = USHRT_MAX;
-		pTOXDlg->CreateOrUpdateExample(
-			pTOXDlg->GetCurrentTOXType().eType, TOX_PAGE_ENTRY, nCurLevel);
-	}
-	return 0;
-}
-
-/*-- 16.06.99 10:47:33---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-SwTOXEntryTabPage::~SwTOXEntryTabPage()
-{
-}
-/*-- 16.06.99 10:47:33---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-sal_Bool	SwTOXEntryTabPage::FillItemSet( SfxItemSet& )
-{
-	// nothing to do
-	return sal_True;
-}
 /*-- 16.06.99 10:47:34---------------------------------------------------
 
   -----------------------------------------------------------------------*/
@@ -2330,22 +1217,8 @@ void SwTOXEntryTabPage::Reset( const SfxItemSet& )
 }
 /*-- 16.06.99 10:47:34---------------------------------------------------
 
-  -----------------------------------------------------------------------*/
-void lcl_ChgWidth(Window& rWin, long nDiff)
-{
- Size aTempSz(rWin.GetSizePixel());
-	aTempSz.Width() += nDiff;
-	rWin.SetSizePixel(aTempSz);
-}
 /* ----------------------------------------------------------------------
 
-  -----------------------------------------------------------------------*/
-void lcl_ChgXPos(Window& rWin, long nDiff)
-{
-	Point aTempPos(rWin.GetPosPixel());
-	aTempPos.X() += nDiff;
-	rWin.SetPosPixel(aTempPos);
-}
 /* ----------------------------------------------------------------------
 
   -----------------------------------------------------------------------*/
@@ -2637,55 +1510,11 @@ IMPL_LINK(SwTOXEntryTabPage, RemoveInsertAuthHdl, PushButton*, pButton)
 		DBG_ASSERT(WINDOW_EDIT != pCtrl->GetType(), "Remove should be disabled");
 		if( WINDOW_EDIT != pCtrl->GetType() )
 		{
-			//fill it into the ListBox
-			const SwFormToken& rToken = ((SwTOXButton*)pCtrl)->GetFormToken();
-			PreTokenButtonRemoved(rToken);
-			aTokenWIN.RemoveControl((SwTOXButton*)pCtrl);
-		}
-	}
-	ModifyHdl(0);
-	return 0;
-}
-/* -----------------------------17.01.00 13:44--------------------------------
-
- ---------------------------------------------------------------------------*/
-void SwTOXEntryTabPage::PreTokenButtonRemoved(const SwFormToken& rToken)
-{
-	//fill it into the ListBox
-	sal_uInt32 nData = rToken.nAuthorityField;
-	String sTemp(SW_RES(STR_AUTH_FIELD_START + nData));
-	sal_uInt16 nPos = aAuthFieldsLB.InsertEntry(sTemp);
-	aAuthFieldsLB.SetEntryData(nPos, (void*)(nData));
-}
-void SwTOXEntryTabPage::SetFocus2theAllBtn()
-{
 	aAllLevelsPB.GrabFocus();
 }
-long SwTOXEntryTabPage::Notify( NotifyEvent& rNEvt )
 {
 	if ( rNEvt.GetType() == EVENT_KEYINPUT )
 	{
-		const KeyEvent& rKEvt = *rNEvt.GetKeyEvent();
-		KeyCode aCode = rKEvt.GetKeyCode();
-		if ( (aCode.GetCode() == KEY_F4) && aCode.IsShift() && !aCode.IsMod1() && !aCode.IsMod2() )
-		{
-			if ( aTokenWIN.GetActiveControl() )
-			{
-				aTokenWIN.GetActiveControl()->GrabFocus();
-			}
-		}
-
-	}
-
-	return SfxTabPage::Notify( rNEvt );
-}
-/*-- 16.06.99 10:47:35---------------------------------------------------
-
-This function initializes the default value in the Token
-put here the UI dependent initializations
-  -----------------------------------------------------------------------*/
-IMPL_LINK(SwTOXEntryTabPage, InsertTokenHdl, PushButton*, pBtn)
-{
 	String sText;
     FormTokenType eTokenType = TOKEN_ENTRY_NO;
     String sCharStyle;
@@ -2750,76 +1579,6 @@ IMPL_LINK(SwTOXEntryTabPage, AllLevelsHdl, PushButton*, EMPTYARG)
 		String sNewToken = aTokenWIN.GetPattern();
         for(sal_uInt16 i = 1; i < m_pCurrentForm->GetFormMax(); i++)
             m_pCurrentForm->SetPattern(i, sNewToken);
-		//
-		ModifyHdl(this);
-	}
-	return 0;
-}
-
-/* -----------------02.12.99 12:40-------------------
-
- --------------------------------------------------*/
-void SwTOXEntryTabPage::WriteBackLevel()
-{
-	if(aTokenWIN.IsValid())
-	{
-		String sNewToken = aTokenWIN.GetPattern();
-		sal_uInt16 nLastLevel = aTokenWIN.GetLastLevel();
-		if(nLastLevel != USHRT_MAX)
-            m_pCurrentForm->SetPattern(nLastLevel + 1, sNewToken );
-	}
-}
-/*-- 16.06.99 10:47:35---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-IMPL_LINK(SwTOXEntryTabPage, LevelHdl, SvTreeListBox*, pBox)
-{
-	if(bInLevelHdl)
-		return 0;
-	bInLevelHdl = sal_True;
-	WriteBackLevel();
-
-    sal_uInt16 nLevel = static_cast< sal_uInt16 >(pBox->GetModel()->GetAbsPos(pBox->FirstSelected()));
-    aTokenWIN.SetForm(*m_pCurrentForm, nLevel);
-    if(TOX_AUTHORITIES == m_pCurrentForm->GetTOXType())
-	{
-		//fill the types in
-		aAuthFieldsLB.Clear();
-		for( sal_uInt32 i = 0; i < AUTH_FIELD_END; i++)
-		{
-			String sTmp(SW_RES(STR_AUTH_FIELD_START + i));
-			sal_uInt16 nPos = aAuthFieldsLB.InsertEntry(sTmp);
-			aAuthFieldsLB.SetEntryData(nPos, (void*)(i));
-		}
-
-        // #i21237#
-        SwFormTokens aPattern = m_pCurrentForm->GetPattern(nLevel + 1);
-        SwFormTokens::iterator aIt = aPattern.begin();
-
-		while(aIt != aPattern.end())
-		{
-			SwFormToken aToken = *aIt; // #i21237#
-			if(TOKEN_AUTHORITY == aToken.eTokenType)
-			{
-				sal_uInt32 nSearch = aToken.nAuthorityField;
-				sal_uInt16	nLstBoxPos = aAuthFieldsLB.GetEntryPos( (void*) nSearch );
-				DBG_ASSERT(LISTBOX_ENTRY_NOTFOUND != nLstBoxPos, "Entry not found?");
-				aAuthFieldsLB.RemoveEntry(nLstBoxPos);
-			}
-
-            aIt++; // #i21237#
-		}
-		aAuthFieldsLB.SelectEntryPos(0);
-	}
-    bInLevelHdl = sal_False;
-	pBox->GrabFocus();
-	return 0;
-}
-/* -----------------20.10.99 13:16-------------------
-
- --------------------------------------------------*/
-IMPL_LINK(SwTOXEntryTabPage, SortKeyHdl, RadioButton*, pButton)
-{
 	sal_Bool bEnable = &aSortContentRB == pButton;
 	aFirstKeyFT.Enable(bEnable);
 	aFirstKeyLB.Enable(bEnable);
@@ -3194,99 +1953,9 @@ SwTokenWindow::~SwTokenWindow()
     {
         Control* pControl = aControlList.GetObject( n );
         pControl->SetGetFocusHdl( Link() );
-        pControl->SetLoseFocusHdl( Link() );
-    }
-
-    for( sal_uLong i = aControlList.Count(); i; )
-	{
 		Control* pControl = aControlList.Remove( --i );
 		delete pControl;
 	}
-}
-/* -----------------16.06.99 13:56-------------------
-
- --------------------------------------------------*/
-void	SwTokenWindow::SetForm(SwForm& rForm, sal_uInt16 nL)
-{
-	SetActiveControl(0);
-	bValid = sal_True;
-	if(pForm)
-	{
-		//apply current level settings to the form
-        for( sal_uLong i = aControlList.Count(); i; )
-		{
-			Control* pControl = aControlList.Remove( --i );
-			delete pControl;
-		}
-	}
-	nLevel = nL;
-	pForm = &rForm;
-	//now the display
-	if(nLevel < MAXLEVEL || rForm.GetTOXType() == TOX_AUTHORITIES)
-	{
-	 	Size aToolBoxSize = GetSizePixel();
-
-        // #i21237#
-        SwFormTokens aPattern = pForm->GetPattern(nLevel + 1);
-        SwFormTokens::iterator aIt = aPattern.begin();
-		sal_Bool bLastWasText = sal_False; //assure alternating text - code - text
-
-		Control* pSetActiveControl = 0;
-		while(aIt != aPattern.end()) // #i21237#
-		{
-			SwFormToken aToken(*aIt); // #i21237#
-
-			if(TOKEN_TEXT == aToken.eTokenType)
-			{
-				DBG_ASSERT(!bLastWasText, "text following text is invalid");
-				Control* pCtrl = InsertItem(aToken.sText, aToken);
-				bLastWasText = sal_True;
-				if(!GetActiveControl())
-					SetActiveControl(pCtrl);
-			}
-			else
-			{
-				if( !bLastWasText )
-				{
-					bLastWasText = sal_True;
-					SwFormToken aTemp(TOKEN_TEXT);
-					Control* pCtrl = InsertItem(aEmptyStr, aTemp);
-					if(!pSetActiveControl)
-						pSetActiveControl = pCtrl;
-				}
-				const sal_Char* pTmp = 0;
-				switch( aToken.eTokenType )
-				{
-				case TOKEN_ENTRY_NO:	pTmp = SwForm::aFormEntryNum; break;
-				case TOKEN_ENTRY_TEXT:  pTmp = SwForm::aFormEntryTxt; break;
-				case TOKEN_ENTRY:       pTmp = SwForm::aFormEntry; break;
-				case TOKEN_TAB_STOP:    pTmp = SwForm::aFormTab; break;
-				case TOKEN_PAGE_NUMS:   pTmp = SwForm::aFormPageNums; break;
-				case TOKEN_CHAPTER_INFO:pTmp = SwForm::aFormChapterMark; break;
-				case TOKEN_LINK_START:  pTmp = SwForm::aFormLinkStt; break;
-				case TOKEN_LINK_END:    pTmp = SwForm::aFormLinkEnd; break;
-				case TOKEN_AUTHORITY:   pTmp = SwForm::aFormAuth; break;
-                default:; //prevent warning
-				}
-
-				InsertItem( pTmp ? String::CreateFromAscii(pTmp)
-								 : aEmptyStr, aToken );
-				bLastWasText = sal_False;
-			}
-
-            aIt++; // #i21237#
-		}
-		if(!bLastWasText)
-		{
-			bLastWasText = sal_True;
-			SwFormToken aTemp(TOKEN_TEXT);
-			Control* pCtrl = InsertItem(aEmptyStr, aTemp);
-			if(!pSetActiveControl)
-				pSetActiveControl = pCtrl;
-		}
-		SetActiveControl(pSetActiveControl);
-	}
-	AdjustScrolling();
 }
 /* -----------------19.08.99 13:00-------------------
 
@@ -3314,93 +1983,6 @@ void SwTokenWindow::SetActiveControl(Control* pSet)
 
 /* -----------------17.06.99 09:53-------------------
 
- --------------------------------------------------*/
-Control*	SwTokenWindow::InsertItem(const String& rText, const SwFormToken& rToken)
-{
-	Control* pRet = 0;
-	Control* pLast = aControlList.Last();
-	Size aControlSize(GetOutputSizePixel());
- 	Point aControlPos;
-	if( pLast )
-	{
-		aControlSize = pLast->GetSizePixel();
-		aControlPos = pLast->GetPosPixel();
-		aControlPos.X() += aControlSize.Width();
-	}
-	if(TOKEN_TEXT == rToken.eTokenType)
-	{
-		SwTOXEdit* pEdit = new SwTOXEdit(&aCtrlParentWin, this, rToken);
-		pEdit->SetPosPixel(aControlPos);
-		aControlList.Insert(pEdit, aControlList.Count());
-		pEdit->SetText(rText);
-		sal_uInt32 nIndex = GetControlIndex( TOKEN_TEXT, pEdit );
-		String s1 = String::CreateFromAscii(" (");
-		String s2 = String::CreateFromAscii(")");
-		String s3 = String::CreateFromAscii(", ");
-		String strName(accessibleName);
-		strName += String::CreateFromInt32(nIndex);
-		if ( nIndex == 1 )
-		{
-			/*Press left or right arrow to choose the structure controls*/
-			strName += s1;
-			strName += sAdditionalAccnameString2;
-			strName += s3;
-			/*Press Ctrl+Alt+A to move focus for more operations*/
-			strName += sAdditionalAccnameString1;
-			strName += s3;
-			/*Press Ctrl+Alt+B to move focus back to the current structure control*/
-			strName += sAdditionalAccnameString3;
-			strName += s2;
-			pEdit->SetAccessibleName(strName);
-		}
-		else
-		{
-			pEdit->SetAccessibleName(strName);
-		}
-	 	Size aEditSize(aControlSize);
-		aEditSize.Width() = pEdit->GetTextWidth(rText) + EDIT_MINWIDTH;
-		pEdit->SetSizePixel(aEditSize);
-		pEdit->SetModifyHdl(LINK(this, SwTokenWindow, EditResize ));
-		pEdit->SetPrevNextLink(LINK(this, SwTokenWindow, NextItemHdl));
-		pEdit->SetGetFocusHdl(LINK(this, SwTokenWindow, TbxFocusHdl));
-		pEdit->Show();
-		pRet = pEdit;
-	}
-	else
-	{
-        SwTOXButton* pButton = new SwTOXButton(&aCtrlParentWin, this, rToken);
-		pButton->SetPosPixel(aControlPos);
-		aControlList.Insert(pButton, aControlList.Count());
-	 	Size aEditSize(aControlSize);
-		aEditSize.Width() = pButton->GetTextWidth(rText) + 5;
-//        pButton->SetControlBackground(aCtrlColor);
-//        pButton->SetControlForeground(aTextColor);
-        pButton->SetSizePixel(aEditSize);
-		pButton->SetPrevNextLink(LINK(this, SwTokenWindow, NextItemBtnHdl));
-		pButton->SetGetFocusHdl(LINK(this, SwTokenWindow, TbxFocusBtnHdl));
-		if(TOKEN_AUTHORITY != rToken.eTokenType)
-			pButton->SetText(aButtonTexts[rToken.eTokenType]);
-		else
-		{
-			//use the first two chars as symbol
-			String sTmp(SwAuthorityFieldType::GetAuthFieldName(
-						(ToxAuthorityField)rToken.nAuthorityField));
-			pButton->SetText(sTmp.Copy(0, 2));
-		}
-		String sSpace = String::CreateFromAscii(" ");
-		sal_uInt32 nIndex = GetControlIndex( rToken.eTokenType, pButton );
-		String sAccName = aButtonHelpTexts[rToken.eTokenType];
-		if ( nIndex )
-		{
-			sAccName += sSpace;
-			sAccName += String::CreateFromInt32(nIndex);
-		}
-		pButton->SetAccessibleName( sAccName );
-		pButton->Show();
-		pRet = pButton;
-	}
-	return pRet;
-}
 /* -----------------16.07.99 11:50-------------------
 
  --------------------------------------------------*/
@@ -3736,18 +2318,6 @@ IMPL_LINK(SwTokenWindow, ScrollHdl, ImageButton*, pBtn )
 	{
 		long nDebugXPos = pDebugCtrl->GetPosPixel().X();
 		long nDebugWidth = pDebugCtrl->GetSizePixel().Width();
-		sMessage += String::CreateFromInt32( nDebugXPos );
-		sMessage += String::CreateFromAscii(" ");
-		sMessage += String::CreateFromInt32(nDebugXPos + nDebugWidth);
-		sMessage += String::CreateFromAscii(" | ");
-
-	}while(0 != (pDebugCtrl = aControlList.Next()));
-
-#endif
-
-		long nMove = 0;
-		if(pBtn == &aLeftScrollWin)
-		{
 			//find the first completely visible control (left edge visible)
 			for(sal_uInt16 i = 0; i < aControlList.Count(); i++ )
 			{
@@ -4194,14 +2764,6 @@ int     SwTOXStylesTabPage::DeactivatePage( SfxItemSet* /*pSet*/  )
 	return LEAVE_PAGE;
 }
 
-/* -----------------25.03.99 15:17-------------------
- *
- * --------------------------------------------------*/
-SfxTabPage*	SwTOXStylesTabPage::Create( Window* pParent,
-								const SfxItemSet& rAttrSet)
-{
-	return new SwTOXStylesTabPage(pParent, rAttrSet);
-}
 /* -----------------26.03.99 12:47-------------------
  *
  * --------------------------------------------------*/
@@ -4270,19 +2832,6 @@ IMPL_LINK( SwTOXStylesTabPage, StdHdl, Button *, EMPTYARG )
 	}
 	return 0;
 }
-/* -----------------26.03.99 09:11-------------------
- *
- * --------------------------------------------------*/
-IMPL_LINK_INLINE_START( SwTOXStylesTabPage, DoubleClickHdl, Button *, EMPTYARG )
-{
-	String aTmpName( aParaLayLB.GetSelectEntry() );
-	SwWrtShell& rSh = ((SwMultiTOXTabDialog*)GetTabDialog())->GetWrtShell();
-
-	if(aParaLayLB.GetSelectEntryPos() != LISTBOX_ENTRY_NOTFOUND &&
-	   (aLevelLB.GetSelectEntryPos() == 0 || SwMultiTOXTabDialog::IsNoNum(rSh, aTmpName)))
-		AssignHdl(&aAssignBT);
-	return 0;
-}
 IMPL_LINK_INLINE_END( SwTOXStylesTabPage, DoubleClickHdl, Button *, EMPTYARG )
 /*--------------------------------------------------------------------
 	 Beschreibung: nur wenn selektiert enable
@@ -4298,13 +2847,6 @@ IMPL_LINK( SwTOXStylesTabPage, EnableSelectHdl, ListBox *, EMPTYARG )
 					 LISTBOX_ENTRY_NOTFOUND != aLevelLB.GetSelectEntryPos() &&
 	   (aLevelLB.GetSelectEntryPos() == 0 || SwMultiTOXTabDialog::IsNoNum(rSh, aTmpName)));
 	aEditStyleBT.Enable(aParaLayLB.GetSelectEntryPos() != LISTBOX_ENTRY_NOTFOUND );
-	return 0;
-}
-/* -----------------------------18.01.00 16:54--------------------------------
-
- ---------------------------------------------------------------------------*/
-IMPL_LINK(SwTOXStylesTabPage, ModifyHdl, void*, EMPTYARG)
-{
 	SwMultiTOXTabDialog* pTOXDlg = (SwMultiTOXTabDialog*)GetTabDialog();
 	if(pTOXDlg)
 	{
@@ -4639,14 +3181,6 @@ SwAutoMarkDlg_Impl::SwAutoMarkDlg_Impl(Window* pParent, const String& rAutoMarkU
 	sal_Bool bError = sal_False;
 	if( bCreateMode )
 		aEntriesBB.RowInserted(0, 1, sal_True);
-	else
-	{
-		SfxMedium aMed( sAutoMarkURL, STREAM_STD_READ, sal_False );
-		if( aMed.GetInStream() && !aMed.GetInStream()->GetError() )
-			aEntriesBB.ReadEntries( *aMed.GetInStream() );
-		else
-			bError = sal_True;
-	}
 
 	if(bError)
 		EndDialog(RET_CANCEL);
@@ -4659,27 +3193,3 @@ SwAutoMarkDlg_Impl::~SwAutoMarkDlg_Impl()
 }
 /* -----------------------------19.01.00 16:43--------------------------------
 
- ---------------------------------------------------------------------------*/
-IMPL_LINK(SwAutoMarkDlg_Impl, OkHdl, OKButton*, EMPTYARG)
-{
-	sal_Bool bError = sal_False;
-	if(aEntriesBB.IsModified() || bCreateMode)
-	{
-		SfxMedium aMed( sAutoMarkURL,
-						bCreateMode ? STREAM_WRITE
-									: STREAM_WRITE| STREAM_TRUNC,
-						sal_False );
-		SvStream* pStrm = aMed.GetOutStream();
-		pStrm->SetStreamCharSet( RTL_TEXTENCODING_MS_1253 );
-		if( !pStrm->GetError() )
-		{
-			aEntriesBB.WriteEntries( *pStrm );
-			aMed.Commit();
-		}
-		else
-			bError = sal_True;
-	}
-	if( !bError )
-		EndDialog(RET_OK);
-	return 0;
-}

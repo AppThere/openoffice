@@ -1323,27 +1323,3 @@ SfxItemPresentation SwDrawModeGrf::GetPresentation(
 	return ePres;
 }
 
-SfxItemPresentation SwFmtFollowTextFlow::GetPresentation( SfxItemPresentation ePres,
-                                    SfxMapUnit /*eCoreMetric*/,
-                                    SfxMapUnit /*ePresMetric*/,
-                                    String &rText,
-                                    const IntlWrapper*    /*pIntl*/ ) const
-{
-    rText.Erase();
-    switch( ePres )
-    {
-        case SFX_ITEM_PRESENTATION_NAMELESS:
-        break;
-        case SFX_ITEM_PRESENTATION_COMPLETE:
-            {
-                sal_uInt16 nId = GetValue() ? STR_FOLLOW_TEXT_FLOW : STR_DONT_FOLLOW_TEXT_FLOW;
-                rText = SW_RESSTR( nId );
-            }
-        break;
-
-        default:
-            ePres = SFX_ITEM_PRESENTATION_NONE;
-        break;
-    }
-    return ePres;
-}

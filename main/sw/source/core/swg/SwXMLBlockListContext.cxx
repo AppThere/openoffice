@@ -200,35 +200,6 @@ SwXMLTextBlockBodyContext::SwXMLTextBlockBodyContext(
 {
 }
 
-SvXMLImportContext *SwXMLTextBlockBodyContext::CreateChildContext(
-	sal_uInt16 nPrefix,
-	const OUString& rLocalName,
-	const uno::Reference< xml::sax::XAttributeList > & xAttrList )
-{
-	SvXMLImportContext *pContext = 0;
-	if (nPrefix == XML_NAMESPACE_OFFICE &&
-		IsXMLToken ( rLocalName, XML_TEXT ) )
-		pContext = new SwXMLTextBlockTextContext (rLocalRef, nPrefix, rLocalName, xAttrList);
-	else if (nPrefix == XML_NAMESPACE_TEXT &&
-		IsXMLToken ( rLocalName, XML_P ) )
-		pContext = new SwXMLTextBlockParContext (rLocalRef, nPrefix, rLocalName, xAttrList);
-	else
-		pContext = new SvXMLImportContext( rLocalRef, nPrefix, rLocalName);
-	return pContext;
-}
-SwXMLTextBlockBodyContext::~SwXMLTextBlockBodyContext ( void )
-{
-}
-SwXMLTextBlockParContext::SwXMLTextBlockParContext(
-   SwXMLTextBlockImport& rImport,
-   sal_uInt16 nPrefix,
-   const OUString& rLocalName,
-   const uno::Reference<
-   xml::sax::XAttributeList > & ) :
-	SvXMLImportContext ( rImport, nPrefix, rLocalName ),
-	rLocalRef(rImport)
-{
-}
 
 void SwXMLTextBlockParContext::Characters( const ::rtl::OUString& rChars )
 {

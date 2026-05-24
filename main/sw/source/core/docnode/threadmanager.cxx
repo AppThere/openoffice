@@ -72,110 +72,6 @@ void ThreadManager::NotifyAboutFinishedThread( const oslInterlockedCount nThread
     RemoveThread( nThreadID, true );
 }
 
-oslInterlockedCount ThreadManager::AddThread(
-                            const rtl::Reference< ObservableThread >& rThread )
-
-{
-    osl::MutexGuard aGuard(maMutex);
-
-    // create new thread
-    tThreadData aThreadData;
-    oslInterlockedCount nNewThreadID( RetrieveNewThreadID() );
-    {
-        aThreadData.nThreadID = nNewThreadID;
-
-        aThreadData.pThread = rThread;
-        aThreadData.aJob = new CancellableJob( aThreadData.pThread );
-
-        aThreadData.pThread->setPriority( osl_Thread_PriorityBelowNormal );
-        mpThreadListener->ListenToThread( aThreadData.nThreadID,
-                                          *(aThreadData.pThread) );
-    }
-
-    // add thread to manager
-    if ( maStartedThreads.size() < mnStartedSize &&
-         !StartingOfThreadsSuspended() )
-    {
-        // Try to start thread
-        if ( !StartThread( aThreadData ) )
-        {
-            // No success on starting thread
-            // If no more started threads exist, but still threads are waiting,
-            // setup Timer to start thread from waiting ones
-            if ( maStartedThreads.empty() && !maWaitingForStartThreads.empty() )
-            {
-                maStartNewThreadTimer.Start();
-            }
-        }
-    }
-    else
-    {
-        // Thread will be started later
-        maWaitingForStartThreads.push_back( aThreadData );
-    }
-
-    return nNewThreadID;
-}
-
-void ThreadManager::RemoveThread( const oslInterlockedCount nThreadID,
-                                  const bool bThreadFinished )
-{
-    // --> SAFE ----
-    osl::MutexGuard aGuard(maMutex);
-
-    std::deque< tThreadData >::iterator aIter =
-                std::find_if( maStartedThreads.begin(), maStartedThreads.end(),
-                              ThreadPred( nThreadID ) );
-
-    if ( aIter != maStartedThreads.end() )
-    {
-        tThreadData aTmpThreadData( (*aIter) );
-
-        maStartedThreads.erase( aIter );
-
-        if ( bThreadFinished )
-        {
-            // release thread as job from thread joiner instance
-            ::com::sun::star::uno::Reference< ::com::sun::star::util::XJobManager > rThreadJoiner( mrThreadJoiner );
-            if ( rThreadJoiner.is() )
-            {
-                rThreadJoiner->releaseJob( aTmpThreadData.aJob );
-            }
-            else
-            {
-                ASSERT( false, "<ThreadManager::RemoveThread(..)> - ThreadJoiner already gone!" );
-            }
-        }
-
-        // Try to start thread from waiting ones
-        TryToStartNewThread( 0 );
-    }
-    else
-    {
-        aIter = std::find_if( maWaitingForStartThreads.begin(),
-                              maWaitingForStartThreads.end(), ThreadPred( nThreadID ) );
-
-        if ( aIter != maWaitingForStartThreads.end() )
-        {
-            maWaitingForStartThreads.erase( aIter );
-        }
-    }
-    // <-- SAFE ----
-}
-
-bool ThreadManager::StartWaitingThread()
-{
-    if ( !maWaitingForStartThreads.empty() )
-    {
-        tThreadData aThreadData( maWaitingForStartThreads.front() );
-        maWaitingForStartThreads.pop_front();
-        return StartThread( aThreadData );
-    }
-    else
-    {
-        return false;
-    }
-}
 
 bool ThreadManager::StartThread( const tThreadData& rThreadData )
 {
@@ -208,27 +104,6 @@ bool ThreadManager::StartThread( const tThreadData& rThreadData )
     return bThreadStarted;
 }
 
-IMPL_LINK( ThreadManager, TryToStartNewThread, Timer *, EMPTYARG )
-{
-    osl::MutexGuard aGuard(maMutex);
-
-    if ( !StartingOfThreadsSuspended() )
-    {
-        // Try to start thread from waiting ones
-        if ( !StartWaitingThread() )
-        {
-            // No success on starting thread
-            // If no more started threads exist, but still threads are waiting,
-            // setup Timer to start thread from waiting ones
-            if ( maStartedThreads.empty() && !maWaitingForStartThreads.empty() )
-            {
-                maStartNewThreadTimer.Start();
-            }
-        }
-    }
-
-    return sal_True;
-}
 
 void ThreadManager::ResumeStartingOfThreads()
 {

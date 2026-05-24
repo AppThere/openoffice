@@ -111,128 +111,6 @@ SwFmt::SwFmt( const SwFmt& rFmt )
 *************************************************************************/
 
 
-SwFmt &SwFmt::operator=(const SwFmt& rFmt)
-{
-	nWhichId = rFmt.nWhichId;
-	nPoolFmtId = rFmt.GetPoolFmtId();
-	nPoolHelpId = rFmt.GetPoolHelpId();
-	nPoolHlpFileId = rFmt.GetPoolHlpFileId();
-
-	if ( IsInCache() )
-	{
-		SwFrm::GetCache().Delete( this );
-		SetInCache( sal_False );
-	}
-	SetInSwFntCache( sal_False );
-
-	// kopiere nur das Attribut-Delta Array
-	SwAttrSet aOld( *aSet.GetPool(), aSet.GetRanges() ),
-				aNew( *aSet.GetPool(), aSet.GetRanges() );
-	aSet.Intersect_BC( rFmt.aSet, &aOld, &aNew );
-	aSet.Put_BC( rFmt.aSet, &aOld, &aNew );
-
-	// einige Sonderbehandlungen fuer Attribute
-	aSet.SetModifyAtAttr( this );
-
-	// PoolItem-Attr erzeugen fuers Modify !!!
-	if( aOld.Count() )
-	{
-		SwAttrSetChg aChgOld( aSet, aOld );
-		SwAttrSetChg aChgNew( aSet, aNew );
-		ModifyNotification( &aChgOld, &aChgNew );        // alle veraenderten werden verschickt
-	}
-
-	if( GetRegisteredIn() != rFmt.GetRegisteredIn() )
-	{
-		if( GetRegisteredIn() )
-			GetRegisteredInNonConst()->Remove(this);
-		if(rFmt.GetRegisteredIn())
-		{
-			const_cast<SwFmt&>(rFmt).GetRegisteredInNonConst()->Add(this);
-			aSet.SetParent( &rFmt.aSet );
-		}
-		else
-			aSet.SetParent( 0 );
-	}
-	bAutoFmt = rFmt.bAutoFmt;
-	bAutoUpdateFmt = rFmt.bAutoUpdateFmt;
-	return *this;
-}
-
-void SwFmt::SetName( const String& rNewName, sal_Bool bBroadcast )
-{
-	ASSERT(!IsDefault(), "SetName: Defaultformat" );
-	if( bBroadcast )
-	{
-		SwStringMsgPoolItem aOld( RES_NAME_CHANGED, aFmtName );
-		SwStringMsgPoolItem aNew( RES_NAME_CHANGED, rNewName );
-		aFmtName = rNewName;
-		ModifyNotification( &aOld, &aNew );
-	}
-	else
-	{
-		aFmtName = rNewName;
-	}
-}
-
-/* !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
- * diese Funktion wird in jedem Copy-Ctor gerufen, damit die
- * Attribute kopiert werden. Diese koennen erst kopiert werden,
- * wenn die abgeleitet Klasse existiert, denn beim Setzen der
- * Attribute wird die Which()-Methode gerufen, die hier in der
- * Basis-Klasse auf 0 defaultet ist.
- *
- * Zusatz: JP 8.4.1994
- * 	Wird ueber Dokumentgrenzen kopiert, so muss das neue Dokument
- *	mit angeben werden, in dem this steht. Z.Z. ist das fuers
- *	DropCaps wichtig, dieses haelt Daten, die tief kopiert werden
- *	muessen !!
- * !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! */
-
-
-void SwFmt::CopyAttrs( const SwFmt& rFmt, sal_Bool bReplace )
-{
-	// kopiere nur das Attribut-Delta Array
-
-	if ( IsInCache() )
-	{
-		SwFrm::GetCache().Delete( this );
-		SetInCache( sal_False );
-	}
-	SetInSwFntCache( sal_False );
-
-	// Sonderbehandlung fuer einige Attribute
-	SwAttrSet* pChgSet = (SwAttrSet*)&rFmt.aSet;
-
-	if( !bReplace )		// nur die neu, die nicht gesetzt sind ??
-	{
-		if( pChgSet == (SwAttrSet*)&rFmt.aSet )		// Set hier kopieren
-			pChgSet = new SwAttrSet( rFmt.aSet );
-		pChgSet->Differentiate( aSet );
-	}
-
-	// kopiere nur das Attribut-Delta Array
-	if( pChgSet->GetPool() != aSet.GetPool() )
-		pChgSet->CopyToModify( *this );
-	else
-	{
-		SwAttrSet aOld( *aSet.GetPool(), aSet.GetRanges() ),
-				  aNew( *aSet.GetPool(), aSet.GetRanges() );
-
-		if ( 0 != aSet.Put_BC( *pChgSet, &aOld, &aNew ) )
-		{
-			// einige Sonderbehandlungen fuer Attribute
-			aSet.SetModifyAtAttr( this );
-
-			SwAttrSetChg aChgOld( aSet, aOld );
-			SwAttrSetChg aChgNew( aSet, aNew );
-			ModifyNotification( &aChgOld, &aChgNew );		// alle veraenderten werden verschickt
-		}
-	}
-
-	if( pChgSet != (SwAttrSet*)&rFmt.aSet )		// Set hier angelegt ?
-		delete pChgSet;
-}
 
 /*************************************************************************
 |*    SwFmt::~SwFmt()
@@ -434,59 +312,8 @@ sal_Bool SwFmt::SetDerivedFrom(SwFmt *pDerFrom)
 }
 
 
-const SfxPoolItem& SwFmt::GetFmtAttr( sal_uInt16 nWhich, sal_Bool bInParents ) const
-{
-    if(RES_BACKGROUND == nWhich && supportsFullDrawingLayerFillAttributeSet())
-    {
-        //UUUU FALLBACKBREAKHERE should not be used; instead use [XATTR_FILL_FIRST .. XATTR_FILL_LAST]
-        OSL_ENSURE(false, "Do no longer use SvxBrushItem, instead use [XATTR_FILL_FIRST .. XATTR_FILL_LAST] FillAttributes (simple fallback is in place and used)");
-        static SvxBrushItem aSvxBrushItem(RES_BACKGROUND);
-
-        // fill the local static SvxBrushItem from the current ItemSet so that
-        // the fill attributes [XATTR_FILL_FIRST .. XATTR_FILL_LAST] are used
-        // as good as possible to create a fallback representation and return that
-        aSvxBrushItem = getSvxBrushItemFromSourceSet(aSet, RES_BACKGROUND, bInParents);
-
-        return aSvxBrushItem;
-    }
-
-    return aSet.Get( nWhich, bInParents );
-}
 
 
-SfxItemState SwFmt::GetItemState( sal_uInt16 nWhich, sal_Bool bSrchInParent, const SfxPoolItem **ppItem ) const
-{
-    if(RES_BACKGROUND == nWhich && supportsFullDrawingLayerFillAttributeSet())
-    {
-        //UUUU FALLBACKBREAKHERE should not be used; instead use [XATTR_FILL_FIRST .. XATTR_FILL_LAST]
-        OSL_ENSURE(false, "Do no longer use SvxBrushItem, instead use [XATTR_FILL_FIRST .. XATTR_FILL_LAST] FillAttributes (simple fallback is in place and used)");
-        const drawinglayer::attribute::SdrAllFillAttributesHelperPtr aFill = getSdrAllFillAttributesHelper();
-
-        // check if the new fill attributes are used
-        if(aFill.get() && aFill->isUsed())
-        {
-            // if yes, fill the local SvxBrushItem using the new fill attributes
-            // as good as possible to have an instance for the pointer to point
-            // to and return as state that it is set
-            static SvxBrushItem aSvxBrushItem(RES_BACKGROUND);
-
-            aSvxBrushItem = getSvxBrushItemFromSourceSet(aSet, RES_BACKGROUND, bSrchInParent);
-            if( ppItem )
-                *ppItem = &aSvxBrushItem;
-
-            return SFX_ITEM_SET;
-        }
-
-        // if not, reset pointer and return SFX_ITEM_DEFAULT to signal that
-        // the item is not set
-        if( ppItem )
-            *ppItem = NULL;
-
-        return SFX_ITEM_DEFAULT;
-    }
-
-    return aSet.GetItemState( nWhich, bSrchInParent, ppItem );
-}
 
 
 sal_Bool SwFmt::SetFmtAttr(const SfxPoolItem& rAttr )
@@ -532,29 +359,12 @@ sal_Bool SwFmt::SetFmtAttr(const SfxPoolItem& rAttr )
                 SwAttrSetChg aChgOld(aSet, aOld);
                 SwAttrSetChg aChgNew(aSet, aNew);
 
-                ModifyNotification(&aChgOld, &aChgNew);
-            }
-        }
-
-        return bRet;
-    }
-
-	// wenn Modify gelockt ist, werden keine Modifies verschickt;
-	// fuer FrmFmt's immer das Modify verschicken!
-    const sal_uInt16 nFmtWhich = Which();
-	if( IsModifyLocked() || (!GetDepends() &&
-        (RES_GRFFMTCOLL == nFmtWhich  ||
-         RES_TXTFMTCOLL == nFmtWhich ) ) )
-	{
 		if( 0 != ( bRet = (0 != aSet.Put( rAttr ))) )
 			aSet.SetModifyAtAttr( this );
         if ( nFmtWhich == RES_TXTFMTCOLL && rAttr.Which() == RES_PARATR_NUMRULE )
         {
             TxtFmtCollFunc::CheckTxtFmtCollForDeletionOfAssignmentToOutlineStyle( this );
         }
-	}
-	else
-	{
 		// kopiere nur das Attribut-Delta Array
 		SwAttrSet aOld( *aSet.GetPool(), aSet.GetRanges() ),
 					aNew( *aSet.GetPool(), aSet.GetRanges() );
@@ -565,17 +375,6 @@ sal_Bool SwFmt::SetFmtAttr(const SfxPoolItem& rAttr )
 			// einige Sonderbehandlungen fuer Attribute
 			aSet.SetModifyAtAttr( this );
 
-			SwAttrSetChg aChgOld( aSet, aOld );
-			SwAttrSetChg aChgNew( aSet, aNew );
-			ModifyNotification( &aChgOld, &aChgNew );		// alle veraenderten werden verschickt
-		}
-	}
-	return bRet;
-}
-
-
-sal_Bool SwFmt::SetFmtAttr( const SfxItemSet& rSet )
-{
 	if( !rSet.Count() )
 		return sal_False;
 
@@ -585,20 +384,6 @@ sal_Bool SwFmt::SetFmtAttr( const SfxItemSet& rSet )
 		SetInCache( sal_False );
 	}
 	SetInSwFntCache( sal_False );
-
-	sal_Bool bRet = sal_False;
-
-    //UUUU Use local copy to be able to apply needed changes, e.g. call
-    // CheckForUniqueItemForLineFillNameOrIndex which is needed for NameOrIndex stuff
-    SfxItemSet aTempSet(rSet);
-
-    //UUUU Need to check for unique item for DrawingLayer items of type NameOrIndex
-    // and evtl. correct that item to ensure unique names for that type. This call may
-    // modify/correct entries inside of the given SfxItemSet
-    if(GetDoc())
-    {
-        GetDoc()->CheckForUniqueItemForLineFillNameOrIndex(aTempSet);
-    }
 
     //UUUU   FlyFrame              PageStyle
     if(supportsFullDrawingLayerFillAttributeSet())
@@ -826,17 +611,8 @@ sal_Bool SwFmt::IsShadowTransparent() const
     return sal_False;
 }
 
-/*
- * Document Interface Access
- */
-const IDocumentSettingAccess* SwFmt::getIDocumentSettingAccess() const { return GetDoc(); }
 const IDocumentDrawModelAccess* SwFmt::getIDocumentDrawModelAccess() const { return GetDoc(); }
-IDocumentDrawModelAccess* SwFmt::getIDocumentDrawModelAccess() { return GetDoc(); }
 const IDocumentLayoutAccess* SwFmt::getIDocumentLayoutAccess() const { return GetDoc(); }
-IDocumentLayoutAccess* SwFmt::getIDocumentLayoutAccess() { return GetDoc(); }
-IDocumentTimerAccess* SwFmt::getIDocumentTimerAccess() { return GetDoc(); }
-IDocumentFieldsAccess* SwFmt::getIDocumentFieldsAccess() { return GetDoc(); }
-IDocumentChartDataProviderAccess* SwFmt::getIDocumentChartDataProviderAccess() { return GetDoc(); }
 
 //UUUU
 const SvxBrushItem& SwFmt::GetBackground(sal_Bool bInP) const

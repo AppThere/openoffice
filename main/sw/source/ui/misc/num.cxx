@@ -606,96 +606,7 @@ void SwNumPositionTabPage::ShowControlsDependingOnPosAndSpaceMode()
 
 /*-----------------03.12.97 10:02-------------------
 
---------------------------------------------------*/
-SfxTabPage*	SwNumPositionTabPage::Create( Window* pParent,
-								const SfxItemSet& rAttrSet)
-{
-	return new SwNumPositionTabPage(pParent, rAttrSet);
-}
 
-/*-----------------04.12.97 12:51-------------------
-
---------------------------------------------------*/
-void SwNumPositionTabPage::SetWrtShell(SwWrtShell* pSh)
-{
-	pWrtSh = pSh;
-
-    // --> OD 2008-02-01 #newlistlevelattrs#
-    const SwTwips nWidth = pWrtSh->GetAnyCurRect(RECT_FRM).Width();
-
-    aDistBorderMF.SetMax(aDistBorderMF.Normalize( nWidth ), FUNIT_TWIP );
-    aDistNumMF   .SetMax(aDistNumMF   .Normalize( nWidth ), FUNIT_TWIP );
-    aIndentMF    .SetMax(aIndentMF    .Normalize( nWidth ), FUNIT_TWIP );
-    // --> OD 2008-02-18 #newlistlevelattrs#
-    aListtabMF.SetMax(aListtabMF.Normalize( nWidth ), FUNIT_TWIP );
-    aAlignedAtMF.SetMax(aAlignedAtMF.Normalize( nWidth ), FUNIT_TWIP );
-    aIndentAtMF.SetMax(aIndentAtMF.Normalize( nWidth ), FUNIT_TWIP );
-    // <--
-    const SwTwips nLast2 = nWidth /2;
-    aDistBorderMF.SetLast( aDistBorderMF.Normalize(   nLast2 ), FUNIT_TWIP );
-    aDistNumMF   .SetLast( aDistNumMF     .Normalize( nLast2 ), FUNIT_TWIP );
-    aIndentMF    .SetLast( aIndentMF      .Normalize( nLast2 ), FUNIT_TWIP );
-    // --> OD 2008-02-18 #newlistlevelattrs#
-    aListtabMF.SetLast(aListtabMF.Normalize( nLast2 ), FUNIT_TWIP );
-    aAlignedAtMF.SetLast(aAlignedAtMF.Normalize( nLast2 ), FUNIT_TWIP );
-    aIndentAtMF.SetLast(aIndentAtMF.Normalize( nLast2 ), FUNIT_TWIP );
-    // <--
-    // <--
-
-    const SwRect& rPrtRect = pWrtSh->GetAnyCurRect(RECT_PAGE);
-	aPreviewWIN.SetPageWidth(rPrtRect.Width());
-	FieldUnit eMetric = ::GetDfltMetric(0 != PTR_CAST(SwWebView, &pWrtSh->GetView()));
-	if(eMetric == FUNIT_MM)
-	{
-		aDistBorderMF .SetDecimalDigits(1);
-		aDistNumMF	  .SetDecimalDigits(1);
-		aIndentMF	  .SetDecimalDigits(1);
-        // --> OD 2008-02-18 #newlistlevelattrs#
-        aListtabMF.SetDecimalDigits(1);
-        aAlignedAtMF.SetDecimalDigits(1);
-        aIndentAtMF.SetDecimalDigits(1);
-        // <--
-	}
-	aDistBorderMF .SetUnit( eMetric );
-	aDistNumMF	  .SetUnit( eMetric );
-	aIndentMF	  .SetUnit( eMetric );
-    // --> OD 2008-02-18 #newlistlevelattrs#
-    aListtabMF.SetUnit( eMetric );
-    aAlignedAtMF.SetUnit( eMetric );
-    aIndentAtMF.SetUnit( eMetric );
-    // <--
-}
-
-/*-----------------03.12.97 11:06-------------------
-
---------------------------------------------------*/
-IMPL_LINK( SwNumPositionTabPage, EditModifyHdl, Edit *, EMPTYARG )
-{
-	sal_uInt16 nMask = 1;
-	for(sal_uInt16 i = 0; i < MAXLEVEL; i++)
-	{
-		if(nActNumLvl & nMask)
-		{
-			SwNumFmt aNumFmt(pActNum->Get(i));
-
-            // --> OD 2008-02-01 #newlistlevelattrs#
-            const sal_uInt16 nPos = aAlignLB.IsVisible()
-                                ? aAlignLB.GetSelectEntryPos()
-                                : aAlign2LB.GetSelectEntryPos();
-            // <--
-			SvxAdjust eAdjust = SVX_ADJUST_CENTER;
-			if(nPos == 0)
-				eAdjust = SVX_ADJUST_LEFT;
-			else if(nPos == 2)
-				eAdjust = SVX_ADJUST_RIGHT;
-			aNumFmt.SetNumAdjust( eAdjust );
-			pActNum->Set(i, aNumFmt);
-		}
-		nMask <<= 1;
-	}
-	SetModified();
-	return 0;
-}
 /*-----------------03.12.97 11:11-------------------
 
 --------------------------------------------------*/
@@ -1164,12 +1075,4 @@ short  SwSvxNumBulletTabDialog::Ok()
 	short nRet = SfxTabDialog::Ok();
 	pExampleSet->ClearItem(SID_PARAM_NUM_PRESET);
 	return nRet;
-}
-/* -----------------02.12.98 08:35-------------------
- *
- * --------------------------------------------------*/
-IMPL_LINK(SwSvxNumBulletTabDialog, RemoveNumberingHdl, PushButton*, EMPTYARG)
-{
-	EndDialog(RET_USER);
-	return 0;
 }

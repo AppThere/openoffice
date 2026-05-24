@@ -107,35 +107,6 @@ void SwPamRanges::Insert( const SwNodeIndex& rIdx1, const SwNodeIndex& rIdx2 )
 
 
 
-SwPaM& SwPamRanges::SetPam( sal_uInt16 nArrPos, SwPaM& rPam )
-{
-	ASSERT_ID( nArrPos < Count(), ERR_VAR_IDX );
-	const SwPamRange& rTmp = *(GetData() + nArrPos );
-	rPam.GetPoint()->nNode = rTmp.nStart;
-	rPam.GetPoint()->nContent.Assign( rPam.GetCntntNode(), 0 );
-	rPam.SetMark();
-	rPam.GetPoint()->nNode = rTmp.nEnd;
-	rPam.GetPoint()->nContent.Assign( rPam.GetCntntNode(), 0 );
-	return rPam;
-}
-
-
-
-// Numerierung Outline Regelwerk
-
-
-void SwEditShell::SetOutlineNumRule(const SwNumRule& rRule)
-{
-	StartAllAction();		// Klammern fuers Updaten !!
-	GetDoc()->SetOutlineNumRule(rRule);
-	EndAllAction();
-}
-
-
-const SwNumRule* SwEditShell::GetOutlineNumRule() const
-{
-	return GetDoc()->GetOutlineNumRule();
-}
 
 // setzt, wenn noch keine Numerierung, sonst wird geaendert
 // arbeitet mit alten und neuen Regeln, nur Differenzen aktualisieren
@@ -887,16 +858,4 @@ sal_uInt16 SwEditShell::GetNodeNumStart() const
 
 /*-- 26.08.2005 14:47:17---------------------------------------------------
 
-  -----------------------------------------------------------------------*/
-// --> OD 2008-03-18 #refactorlists#
-const SwNumRule * SwEditShell::SearchNumRule( const bool bForward,
-                                              const bool bNum,
-                                              const bool bOutline,
-                                              int nNonEmptyAllowed,
-                                              String& sListId )
-{
-    return GetDoc()->SearchNumRule( *(bForward ? GetCrsr()->End() : GetCrsr()->Start()),
-                                    bForward, bNum, bOutline, nNonEmptyAllowed,
-                                    sListId );
-}
 // <--

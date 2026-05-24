@@ -370,20 +370,6 @@ IMPL_LINK( SwEndNoteOptionPage, PosPageHdl, Button *, EMPTYARG )
 ------------------------------------------------------------------------*/
 
 
-IMPL_LINK( SwEndNoteOptionPage, NumCountHdl, ListBox*, EMPTYARG )
-{
-	sal_Bool bEnable = sal_True;
-	if( aNumCountBox.GetEntryCount() - 1 != aNumCountBox.GetSelectEntryPos() )
-	{
-		bEnable = sal_False;
-		aOffsetFld.SetValue(1);
-	}
-	aOffsetLbl.Enable(bEnable);
-	aOffsetFld.Enable(bEnable);
-	return 0;
-}
-
-/*------------------------------------------------------------------------
  Beschreibung:	Handler hinter dem Button fuer Sammeln der Fussnote
 				am Kapitel oder Dokumentende.
 				In diesem Fall kann keine seitenweise Numerierung verwendet
@@ -391,18 +377,6 @@ IMPL_LINK( SwEndNoteOptionPage, NumCountHdl, ListBox*, EMPTYARG )
 ------------------------------------------------------------------------*/
 
 
-IMPL_LINK_INLINE_START( SwEndNoteOptionPage, PosChapterHdl, Button *, EMPTYARG )
-{
-	if ( !bPosDoc )
-		SelectNumbering(FTNNUM_DOC);
-
-	bPosDoc = sal_True;
-	aNumCountBox.RemoveEntry(aNumPage);
-    aNumCountBox.RemoveEntry(aNumChapter);
-    aPageTemplLbl.Enable();
-	aPageTemplBox.Enable();
-	return 0;
-}
 IMPL_LINK_INLINE_END( SwEndNoteOptionPage, PosChapterHdl, Button *, EMPTYARG )
 
 SwCharFmt* lcl_GetCharFormat( SwWrtShell* pSh, const String& rCharFmtName )
@@ -415,23 +389,7 @@ SwCharFmt* lcl_GetCharFormat( SwWrtShell* pSh, const String& rCharFmtName )
 		if(rChFmt.GetName() == rCharFmtName )
 		{
 			pFmt = &rChFmt;
-			break;
-		}
-	}
-	if(!pFmt)
-	{
 		SfxStyleSheetBasePool* pPool = pSh->GetView().GetDocShell()->GetStyleSheetPool();
-		SfxStyleSheetBase* pBase;
-		pBase = pPool->Find(rCharFmtName, SFX_STYLE_FAMILY_CHAR);
-		if(!pBase)
-			pBase = &pPool->Make(rCharFmtName, SFX_STYLE_FAMILY_CHAR);
-		pFmt = ((SwDocStyleSheet*)pBase)->GetCharFmt();
-	}
-	return pFmt;
-}
-
-sal_Bool SwEndNoteOptionPage::FillItemSet( SfxItemSet & )
-{
 	SwEndNoteInfo *pInf = bEndNote ? new SwEndNoteInfo() : new SwFtnInfo();
 
     pInf->nFtnOffset = static_cast< sal_uInt16 >(aOffsetFld.GetValue() -1);
@@ -486,7 +444,3 @@ SwFootNoteOptionPage::~SwFootNoteOptionPage()
 {
 }
 
-SfxTabPage *SwFootNoteOptionPage::Create(Window *pParent, const SfxItemSet &rSet )
-{
-	return new SwFootNoteOptionPage( pParent, rSet );
-}

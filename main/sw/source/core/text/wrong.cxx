@@ -207,84 +207,6 @@ xub_StrLen SwWrongList::NextWrong( xub_StrLen nChk ) const
  * dies kann natuerlich auch hinter dem letzten Element sein!
  *************************************************************************/
 
-MSHORT SwWrongList::GetWrongPos( xub_StrLen nValue ) const
-{
-    MSHORT nOben = Count(), nMitte = 0, nUnten = 0;
-
-    if( nOben > 0 )
-    {
-        // For smart tag lists, we may not use a binary search. We return the
-        // position of the first smart tag which coveres nValue
-        if ( 0 != maList[0].maType.getLength() || maList[0].mpSubList )
-        {
-            std::vector<SwWrongArea>::const_iterator aIter = maList.begin();
-            while ( aIter != maList.end() )
-            {
-                const xub_StrLen nSTPos = (*aIter).mnPos;
-                const xub_StrLen nSTLen = (*aIter).mnLen;
-                if ( nSTPos <= nValue && nValue < nSTPos + nSTLen )
-                    break;
-                else if ( nSTPos > nValue )
-                    break;
-
-                ++aIter;
-                ++nUnten;
-            }
-            return nUnten;
-        }
-
-        --nOben;
-        while( nUnten <= nOben )
-        {
-            nMitte = nUnten + ( nOben - nUnten ) / 2;
-            xub_StrLen nTmp = Pos( nMitte );
-            if( nTmp == nValue )
-            {
-                nUnten = nMitte;
-                break;
-            }
-            else if( nTmp < nValue )
-            {
-                if( nTmp + Len( nMitte ) >= nValue )
-                {
-                    nUnten = nMitte;
-                    break;
-                }
-                nUnten = nMitte + 1;
-            }
-            else if( nMitte == 0 )
-            {
-                break;
-            }
-            else
-                nOben = nMitte - 1;
-        }
-    }
-
-    // nUnten now points to an index i into the wrong list which
-    // 1. nValue is inside [ Area[i].pos, Area[i].pos + Area[i].len ] (inkl!!!)
-    // 2. nValue < Area[i].pos
-
-    return nUnten;
-}
-
-/*************************************************************************
- *                 void SwWrongList::_Invalidate()
- *************************************************************************/
-
-void SwWrongList::_Invalidate( xub_StrLen nBegin, xub_StrLen nEnd )
-{
-    if ( nBegin < GetBeginInv() )
-        nBeginInvalid = nBegin;
-    if ( nEnd > GetEndInv() )
-        nEndInvalid = nEnd;
-}
-
-void SwWrongList::SetInvalid( xub_StrLen nBegin, xub_StrLen nEnd )
-{
-    nBeginInvalid = nBegin;
-    nEndInvalid = nEnd;
-}
 
 
 /*************************************************************************
@@ -442,48 +364,6 @@ sal_Bool SwWrongList::InvalidateWrong( )
 		return sal_False;
 }
 
-SwWrongList* SwWrongList::SplitList( xub_StrLen nSplitPos )
-{
-    SwWrongList *pRet = NULL;
-    MSHORT nLst = 0;
-    xub_StrLen nWrPos;
-    xub_StrLen nWrLen;
-    while( nLst < Count() && Pos( nLst ) < nSplitPos )
-        ++nLst;
-    if( nLst && ( nWrPos = Pos( nLst - 1 ) )
-        + ( nWrLen = Len( nLst - 1 ) ) > nSplitPos )
-    {
-        nWrLen += nWrPos - nSplitPos;
-        maList[--nLst].mnPos = nSplitPos;
-        maList[nLst].mnLen = nWrLen;
-    }
-    if( nLst )
-    {
-        if( WRONGLIST_GRAMMAR == GetWrongListType() )
-            pRet = new SwGrammarMarkUp();
-        else
-            pRet = new SwWrongList( GetWrongListType() );
-        pRet->Insert(0, maList.begin(), ( nLst >= maList.size() ? maList.end() : maList.begin() + nLst ) );
-        pRet->SetInvalid( GetBeginInv(), GetEndInv() );
-        pRet->_Invalidate( nSplitPos ? nSplitPos - 1 : nSplitPos, nSplitPos );
-        Remove( 0, nLst );
-    }
-    if( STRING_LEN == GetBeginInv() )
-        SetInvalid( 0, 1 );
-    else
-    {
-        ShiftLeft( nBeginInvalid, 0, nSplitPos );
-        ShiftLeft( nEndInvalid, 0, nSplitPos );
-        _Invalidate( 0, 1 );
-	}
-    nLst = 0;
-    while( nLst < Count() )
-	{
-        nWrPos = maList[nLst].mnPos - nSplitPos;
-        maList[nLst++].mnPos = nWrPos;
-    }
-    return pRet;
-}
 
 void SwWrongList::JoinList( SwWrongList* pNext, xub_StrLen nInsertPos )
 {
@@ -544,15 +424,6 @@ void SwWrongList::Insert(sal_uInt16 nWhere, std::vector<SwWrongArea>::iterator s
         i = maList.end(); // robust
     else
         i += nWhere;
-    maList.insert(i, startPos, endPos); // insert [startPos, endPos[ before i
-
-    // ownership of the sublist is passed to maList, therefore we have to set the
-    // pSubList-Pointers to 0
-    while ( startPos != endPos )
-    {
-        (*startPos).mpSubList = 0;
-        ++startPos;
-    }
 }
 
 void SwWrongList::Remove(sal_uInt16 nIdx, sal_uInt16 nLen )
@@ -562,18 +433,6 @@ void SwWrongList::Remove(sal_uInt16 nIdx, sal_uInt16 nLen )
     i1 += nIdx;
 
     std::vector<SwWrongArea>::iterator i2 = i1;
-    if ( nIdx + nLen >= static_cast<sal_uInt16>(maList.size()) )
-        i2 = maList.end(); // robust
-    else
-        i2 += nLen;
-
-    std::vector<SwWrongArea>::iterator iLoop = i1;
-    while ( iLoop != i2 )
-    {
-        if ( (*iLoop).mpSubList )
-            delete (*iLoop).mpSubList;
-        ++iLoop;
-    }
 
 #if OSL_DEBUG_LEVEL > 1
     const int nOldSize = Count();

@@ -100,63 +100,7 @@ void SwFont::SetBackColor( Color* pNewColor )
 	aSub[SW_LATIN].pMagic = aSub[SW_CJK].pMagic = aSub[SW_CTL].pMagic = 0;
 }
 
-// maps directions for vertical layout
-sal_uInt16 MapDirection( sal_uInt16 nDir, const sal_Bool bVertFormat )
-{
-    if ( bVertFormat )
-    {
-        switch ( nDir )
-        {
-        case 0 :
-            nDir = 2700;
-            break;
-        case 900 :
-            nDir = 0;
-            break;
-        case 2700 :
-            nDir = 1800;
-            break;
-#if OSL_DEBUG_LEVEL > 1
-        default :
-            ASSERT( sal_False, "Unsupported direction" );
-            break;
-#endif
-        }
-    }
-    return nDir;
-}
 
-// maps the absolute direction set at the font to its logical conterpart
-// in the rotated environment
-sal_uInt16 UnMapDirection( sal_uInt16 nDir, const sal_Bool bVertFormat )
-{
-    if ( bVertFormat )
-    {
-        switch ( nDir )
-        {
-        case 0 :
-            nDir = 900;
-            break;
-        case 1800 :
-            nDir = 2700;
-            break;
-        case 2700 :
-            nDir = 0;
-            break;
-#if OSL_DEBUG_LEVEL > 1
-        default :
-            ASSERT( sal_False, "Unsupported direction" );
-            break;
-#endif
-        }
-    }
-    return nDir;
-}
-
-sal_uInt16 SwFont::GetOrientation( const sal_Bool bVertFormat ) const
-{
-    return UnMapDirection( aSub[nActual].GetOrientation(), bVertFormat );
-}
 
 void SwFont::SetVertical( sal_uInt16 nDir, const sal_Bool bVertFormat )
 {
@@ -567,43 +511,7 @@ SwFont::SwFont( const SwAttrSet* pAttrSet,
         SetVertical( 0 );
 }
 
-SwSubFont& SwSubFont::operator=( const SwSubFont &rFont )
-{
-	SvxFont::operator=( rFont );
-	pMagic = rFont.pMagic;
-	nFntIndex = rFont.nFntIndex;
-	nOrgHeight = rFont.nOrgHeight;
-	nOrgAscent = rFont.nOrgAscent;
-	nPropWidth = rFont.nPropWidth;
-	aSize = rFont.aSize;
-	return *this;
-}
 
-SwFont& SwFont::operator=( const SwFont &rFont )
-{
-	aSub[SW_LATIN] = rFont.aSub[SW_LATIN];
-	aSub[SW_CJK] = rFont.aSub[SW_CJK];
-	aSub[SW_CTL] = rFont.aSub[SW_CTL];
-    nActual = rFont.nActual;
-	delete pBackColor;
-	pBackColor = rFont.pBackColor ? new Color( *rFont.pBackColor ) : NULL;
-	aUnderColor = rFont.GetUnderColor();
-	aOverColor  = rFont.GetOverColor();
-    nToxCnt = 0;
-    nRefCnt = 0;
-    m_nMetaCount = 0;
-    m_nInputFieldCount = 0;
-	bFntChg = rFont.bFntChg;
-	bOrgChg = rFont.bOrgChg;
-	bPaintBlank = rFont.bPaintBlank;
-	bPaintWrong = sal_False;
-	bURL = rFont.bURL;
-	bGreyWave = rFont.bGreyWave;
-	bNoColReplace = rFont.bNoColReplace;
-	bNoHyph = rFont.bNoHyph;
-	bBlink = rFont.bBlink;
-	return *this;
-}
 
 /*************************************************************************
  *						SwFont::GoMagic()
@@ -625,56 +533,6 @@ sal_Bool SwSubFont::IsSymbol( ViewShell *pSh )
 	return aFntAccess.Get()->IsSymbol();
 }
 
-/*************************************************************************
- *						SwSubFont::ChgFnt()
- *************************************************************************/
-
-sal_Bool SwSubFont::ChgFnt( ViewShell *pSh, OutputDevice& rOut )
-{
-    if ( pLastFont )
-		pLastFont->Unlock();
-	SwFntAccess aFntAccess( pMagic, nFntIndex, this, pSh, sal_True );
-	SV_STAT( nChangeFont );
-
-	pLastFont = aFntAccess.Get();
-
-    pLastFont->SetDevFont( pSh, rOut );
-
-	pLastFont->Lock();
-	return UNDERLINE_NONE != GetUnderline() ||
-           UNDERLINE_NONE != GetOverline()  ||
-           STRIKEOUT_NONE != GetStrikeout();
-}
-
-/*************************************************************************
- *					  SwFont::ChgPhysFnt()
- *************************************************************************/
-
-void SwFont::ChgPhysFnt( ViewShell *pSh, OutputDevice& rOut )
-{
-	if( bOrgChg && aSub[nActual].IsEsc() )
-	{
-		const sal_uInt8 nOldProp = aSub[nActual].GetPropr();
-        SetProportion( 100 );
-        ChgFnt( pSh, rOut );
-		SwFntAccess aFntAccess( aSub[nActual].pMagic, aSub[nActual].nFntIndex,
-								&aSub[nActual], pSh );
-        aSub[nActual].nOrgHeight = aFntAccess.Get()->GetFontHeight( pSh, rOut );
-        aSub[nActual].nOrgAscent = aFntAccess.Get()->GetFontAscent( pSh, rOut );
-		SetProportion( nOldProp );
-		bOrgChg = sal_False;
-	}
-
-	if( bFntChg )
-	{
-        ChgFnt( pSh, rOut );
-		bFntChg = bOrgChg;
-	}
-    if( rOut.GetTextLineColor() != aUnderColor )
-        rOut.SetTextLineColor( aUnderColor );
-    if( rOut.GetOverlineColor() != aOverColor )
-        rOut.SetOverlineColor( aOverColor );
-}
 
 /*************************************************************************
  *						SwFont::CalcEscHeight()
@@ -703,31 +561,8 @@ short SwSubFont::_CheckKerning( )
 {
 	short nKernx = - short( Font::GetSize().Height() / 6 );
 
-	if ( nKernx < GetFixKerning() )
-		return GetFixKerning();
-	return nKernx;
-}
-
-/*************************************************************************
- *                    SwSubFont::GetAscent()
- *************************************************************************/
-
-sal_uInt16 SwSubFont::GetAscent( ViewShell *pSh, const OutputDevice& rOut )
-{
 	sal_uInt16 nAscent;
 	SwFntAccess aFntAccess( pMagic, nFntIndex, this, pSh );
-    nAscent = aFntAccess.Get()->GetFontAscent( pSh, rOut );
-	if( GetEscapement() )
-		nAscent = CalcEscAscent( nAscent );
-	return nAscent;
-}
-
-/*************************************************************************
- *					  SwSubFont::GetHeight()
- *************************************************************************/
-
-sal_uInt16 SwSubFont::GetHeight( ViewShell *pSh, const OutputDevice& rOut )
-{
 	SV_STAT( nGetTextSize );
 	SwFntAccess aFntAccess( pMagic, nFntIndex, this, pSh );
     const sal_uInt16 nHeight = aFntAccess.Get()->GetFontHeight( pSh, rOut );
@@ -1212,34 +1047,3 @@ SwUnderlineFont::~SwUnderlineFont()
      delete pFnt;
 }
 
-//Helper for filters to find true lineheight of a font
-long AttrSetToLineHeight( const IDocumentSettingAccess& rIDocumentSettingAccess,
-                          const SwAttrSet &rSet,
-                          const OutputDevice &rOut, sal_Int16 nScript)
-{
-    SwFont aFont(&rSet, &rIDocumentSettingAccess);
-    sal_uInt8 nActual;
-    switch (nScript)
-    {
-        default:
-        case i18n::ScriptType::LATIN:
-            nActual = SW_LATIN;
-            break;
-        case i18n::ScriptType::ASIAN:
-            nActual = SW_CJK;
-            break;
-        case i18n::ScriptType::COMPLEX:
-            nActual = SW_CTL;
-            break;
-    }
-    aFont.SetActual(nActual);
-
-    OutputDevice &rMutableOut = const_cast<OutputDevice &>(rOut);
-    const Font aOldFont(rMutableOut.GetFont());
-
-    rMutableOut.SetFont(aFont.GetActualFont());
-    long nHeight = rMutableOut.GetTextHeight();
-
-    rMutableOut.SetFont(aOldFont);
-    return nHeight;
-}

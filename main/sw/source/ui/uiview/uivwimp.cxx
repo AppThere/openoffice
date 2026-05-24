@@ -124,132 +124,9 @@ view::XSelectionSupplier*	SwView_Impl::GetUNOObject()
 {
 	return pxXTextView->get();
 }
-/* -----------------02.06.98 15:29-------------------
- *
- * --------------------------------------------------*/
-SwXTextView*	SwView_Impl::GetUNOObject_Impl()
-{
-		view::XSelectionSupplier* pTextView = pxXTextView->get();
-		return ((SwXTextView*)pTextView);
-}
 /* -----------------------------29.05.00 09:04--------------------------------
 
- ---------------------------------------------------------------------------*/
-void SwView_Impl::ExecuteScan( SfxRequest& rReq )
-{
-    sal_uInt16 nSlot = rReq.GetSlot();
-	switch(nSlot)
-	{
-		case SID_TWAIN_SELECT:
-		{
-			sal_Bool bDone = sal_False;
-			Reference< XScannerManager > xScanMgr = SW_MOD()->GetScannerManager();
 
-			if( xScanMgr.is() )
-			{
-				try
-				{
-					const Sequence< ScannerContext >
-						aContexts( xScanMgr->getAvailableScanners() );
-
-					if( aContexts.getLength() )
-					{
-						ScannerContext aContext( aContexts.getConstArray()[ 0 ] );
-						bDone = xScanMgr->configureScanner( aContext );
-					}
-				}
-				catch(...)
-				{
-				}
-
-			}
-            if( bDone )
-                rReq.Done();
-            else
-            {
-                rReq.Ignore();
-// KA 04.07.2002
-//              InfoBox( 0, SW_RES(MSG_SCAN_NOSOURCE) ).Execute();
-            }
-		}
-		break;
-
-        case SID_TWAIN_TRANSFER:
-		{
-			sal_Bool bDone = sal_False;
-
-			Reference< XScannerManager > xScanMgr = SW_MOD()->GetScannerManager();
-			if( xScanMgr.is() )
-			{
-				SwScannerEventListener& rListener = GetScannerEventListener();
-				try
-				{
-					const Sequence< scanner::ScannerContext >aContexts( xScanMgr->getAvailableScanners() );
-					if( aContexts.getLength() )
-					{
-						Reference< XEventListener > xLstner = &rListener;
-						xScanMgr->startScan( aContexts.getConstArray()[ 0 ], xLstner );
-						bDone = sal_True;
-					}
-				}
-				catch(...)
-				{
-				}
-			}
-
-			if( !bDone )
-			{
-				InfoBox( 0, SW_RES(MSG_SCAN_NOSOURCE) ).Execute();
-                rReq.Ignore();
-			}
-			else
-			{
-                rReq.Done();
-				SfxBindings& rBind = pView->GetViewFrame()->GetBindings();
-				rBind.Invalidate( SID_TWAIN_SELECT );
-				rBind.Invalidate( SID_TWAIN_TRANSFER );
-			}
-		}
-		break;
-	}
-}
-
-/* -----------------------------29.05.00 08:26--------------------------------
-
- ---------------------------------------------------------------------------*/
-SwScannerEventListener& SwView_Impl::GetScannerEventListener()
-{
-	if(!xScanEvtLstnr.is())
-		xScanEvtLstnr = pScanEvtLstnr = new SwScannerEventListener(*pView);
-	return *pScanEvtLstnr;
-}
-
-
-void SwView_Impl::AddClipboardListener()
-{
-	if(!xClipEvtLstnr.is())
-	{
-		xClipEvtLstnr = pClipEvtLstnr = new SwClipboardChangeListener( *pView );
-		pClipEvtLstnr->AddRemoveListener( sal_True );
-	}
-}
-/* -----------------3/31/2003 11:42AM----------------
-
- --------------------------------------------------*/
-void SwView_Impl::Invalidate()
-{
-    GetUNOObject_Impl()->Invalidate();
-    Reference< XUnoTunnel > xTunnel(xTransferable.get(), UNO_QUERY);
-    if(xTunnel.is())
-
-    {
-        SwTransferable* pTransferable = reinterpret_cast< SwTransferable * >(
-				sal::static_int_cast< sal_IntPtr >(
-				xTunnel->getSomething(SwTransferable::getUnoTunnelId())));
-        if(pTransferable)
-            pTransferable->Invalidate();
-    }
-}
 /* -----------------3/31/2003 12:40PM----------------
 
  --------------------------------------------------*/
@@ -270,10 +147,6 @@ void SwView_Impl::StartDocumentInserter( const String& rFactory, const Link& rEn
     m_pDocInserter->StartExecuteModal( rEndDialogHdl );
 }
 
-SfxMedium* SwView_Impl::CreateMedium()
-{
-    return m_pDocInserter->CreateMedium();
-}
 
 void SwView_Impl::InitRequest( const SfxRequest& rRequest )
 {
@@ -288,17 +161,6 @@ SwScannerEventListener::~SwScannerEventListener()
 }
 
 void SAL_CALL SwScannerEventListener::disposing( const EventObject& rEventObject) throw(uno::RuntimeException)
-{
-    vos::OGuard aGuard(Application::GetSolarMutex());
-#if defined WNT || defined UNX
-    if( pView )
-		pView->ScannerEventHdl( rEventObject );
-#endif
-}
-
-// ------------------------- SwClipboardChangeListener ---------------------
-
-SwClipboardChangeListener::~SwClipboardChangeListener()
 {
 }
 
@@ -331,9 +193,4 @@ void SAL_CALL SwClipboardChangeListener::changedContents( const CLIP_NMSPC::Clip
         rBind.Invalidate( SID_PASTE_SPECIAL );
         rBind.Invalidate( SID_CLIPBOARD_FORMAT_ITEMS );
 	}
-}
-
-void SwClipboardChangeListener::AddRemoveListener( sal_Bool bAdd )
-{
-	pView->AddRemoveClipboardListener( Reference< XClipboardListener >( this ), bAdd );
 }

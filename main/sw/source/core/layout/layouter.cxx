@@ -44,132 +44,6 @@
 
 #define LOOP_DETECT 250
 
-class SwLooping
-{
-	sal_uInt16 nMinPage;
-	sal_uInt16 nMaxPage;
-	sal_uInt16 nCount;
-    sal_uInt16 mnLoopControlStage;
-public:
-	SwLooping( SwPageFrm* pPage );
-	void Control( SwPageFrm* pPage );
-	void Drastic( SwFrm* pFrm );
-    bool IsLoopingLouieLight() const { return nCount > LOOP_DETECT - 30; };
-};
-
-class SwEndnoter
-{
-	SwLayouter* pMaster;
-	SwSectionFrm* pSect;
-	SvPtrarr* pEndArr;
-public:
-	SwEndnoter( SwLayouter* pLay )
-		: pMaster( pLay ), pSect( NULL ), pEndArr( NULL ) {}
-	~SwEndnoter() { delete pEndArr;	}
-	void CollectEndnotes( SwSectionFrm* pSct );
-	void CollectEndnote( SwFtnFrm* pFtn );
-	const SwSectionFrm* GetSect() {	return pSect; }
-	void InsertEndnotes();
-	sal_Bool HasEndnotes() const { return pEndArr && pEndArr->Count(); }
-};
-
-void SwEndnoter::CollectEndnotes( SwSectionFrm* pSct )
-{
-	ASSERT( pSct, "CollectEndnotes: Which section?" );
-	if( !pSect )
-		pSect = pSct;
-	else if( pSct != pSect )
-		return;
-	pSect->CollectEndnotes( pMaster );
-}
-
-void SwEndnoter::CollectEndnote( SwFtnFrm* pFtn )
-{
-	if( pEndArr && USHRT_MAX != pEndArr->GetPos( (VoidPtr)pFtn ) )
-		return;
-
-	if( pFtn->GetUpper() )
-	{
-		// pFtn is the master, he incorporates its follows
-		SwFtnFrm *pNxt = pFtn->GetFollow();
-		while ( pNxt )
-		{
-			SwFrm *pCnt = pNxt->ContainsAny();
-			if ( pCnt )
-			{
-				do
-				{	SwFrm *pNxtCnt = pCnt->GetNext();
-					pCnt->Cut();
-					pCnt->Paste( pFtn );
-					pCnt = pNxtCnt;
-				} while ( pCnt );
-			}
-			else
-			{	ASSERT( pNxt->Lower() && pNxt->Lower()->IsSctFrm(),
-						"Endnote without content?" );
-				pNxt->Cut();
-				delete pNxt;
-			}
-			pNxt = pFtn->GetFollow();
-		}
-		if( pFtn->GetMaster() )
-			return;
-		pFtn->Cut();
-	}
-	else if( pEndArr )
-	{
-		for ( sal_uInt16 i = 0; i < pEndArr->Count(); ++i )
-		{
-			SwFtnFrm *pEndFtn = (SwFtnFrm*)((*pEndArr)[i]);
-			if( pEndFtn->GetAttr() == pFtn->GetAttr() )
-			{
-				delete pFtn;
-				return;
-			}
-		}
-	}
-	if( !pEndArr )
-		pEndArr = new SvPtrarr( 5, 5 );  // deleted from the SwLayouter
-	pEndArr->Insert( (VoidPtr)pFtn, pEndArr->Count() );
-}
-
-void SwEndnoter::InsertEndnotes()
-{
-	if( !pSect )
-		return;
-	if( !pEndArr || !pEndArr->Count() )
-	{
-		pSect = NULL;
-		return;
-	}
-	ASSERT( pSect->Lower() && pSect->Lower()->IsFtnBossFrm(),
-			"InsertEndnotes: Where's my column?" );
-	SwFrm* pRef = pSect->FindLastCntnt( FINDMODE_MYLAST );
-	SwFtnBossFrm *pBoss = pRef ? pRef->FindFtnBossFrm()
-							   : (SwFtnBossFrm*)pSect->Lower();
-	pBoss->_MoveFtns( *pEndArr );
-	delete pEndArr;
-	pEndArr = NULL;
-	pSect = NULL;
-}
-
-SwLooping::SwLooping( SwPageFrm* pPage )
-{
-	ASSERT( pPage, "Where's my page?" );
-	nMinPage = pPage->GetPhyPageNum();
-	nMaxPage = nMinPage;
-	nCount = 0;
-    mnLoopControlStage = 0;
-}
-
-void SwLooping::Drastic( SwFrm* pFrm )
-{
-	while( pFrm )
-	{
-        pFrm->ValidateThisAndAllLowers( mnLoopControlStage );
-        pFrm = pFrm->GetNext();
-	}
-}
 
 void SwLooping::Control( SwPageFrm* pPage )
 {
@@ -506,17 +380,6 @@ bool SwLayouter::FrmNotToWrap( const IDocumentLayoutAccess& _rDLA,
 }
 // <--
 
-void LOOPING_LOUIE_LIGHT( bool bCondition, const SwTxtFrm& rTxtFrm )
-{
-    if ( bCondition )
-    {
-        const SwDoc& rDoc = *rTxtFrm.GetAttrSet()->GetDoc();
-        if ( rDoc.GetLayouter() )
-        {
-            const_cast<SwDoc&>(rDoc).GetLayouter()->LoopingLouieLight( rDoc, rTxtFrm );
-        }
-    }
-}
 
 // --> OD 2006-05-10 #i65250#
 bool SwLayouter::MoveBwdSuppressed( const SwDoc& p_rDoc,
@@ -542,18 +405,6 @@ bool SwLayouter::MoveBwdSuppressed( const SwDoc& p_rDoc,
     while ( pLastLower && pLastLower->GetNext() )
     {
         pLastLower = pLastLower->GetNext();
-    }
-    aMoveBwdLayoutInfo.mnFreeSpaceInNewUpper =
-            pLastLower
-            ? (pLastLower->Frm().*fnRect->fnBottomDist)( (p_rNewUpperFrm.*fnRect->fnGetPrtBottom)() )
-            : (p_rNewUpperFrm.Frm().*fnRect->fnGetHeight)();
-
-    // check for moving backward suppress threshold
-    const sal_uInt16 cMoveBwdCountSuppressThreshold = 20;
-    if ( ++const_cast<SwDoc&>(p_rDoc).GetLayouter()->maMoveBwdLayoutInfo[ aMoveBwdLayoutInfo ] >
-                                                cMoveBwdCountSuppressThreshold )
-    {
-        bMoveBwdSuppressed = true;
     }
 
     return bMoveBwdSuppressed;

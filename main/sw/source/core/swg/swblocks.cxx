@@ -131,37 +131,7 @@ sal_uLong SwImpBlocks::GetDocForConversion( sal_uInt16 n )
 	return GetDoc( n );
 }
 
-// Erzeugen eines PaMs, der das ganze Dokument umfasst
-SwPaM* SwImpBlocks::MakePaM()
-{
-	SwPaM* pPam = new SwPaM( pDoc->GetNodes().GetEndOfContent() );
-	pPam->Move( fnMoveBackward, fnGoDoc );
-	pPam->SetMark();
-	pPam->Move( fnMoveForward, fnGoDoc );
-	pPam->Exchange();
-	return pPam;
-}
 
-
-sal_uInt16 SwImpBlocks::GetCount() const
-{
-	return aNames.Count();
-}
-
-// Case Insensitive
-sal_uInt16 SwImpBlocks::GetIndex( const String& rShort ) const
-{
-	String s( GetAppCharClass().upper( rShort ) );
-	sal_uInt16 nHash = Hash( s );
-	for( sal_uInt16 i = 0; i < aNames.Count(); i++ )
-	{
-		SwBlockName* pName = aNames[ i ];
-		if( pName->nHashS == nHash
-		 && pName->aShort == s )
-			return i;
-	}
-	return (sal_uInt16) -1;
-}
 
 
 sal_uInt16 SwImpBlocks::GetLongIndex( const String& rLong ) const
@@ -702,12 +672,6 @@ sal_uInt16 SwTextBlocks::PutText( const String& rShort, const String& rName,
 }
 
 
-SwDoc* SwTextBlocks::GetDoc()
-{
-	if( pImp )
-		return pImp->pDoc;
-	return 0;
-}
 
 
 void SwTextBlocks::ClearDoc()
@@ -718,19 +682,11 @@ void SwTextBlocks::ClearDoc()
 }
 
 
-const String& SwTextBlocks::GetFileName() const
-{
-	return pImp->GetFileName();
-}
 
 
 sal_Bool SwTextBlocks::IsReadOnly() const
 {
 	return pImp->bReadOnly;
-}
-
-sal_Bool SwTextBlocks::IsOnlyTextBlock( sal_uInt16 nIdx ) const
-{
 	sal_Bool bRet = sal_False;
 	if( pImp && !pImp->bInPutMuchBlocks )
 	{

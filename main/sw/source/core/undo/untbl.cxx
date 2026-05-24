@@ -98,97 +98,12 @@ struct SwTblToTxtSave;
 typedef SwTblToTxtSave* SwTblToTxtSavePtr;
 SV_DECL_PTRARR_DEL( SwTblToTxtSaves, SwTblToTxtSavePtr, 0, 10 )
 
-struct _UndoTblCpyTbl_Entry
-{
-	sal_uLong nBoxIdx, nOffset;
-	SfxItemSet* pBoxNumAttr;
-	SwUndo* pUndo;
-
-    // Was the last paragraph of the new and the first paragraph of the old content joined?
-    bool bJoin; // For redlining only
-
-    _UndoTblCpyTbl_Entry( const SwTableBox& rBox );
-	~_UndoTblCpyTbl_Entry();
-};
-typedef _UndoTblCpyTbl_Entry* _UndoTblCpyTbl_EntryPtr;
-SV_DECL_PTRARR_DEL( _UndoTblCpyTbl_Entries, _UndoTblCpyTbl_EntryPtr, 0, 10 )
 
 class _SaveBox;
 class _SaveLine;
 
-class _SaveTable
-{
-	friend class _SaveBox;
-	friend class _SaveLine;
-	SfxItemSet aTblSet;
-	_SaveLine* pLine;
-	const SwTable* pSwTable;
-	SfxItemSets aSets;
-	SwFrmFmts aFrmFmts;
-	sal_uInt16 nLineCount;
-	sal_Bool bModifyBox : 1;
-	sal_Bool bSaveFormula : 1;
-    sal_Bool bNewModel : 1;
 
-public:
-	_SaveTable( const SwTable& rTbl, sal_uInt16 nLnCnt = USHRT_MAX,
-				sal_Bool bSaveFml = sal_True );
-	~_SaveTable();
 
-	sal_uInt16 AddFmt( SwFrmFmt* pFmt, bool bIsLine );
-	void NewFrmFmt( const SwTableLine* , const SwTableBox*, sal_uInt16 nFmtPos,
-					SwFrmFmt* pOldFmt );
-
-	void RestoreAttr( SwTable& rTbl, sal_Bool bModifyBox = sal_False );
-	void SaveCntntAttrs( SwDoc* pDoc );
-	void CreateNew( SwTable& rTbl, sal_Bool bCreateFrms = sal_True,
-					sal_Bool bRestoreChart = sal_True );
-    sal_Bool IsNewModel() const { return bNewModel; }
-};
-
-class _SaveLine
-{
-	friend class _SaveTable;
-	friend class _SaveBox;
-
-	_SaveLine* pNext;
-	_SaveBox* pBox;
-	sal_uInt16 nItemSet;
-
-public:
-
-	_SaveLine( _SaveLine* pPrev, const SwTableLine& rLine, _SaveTable& rSTbl );
-	~_SaveLine();
-
-	void RestoreAttr( SwTableLine& rLine, _SaveTable& rSTbl );
-	void SaveCntntAttrs( SwDoc* pDoc );
-
-	void CreateNew( SwTable& rTbl, SwTableBox& rParent, _SaveTable& rSTbl  );
-};
-
-class _SaveBox
-{
-	friend class _SaveLine;
-
-	_SaveBox* pNext;
-	sal_uLong nSttNode;
-    long nRowSpan;
-	sal_uInt16 nItemSet;
-	union
-	{
-		SfxItemSets* pCntntAttrs;
-		_SaveLine* pLine;
-	} Ptrs;
-
-public:
-	_SaveBox( _SaveBox* pPrev, const SwTableBox& rBox, _SaveTable& rSTbl );
-	~_SaveBox();
-
-	void RestoreAttr( SwTableBox& rBox, _SaveTable& rSTbl );
-	void SaveCntntAttrs( SwDoc* pDoc );
-
-	void CreateNew( SwTable& rTbl, SwTableLine& rParent, _SaveTable& rSTbl );
-};
 
 void InsertSort( SvUShorts& rArr, sal_uInt16 nIdx, sal_uInt16* pInsPos = 0 );
 void InsertSort( SvULongs& rArr, sal_uLong nIdx, sal_uInt16* pInsPos = 0 );
@@ -199,50 +114,8 @@ void DumpDoc( SwDoc* pDoc, const String& rFileNm );
 void CheckTable( const SwTable& );
 #define DUMPDOC(p,s)	DumpDoc( p, s);
 #define CHECKTABLE(t) CheckTable( t );
-#else
-#define DUMPDOC(p,s)
-#define CHECKTABLE(t)
-#endif
-
-/* #130880: Crash in undo of table to text when the table has (freshly) merged cells
-The order of cell content nodes in the nodes array is not given by the recursive table structure.
-The algorithmn must not rely on this even it holds for a fresh loaded table in odt file format.
-So we need to remember not only the start node position but the end node position as well.
-*/
-
-struct SwTblToTxtSave
-{
-    sal_uLong m_nSttNd;
-    sal_uLong m_nEndNd;
-    xub_StrLen m_nCntnt;
-    SwHistory* m_pHstry;
-    // metadata references for first and last paragraph in cell
-    ::boost::shared_ptr< ::sfx2::MetadatableUndo > m_pMetadataUndoStart;
-    ::boost::shared_ptr< ::sfx2::MetadatableUndo > m_pMetadataUndoEnd;
-
-    SwTblToTxtSave( SwDoc& rDoc, sal_uLong nNd, sal_uLong nEndIdx, xub_StrLen nCntnt );
-    ~SwTblToTxtSave() { delete m_pHstry; }
-};
-
-SV_IMPL_PTRARR( SfxItemSets, SfxItemSetPtr )
-SV_IMPL_PTRARR( SwUndoSaveSections, SwUndoSaveSectionPtr )
-SV_IMPL_PTRARR( SwUndoMoves, SwUndoMovePtr )
-SV_IMPL_PTRARR( SwTblToTxtSaves, SwTblToTxtSavePtr )
-SV_IMPL_PTRARR( _UndoTblCpyTbl_Entries, _UndoTblCpyTbl_EntryPtr )
-
-sal_uInt16 __FAR_DATA aSave_BoxCntntSet[] = {
-	RES_CHRATR_COLOR, RES_CHRATR_CROSSEDOUT,
-	RES_CHRATR_FONT, RES_CHRATR_FONTSIZE,
-	RES_CHRATR_POSTURE,	RES_CHRATR_POSTURE,
-	RES_CHRATR_SHADOWED, RES_CHRATR_WEIGHT,
-	RES_PARATR_ADJUST, RES_PARATR_ADJUST,
-	0 };
 
 
-
-SwUndoInsTbl::SwUndoInsTbl( const SwPosition& rPos, sal_uInt16 nCl, sal_uInt16 nRw,
-                            sal_uInt16 nAdj, const SwInsertTableOptions& rInsTblOpts,
-							const SwTableAutoFmt* pTAFmt,
 							const SvUShorts* pColArr,
                             const String & rName)
 	: SwUndo( UNDO_INSTABLE ),
@@ -262,15 +135,6 @@ SwUndoInsTbl::SwUndoInsTbl( const SwPosition& rPos, sal_uInt16 nCl, sal_uInt16 n
 	if( rDoc.IsRedlineOn() )
 	{
 		pRedlData = new SwRedlineData( nsRedlineType_t::REDLINE_INSERT, rDoc.GetRedlineAuthor() );
-		SetRedlineMode( rDoc.GetRedlineMode() );
-	}
-
-	sTblNm = rName;
-}
-
-
-SwUndoInsTbl::~SwUndoInsTbl()
-{
 	delete pDDEFldType;
 	delete pColWidth;
 	delete pRedlData;
@@ -280,67 +144,6 @@ SwUndoInsTbl::~SwUndoInsTbl()
 void SwUndoInsTbl::UndoImpl(::sw::UndoRedoContext & rContext)
 {
     SwDoc & rDoc = rContext.GetDoc();
-	SwNodeIndex aIdx( rDoc.GetNodes(), nSttNode );
-
-	SwTableNode* pTblNd = aIdx.GetNode().GetTableNode();
-	ASSERT( pTblNd, "kein TabellenNode" );
-	pTblNd->DelFrms();
-
-	if( IDocumentRedlineAccess::IsRedlineOn( GetRedlineMode() ))
-		rDoc.DeleteRedline( *pTblNd, true, USHRT_MAX );
-	RemoveIdxFromSection( rDoc, nSttNode );
-
-	// harte SeitenUmbrueche am nachfolgenden Node verschieben
-	SwCntntNode* pNextNd = rDoc.GetNodes()[ pTblNd->EndOfSectionIndex()+1 ]->GetCntntNode();
-	if( pNextNd )
-	{
-		SwFrmFmt* pTableFmt = pTblNd->GetTable().GetFrmFmt();
-		const SfxPoolItem *pItem;
-
-		if( SFX_ITEM_SET == pTableFmt->GetItemState( RES_PAGEDESC,
-			sal_False, &pItem ) )
-			pNextNd->SetAttr( *pItem );
-
-		if( SFX_ITEM_SET == pTableFmt->GetItemState( RES_BREAK,
-			sal_False, &pItem ) )
-			pNextNd->SetAttr( *pItem );
-	}
-
-
-	sTblNm = pTblNd->GetTable().GetFrmFmt()->GetName();
-	if( pTblNd->GetTable().IsA( TYPE( SwDDETable )) )
-		pDDEFldType = (SwDDEFieldType*)((SwDDETable&)pTblNd->GetTable()).
-										GetDDEFldType()->Copy();
-
-	rDoc.GetNodes().Delete( aIdx, pTblNd->EndOfSectionIndex() -
-								aIdx.GetIndex() + 1 );
-
-    SwPaM & rPam( rContext.GetCursorSupplier().CreateNewShellCursor() );
-    rPam.DeleteMark();
-    rPam.GetPoint()->nNode = aIdx;
-    rPam.GetPoint()->nContent.Assign( rPam.GetCntntNode(), 0 );
-}
-
-
-void SwUndoInsTbl::RedoImpl(::sw::UndoRedoContext & rContext)
-{
-    SwDoc & rDoc = rContext.GetDoc();
-
-    SwPosition const aPos(SwNodeIndex(rDoc.GetNodes(), nSttNode));
-    const SwTable* pTbl = rDoc.InsertTable( aInsTblOpts, aPos, nRows, nCols,
-                                            nAdjust,
-                                            pAutoFmt, pColWidth );
-	((SwFrmFmt*)pTbl->GetFrmFmt())->SetName( sTblNm );
-	SwTableNode* pTblNode = (SwTableNode*)rDoc.GetNodes()[nSttNode]->GetTableNode();
-
-	if( pDDEFldType )
-	{
-		SwDDEFieldType* pNewType = (SwDDEFieldType*)rDoc.InsertFldType(
-															*pDDEFldType);
-		SwDDETable* pDDETbl = new SwDDETable( pTblNode->GetTable(), pNewType );
-		pTblNode->SetNewTable( pDDETbl );		// setze die DDE-Tabelle
-		delete pDDEFldType, pDDEFldType = 0;
-	}
 
 	if( (pRedlData && IDocumentRedlineAccess::IsRedlineOn( GetRedlineMode() )) ||
 		( !( nsRedlineMode_t::REDLINE_IGNORE & GetRedlineMode() ) &&
@@ -362,26 +165,11 @@ void SwUndoInsTbl::RedoImpl(::sw::UndoRedoContext & rContext)
 		else
 			rDoc.SplitRedline( aPam );
 	}
-}
-
-
-void SwUndoInsTbl::RepeatImpl(::sw::RepeatContext & rContext)
-{
     rContext.GetDoc().InsertTable(
             aInsTblOpts, *rContext.GetRepeatPaM().GetPoint(),
             nRows, nCols, nAdjust, pAutoFmt, pColWidth );
 }
 
-SwRewriter SwUndoInsTbl::GetRewriter() const
-{
-    SwRewriter aRewriter;
-
-    aRewriter.AddRule(UNDO_ARG1, SW_RES(STR_START_QUOTE));
-    aRewriter.AddRule(UNDO_ARG2, sTblNm);
-    aRewriter.AddRule(UNDO_ARG3, SW_RES(STR_END_QUOTE));
-
-    return aRewriter;
-}
 
 // -----------------------------------------------------
 
@@ -479,37 +267,6 @@ void SwUndoTblToTxt::UndoImpl(::sw::UndoRedoContext & rContext)
 	SwDoc & rDoc = rContext.GetDoc();
     SwPaM *const pPam(& rContext.GetCursorSupplier().CreateNewShellCursor());
 
-	SwNodeIndex aFrmIdx( rDoc.GetNodes(), nSttNd );
-	SwNodeIndex aEndIdx( rDoc.GetNodes(), nEndNd );
-
-	pPam->GetPoint()->nNode = aFrmIdx;
-	pPam->SetMark();
-	pPam->GetPoint()->nNode = aEndIdx;
-	rDoc.DelNumRules( *pPam );
-	pPam->DeleteMark();
-
-	// dann sammel mal alle Uppers ein
-	SwNode2Layout aNode2Layout( aFrmIdx.GetNode() );
-
-	// erzeuge die TabelleNode Structur
-	SwTableNode* pTblNd = rDoc.GetNodes().UndoTableToText( nSttNd, nEndNd, *pBoxSaves );
-    pTblNd->GetTable().SetTableModel( pTblSave->IsNewModel() );
-	SwTableFmt* pTableFmt = rDoc.MakeTblFrmFmt( sTblNm, rDoc.GetDfltFrmFmt() );
-    pTblNd->GetTable().RegisterToFormat( *pTableFmt );
-    pTblNd->GetTable().SetRowsToRepeat( nHdlnRpt );
-
-	// erzeuge die alte Tabellen Struktur
-	pTblSave->CreateNew( pTblNd->GetTable() );
-
-	if( pDDEFldType )
-	{
-		SwDDEFieldType* pNewType = (SwDDEFieldType*)rDoc.InsertFldType(
-															*pDDEFldType);
-		SwDDETable* pDDETbl = new SwDDETable( pTblNd->GetTable(), pNewType );
-		pTblNd->SetNewTable( pDDETbl, sal_False );		// setze die DDE-Tabelle
-		delete pDDEFldType, pDDEFldType = 0;
-	}
-
 	if( bCheckNumFmt )
 	{
 		SwTableSortBoxes& rBxs = pTblNd->GetTable().GetTabSortBoxes();
@@ -539,119 +296,6 @@ void SwUndoTblToTxt::UndoImpl(::sw::UndoRedoContext & rContext)
 	ClearFEShellTabCols();
 }
 
-	// steht im untbl.cxx und darf nur vom Undoobject gerufen werden
-SwTableNode* SwNodes::UndoTableToText( sal_uLong nSttNd, sal_uLong nEndNd,
-								const SwTblToTxtSaves& rSavedData )
-{
-	SwNodeIndex aSttIdx( *this, nSttNd );
-	SwNodeIndex aEndIdx( *this, nEndNd+1 );
-
-	SwTableNode * pTblNd = new SwTableNode( aSttIdx );
-	SwEndNode* pEndNd = new SwEndNode( aEndIdx, *pTblNd  );
-
-	aEndIdx = *pEndNd;
-
-	/* Set pTblNd as start of section for all nodes in [nSttNd, nEndNd].
-       Delete all Frames attached to the nodes in that range. */
-	SwNode* pNd;
-	{
-		sal_uLong n, nTmpEnd = aEndIdx.GetIndex();
-		for( n = pTblNd->GetIndex() + 1; n < nTmpEnd; ++n )
-        {
-			if( ( pNd = (*this)[ n ] )->IsCntntNode() )
-				((SwCntntNode*)pNd)->DelFrms();
-            pNd->pStartOfSection = pTblNd;
-        }
-	}
-
-	// dann die Tabellen Struktur teilweise aufbauen. Erstmal eine Line
-	// in der alle Boxen stehen! Die korrekte Struktur kommt dann aus der
-	// SaveStruct
-	SwTableBoxFmt* pBoxFmt = GetDoc()->MakeTableBoxFmt();
-	SwTableLineFmt* pLineFmt = GetDoc()->MakeTableLineFmt();
-	SwTableLine* pLine = new SwTableLine( pLineFmt, rSavedData.Count(), 0 );
-	pTblNd->GetTable().GetTabLines().C40_INSERT( SwTableLine, pLine, 0 );
-
-	SvULongs aBkmkArr( 0, 4 );
-	for( sal_uInt16 n = rSavedData.Count(); n; )
-	{
-		SwTblToTxtSave* pSave = rSavedData[ --n ];
-        // if the start node was merged with last from prev. cell,
-        // subtract 1 from index to get the merged paragraph, and split that
-		aSttIdx = pSave->m_nSttNd - ( ( USHRT_MAX != pSave->m_nCntnt ) ? 1 : 0);
-		SwTxtNode* pTxtNd = aSttIdx.GetNode().GetTxtNode();
-
-		if( USHRT_MAX != pSave->m_nCntnt )
-		{
-			// an der ContentPosition splitten, das vorherige Zeichen
-			// loeschen (ist der Trenner!)
-			ASSERT( pTxtNd, "Wo ist der TextNode geblieben?" );
-			SwIndex aCntPos( pTxtNd, pSave->m_nCntnt - 1 );
-
-            pTxtNd->EraseText( aCntPos, 1 );
-            SwCntntNode* pNewNd = pTxtNd->SplitCntntNode(
-										SwPosition( aSttIdx, aCntPos ));
-			if( aBkmkArr.Count() )
-				_RestoreCntntIdx( aBkmkArr, *pNewNd, pSave->m_nCntnt,
-													 pSave->m_nCntnt + 1 );
-		}
-		else
-		{
-			if( aBkmkArr.Count() )
-				aBkmkArr.Remove( 0, aBkmkArr.Count() );
-			if( pTxtNd )
-				_SaveCntntIdx( GetDoc(), aSttIdx.GetIndex(),
-								pTxtNd->GetTxt().Len(), aBkmkArr );
-		}
-
-		if( pTxtNd )
-		{
-            // METADATA: restore
-            pTxtNd->GetTxtNode()->RestoreMetadata(pSave->m_pMetadataUndoStart);
-            if( pTxtNd->HasSwAttrSet() )
-				pTxtNd->ResetAllAttr();
-
-			if( pTxtNd->GetpSwpHints() )
-                pTxtNd->ClearSwpHintsArr( false );
-		}
-
-        if( pSave->m_pHstry )
-        {
-            sal_uInt16 nTmpEnd = pSave->m_pHstry->GetTmpEnd();
-            pSave->m_pHstry->TmpRollback( GetDoc(), 0 );
-            pSave->m_pHstry->SetTmpEnd( nTmpEnd );
-        }
-
-        // METADATA: restore
-        // end points to node after cell
-        if ( pSave->m_nEndNd - 1 > pSave->m_nSttNd )
-        {
-            SwTxtNode* pLastNode = (*this)[ pSave->m_nEndNd - 1 ]->GetTxtNode();
-            if (pLastNode)
-            {
-                pLastNode->RestoreMetadata(pSave->m_pMetadataUndoEnd);
-            }
-        }
-
-        aEndIdx = pSave->m_nEndNd;
-		SwStartNode* pSttNd = new SwStartNode( aSttIdx, ND_STARTNODE,
-												SwTableBoxStartNode );
-		pSttNd->pStartOfSection = pTblNd;
-		new SwEndNode( aEndIdx, *pSttNd );
-
-		for( sal_uLong i = aSttIdx.GetIndex(); i < aEndIdx.GetIndex()-1; ++i )
-		{
-			pNd = (*this)[ i ];
-			pNd->pStartOfSection = pSttNd;
-			if( pNd->IsStartNode() )
-				i = pNd->EndOfSectionIndex();
-		}
-
-		SwTableBox* pBox = new SwTableBox( pBoxFmt, *pSttNd, pLine );
-		pLine->GetTabBoxes().C40_INSERT( SwTableBox, pBox, 0 );
-	}
-	return pTblNd;
-}
 
 
 void SwUndoTblToTxt::RedoImpl(::sw::UndoRedoContext & rContext)
@@ -677,11 +321,6 @@ void SwUndoTblToTxt::RedoImpl(::sw::UndoRedoContext & rContext)
 
 	aSaveIdx++;
 	SwCntntNode* pCNd = aSaveIdx.GetNode().GetCntntNode();
-	if( !pCNd && 0 == ( pCNd = rDoc.GetNodes().GoNext( &aSaveIdx ) ) &&
-		0 == ( pCNd = rDoc.GetNodes().GoPrevious( &aSaveIdx )) )
-    {
-		ASSERT( sal_False, "wo steht denn nun der TextNode" );
-    }
 
 	pPam->GetPoint()->nNode = aSaveIdx;
 	pPam->GetPoint()->nContent.Assign( pCNd, 0 );
@@ -759,12 +398,6 @@ void SwUndoTxtToTbl::UndoImpl(::sw::UndoRedoContext & rContext)
 	RemoveIdxFromSection( rDoc, nTblNd );
 
 	sTblNm = pTNd->GetTable().GetFrmFmt()->GetName();
-
-	if( pHistory )
-	{
-		pHistory->TmpRollback( &rDoc, 0 );
-		pHistory->SetTmpEnd( pHistory->Count() );
-	}
 
 	if( pDelBoxes )
 	{
@@ -852,23 +485,6 @@ void SwUndoTxtToTbl::AddFillBox( const SwTableBox& rBox )
 	if( !pDelBoxes )
 		pDelBoxes = new SvULongs;
 	pDelBoxes->Insert( rBox.GetSttIdx(), pDelBoxes->Count() );
-}
-
-SwHistory& SwUndoTxtToTbl::GetHistory()
-{
-	if( !pHistory )
-		pHistory = new SwHistory;
-	return *pHistory;
-}
-
-// -----------------------------------------------------
-
-SwUndoTblHeadline::SwUndoTblHeadline( const SwTable& rTbl, sal_uInt16 nOldHdl,
-                                      sal_uInt16 nNewHdl )
-	: SwUndo( UNDO_TABLEHEADLINE ),
-    nOldHeadline( nOldHdl ),
-    nNewHeadline( nNewHdl )
-{
 	ASSERT( rTbl.GetTabSortBoxes().Count(), "Tabelle ohne Inhalt" );
 	const SwStartNode *pSttNd = rTbl.GetTabSortBoxes()[ 0 ]->GetSttNd();
 	ASSERT( pSttNd, "Box ohne Inhalt" );
@@ -1078,12 +694,6 @@ void _SaveTable::CreateNew( SwTable& rTbl, sal_Bool bCreateFrms,
             // TL_CHART2: notify chart about boxes to be removed
             const SwTableBoxes &rBoxes = pOld->GetTabBoxes();
             sal_uInt16 nBoxes = rBoxes.Count();
-            for (sal_uInt16 k = 0;  k < nBoxes;  ++k)
-            {
-                SwTableBox *pBox = rBoxes[k];
-                if (pPCD)
-                    pPCD->DeleteBox( &rTbl, *pBox );
-            }
 
             rTbl.GetTabLines().C40_REPLACE( SwTableLine, pLn, n );
             delete pOld;
@@ -1178,19 +788,6 @@ void _SaveTable::NewFrmFmt( const SwTableLine* pTblLn, const SwTableBox* pTblBx,
 }
 
 
-_SaveLine::_SaveLine( _SaveLine* pPrev, const SwTableLine& rLine, _SaveTable& rSTbl )
-	: pNext( 0 )
-{
-	if( pPrev )
-		pPrev->pNext = this;
-
-	nItemSet = rSTbl.AddFmt( rLine.GetFrmFmt(), true );
-
-	pBox = new _SaveBox( 0, *rLine.GetTabBoxes()[ 0 ], rSTbl );
-	_SaveBox* pBx = pBox;
-	for( sal_uInt16 n = 1; n < rLine.GetTabBoxes().Count(); ++n )
-		pBx = new _SaveBox( pBx, *rLine.GetTabBoxes()[ n ], rSTbl );
-}
 
 
 _SaveLine::~_SaveLine()
@@ -1636,31 +1233,7 @@ void SwUndoTblNdsChg::SaveNewBoxes( const SwTableNode& rTblNd,
 }
 
 
-SwTableLine* lcl_FindTableLine( const SwTable& rTable,
-                                const SwTableBox& rBox )
-{
-    SwTableLine* pRet = NULL;
-    // i63949: For nested cells we have to take nLineNo - 1, too, not 0!
-    const SwTableLines &rTableLines = ( rBox.GetUpper()->GetUpper() != NULL ) ?
-                                  rBox.GetUpper()->GetUpper()->GetTabLines()
-                                : rTable.GetTabLines();
-    const SwTableLine* pLine = rBox.GetUpper();
-    sal_uInt16 nLineNo = rTableLines.C40_GETPOS( SwTableLine, pLine );
-    pRet = rTableLines[nLineNo - 1];
 
-    return pRet;
-}
-
-const SwTableLines& lcl_FindParentLines( const SwTable& rTable,
-				                       const SwTableBox& rBox )
-{
-    const SwTableLines& rRet =
-		( rBox.GetUpper()->GetUpper() != NULL ) ?
-			rBox.GetUpper()->GetUpper()->GetTabLines() :
-			rTable.GetTabLines();
-
-	return rRet;
-}
 
 
 void SwUndoTblNdsChg::SaveNewBoxes( const SwTableNode& rTblNd,
@@ -1884,118 +1457,6 @@ void SwUndoTblNdsChg::UndoImpl(::sw::UndoRedoContext & rContext)
 }
 
 
-void SwUndoTblNdsChg::RedoImpl(::sw::UndoRedoContext & rContext)
-{
-    SwDoc & rDoc = rContext.GetDoc();
-
-	SwTableNode* pTblNd = rDoc.GetNodes()[ nSttNode ]->GetTableNode();
-	ASSERT( pTblNd, "kein TabellenNode" );
-    CHECK_TABLE( pTblNd->GetTable() )
-
-	SwSelBoxes aSelBoxes;
-	for( sal_uInt16 n = 0; n < aBoxes.Count(); ++n )
-	{
-		SwTableBox* pBox = pTblNd->GetTable().GetTblBox( aBoxes[ n ] );
-		aSelBoxes.Insert( pBox );
-	}
-
-	// SelBoxes erzeugen und InsertCell/-Row/SplitTbl aufrufen
-	switch( GetId() )
-	{
-	case UNDO_TABLE_INSCOL:
-		if( USHRT_MAX == nSetColType )
-			rDoc.InsertCol( aSelBoxes, nCount, bFlag );
-		else
-		{
-			SwTableBox* pBox = pTblNd->GetTable().GetTblBox( nCurrBox );
-			rDoc.SetColRowWidthHeight( *pBox, nSetColType, nAbsDiff,
-										nRelDiff );
-		}
-		break;
-
-	case UNDO_TABLE_INSROW:
-		if( USHRT_MAX == nSetColType )
-			rDoc.InsertRow( aSelBoxes, nCount, bFlag );
-		else
-		{
-			SwTable& rTbl = pTblNd->GetTable();
-			SwTableBox* pBox = rTbl.GetTblBox( nCurrBox );
-			TblChgMode eOldMode = rTbl.GetTblChgMode();
-			rTbl.SetTblChgMode( (TblChgMode)nCount );
-			rDoc.SetColRowWidthHeight( *pBox, nSetColType, nAbsDiff, nRelDiff );
-			rTbl.SetTblChgMode( eOldMode );
-		}
-		break;
-
-	case UNDO_TABLE_SPLIT:
-        rDoc.SplitTbl( aSelBoxes, bFlag, nCount, bSameHeight );
-		break;
-	case UNDO_TABLE_DELBOX:
-    case UNDO_ROW_DELETE:
-    case UNDO_COL_DELETE:
-		if( USHRT_MAX == nSetColType )
-		{
-			SwTableFmlUpdate aMsgHnt( &pTblNd->GetTable() );
-			aMsgHnt.eFlags = TBL_BOXPTR;
-			rDoc.UpdateTblFlds( &aMsgHnt );
-            SwTable &rTable = pTblNd->GetTable();
-            if( nMax > nMin && rTable.IsNewModel() )
-                rTable.PrepareDeleteCol( nMin, nMax );
-			rTable.DeleteSel( &rDoc, aSelBoxes, 0, this, sal_True, sal_True );
-		}
-		else
-		{
-			SwTable& rTbl = pTblNd->GetTable();
-
-			SwTableFmlUpdate aMsgHnt( &rTbl );
-			aMsgHnt.eFlags = TBL_BOXPTR;
-			rDoc.UpdateTblFlds( &aMsgHnt );
-
-			SwTableBox* pBox = rTbl.GetTblBox( nCurrBox );
-			TblChgMode eOldMode = rTbl.GetTblChgMode();
-			rTbl.SetTblChgMode( (TblChgMode)nCount );
-
-            // need the SaveSections!
-            rDoc.GetIDocumentUndoRedo().DoUndo( true );
-			SwUndoTblNdsChg* pUndo = 0;
-
-			switch( nSetColType & 0xff )
-			{
-			case nsTblChgWidthHeightType::WH_COL_LEFT:
-			case nsTblChgWidthHeightType::WH_COL_RIGHT:
-			case nsTblChgWidthHeightType::WH_CELL_LEFT:
-			case nsTblChgWidthHeightType::WH_CELL_RIGHT:
-				 rTbl.SetColWidth( *pBox, nSetColType, nAbsDiff,
-									nRelDiff, (SwUndo**)&pUndo );
-				break;
-			case nsTblChgWidthHeightType::WH_ROW_TOP:
-			case nsTblChgWidthHeightType::WH_ROW_BOTTOM:
-			case nsTblChgWidthHeightType::WH_CELL_TOP:
-			case nsTblChgWidthHeightType::WH_CELL_BOTTOM:
-				rTbl.SetRowHeight( *pBox, nSetColType, nAbsDiff,
-									nRelDiff, (SwUndo**)&pUndo );
-				break;
-			}
-
-			if( pUndo )
-			{
-				Ptrs.pDelSects->Insert( pUndo->Ptrs.pDelSects, 0 );
-				pUndo->Ptrs.pDelSects->Remove( 0, pUndo->Ptrs.pDelSects->Count() );
-
-				delete pUndo;
-			}
-            rDoc.GetIDocumentUndoRedo().DoUndo( false );
-
-			rTbl.SetTblChgMode( eOldMode );
-		}
-		nSttNode = pTblNd->GetIndex();
-		break;
-    default:
-        ;
-	}
-	ClearFEShellTabCols();
-    CHECK_TABLE( pTblNd->GetTable() )
-}
 
 
 //////////////////////////////////////////////////////////////////////////
@@ -2096,35 +1557,12 @@ CHECKTABLE(pTblNd->GetTable())
                 {
                     // den ueberfluessigen Node loeschen
                     aIdx = pUndo->GetEndNode();
-                    SwCntntNode *pCNd = aIdx.GetNode().GetCntntNode();
-                    if( pCNd )
-                    {
-                        SwNodeIndex aTmp( aIdx, -1 );
-                        SwCntntNode *pMove = aTmp.GetNode().GetCntntNode();
-                        if( pMove )
-                            pCNd->MoveTo( *pMove );
-                    }
                     rDoc.GetNodes().Delete( aIdx, 1 );
                 }
                 else if( pTxtNd )
                 {
                     // evt. noch ueberflussige Attribute loeschen
                     SwIndex aTmpIdx( pTxtNd, nDelPos );
-                    if( pTxtNd->GetpSwpHints() && pTxtNd->GetpSwpHints()->Count() )
-                        pTxtNd->RstTxtAttr( aTmpIdx, pTxtNd->GetTxt().Len() - nDelPos + 1 );
-                    // das Trennzeichen loeschen
-                    pTxtNd->EraseText( aTmpIdx, 1 );
-                }
-DUMPDOC( &rDoc, String( "d:\\tmp\\tab_") + String( aNewSttNds.Count() - i ) +
-				String(".db") )
-			}
-			nIdx = pBox->GetSttIdx();
-		}
-		else
-			pBox = pTblNd->GetTable().GetTblBox( nIdx );
-
-        if( !pSaveTbl->IsNewModel() )
-        {
             // TL_CHART2: notify chart about box to be removed
             if (pPCD)
                 pPCD->DeleteBox( &pTblNd->GetTable(), *pBox );
@@ -2350,24 +1788,6 @@ void SwUndoTblNumFmt::UndoImpl(::sw::UndoRedoContext & rContext)
 	pPam->GetPoint()->nContent.Assign( pTxtNd, 0 );
 }
 
-/** switch the RedlineMode on the given document, using
- * SetRedlineMode_intern. This class set the mode in the constructor,
- * and changes it back in the destructor, i.e. it uses the
- * initialization-is-resource-acquisition idiom.
- */
-class RedlineModeInternGuard
-{
-    SwDoc& mrDoc;
-    RedlineMode_t meOldRedlineMode;
-
-public:
-    RedlineModeInternGuard(
-        SwDoc& rDoc,                      /// change mode of this document
-        RedlineMode_t eNewRedlineMode,    /// new redline mode
-        RedlineMode_t eRedlineModeMask  = (RedlineMode_t)(nsRedlineMode_t::REDLINE_ON | nsRedlineMode_t::REDLINE_IGNORE /*change only bits set in this mask*/));
-
-    ~RedlineModeInternGuard();
-};
 
 RedlineModeInternGuard::RedlineModeInternGuard(
     SwDoc& rDoc,
@@ -2622,20 +2042,6 @@ void SwUndoTblCpyTbl::UndoImpl(::sw::UndoRedoContext & rContext)
                 pEntry->pUndo = 0;
             }
         }
-		pEntry->pUndo = pUndo;
-
-		aInsIdx = rBox.GetSttIdx() + 1;
-		rDoc.GetNodes().Delete( aInsIdx, 1 );
-
-		SfxItemSet aTmpSet( rDoc.GetAttrPool(), RES_BOXATR_FORMAT, RES_BOXATR_VALUE,
-												RES_VERT_ORIENT, RES_VERT_ORIENT, 0 );
-		aTmpSet.Put( rBox.GetFrmFmt()->GetAttrSet() );
-		if( aTmpSet.Count() )
-		{
-			SwFrmFmt* pBoxFmt = rBox.ClaimFrmFmt();
-            pBoxFmt->ResetFmtAttr( RES_BOXATR_FORMAT, RES_BOXATR_VALUE );
-            pBoxFmt->ResetFmtAttr( RES_VERT_ORIENT );
-		}
 
 		if( pEntry->pBoxNumAttr )
 		{
@@ -2806,77 +2212,6 @@ void SwUndoTblCpyTbl::AddBoxAfter( const SwTableBox& rBox, const SwNodeIndex& rI
 // been merged.
 // rJoin is true if Redo() is calling and the content has already been merged
 
-SwUndo* SwUndoTblCpyTbl::PrepareRedline( SwDoc* pDoc, const SwTableBox& rBox,
-    const SwPosition& rPos, bool& rJoin, bool bRedo )
-{
-    SwUndo *pUndo = 0;
-    // b62341295: Redline for copying tables
-    // What's to do?
-    // Mark the cell content before rIdx as insertion,
-    // mark the cell content behind rIdx as deletion
-    // merge text nodes at rIdx if possible
-    RedlineMode_t eOld = pDoc->GetRedlineMode();
-    pDoc->SetRedlineMode_intern((RedlineMode_t)( ( eOld | nsRedlineMode_t::REDLINE_DONTCOMBINE_REDLINES ) &
-									 ~nsRedlineMode_t::REDLINE_IGNORE ));
-    SwPosition aInsertEnd( rPos );
-    SwTxtNode* pTxt;
-    if( !rJoin )
-    {
-        // If the content is not merged, the end of the insertion is at the end of the node
-        // _before_ the given position rPos
-        --aInsertEnd.nNode;
-        pTxt = aInsertEnd.nNode.GetNode().GetTxtNode();
-        if( pTxt )
-        {
-            aInsertEnd.nContent.Assign( pTxt, pTxt->GetTxt().Len() );
-            if( !bRedo && rPos.nNode.GetNode().GetTxtNode() )
-            {   // Try to merge, if not called by Redo()
-                rJoin = true;
-                pTxt->JoinNext();
-            }
-        }
-        else
-            aInsertEnd.nContent = SwIndex( 0 );
-    }
-    // For joined (merged) contents the start of deletionm and end of insertion are identical
-    // otherwise adjacent nodes.
-    SwPosition aDeleteStart( rJoin ? aInsertEnd : rPos );
-    if( !rJoin )
-    {
-        pTxt = aDeleteStart.nNode.GetNode().GetTxtNode();
-        if( pTxt )
-            aDeleteStart.nContent.Assign( pTxt, 0 );
-    }
-    SwPosition aCellEnd( SwNodeIndex( *rBox.GetSttNd()->EndOfSectionNode(), -1 ) );
-    pTxt = aCellEnd.nNode.GetNode().GetTxtNode();
-    if( pTxt )
-        aCellEnd.nContent.Assign( pTxt, pTxt->GetTxt().Len() );
-    if( aDeleteStart != aCellEnd )
-    {   // If the old (deleted) part is not empty, here we are...
-        SwPaM aDeletePam( aDeleteStart, aCellEnd );
-        pUndo = new SwUndoRedlineDelete( aDeletePam, UNDO_DELETE );
-        pDoc->AppendRedline( new SwRedline( nsRedlineType_t::REDLINE_DELETE, aDeletePam ), true );
-    }
-    else if( !rJoin ) // If the old part is empty and joined, we are finished
-    {   // if it is not joined, we have to delete this empty paragraph
-        aCellEnd = SwPosition(
-            SwNodeIndex( *rBox.GetSttNd()->EndOfSectionNode() ));
-        SwPaM aTmpPam( aDeleteStart, aCellEnd );
-        pUndo = new SwUndoDelete( aTmpPam, sal_True );
-    }
-    SwPosition aCellStart( SwNodeIndex( *rBox.GetSttNd(), 2 ) );
-    pTxt = aCellStart.nNode.GetNode().GetTxtNode();
-    if( pTxt )
-        aCellStart.nContent.Assign( pTxt, 0 );
-    if( aCellStart != aInsertEnd ) // An empty insertion will not been marked
-    {
-        SwPaM aTmpPam( aCellStart, aInsertEnd );
-        pDoc->AppendRedline( new SwRedline( nsRedlineType_t::REDLINE_INSERT, aTmpPam ), true );
-    }
-
-    pDoc->SetRedlineMode_intern( eOld );
-    return pUndo;
-}
 
 
 sal_Bool SwUndoTblCpyTbl::InsertRow( SwTable& rTbl, const SwSelBoxes& rBoxes,
@@ -2918,24 +2253,6 @@ SwUndoCpyTbl::~SwUndoCpyTbl()
 
 void SwUndoCpyTbl::UndoImpl(::sw::UndoRedoContext & rContext)
 {
-    SwDoc & rDoc = rContext.GetDoc();
-	SwTableNode* pTNd = rDoc.GetNodes()[ nTblNode ]->GetTableNode();
-
-	// harte SeitenUmbrueche am nachfolgenden Node verschieben
-	SwCntntNode* pNextNd = rDoc.GetNodes()[ pTNd->EndOfSectionIndex()+1 ]->GetCntntNode();
-	if( pNextNd )
-	{
-		SwFrmFmt* pTableFmt = pTNd->GetTable().GetFrmFmt();
-		const SfxPoolItem *pItem;
-
-		if( SFX_ITEM_SET == pTableFmt->GetItemState( RES_PAGEDESC,
-			sal_False, &pItem ) )
-			pNextNd->SetAttr( *pItem );
-
-		if( SFX_ITEM_SET == pTableFmt->GetItemState( RES_BREAK,
-			sal_False, &pItem ) )
-			pNextNd->SetAttr( *pItem );
-	}
 
 	SwPaM aPam( *pTNd, *pTNd->EndOfSectionNode(), 0 , 1 );
 	pDel = new SwUndoDelete( aPam, sal_True );
@@ -3144,22 +2461,6 @@ void SwUndoMergeTbl::UndoImpl(::sw::UndoRedoContext & rContext)
 	{
 		pHistory->TmpRollback( pDoc, 0 );
 		pHistory->SetTmpEnd( pHistory->Count() );
-	}
-
-	// fuer die neue Tabelle die Frames anlegen
-	SwNodeIndex aTmpIdx( *pNew );
-	pNew->MakeFrms( &aTmpIdx );
-
-	// Cursor  irgendwo in den Content stellen
-	SwCntntNode* pCNd = pDoc->GetNodes().GoNext( &rIdx );
-	pPam->GetPoint()->nContent.Assign( pCNd, 0 );
-
-	ClearFEShellTabCols();
-
-    // TL_CHART2: need to inform chart of probably changed cell names
-    SwChartDataProvider *pPCD = pDoc->GetChartDataProvider();
-    if (pPCD)
-    {
         pDoc->UpdateCharts( pTbl->GetFrmFmt()->GetName() );
         pDoc->UpdateCharts( pNew->GetTable().GetFrmFmt()->GetName() );
     }
@@ -3258,32 +2559,4 @@ void InsertSort( SvULongs& rArr, sal_uLong nIdx, sal_uInt16* pInsPos )
 #if defined( JP_DEBUG ) && defined(DBG_UTIL)
 
 
-void DumpDoc( SwDoc* pDoc, const String& rFileNm )
-{
-	Writer* pWrt = SwIoSystem::GetWriter( "DEBUG" );
-	if( pWrt )
-	{
-		SvFileStream aStream( rFileNm, STREAM_STD_WRITE );
-		SwPaM* pPam = new SwPaM( pDoc, SwPosition( pDoc->GetNodes().EndOfContent ,
-												 pDoc->GetNodes().EndOfContent ));
-		pPam->Move( fnMoveBackward, fnGoDoc );
-		pPam->SetMark();
-		pPam->Move( fnMoveForward, fnGoDoc );
-
-		pWrt->Write( pPam, *pDoc, aStream, rFileNm.GetStr() );
-
-		delete pPam;
-	}
-}
-void CheckTable( const SwTable& rTbl )
-{
-	const SwNodes& rNds = rTbl.GetFrmFmt()->GetDoc()->GetNodes();
-	const SwTableSortBoxes& rSrtArr = pTblNd->GetTable().GetTabSortBoxes();
-	for( sal_uInt16 n = 0; n < rSrtArr.Count(); ++n )
-	{
-		const SwTableBox* pBox = rSrtArr[ n ];
-		const SwNode* pNd = pBox->GetSttNd();
-		ASSERT( rNds[ *pBox->GetSttIdx() ] == pNd, "Box mit falchem StartNode"  );
-	}
-}
 #endif

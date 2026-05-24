@@ -69,23 +69,6 @@
 #include "porrst.hxx"	// SwArrowPortion
 #include "pormulti.hxx"
 
-/*************************************************************************
- *                  IsUnderlineBreak
- *
- * Returns, if we have an underline breaking situation
- * Adding some more conditions here means you also have to change them
- * in SwTxtPainter::CheckSpecialUnderline
- *************************************************************************/
-sal_Bool IsUnderlineBreak( const SwLinePortion& rPor, const SwFont& rFnt )
-{
-    return UNDERLINE_NONE == rFnt.GetUnderline() ||
-           rPor.IsFlyPortion() || rPor.IsFlyCntPortion() ||
-           rPor.IsBreakPortion() || rPor.IsMarginPortion() ||
-           rPor.IsHolePortion() ||
-          ( rPor.IsMultiPortion() && ! ((SwMultiPortion&)rPor).IsBidi() ) ||
-           rFnt.GetEscapement() < 0 || rFnt.IsWordLineMode() ||
-           SVX_CASEMAP_KAPITAELCHEN == rFnt.GetCaseMap();
-}
 
 /*************************************************************************
  *					SwTxtPainter::CtorInitTxtPainter()
@@ -93,119 +76,11 @@ sal_Bool IsUnderlineBreak( const SwLinePortion& rPor, const SwFont& rFnt )
 void SwTxtPainter::CtorInitTxtPainter( SwTxtFrm *pNewFrm, SwTxtPaintInfo *pNewInf )
 {
     CtorInitTxtCursor( pNewFrm, pNewInf );
-	pInf = pNewInf;
-    SwFont *pMyFnt = GetFnt();
-    GetInfo().SetFont( pMyFnt );
-#ifdef DBG_UTIL
-    if( ALIGN_BASELINE != pMyFnt->GetAlign() )
-	{
-        ASSERT( ALIGN_BASELINE == pMyFnt->GetAlign(),
-				"+SwTxtPainter::CTOR: font alignment revolution" );
-        pMyFnt->SetAlign( ALIGN_BASELINE );
-	}
-#endif
-	bPaintDrop = sal_False;
-}
-
-
-/*************************************************************************
- *					  SwTxtPainter::CalcPaintOfst()
- *************************************************************************/
-SwLinePortion *SwTxtPainter::CalcPaintOfst( const SwRect &rPaint )
-{
-	SwLinePortion *pPor = pCurr->GetFirstPortion();
-	GetInfo().SetPaintOfst( 0 );
-	SwTwips nPaintOfst = rPaint.Left();
-
-	// nPaintOfst wurde exakt auf das Ende eingestellt, deswegen <=
-	// nPaintOfst ist dokumentglobal, deswegen nLeftMar aufaddieren
-	// const KSHORT nLeftMar = KSHORT(GetLeftMargin());
-	// 8310: painten von LineBreaks in leeren Zeilen.
-	if( nPaintOfst && pCurr->Width() )
-	{
-		SwLinePortion *pLast = 0;
-		// 7529 und 4757: nicht <= nPaintOfst
-		while( pPor && GetInfo().X() + pPor->Width() + (pPor->Height()/2)
-					   < nPaintOfst )
-		{
-			DBG_LOOP;
-			if( pPor->InSpaceGrp() && GetInfo().GetSpaceAdd() )
-			{
-				long nTmp = GetInfo().X() +pPor->Width() +
-					pPor->CalcSpacing( GetInfo().GetSpaceAdd(), GetInfo() );
-				if( nTmp + (pPor->Height()/2) >= nPaintOfst )
-					break;
-				GetInfo().X( nTmp );
-				GetInfo().SetIdx( GetInfo().GetIdx() + pPor->GetLen() );
-			}
-			else
-				pPor->Move( GetInfo() );
-			pLast = pPor;
-			pPor = pPor->GetPortion();
-		}
-
-		// 7529: bei PostIts auch pLast returnen.
-		if( pLast && !pLast->Width() &&	pLast->IsPostItsPortion() )
-		{
-			pPor = pLast;
-			GetInfo().SetIdx( GetInfo().GetIdx() - pPor->GetLen() );
-		}
-	}
-	return pPor;
-}
-
-/*************************************************************************
- *                    SwTxtPainter::DrawTextLine()
- *
- * Es gibt zwei Moeglichkeiten bei transparenten Font auszugeben:
- * 1) DrawRect auf die ganze Zeile und die DrawText hinterher
- *	  (objektiv schnell, subjektiv langsam).
- * 2) Fuer jede Portion ein DrawRect mit anschliessendem DrawText
- *	  ausgefuehrt (objektiv langsam, subjektiv schnell).
- * Da der User in der Regel subjektiv urteilt, wird die 2. Methode
- * als Default eingestellt.
- *************************************************************************/
-void SwTxtPainter::DrawTextLine( const SwRect &rPaint, SwSaveClip &rClip,
-								 const sal_Bool bUnderSz )
-{
 #if OSL_DEBUG_LEVEL > 1
 //    sal_uInt16 nFntHeight = GetInfo().GetFont()->GetHeight( GetInfo().GetVsh(), GetInfo().GetOut() );
 //    sal_uInt16 nFntAscent = GetInfo().GetFont()->GetAscent( GetInfo().GetVsh(), GetInfo().GetOut() );
 #endif
 
-    // Adjustierung ggf. nachholen
-	GetAdjusted();
-    GetInfo().SetpSpaceAdd( pCurr->GetpLLSpaceAdd() );
-	GetInfo().ResetSpaceIdx();
-    GetInfo().SetKanaComp( pCurr->GetpKanaComp() );
-    GetInfo().ResetKanaIdx();
-	// Die Groesse des Frames
-	GetInfo().SetIdx( GetStart() );
-	GetInfo().SetPos( GetTopLeft() );
-
-	const sal_Bool bDrawInWindow = GetInfo().OnWin();
-
-	// 6882: Leerzeilen duerfen nicht wegoptimiert werden bei Paragraphzeichen.
-	const sal_Bool bEndPor = GetInfo().GetOpt().IsParagraph() && !GetInfo().GetTxt().Len();
-
-	SwLinePortion *pPor = bEndPor ? pCurr->GetFirstPortion() : CalcPaintOfst( rPaint );
-
-	// Optimierung!
-	const SwTwips nMaxRight = Min( rPaint.Right(), Right() );
-	const SwTwips nTmpLeft = GetInfo().X();
-	if( !bEndPor && nTmpLeft >= nMaxRight )
-		return;
-
-	// DropCaps!
-	// 7538: natuerlich auch auf dem Drucker
-	if( !bPaintDrop )
-	{
-		// 8084: Optimierung, weniger Painten.
-		// AMA: Durch 8084 wurde 7538 wiederbelebt!
-		// bDrawInWindow entfernt, damit DropCaps auch gedruckt werden
-		bPaintDrop = pPor == pCurr->GetFirstPortion()
-					 && GetDropLines() >= GetLineNr();
-	}
 
 	KSHORT nTmpHeight, nTmpAscent;
 	CalcAscentAndHeight( nTmpAscent, nTmpHeight );
@@ -216,17 +91,6 @@ void SwTxtPainter::DrawTextLine( const SwRect &rPaint, SwSaveClip &rClip,
 	sal_Bool bClip = ( bDrawInWindow || bUnderSz ) && !rClip.IsChg();
 	if( bClip && pPor )
 	{
-		// Wenn TopLeft oder BottomLeft der Line ausserhalb liegen,
-		// muss geclippt werden. Die Ueberpruefung auf Right() erfolgt
-		// in der folgenden Ausgabeschleife...
-
-		if( GetInfo().GetPos().X() < rPaint.Left() ||
-			GetInfo().GetPos().Y() < rPaint.Top() ||
-			GetInfo().GetPos().Y() + nTmpHeight > rPaint.Top() + rPaint.Height() )
-		{
-			bClip = sal_False;
-            rClip.ChgClip( rPaint, pFrm, pCurr->HasUnderscore() );
-		}
 #if OSL_DEBUG_LEVEL > 1
 		static sal_Bool bClipAlways = sal_False;
 		if( bClip && bClipAlways )

@@ -186,34 +186,6 @@ sal_uInt16 SwNumRule::GetBullIndent( sal_uInt8 nLvl )
 
 
 
-static void lcl_SetRuleChgd( SwTxtNode& rNd, sal_uInt8 nLevel )
-{
-    if( rNd.GetActualListLevel() == nLevel )
-		rNd.NumRuleChgd();
-}
-/* -----------------------------22.02.01 13:41--------------------------------
-
- ---------------------------------------------------------------------------*/
-SwNumFmt::SwNumFmt() :
-	SvxNumberFormat(SVX_NUM_ARABIC),
-	SwClient( 0 ),
-    pVertOrient(new SwFmtVertOrient( 0, text::VertOrientation::NONE))
-    ,cGrfBulletCP(USHRT_MAX)//For i120928,record the cp info of graphic within bullet
-{
-}
-/* -----------------------------22.02.01 13:42--------------------------------
-
- ---------------------------------------------------------------------------*/
-SwNumFmt::SwNumFmt( const SwNumFmt& rFmt) :
-	SvxNumberFormat(rFmt),
-	SwClient( rFmt.GetRegisteredInNonConst() ),
-    pVertOrient(new SwFmtVertOrient( 0, rFmt.GetVertOrient()))
-	,cGrfBulletCP(rFmt.cGrfBulletCP)//For i120928,record the cp info of graphic within bullet
-{
-    sal_Int16 eMyVertOrient = rFmt.GetVertOrient();
-	SetGraphicBrush( rFmt.GetBrush(), &rFmt.GetGraphicSize(),
-												&eMyVertOrient);
-}
 /* -----------------------------22.02.01 13:58--------------------------------
 
  ---------------------------------------------------------------------------*/
@@ -316,32 +288,10 @@ sal_Bool SwNumFmt::IsItemize() const
 
 /* -----------------------------23.02.01 09:28--------------------------------
 
- ---------------------------------------------------------------------------*/
-SwNumFmt& SwNumFmt::operator=( const SwNumFmt& rNumFmt)
-{
-	SvxNumberFormat::operator=(rNumFmt);
-	if( rNumFmt.GetRegisteredIn() )
-		rNumFmt.GetRegisteredInNonConst()->Add( this );
-	else if( GetRegisteredIn() )
-		GetRegisteredInNonConst()->Remove( this );
-	//For i120928,record the cp info of graphic within bullet
-	cGrfBulletCP = rNumFmt.cGrfBulletCP;
-	return *this;
-}
 /* -----------------------------23.02.01 09:28--------------------------------
 
  ---------------------------------------------------------------------------*/
 sal_Bool SwNumFmt::operator==( const SwNumFmt& rNumFmt) const
-{
-	sal_Bool bRet = SvxNumberFormat::operator==(rNumFmt) &&
-		GetRegisteredIn() == rNumFmt.GetRegisteredIn();
-    return bRet;
-}
-
-/* -----------------------------22.02.01 13:44--------------------------------
-
- ---------------------------------------------------------------------------*/
-void SwNumFmt::SetCharFmt( SwCharFmt* pChFmt)
 {
 	if( pChFmt )
 		pChFmt->Add( this );
@@ -353,17 +303,6 @@ void SwNumFmt::SetCharFmt( SwCharFmt* pChFmt)
  ---------------------------------------------------------------------------*/
 void SwNumFmt::Modify( const SfxPoolItem* pOld, const SfxPoolItem* pNew )
 {
-	// dann suche mal in dem Doc nach dem NumRules-Object, in dem dieses
-	// NumFormat gesetzt ist. Das Format muss es nicht geben!
-	const SwCharFmt* pFmt = 0;
-    sal_uInt16 nWhich = pOld ? pOld->Which() : pNew ? pNew->Which() : 0;
-	switch( nWhich )
-	{
-	case RES_ATTRSET_CHG:
-	case RES_FMT_CHG:
-		pFmt = GetCharFmt();
-		break;
-	}
 
 	if( pFmt && !pFmt->GetDoc()->IsInDtor() )
 		UpdateNumNodes( (SwDoc*)pFmt->GetDoc() );
@@ -941,28 +880,6 @@ String SwNumRule::MakeRefNumString( const SwNodeNum& rNodeNum,
 	// richtigen CharFormaten eines Dokumentes haengen !!
 	// (Kopiert die NumFormate und returnt sich selbst)
 
-SwNumRule& SwNumRule::CopyNumRule( SwDoc* pDoc, const SwNumRule& rNumRule )
-{
-	for( sal_uInt16 n = 0; n < MAXLEVEL; ++n )
-	{
-		Set( n, rNumRule.aFmts[ n ] );
-		if( aFmts[ n ] && aFmts[ n ]->GetCharFmt() &&
-			USHRT_MAX == pDoc->GetCharFmts()->GetPos( aFmts[n]->GetCharFmt() ))
-			// ueber unterschiedliche Dokumente kopieren, dann
-			// kopiere das entsprechende Char-Format ins neue
-			// Dokument.
-			aFmts[n]->SetCharFmt( pDoc->CopyCharFmt( *aFmts[n]->
-										GetCharFmt() ) );
-	}
-	eRuleType = rNumRule.eRuleType;
-	sName = rNumRule.sName;
-	bAutoRuleFlag = rNumRule.bAutoRuleFlag;
-	nPoolFmtId = rNumRule.GetPoolFmtId();
-	nPoolHelpId = rNumRule.GetPoolHelpId();
-	nPoolHlpFileId = rNumRule.GetPoolHlpFileId();
-	bInvalidRuleFlag = sal_True;
-	return *this;
-}
 /* -----------------30.10.98 08:33-------------------
  *
  * --------------------------------------------------*/
@@ -978,58 +895,7 @@ void SwNumRule::SetSvxRule(const SvxNumRule& rNumRule, SwDoc* pDoc)
 	bInvalidRuleFlag = sal_True;
 	bContinusNum = rNumRule.IsContinuousNumbering();
 }
-/* -----------------30.10.98 08:33-------------------
- *
- * --------------------------------------------------*/
-SvxNumRule SwNumRule::MakeSvxNumRule() const
-{
-	SvxNumRule aRule(NUM_CONTINUOUS|NUM_CHAR_TEXT_DISTANCE|NUM_CHAR_STYLE|
-						NUM_ENABLE_LINKED_BMP|NUM_ENABLE_EMBEDDED_BMP,
-						MAXLEVEL, bContinusNum,
-						eRuleType ==
-							NUM_RULE ?
-								SVX_RULETYPE_NUMBERING :
-									SVX_RULETYPE_OUTLINE_NUMBERING );
-	for( sal_uInt16 n = 0; n < MAXLEVEL; ++n )
-	{
-        SwNumFmt aNumFmt = Get(n);
-        if(aNumFmt.GetCharFmt())
-            aNumFmt.SetCharFmtName(aNumFmt.GetCharFmt()->GetName());
-        aRule.SetLevel(n, aNumFmt, aFmts[n] != 0);
-	}
-	return aRule;
-}
 
-void SwNumRule::SetInvalidRule(sal_Bool bFlag)
-{
-    if (bFlag)
-    {
-        // --> OD 2008-03-13 #refactorlists#
-//        tPamAndNums::iterator aIt;
-//        for (aIt = aNumberRanges.begin(); aIt != aNumberRanges.end(); aIt++)
-//            (*aIt).second->InvalidateTree();
-        std::set< SwList* > aLists;
-        tTxtNodeList::iterator aIter;
-        for ( aIter = maTxtNodeList.begin(); aIter != maTxtNodeList.end(); ++aIter )
-        {
-            const SwTxtNode* pTxtNode = *aIter;
-            // --> OD 2010-06-04 #i111681# - applying patch from cmc
-//            aLists.insert( pTxtNode->GetDoc()->getListByName( pTxtNode->GetListId() ) );
-            SwList* pList = pTxtNode->GetDoc()->getListByName( pTxtNode->GetListId() );
-            ASSERT( pList, "<SwNumRule::SetInvalidRule(..)> - list at which the text node is registered at does not exist. This is a serious issue --> please inform OD.");
-            if ( pList )
-            {
-                aLists.insert( pList );
-            }
-            // <--
-        }
-        std::for_each( aLists.begin(), aLists.end(),
-                       std::mem_fun( &SwList::InvalidateListTree ) );
-        // <--
-    }
-
-    bInvalidRuleFlag = bFlag;
-}
 
 // --> OD 2008-06-16 #i90078#
 // #i23725#, #i23726#
@@ -1040,38 +906,6 @@ void SwNumRule::SetInvalidRule(sal_Bool bFlag)
 //    int nEndLevel = MAXLEVEL - 1;
 //    sal_Bool bGotInvalid = sal_False;
 
-//    if (nLevel >= 0)
-//        nStartLevel = nEndLevel = nLevel;
-
-//    int i;
-//    short nRealAmount =  nAmount;
-
-//    if (! bRelative)
-//    {
-//        if (bFirstLine)
-//        {
-//            if (nReferenceLevel >= 0)
-//                nAmount = nAmount - Get(static_cast<sal_uInt16>(nReferenceLevel)).GetFirstLineOffset();
-//            else
-//                nAmount = nAmount - Get(static_cast<sal_uInt16>(nStartLevel)).GetFirstLineOffset();
-//        }
-
-//        sal_Bool bFirst = sal_True;
-
-//        if (nReferenceLevel >= 0)
-//            nRealAmount = nAmount - Get(static_cast<sal_uInt16>(nReferenceLevel)).GetAbsLSpace();
-//        else
-//            for (i = nStartLevel; i < nEndLevel + 1; i++)
-//            {
-//                short nTmp = nAmount - Get(static_cast<sal_uInt16>(i)).GetAbsLSpace();
-
-//                if (bFirst || nTmp > nRealAmount)
-//                {
-//                    nRealAmount = nTmp;
-//                    bFirst = sal_False;
-//                }
-//            }
-//    }
 
 //    if (nRealAmount < 0)
 //        for (i = nStartLevel; i < nEndLevel + 1; i++)
@@ -1082,24 +916,6 @@ void SwNumRule::SetInvalidRule(sal_Bool bFlag)
 //    {
 //        short nNew = Get(static_cast<sal_uInt16>(i)).GetAbsLSpace() + nRealAmount;
 
-//        if (bCheckGtZero && nNew < 0)
-//            nNew = 0;
-
-//        SwNumFmt aTmpNumFmt(Get(static_cast<sal_uInt16>(i)));
-//        aTmpNumFmt.SetAbsLSpace(nNew);
-
-//        Set(static_cast<sal_uInt16>(i), aTmpNumFmt);
-
-//        bGotInvalid = sal_True;
-//    }
-
-//    if (bGotInvalid)
-//        SetInvalidRule(bGotInvalid);
-//}
-
-// change indent of all list levels by given difference
-void SwNumRule::ChangeIndent( const short nDiff )
-{
     for ( sal_uInt16 i = 0; i < MAXLEVEL; ++i )
     {
         SwNumFmt aTmpNumFmt( Get(i) );
@@ -1123,24 +939,6 @@ void SwNumRule::ChangeIndent( const short nDiff )
             if ( aTmpNumFmt.GetLabelFollowedBy() == SvxNumberFormat::LISTTAB )
             {
                 const long nNewListTab = aTmpNumFmt.GetListtabPos() +  nDiff;
-                aTmpNumFmt.SetListtabPos( nNewListTab );
-            }
-            // <--
-            const long nNewIndent = nDiff +
-                              aTmpNumFmt.GetIndentAt();
-            aTmpNumFmt.SetIndentAt( nNewIndent );
-        }
-
-        Set( i, aTmpNumFmt );
-    }
-
-    SetInvalidRule( sal_True );
-}
-
-// set indent of certain list level to given value
-void SwNumRule::SetIndent( const short nNewIndent,
-                           const sal_uInt16 nListLevel )
-{
     SwNumFmt aTmpNumFmt( Get(nListLevel) );
 
     const SvxNumberFormat::SvxNumPositionAndSpaceMode ePosAndSpaceMode(
@@ -1257,102 +1055,6 @@ namespace numfunc
 {
     /** class containing default bullet list configuration data
 
-        @author OD
-    */
-    class SwDefBulletConfig : private utl::ConfigItem
-    {
-        public:
-            static SwDefBulletConfig* getInstance()
-            {
-                if ( mpInstance == 0 )
-                {
-                    mpInstance = new SwDefBulletConfig;
-                }
-
-                return mpInstance;
-            }
-
-            inline const String& GetFontname() const
-            {
-                return msFontname;
-            }
-            // --> OD 2008-06-02 #i63395#
-            inline bool IsFontnameUserDefined() const
-            {
-                return mbUserDefinedFontname;
-            }
-            // <--
-            inline const Font& GetFont() const
-            {
-                return *mpFont;
-            }
-            inline short GetFontWeight() const
-            {
-                return static_cast<short>(meFontWeight);
-            }
-            inline short GetFontItalic() const
-            {
-                return static_cast<short>(meFontItalic);
-            }
-            inline sal_Unicode GetChar( sal_uInt8 p_nListLevel ) const
-            {
-                if (p_nListLevel >= MAXLEVEL)
-                {
-                    p_nListLevel = MAXLEVEL - 1;
-                }
-
-                return mnLevelChars[p_nListLevel];
-            }
-
-        private:
-            SwDefBulletConfig();
-
-            /** sets internal default bullet configuration data to default values
-
-                @author OD
-            */
-            void SetToDefault();
-
-            /** returns sequence of default bullet configuration property names
-
-                @author OD
-            */
-            uno::Sequence<rtl::OUString> GetPropNames() const;
-
-            /** loads default bullet configuration properties and applies
-                values to internal data
-
-                @author OD
-            */
-            void LoadConfig();
-
-            /** initialize font instance for default bullet list
-
-                @author OD
-            */
-            void InitFont();
-
-            /** catches notification about changed default bullet configuration data
-
-                @author OD
-            */
-            virtual void Notify( const uno::Sequence<rtl::OUString>& aPropertyNames );
-			virtual void Commit();
-
-            static SwDefBulletConfig* mpInstance;
-
-            // default bullet list configuration data
-            String msFontname;
-            // --> OD 2008-06-02 #i63395#
-            bool mbUserDefinedFontname;
-            // <--
-            FontWeight meFontWeight;
-            FontItalic meFontItalic;
-            sal_Unicode mnLevelChars[MAXLEVEL];
-
-            // default bullet list font instance
-            Font* mpFont;
-    };
 
     SwDefBulletConfig* SwDefBulletConfig::mpInstance = 0;
 
@@ -1415,85 +1117,6 @@ namespace numfunc
     {
         uno::Sequence<rtl::OUString> aPropNames(13);
         rtl::OUString* pNames = aPropNames.getArray();
-        pNames[0] = rtl::OUString::createFromAscii("BulletFont/FontFamilyname");
-        pNames[1] = rtl::OUString::createFromAscii("BulletFont/FontWeight");
-        pNames[2] = rtl::OUString::createFromAscii("BulletFont/FontItalic");
-        pNames[3] = rtl::OUString::createFromAscii("BulletCharLvl1");
-        pNames[4] = rtl::OUString::createFromAscii("BulletCharLvl2");
-        pNames[5] = rtl::OUString::createFromAscii("BulletCharLvl3");
-        pNames[6] = rtl::OUString::createFromAscii("BulletCharLvl4");
-        pNames[7] = rtl::OUString::createFromAscii("BulletCharLvl5");
-        pNames[8] = rtl::OUString::createFromAscii("BulletCharLvl6");
-        pNames[9] = rtl::OUString::createFromAscii("BulletCharLvl7");
-        pNames[10] = rtl::OUString::createFromAscii("BulletCharLvl8");
-        pNames[11] = rtl::OUString::createFromAscii("BulletCharLvl9");
-        pNames[12] = rtl::OUString::createFromAscii("BulletCharLvl10");
-
-        return aPropNames;
-    }
-
-    void SwDefBulletConfig::LoadConfig()
-    {
-        uno::Sequence<rtl::OUString> aPropNames = GetPropNames();
-        uno::Sequence<uno::Any> aValues =
-                                                    GetProperties( aPropNames );
-        const uno::Any* pValues = aValues.getConstArray();
-        ASSERT( aValues.getLength() == aPropNames.getLength(),
-                "<SwDefBulletConfig::SwDefBulletConfig()> - GetProperties failed")
-        if ( aValues.getLength() == aPropNames.getLength() )
-        {
-            for ( int nProp = 0; nProp < aPropNames.getLength(); ++nProp )
-            {
-                if ( pValues[nProp].hasValue() )
-                {
-                    switch ( nProp )
-                    {
-                        case 0:
-                        {
-                            rtl::OUString aStr;
-                            pValues[nProp] >>= aStr;
-                            msFontname = aStr;
-                            // --> OD 2008-06-02 #i63395#
-                            mbUserDefinedFontname = true;
-                            // <--
-                        }
-                        break;
-                        case 1:
-                        case 2:
-                        {
-                            sal_uInt8 nTmp = 0;
-                            pValues[nProp] >>= nTmp;
-                            if ( nProp == 1 )
-                                meFontWeight = static_cast<FontWeight>(nTmp);
-                            else if ( nProp == 2 )
-                                meFontItalic = static_cast<FontItalic>(nTmp);
-                        }
-                        break;
-                        case 3:
-                        case 4:
-                        case 5:
-                        case 6:
-                        case 7:
-                        case 8:
-                        case 9:
-                        case 10:
-                        case 11:
-                        case 12:
-                        {
-                            sal_Unicode cChar = sal_Unicode();
-                            pValues[nProp] >>= cChar;
-                            mnLevelChars[nProp-3] = cChar;
-                        }
-                        break;
-                    }
-                }
-            }
-        }
-
-    }
-
-    void SwDefBulletConfig::InitFont()
-    {
         delete mpFont;
 
         mpFont = new Font( msFontname, aEmptyStr, Size( 0, 14 ) );
@@ -1517,17 +1140,8 @@ namespace numfunc
         return SwDefBulletConfig::getInstance()->GetFontname();
     }
 
-    // --> OD 2008-06-02 #i63395#
-    bool IsDefBulletFontUserDefined()
-    {
-        return SwDefBulletConfig::getInstance()->IsFontnameUserDefined();
-    }
     // <--
 
-    const Font& GetDefBulletFont()
-    {
-        return SwDefBulletConfig::getInstance()->GetFont();
-    }
 
     sal_Unicode GetBulletChar( sal_uInt8 nLevel )
     {
@@ -1541,59 +1155,6 @@ namespace numfunc
         configuration item about behavior of <TAB>/<SHIFT-TAB>-key at first
         position of first list item
 
-        @author OD
-    */
-    class SwNumberingUIBehaviorConfig : private utl::ConfigItem
-    {
-        public:
-            static SwNumberingUIBehaviorConfig* getInstance()
-            {
-                if ( mpInstance == 0 )
-                {
-                    mpInstance = new SwNumberingUIBehaviorConfig();
-                }
-
-                return mpInstance;
-            }
-
-            inline sal_Bool ChangeIndentOnTabAtFirstPosOfFirstListItem() const
-            {
-                return mbChangeIndentOnTabAtFirstPosOfFirstListItem;
-            }
-
-        private:
-            SwNumberingUIBehaviorConfig();
-
-            /** sets internal configuration data to default values
-
-                @author OD
-            */
-            void SetToDefault();
-
-            /** returns sequence of configuration property names
-
-                @author OD
-            */
-            com::sun::star::uno::Sequence<rtl::OUString> GetPropNames() const;
-
-            /** loads configuration properties and applies values to internal data
-
-                @author OD
-            */
-            void LoadConfig();
-
-            /** catches notification about changed configuration data
-
-                @author OD
-            */
-            virtual void Notify( const com::sun::star::uno::Sequence<rtl::OUString>& aPropertyNames );
-			virtual void Commit();
-
-            static SwNumberingUIBehaviorConfig* mpInstance;
-
-            // configuration data
-            sal_Bool mbChangeIndentOnTabAtFirstPosOfFirstListItem;
-    };
 
     SwNumberingUIBehaviorConfig* SwNumberingUIBehaviorConfig::mpInstance = 0;
 
@@ -1638,19 +1199,6 @@ namespace numfunc
             {
                 if ( pValues[nProp].hasValue() )
                 {
-                    switch ( nProp )
-                    {
-                        case 0:
-                        {
-                            pValues[nProp] >>= mbChangeIndentOnTabAtFirstPosOfFirstListItem;
-                        }
-                        break;
-                        default:
-                        {
-                            ASSERT( false,
-                                    "<SwNumberingUIBehaviorConfig::LoadConfig()> - unknown configuration property")
-                        }
-                    }
                 }
             }
         }
@@ -1661,34 +1209,9 @@ namespace numfunc
         (void) aPropertyNames;
         SetToDefault();
         LoadConfig();
-    }
-
-    sal_Bool ChangeIndentOnTabAtFirstPosOfFirstListItem()
-    {
         return SwNumberingUIBehaviorConfig::getInstance()->ChangeIndentOnTabAtFirstPosOfFirstListItem();
     }
 
-    // --> OD 2008-06-06 #i89178#
-    SvxNumberFormat::SvxNumPositionAndSpaceMode GetDefaultPositionAndSpaceMode()
-    {
-        SvxNumberFormat::SvxNumPositionAndSpaceMode ePosAndSpaceMode;
-        SvtSaveOptions aSaveOptions;
-        switch ( aSaveOptions.GetODFDefaultVersion() )
-        {
-            case SvtSaveOptions::ODFVER_010:
-            case SvtSaveOptions::ODFVER_011:
-            {
-                ePosAndSpaceMode = SvxNumberFormat::LABEL_WIDTH_AND_POSITION;
-            }
-            break;
-            default: // ODFVER_UNKNOWN or ODFVER_012
-            {
-                ePosAndSpaceMode = SvxNumberFormat::LABEL_ALIGNMENT;
-            }
-        }
-
-        return ePosAndSpaceMode;
-    }
     // <--
 }
 // <--

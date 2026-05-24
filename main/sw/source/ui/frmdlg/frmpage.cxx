@@ -84,129 +84,10 @@ using namespace ::sfx2;
 
 #define SwFPos SvxSwFramePosString
 
-struct FrmMap
-{
-    SvxSwFramePosString::StringId eStrId;
-    SvxSwFramePosString::StringId eMirrorStrId;
-	sal_uInt16 nAlign;
-	sal_uLong  nLBRelations;
-};
-
-struct RelationMap
-{
-    SvxSwFramePosString::StringId eStrId;
-    SvxSwFramePosString::StringId eMirrorStrId;
-	sal_uLong  nLBRelation;
-	sal_uInt16 nRelation;
-};
-
-struct StringIdPair_Impl
-{
-    SvxSwFramePosString::StringId eHori;
-    SvxSwFramePosString::StringId eVert;
-};
-
-#define MAX_PERCENT_WIDTH   254L
-#define MAX_PERCENT_HEIGHT  254L
-
-// OD 19.09.2003 #i18732# - change order of alignments
-#define LB_FRAME                0x00000001L // Textbereich des Absatzes
-#define LB_PRTAREA				0x00000002L	// Textbereich des Absatzes + Einzuege
-#define LB_VERT_FRAME           0x00000004L // Vertikaler Textbereich des Absatzes
-#define LB_VERT_PRTAREA         0x00000008L // Vertikaler Textbereich des Absatzes + Einzuege
-#define LB_REL_FRM_LEFT         0x00000010L // Linker Absatzrand
-#define LB_REL_FRM_RIGHT        0x00000020L // Rechter Absatzrand
-
-#define LB_REL_PG_LEFT          0x00000040L // Linker Seitenrand
-#define LB_REL_PG_RIGHT         0x00000080L    // Rechter Seitenrand
-#define LB_REL_PG_FRAME         0x00000100L // Gesamte Seite
-#define LB_REL_PG_PRTAREA       0x00000200L    // Textbereich der Seite
-
-#define LB_FLY_REL_PG_LEFT      0x00000400L    // Linker Rahmenrand
-#define LB_FLY_REL_PG_RIGHT     0x00000800L    // Rechter Rahmenrand
-#define LB_FLY_REL_PG_FRAME     0x00001000L    // Gesamte Rahmen
-#define LB_FLY_REL_PG_PRTAREA   0x00002000L    // Rahmeninneres
-
-#define LB_REL_BASE				0x00010000L	// Zeichenausrichtung Basis
-#define LB_REL_CHAR				0x00020000L	// Zeichenausrichtung Zeichen
-#define LB_REL_ROW				0x00040000L	// Zeichenausrichtung Zeile
-
-// OD 10.11.2003 #i22305#
-#define LB_FLY_VERT_FRAME       0x00100000L // vertical entire frame
-#define LB_FLY_VERT_PRTAREA     0x00200000L // vertical frame text area
-
-// OD 11.11.2003 #i22341#
-#define LB_VERT_LINE            0x00400000L // vertical text line
-
-static RelationMap __FAR_DATA aRelationMap[] =
-{
-    {SwFPos::FRAME,  SwFPos::FRAME, LB_FRAME, text::RelOrientation::FRAME},
-    {SwFPos::PRTAREA,           SwFPos::PRTAREA,                LB_PRTAREA,             text::RelOrientation::PRINT_AREA},
-    {SwFPos::REL_PG_LEFT,       SwFPos::MIR_REL_PG_LEFT,        LB_REL_PG_LEFT,         text::RelOrientation::PAGE_LEFT},
-    {SwFPos::REL_PG_RIGHT,      SwFPos::MIR_REL_PG_RIGHT,       LB_REL_PG_RIGHT,        text::RelOrientation::PAGE_RIGHT},
-    {SwFPos::REL_FRM_LEFT,      SwFPos::MIR_REL_FRM_LEFT,       LB_REL_FRM_LEFT,        text::RelOrientation::FRAME_LEFT},
-    {SwFPos::REL_FRM_RIGHT,     SwFPos::MIR_REL_FRM_RIGHT,      LB_REL_FRM_RIGHT,       text::RelOrientation::FRAME_RIGHT},
-    {SwFPos::REL_PG_FRAME,      SwFPos::REL_PG_FRAME,           LB_REL_PG_FRAME,        text::RelOrientation::PAGE_FRAME},
-    {SwFPos::REL_PG_PRTAREA,    SwFPos::REL_PG_PRTAREA,         LB_REL_PG_PRTAREA,      text::RelOrientation::PAGE_PRINT_AREA},
-    {SwFPos::REL_CHAR,          SwFPos::REL_CHAR,               LB_REL_CHAR,            text::RelOrientation::CHAR},
-
-    {SwFPos::FLY_REL_PG_LEFT,       SwFPos::FLY_MIR_REL_PG_LEFT,    LB_FLY_REL_PG_LEFT,     text::RelOrientation::PAGE_LEFT},
-    {SwFPos::FLY_REL_PG_RIGHT,      SwFPos::FLY_MIR_REL_PG_RIGHT,   LB_FLY_REL_PG_RIGHT,    text::RelOrientation::PAGE_RIGHT},
-    {SwFPos::FLY_REL_PG_FRAME,      SwFPos::FLY_REL_PG_FRAME,       LB_FLY_REL_PG_FRAME,    text::RelOrientation::PAGE_FRAME},
-    {SwFPos::FLY_REL_PG_PRTAREA,    SwFPos::FLY_REL_PG_PRTAREA,     LB_FLY_REL_PG_PRTAREA,  text::RelOrientation::PAGE_PRINT_AREA},
-
-    {SwFPos::REL_BORDER,        SwFPos::REL_BORDER,             LB_VERT_FRAME,          text::RelOrientation::FRAME},
-    {SwFPos::REL_PRTAREA,       SwFPos::REL_PRTAREA,            LB_VERT_PRTAREA,        text::RelOrientation::PRINT_AREA},
-
-    // OD 10.11.2003 #i22305#
-    {SwFPos::FLY_REL_PG_FRAME,      SwFPos::FLY_REL_PG_FRAME,   LB_FLY_VERT_FRAME,      text::RelOrientation::FRAME},
-    {SwFPos::FLY_REL_PG_PRTAREA,    SwFPos::FLY_REL_PG_PRTAREA,     LB_FLY_VERT_PRTAREA,    text::RelOrientation::PRINT_AREA},
-
-    // OD 11.11.2003 #i22341#
-    {SwFPos::REL_LINE,  SwFPos::REL_LINE,   LB_VERT_LINE,   text::RelOrientation::TEXT_LINE}
-};
-
-static RelationMap __FAR_DATA aAsCharRelationMap[] =
-{
-    {SwFPos::REL_BASE,  SwFPos::REL_BASE,   LB_REL_BASE,    text::RelOrientation::FRAME},
-    {SwFPos::REL_CHAR,   SwFPos::REL_CHAR,   LB_REL_CHAR,   text::RelOrientation::FRAME},
-    {SwFPos::REL_ROW,    SwFPos::REL_ROW,   LB_REL_ROW,     text::RelOrientation::FRAME}
-};
-
-/*--------------------------------------------------------------------
-	Beschreibung: Seite verankert
- --------------------------------------------------------------------*/
-
-#define HORI_PAGE_REL	(LB_REL_PG_FRAME|LB_REL_PG_PRTAREA|LB_REL_PG_LEFT| \
-						LB_REL_PG_RIGHT)
-
-static FrmMap __FAR_DATA aHPageMap[] =
-{
-    {SwFPos::LEFT,          SwFPos::MIR_LEFT,       text::HoriOrientation::LEFT,      HORI_PAGE_REL},
-    {SwFPos::RIGHT,         SwFPos::MIR_RIGHT,      text::HoriOrientation::RIGHT,     HORI_PAGE_REL},
-    {SwFPos::CENTER_HORI,   SwFPos::CENTER_HORI,    text::HoriOrientation::CENTER,    HORI_PAGE_REL},
-    {SwFPos::FROMLEFT,      SwFPos::MIR_FROMLEFT,   text::HoriOrientation::NONE,      HORI_PAGE_REL}
-};
-
-static FrmMap __FAR_DATA aHPageHtmlMap[] =
-{
-    {SwFPos::FROMLEFT,      SwFPos::MIR_FROMLEFT,   text::HoriOrientation::NONE,      LB_REL_PG_FRAME}
-};
 
 #define VERT_PAGE_REL	(LB_REL_PG_FRAME|LB_REL_PG_PRTAREA)
 
-static FrmMap __FAR_DATA aVPageMap[] =
-{
-    {SwFPos::TOP,           SwFPos::TOP,            text::VertOrientation::TOP,       VERT_PAGE_REL},
-    {SwFPos::BOTTOM,        SwFPos::BOTTOM,         text::VertOrientation::BOTTOM,    VERT_PAGE_REL},
-    {SwFPos::CENTER_VERT,   SwFPos::CENTER_VERT,    text::VertOrientation::CENTER,    VERT_PAGE_REL},
-    {SwFPos::FROMTOP,       SwFPos::FROMTOP,        text::VertOrientation::NONE,      VERT_PAGE_REL}
-};
 
-static FrmMap __FAR_DATA aVPageHtmlMap[] =
-{
-    {SwFPos::FROMTOP,       SwFPos::FROMTOP,        text::VertOrientation::NONE,      LB_REL_PG_FRAME}
-};
 
 /*--------------------------------------------------------------------
 	Beschreibung: Rahmen verankert
@@ -594,44 +475,7 @@ SvxSwFramePosString::StringId lcl_ChangeResIdToVerticalOrRTL(SvxSwFramePosString
     return eStringId;
 }
 
-// OD 12.11.2003 #i22341# - helper method in order to determine all possible
-// listbox relations in a relation map for a given relation
-sal_uLong lcl_GetLBRelationsForRelations( const sal_uInt16 _nRel )
-{
-    sal_uLong nLBRelations = 0L;
 
-    sal_uInt16 nRelMapSize = sizeof(aRelationMap) / sizeof(RelationMap);
-    for ( sal_uInt16 nRelMapPos = 0; nRelMapPos < nRelMapSize; ++nRelMapPos )
-    {
-        if ( aRelationMap[nRelMapPos].nRelation == _nRel )
-        {
-            nLBRelations |= aRelationMap[nRelMapPos].nLBRelation;
-        }
-    }
-
-    return nLBRelations;
-}
-
-// OD 14.11.2003 #i22341# - helper method on order to determine all possible
-// listbox relations in a relation map for a given string ID
-sal_uLong lcl_GetLBRelationsForStrID( const FrmMap* _pMap,
-                                  const SvxSwFramePosString::StringId _eStrId,
-                                  const bool _bUseMirrorStr )
-{
-    sal_uLong nLBRelations = 0L;
-
-    size_t nRelMapSize = lcl_GetFrmMapCount( _pMap );
-    for ( size_t nRelMapPos = 0; nRelMapPos < nRelMapSize; ++nRelMapPos )
-    {
-        if ( ( !_bUseMirrorStr && _pMap[nRelMapPos].eStrId == _eStrId ) ||
-             ( _bUseMirrorStr && _pMap[nRelMapPos].eMirrorStrId == _eStrId ) )
-        {
-            nLBRelations |= _pMap[nRelMapPos].nLBRelations;
-        }
-    }
-
-    return nLBRelations;
-}
 
 /*--------------------------------------------------------------------
 	Beschreibung:	StandardRahmenTabPage
@@ -652,128 +496,6 @@ namespace
 SwFrmPage::SwFrmPage ( Window *pParent, const SfxItemSet &rSet ) :
 	SfxTabPage		(pParent, SW_RES(TP_FRM_STD), rSet),
 
-    aSizeFL         (this, SW_RES(FL_SIZE)),
-    aWidthFT        (this, SW_RES(FT_WIDTH)),
-	aWidthAutoFT	(this, SW_RES(FT_WIDTH_AUTO)),
-	aWidthED		(this, SW_RES(ED_WIDTH)),
-	aRelWidthCB		(this, SW_RES(CB_REL_WIDTH)),
-	aAutoWidthCB	(this, SW_RES(CB_AUTOWIDTH)),
-	aHeightFT		(this, SW_RES(FT_HEIGHT)),
-	aHeightAutoFT	(this, SW_RES(FT_HEIGHT_AUTO)),
-	aHeightED		(this, SW_RES(ED_HEIGHT)),
-	aRelHeightCB	(this, SW_RES(CB_REL_HEIGHT)),
-	aAutoHeightCB	(this, SW_RES(CB_AUTOHEIGHT)),
-	aFixedRatioCB	(this, SW_RES(CB_FIXEDRATIO)),
-    aRealSizeBT     (this, SW_RES(BT_REALSIZE)),
-
-    aTypeSepFL     (this, SW_RES(FL_TYPE_SEP)),
-    aTypeFL        (this, SW_RES(FL_TYPE)),
-    aAnchorAtPageRB (this, SW_RES(RB_ANCHOR_PAGE)),
-	aAnchorAtParaRB	(this, SW_RES(RB_ANCHOR_PARA)),
-	aAnchorAtCharRB	(this, SW_RES(RB_ANCHOR_AT_CHAR)),
-	aAnchorAsCharRB	(this, SW_RES(RB_ANCHOR_AS_CHAR)),
-	aAnchorAtFrameRB(this, SW_RES(RB_ANCHOR_FRAME)),
-
-    aPositionFL     (this, SW_RES(FL_POSITION)),
-	aHorizontalFT	(this, SW_RES(FT_HORIZONTAL)),
-	aHorizontalDLB	(this, SW_RES(DLB_HORIZONTAL)),
-	aAtHorzPosFT	(this, SW_RES(FT_AT_HORZ_POS)),
-	aAtHorzPosED	(this, SW_RES(ED_AT_HORZ_POS)),
-	aHoriRelationFT (this, SW_RES(FT_HORI_RELATION)),
-	aHoriRelationLB (this, SW_RES(LB_HORI_RELATION)),
-	aMirrorPagesCB  (this, SW_RES(CB_MIRROR)),
-	aVerticalFT		(this, SW_RES(FT_VERTICAL)),
-	aVerticalDLB	(this, SW_RES(DLB_VERTICAL)),
-	aAtVertPosFT	(this, SW_RES(FT_AT_VERT_POS)),
-	aAtVertPosED	(this, SW_RES(ED_AT_VERT_POS)),
-	aVertRelationFT (this, SW_RES(FT_VERT_RELATION)),
-	aVertRelationLB (this, SW_RES(LB_VERT_RELATION)),
-    // OD 19.09.2003 #i18732# - new checkbox
-    aFollowTextFlowCB(this, SW_RES(CB_FOLLOWTEXTFLOW)),
-
-    aExampleWN      (this, SW_RES(WN_BSP)),
-
-    bAtHorzPosModified( sal_False ),
-    bAtVertPosModified( sal_False ),
-    bFormat(sal_False),
-    bNew(sal_True),
-    bNoModifyHdl(sal_True),
-    // --> OD 2009-08-31 #mongolianlayout# - no used
-//    bVerticalChanged(FALSE),
-    // <--
-    bIsVerticalFrame(sal_False),
-    // --> OD 2009-08-31 #mongolianlayou#
-    bIsVerticalL2R(sal_False),
-    // <--
-    bIsInRightToLeft(sal_False),
-    bHtmlMode(sal_False),
-    nHtmlMode(0),
-    nDlgType(0),
-    nUpperBorder(0),
-	nLowerBorder(0),
-    fWidthHeightRatio(1.0),
-    // OD 12.11.2003 #i22341#
-    mpToCharCntntPos( NULL ),
-
-    nOldH(text::HoriOrientation::CENTER),
-    nOldHRel(text::RelOrientation::FRAME),
-    nOldV(text::VertOrientation::TOP),
-    nOldVRel(text::RelOrientation::PRINT_AREA),
-    pVMap( 0 ),
-    pHMap( 0 ),
-    m_bAllowVertPositioning( true ),
-    m_bIsMathOLE( false ),
-    m_bIsMathBaselineAlignment( true )
-{
-	FreeResource();
-	SetExchangeSupport();
-
-	aRealSizeBT.SetAccessibleRelationMemberOf(&aSizeFL);
-
-	Link aLk = LINK(this, SwFrmPage, RangeModifyHdl);
-	aWidthED.	 SetLoseFocusHdl( aLk );
-	aHeightED.	 SetLoseFocusHdl( aLk );
-	aAtHorzPosED.SetLoseFocusHdl( aLk );
-	aAtVertPosED.SetLoseFocusHdl( aLk );
-    // OD 25.09.2003 #i18732# - click handler for new checkbox
-    aFollowTextFlowCB.SetClickHdl( aLk );
-
-	aLk = LINK(this, SwFrmPage, ModifyHdl);
-	aWidthED.	 SetModifyHdl( aLk );
-	aHeightED.	 SetModifyHdl( aLk );
-	aAtHorzPosED.SetModifyHdl( aLk );
-	aAtVertPosED.SetModifyHdl( aLk );
-
-	aLk = LINK(this, SwFrmPage, AnchorTypeHdl);
-	aAnchorAtPageRB.SetClickHdl( aLk );
-	aAnchorAtParaRB.SetClickHdl( aLk );
-	aAnchorAtCharRB.SetClickHdl( aLk );
-	aAnchorAsCharRB.SetClickHdl( aLk );
-	aAnchorAtFrameRB.SetClickHdl( aLk );
-
-	aHorizontalDLB.SetSelectHdl(LINK(this, SwFrmPage, PosHdl));
-	aVerticalDLB.  SetSelectHdl(LINK(this, SwFrmPage, PosHdl));
-
-	aHoriRelationLB.SetSelectHdl(LINK(this, SwFrmPage, RelHdl));
-	aVertRelationLB.SetSelectHdl(LINK(this, SwFrmPage, RelHdl));
-
-	aMirrorPagesCB.SetClickHdl(LINK(this, SwFrmPage, MirrorHdl));
-
-	aLk = LINK(this, SwFrmPage, RelSizeClickHdl);
-	aRelWidthCB.SetClickHdl( aLk );
-	aRelHeightCB.SetClickHdl( aLk );
-
-	aAutoWidthCB.SetClickHdl( LINK( this, SwFrmPage, AutoWidthClickHdl ) );
-	aAutoHeightCB.SetClickHdl( LINK( this, SwFrmPage, AutoHeightClickHdl ) );
-}
-
-/*--------------------------------------------------------------------
-	Beschreibung:	Dtor
- --------------------------------------------------------------------*/
-
-SwFrmPage::~SwFrmPage()
-{
-}
 
 SfxTabPage* SwFrmPage::Create(Window *pParent, const SfxItemSet &rSet)
 {
@@ -782,12 +504,6 @@ SfxTabPage* SwFrmPage::Create(Window *pParent, const SfxItemSet &rSet)
 
 namespace
 {
-	void MoveControl( Control& _rCtrl, long _nOffsetY )
-	{
-		Point aPt( _rCtrl.GetPosPixel() );
-		aPt.Move( 0, _nOffsetY );
-		_rCtrl.SetPosPixel( aPt );
-	}
 }
 
 void SwFrmPage::EnableGraficMode( void )
@@ -843,17 +559,6 @@ void SwFrmPage::Reset( const SfxItemSet &rSet )
 
 	if (bFormat)
 	{
-		// Bei Formaten keine Ankerbearbeitung
-		aAnchorAtPageRB.Enable( sal_False );
-		aAnchorAtParaRB.Enable( sal_False );
-		aAnchorAtCharRB.Enable( sal_False );
-		aAnchorAsCharRB.Enable( sal_False );
-		aAnchorAtFrameRB.Enable( sal_False );
-        aTypeFL.Enable( sal_False );
-		aFixedRatioCB.Enable(sal_False);
-	}
-    else
-    {
         if (rAnchor.GetAnchorId() != FLY_AT_FLY && !pSh->IsFlyInFly())
             aAnchorAtFrameRB.Hide();
         // --> OD 2009-08-31 #mongolianlayout#
@@ -874,14 +579,6 @@ void SwFrmPage::Reset( const SfxItemSet &rSet )
 		//OS: nur fuer die Variante Einfuegen/Grafik/Eigenschaften
 		if(SFX_ITEM_SET == rSet.GetItemState(FN_PARAM_GRF_REALSIZE, sal_False, &pItem))
 			aGrfSize = ((const SvxSizeItem*)pItem)->GetSize();
-		else
-			pSh->GetGrfSize( aGrfSize );
-
-		if ( !bNew )
-		{
-			aRealSizeBT.SetClickHdl(LINK(this, SwFrmPage, RealSizeHdl));
-			EnableGraficMode();
-		}
 //		else
 //          aTypeFL.SetSizePixel(Size(aTypeFL.GetSizePixel().Width(), aSizeFL.GetSizePixel().Height()));
 
@@ -893,10 +590,6 @@ void SwFrmPage::Reset( const SfxItemSet &rSet )
 				SetText( SW_RESSTR(STR_OLE_INSERT));
 			else
 				SetText( SW_RESSTR(STR_OLE_EDIT));
-		}
-	}
-	else
-	{
 //      aTypeFL.SetSizePixel(Size(aTypeFL.GetSizePixel().Width(), aSizeFL.GetSizePixel().Height()));
 		aGrfSize = ((const SwFmtFrmSize&)rSet.Get(RES_FRM_SIZE)).GetSize();
 	}
@@ -1060,10 +753,6 @@ sal_Bool SwFrmPage::FillItemSet(SfxItemSet &rSet)
 		pOldItem = GetOldItem(rSet, FN_HORI_ORIENT);
 		sal_Bool bSame = sal_False;
 		if ((bNew == bFormat) && pOldItem)
-		{
-             bSame = static_cast< sal_Bool >(aHoriOrient == (SwFmtHoriOrient&)*pOldItem);
-		}
-		if ((bNew && !bFormat) || ((bAtHorzPosModified || bMod) && !bSame))
 		{
 			bRet |= 0 != rSet.Put( aHoriOrient );
 		}
@@ -1672,27 +1361,6 @@ sal_uInt16 SwFrmPage::GetMapPos( const FrmMap *pMap, ListBox &rAlignLB )
 	Beschreibung:
  --------------------------------------------------------------------*/
 
-RndStdIds SwFrmPage::GetAnchor()
-{
-    RndStdIds nRet = FLY_AT_PAGE;
-	if(aAnchorAtParaRB.IsChecked())
-    {
-        nRet = FLY_AT_PARA;
-    }
-	else if(aAnchorAtCharRB.IsChecked())
-    {
-        nRet = FLY_AT_CHAR;
-    }
-	else if(aAnchorAsCharRB.IsChecked())
-    {
-        nRet = FLY_AS_CHAR;
-    }
-	else if(aAnchorAtFrameRB.IsChecked())
-    {
-		nRet = FLY_AT_FLY;
-    }
-	return nRet;
-}
 
 /*--------------------------------------------------------------------
 	Beschreibung:	Bsp - Update
@@ -1754,12 +1422,6 @@ IMPL_LINK( SwFrmPage, RelSizeClickHdl, CheckBox *, pBtn )
 		aWidthED.ShowPercent(pBtn->IsChecked());
         if(pBtn->IsChecked())
             aWidthED.MetricField::SetMax(MAX_PERCENT_WIDTH);
-    }
-    else // pBtn == &aRelHeightCB
-    {
-		aHeightED.ShowPercent(pBtn->IsChecked());
-        if(pBtn->IsChecked())
-            aHeightED.MetricField::SetMax(MAX_PERCENT_HEIGHT);
     }
 
 	if (pBtn)	// Nur wenn Handler durch Aenderung des Controllers gerufen wurde
@@ -1978,67 +1640,6 @@ IMPL_LINK( SwFrmPage, PosHdl, ListBox *, pLB )
 
 	UpdateExample();
 
-	if (bHori)
-		bAtHorzPosModified = sal_True;
-	else
-		bAtVertPosModified = sal_True;
-
-	// Sonderbehandlung fuer HTML-Mode mit horz-vert-Abhaengigkeiten
-	if(bHtmlMode && nHtmlMode&HTMLMODE_SOME_ABS_POS &&
-            (FLY_AT_CHAR == GetAnchor()))
-	{
-		sal_Bool bSet = sal_False;
-		if(bHori)
-		{
-			// rechts ist nur unterhalb erlaubt - von links nur oben
-			// von links am Zeichen -> unterhalb
-            if((text::HoriOrientation::LEFT == nAlign || text::HoriOrientation::RIGHT == nAlign) &&
-					0 == aVerticalDLB.GetSelectEntryPos())
-			{
-                if(text::RelOrientation::FRAME == nRel)
-					aVerticalDLB.SelectEntryPos(1);
-				else
-					aVerticalDLB.SelectEntryPos(0);
-				bSet = sal_True;
-			}
-            else if(text::HoriOrientation::LEFT == nAlign && 1 == aVerticalDLB.GetSelectEntryPos())
-			{
-				aVerticalDLB.SelectEntryPos(0);
-				bSet = sal_True;
-			}
-            else if(text::HoriOrientation::NONE == nAlign && 1 == aVerticalDLB.GetSelectEntryPos())
-			{
-				aVerticalDLB.SelectEntryPos(0);
-				bSet = sal_True;
-			}
-			if(bSet)
-				PosHdl(&aVerticalDLB);
-		}
-		else
-		{
-            if(text::VertOrientation::TOP == nAlign)
-			{
-				if(1 == aHorizontalDLB.GetSelectEntryPos())
-				{
-					aHorizontalDLB.SelectEntryPos(0);
-					bSet = sal_True;
-				}
-				aHoriRelationLB.SelectEntryPos(1);
-			}
-            else if(text::VertOrientation::CHAR_BOTTOM == nAlign)
-			{
-				if(2 == aHorizontalDLB.GetSelectEntryPos())
-				{
-					aHorizontalDLB.SelectEntryPos(0);
-					bSet = sal_True;
-				}
-				aHoriRelationLB.SelectEntryPos(0) ;
-			}
-			if(bSet)
-				PosHdl(&aHorizontalDLB);
-		}
-
-	}
 	return 0;
 }
 
@@ -2079,14 +1680,6 @@ IMPL_LINK( SwFrmPage, RelHdl, ListBox *, pLB )
 }
 
 
-IMPL_LINK_INLINE_START( SwFrmPage, RealSizeHdl, Button *, EMPTYARG )
-{
-	aWidthED.SetUserValue( aWidthED. NormalizePercent(aGrfSize.Width() ), FUNIT_TWIP);
-	aHeightED.SetUserValue(aHeightED.NormalizePercent(aGrfSize.Height()), FUNIT_TWIP);
-    fWidthHeightRatio = aGrfSize.Height() ? double(aGrfSize.Width()) / double(aGrfSize.Height()) : 1.0;
-	UpdateExample();
-	return 0;
-}
 IMPL_LINK_INLINE_END( SwFrmPage, RealSizeHdl, Button *, EMPTYARG )
 
 
@@ -2169,51 +1762,6 @@ void SwFrmPage::Init(const SfxItemSet& rSet, sal_Bool bReset)
 	{
 		SwWrtShell* pSh = ((SwFrmDlg*)GetParent()->GetParent())->GetWrtShell();
 
-		// Size
-		const sal_Bool bSizeFixed = pSh->IsSelObjProtected( FLYPROTECT_FIXED );
-
-		aWidthED .Enable( !bSizeFixed );
-		aHeightED.Enable( !bSizeFixed );
-
-        // size controls for math OLE objects
-        if ( DLG_FRM_OLE == nDlgType && ! bNew )
-        {
-            // disable width and height for math objects
-            const SvGlobalName& rFactNm( pSh->GetOLEObject()->getClassID() );
-
-            struct _GlobalNameId {
-                sal_uInt32 n1;
-                sal_uInt16 n2, n3;
-                sal_uInt8 b8, b9, b10, b11, b12, b13, b14, b15;
-            } aGlbNmIds[4] = { { SO3_SM_CLASSID_60 }, { SO3_SM_CLASSID_50 },
-                               { SO3_SM_CLASSID_40 }, { SO3_SM_CLASSID_30 } };
-
-            for ( int i = 0; i < 4; ++i ) {
-                const _GlobalNameId& rId = aGlbNmIds[ i ];
-
-                SvGlobalName aGlbNm( rId.n1, rId.n2, rId.n3,
-                                     rId.b8, rId.b9, rId.b10, rId.b11,
-                                     rId.b12, rId.b13, rId.b14, rId.b15 );
-
-                if( rFactNm == aGlbNm )
-                {
-                    // disable size controls for math OLE objects
-                    aWidthFT.Disable();
-                    aWidthED.Disable();
-                    aRelWidthCB.Disable();
-                    aHeightFT.Disable();
-                    aHeightED.Disable();
-                    aRelHeightCB.Disable();
-                    aFixedRatioCB.Disable();
-                    aRealSizeBT.Disable();
-                    break;
-                }
-            }
-
-            // TODO/LATER: get correct aspect
-            if(0 != (pSh->GetOLEObject()->getStatus( embed::Aspects::MSOLE_CONTENT ) & embed::EmbedMisc::MS_EMBED_RECOMPOSEONRESIZE ) )
-                aRealSizeBT.Disable();
-        }
 	}
 
 	const SwFmtFrmSize& rSize = (const SwFmtFrmSize&)rSet.Get(RES_FRM_SIZE);
@@ -2277,20 +1825,6 @@ void SwFrmPage::Init(const SfxItemSet& rSet, sal_Bool bReset)
 	nLowerBorder = rUL.GetLower();
 
 	if(SFX_ITEM_SET == rSet.GetItemState(FN_KEEP_ASPECT_RATIO))
-	{
-		aFixedRatioCB.Check(((const SfxBoolItem&)rSet.Get(FN_KEEP_ASPECT_RATIO)).GetValue());
-		aFixedRatioCB.SaveValue();
-	}
-
-	// Spalten
-	SwFmtCol aCol( (const SwFmtCol&)rSet.Get(RES_COL) );
-	::FitToActualSize( aCol, (sal_uInt16)rSize.GetWidth() );
-
-	RndStdIds eAnchorId = (RndStdIds)GetAnchor();
-
-	if ( bNew && !bFormat )
-        InitPos(eAnchorId, USHRT_MAX, 0, USHRT_MAX, USHRT_MAX, LONG_MAX, LONG_MAX);
-	else
 	{
 		const SwFmtHoriOrient& rHori = (const SwFmtHoriOrient&)rSet.Get(RES_HORI_ORIENT);
 		const SwFmtVertOrient& rVert = (const SwFmtVertOrient&)rSet.Get(RES_VERT_ORIENT);
@@ -2452,15 +1986,6 @@ SfxTabPage* SwGrfExtPage::Create( Window *pParent, const SfxItemSet &rSet )
 void SwGrfExtPage::Reset(const SfxItemSet &rSet)
 {
 	const SfxPoolItem* pItem;
-	sal_uInt16 nHtmlMode = ::GetHtmlMode((const SwDocShell*)SfxObjectShell::Current());
-	bHtmlMode = nHtmlMode & HTMLMODE_ON ? sal_True : sal_False;
-
-	if( SFX_ITEM_SET == rSet.GetItemState( FN_PARAM_GRF_CONNECT, sal_True, &pItem)
-		&& ((const SfxBoolItem *)pItem)->GetValue() )
-	{
-		aBrowseBT.Enable();
-		aConnectED.SetReadOnly(sal_False);
-	}
 
 	ActivatePage(rSet);
 }
@@ -2554,48 +2079,6 @@ void SwGrfExtPage::ActivatePage(const SfxItemSet& rSet)
 	aBmpWin.Invalidate();
 }
 
-/*--------------------------------------------------------------------
-	Beschreibung:
- --------------------------------------------------------------------*/
-
-sal_Bool SwGrfExtPage::FillItemSet( SfxItemSet &rSet )
-{
-	sal_Bool bModified = sal_False;
-	if ( aMirrorHorzBox.GetSavedValue() != aMirrorHorzBox.IsChecked() ||
-		 aMirrorVertBox.GetSavedValue() != aMirrorVertBox.IsChecked() ||
-		 aAllPagesRB .GetSavedValue() != aAllPagesRB .IsChecked() ||
-		 aLeftPagesRB.GetSavedValue() != aLeftPagesRB.IsChecked() ||
-		 aRightPagesRB.GetSavedValue() != aRightPagesRB.IsChecked())
-	{
-		bModified = sal_True;
-
-		sal_Bool bHori = sal_False;
-
-		if (aMirrorHorzBox.IsChecked() &&
-				!aLeftPagesRB.IsChecked())
-			bHori = sal_True;
-
-        MirrorGraph eMirror;
-		eMirror = aMirrorVertBox.IsChecked() && bHori ?
-                    RES_MIRROR_GRAPH_BOTH : bHori ?
-                    RES_MIRROR_GRAPH_VERT : aMirrorVertBox.IsChecked() ?
-                    RES_MIRROR_GRAPH_HOR  : RES_MIRROR_GRAPH_DONT;
-
-		sal_Bool bMirror = !aAllPagesRB.IsChecked();
-		SwMirrorGrf aMirror( eMirror );
-		aMirror.SetGrfToggle(bMirror );
-		rSet.Put( aMirror );
-	}
-
-	if( aGrfName != aNewGrfName || aConnectED.IsModified() )
-	{
-		bModified = sal_True;
-		aGrfName = aConnectED.GetText();
-		rSet.Put( SvxBrushItem( aGrfName, aFilterName, GPOS_LT,
-								SID_ATTR_GRAF_GRAPHIC ));
-	}
-	return bModified;
-}
 /*--------------------------------------------------------------------
 	Beschreibung:
  --------------------------------------------------------------------*/
@@ -2922,13 +2405,6 @@ IMPL_LINK( SwFrmURLPage, InsertFileHdl, PushButton *, EMPTYARG )
 
 /* -----------------------------03.11.00 10:56--------------------------------
 
- ---------------------------------------------------------------------------*/
-void lcl_Move(Window& rWin, sal_Int32 nDiff)
-{
-	Point aPos(rWin.GetPosPixel());
-	aPos.Y() -= nDiff;
-	rWin.SetPosPixel(aPos);
-}
 
 /*-----------------13.11.96 13.15-------------------
 
@@ -2981,10 +2457,6 @@ SwFrmAddPage::~SwFrmAddPage()
 
 --------------------------------------------------*/
 
-SfxTabPage* SwFrmAddPage::Create(Window *pParent, const SfxItemSet &rSet)
-{
-	return new SwFrmAddPage(pParent, rSet);
-}
 
 /*-----------------13.11.96 13.14-------------------
 
@@ -3030,18 +2502,6 @@ void SwFrmAddPage::Reset(const SfxItemSet &rSet )
 		DBG_ASSERT(pWrtSh, "keine Shell?");
 		if( bNew || !aTmpName1.Len() )
 
-			switch( nDlgType )
-			{
-				case DLG_FRM_GRF:
-					aTmpName1 = pWrtSh->GetUniqueGrfName();
-					break;
-				case DLG_FRM_OLE:
-					aTmpName1 = pWrtSh->GetUniqueOLEName();
-					break;
-				default:
-					aTmpName1 = pWrtSh->GetUniqueFrameName();
-					break;
-			}
 
 		aNameED.SetText( aTmpName1 );
 		aNameED.SaveValue();
@@ -3089,62 +2549,6 @@ void SwFrmAddPage::Reset(const SfxItemSet &rSet )
 		aNameED.SetModifyHdl(LINK(this, SwFrmAddPage, EditModifyHdl));
 	}
 
-	if (!bNew)
-	{
-		SwFrmFmt* pFmt = pWrtSh->GetFlyFrmFmt();
-
-		if (pFmt)
-		{
-			const SwFmtChain &rChain = pFmt->GetChain();
-			const SwFlyFrmFmt* pFlyFmt;
-            String sNextChain, sPrevChain;
-			if ((pFlyFmt = rChain.GetPrev()) != 0)
-			{
-                sPrevChain = pFlyFmt->GetName();
-			}
-
-			if ((pFlyFmt = rChain.GetNext()) != 0)
-			{
-                sNextChain = pFlyFmt->GetName();
-			}
-            //determine chainable frames
-            ::std::vector< String > aPrevPageFrames;
-            ::std::vector< String > aThisPageFrames;
-            ::std::vector< String > aNextPageFrames;
-            ::std::vector< String > aRemainFrames;
-            pWrtSh->GetConnectableFrmFmts(*pFmt, sNextChain, sal_False,
-                            aPrevPageFrames, aThisPageFrames, aNextPageFrames, aRemainFrames );
-            lcl_InsertVectors(aPrevLB, aPrevPageFrames, aThisPageFrames, aNextPageFrames, aRemainFrames);
-            if(sPrevChain.Len())
-            {
-                if(LISTBOX_ENTRY_NOTFOUND == aPrevLB.GetEntryPos(sPrevChain))
-                    aPrevLB.InsertEntry(sPrevChain, 1);
-                aPrevLB.SelectEntry(sPrevChain);
-            }
-            else
-                aPrevLB.SelectEntryPos(0);
-            aPrevPageFrames.erase(aPrevPageFrames.begin(), aPrevPageFrames.end());
-            aNextPageFrames.erase(aNextPageFrames.begin(), aNextPageFrames.end());
-            aThisPageFrames.erase(aThisPageFrames.begin(), aThisPageFrames.end());
-            aRemainFrames.erase(aRemainFrames.begin(), aRemainFrames.end());
-
-
-            pWrtSh->GetConnectableFrmFmts(*pFmt, sPrevChain, sal_True,
-                            aPrevPageFrames, aThisPageFrames, aNextPageFrames, aRemainFrames );
-            lcl_InsertVectors(aNextLB, aPrevPageFrames, aThisPageFrames, aNextPageFrames, aRemainFrames);
-            if(sNextChain.Len())
-            {
-                if(LISTBOX_ENTRY_NOTFOUND == aNextLB.GetEntryPos(sNextChain))
-                    aNextLB.InsertEntry(sNextChain, 1);
-                aNextLB.SelectEntry(sNextChain);
-            }
-            else
-                aNextLB.SelectEntryPos(0);
-            Link aLink(LINK(this, SwFrmAddPage, ChainModifyHdl));
-            aPrevLB.SetSelectHdl(aLink);
-            aNextLB.SetSelectHdl(aLink);
-        }
-	}
 	// Pos Protected
 	const SvxProtectItem& rProt = (const SvxProtectItem& )rSet.Get(RES_PROTECT);
 	aProtectFrameCB.Check(rProt.IsPosProtected());
@@ -3312,36 +2716,3 @@ void	SwFrmAddPage::SetFormatUsed(sal_Bool bFmt)
 }
 /* -----------------------------08.08.2002 16:24------------------------------
 
- ---------------------------------------------------------------------------*/
-IMPL_LINK(SwFrmAddPage, ChainModifyHdl, ListBox*, pBox)
-{
-    String sCurrentPrevChain, sCurrentNextChain;
-    if(aPrevLB.GetSelectEntryPos())
-        sCurrentPrevChain = aPrevLB.GetSelectEntry();
-    if(aNextLB.GetSelectEntryPos())
-        sCurrentNextChain = aNextLB.GetSelectEntry();
-    SwFrmFmt* pFmt = pWrtSh->GetFlyFrmFmt();
-    if (pFmt)
-    {
-        sal_Bool bNextBox = &aNextLB == pBox;
-        ListBox& rChangeLB = bNextBox ? aPrevLB : aNextLB;
-        for(sal_uInt16 nEntry = rChangeLB.GetEntryCount(); nEntry > 1; nEntry--)
-            rChangeLB.RemoveEntry(nEntry - 1);
-        //determine chainable frames
-        ::std::vector< String > aPrevPageFrames;
-        ::std::vector< String > aThisPageFrames;
-        ::std::vector< String > aNextPageFrames;
-        ::std::vector< String > aRemainFrames;
-        pWrtSh->GetConnectableFrmFmts(*pFmt, bNextBox ? sCurrentNextChain : sCurrentPrevChain, !bNextBox,
-                        aPrevPageFrames, aThisPageFrames, aNextPageFrames, aRemainFrames );
-        lcl_InsertVectors(rChangeLB,
-                aPrevPageFrames, aThisPageFrames, aNextPageFrames, aRemainFrames);
-        String sToSelect = bNextBox ? sCurrentPrevChain : sCurrentNextChain;
-        if(rChangeLB.GetEntryPos(sToSelect) != LISTBOX_ENTRY_NOTFOUND)
-            rChangeLB.SelectEntry(sToSelect);
-        else
-            rChangeLB.SelectEntryPos(0);
-
-    }
-    return 0;
-}

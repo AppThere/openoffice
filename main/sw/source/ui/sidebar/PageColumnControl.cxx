@@ -104,15 +104,6 @@ IMPL_LINK(PageColumnControl, ImplColumnHdl, void *, pControl)
 	return 0;
 }
 
-IMPL_LINK(PageColumnControl, MoreButtonClickHdl_Impl, void *, EMPTYARG)
-{
-	mrPagePropPanel.GetBindings()->GetDispatcher()->Execute( FN_FORMAT_PAGE_COLUMN_DLG, SFX_CALLMODE_ASYNCHRON );
-
-	mrPagePropPanel.ClosePageColumnPopup();
-	return 0;
-}
-
-
 } } // end of namespace sw::sidebar
 
 /* vim: set noet sw=4 ts=4: */

@@ -66,26 +66,3 @@ SwMultiTOXMarkDlg::SwMultiTOXMarkDlg( Window* pParent, SwTOXMgr& rTOXMgr ) :
 }
 
 
-IMPL_LINK_INLINE_START( SwMultiTOXMarkDlg, SelectHdl, ListBox *, pBox )
-{
-	if(pBox->GetSelectEntryPos() != LISTBOX_ENTRY_NOTFOUND)
-	{	SwTOXMark* pMark = rMgr.GetTOXMark(pBox->GetSelectEntryPos());
-		aTextFT.SetText(pMark->GetTOXType()->GetTypeName());
-		nPos = pBox->GetSelectEntryPos();
-	}
-	return 0;
-}
-IMPL_LINK_INLINE_END( SwMultiTOXMarkDlg, SelectHdl, ListBox *, pBox )
-
-
-void SwMultiTOXMarkDlg::Apply()
-{
-	rMgr.SetCurTOXMark(nPos);
-}
-
-/*-----------------25.02.94 22:06-------------------
- dtor ueberladen
---------------------------------------------------*/
-
-
-SwMultiTOXMarkDlg::~SwMultiTOXMarkDlg() {}

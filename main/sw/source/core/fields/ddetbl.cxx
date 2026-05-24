@@ -73,37 +73,6 @@ SwDDETable::SwDDETable( SwTable& rTable, SwDDEFieldType* pDDEType,
 	}
 }
 
-__EXPORT SwDDETable::~SwDDETable()
-{
-	SwDDEFieldType* pFldTyp = (SwDDEFieldType*)aDepend.GetRegisteredIn();
-	SwDoc* pDoc = GetFrmFmt()->GetDoc();
-	if( !pDoc->IsInDtor() && aLines.Count() &&
-		GetTabSortBoxes()[0]->GetSttNd()->GetNodes().IsDocNodes() )
-		pFldTyp->DecRefCnt();
-
-	// sind wir der letzte Abhaengige vom "geloeschten Feld" dann loesche dieses
-	if( pFldTyp->IsDeleted() && pFldTyp->IsLastDepend() )
-	{
-		pFldTyp->Remove( &aDepend );
-		delete pFldTyp;
-	}
-}
-
-void SwDDETable::Modify( const SfxPoolItem* pOld, const SfxPoolItem* pNew )
-{
-	if( pNew && RES_UPDATEDDETBL == pNew->Which() )
-		ChangeContent();
-	else
-		SwTable::Modify( pOld, pNew );
-}
-
-void SwDDETable::SwClientNotify( const SwModify&, const SfxHint& rHint )
-{
-    const SwFieldHint* pHint = dynamic_cast<const SwFieldHint*>( &rHint );
-    if ( pHint )
-        // replace DDETable by real table
-        NoDDETable();
-}
 
 void SwDDETable::ChangeContent()
 {
@@ -150,10 +119,6 @@ void SwDDETable::ChangeContent()
 		pDoc->SetFieldsDirty( true, NULL, 0 );
 }
 
-SwDDEFieldType* SwDDETable::GetDDEFldType()
-{
-	return (SwDDEFieldType*)aDepend.GetRegisteredIn();
-}
 
 sal_Bool SwDDETable::NoDDETable()
 {
@@ -169,7 +134,6 @@ sal_Bool SwDDETable::NoDDETable()
 	if( !pNd->GetNodes().IsDocNodes() )
 		return sal_False;
 
-	SwTableNode* pTblNd = pNd->FindTableNode();
 	ASSERT( pTblNd, "wo steht denn die Tabelle ?");
 
 	SwTable* pNewTbl = new SwTable( *this );
@@ -178,7 +142,6 @@ sal_Bool SwDDETable::NoDDETable()
 	pNewTbl->GetTabSortBoxes().Insert( &GetTabSortBoxes(), 0,
 						  GetTabSortBoxes().Count()  ); // move die Inh. Boxen
 	GetTabSortBoxes().Remove( (sal_uInt16)0, GetTabSortBoxes().Count() );
-
 	pNewTbl->GetTabLines().Insert( &GetTabLines(),0 );                      // move die Lines
 	GetTabLines().Remove( 0, GetTabLines().Count() );
 

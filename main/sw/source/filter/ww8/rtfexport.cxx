@@ -98,100 +98,6 @@ const sal_Char __FAR_DATA RtfExport::sNewLine[] = "\015\012";
 // be used
 #define DEF_ENCODING            RTL_TEXTENCODING_ASCII_US
 
-AttributeOutputBase& RtfExport::AttrOutput() const
-{
-    return *m_pAttrOutput;
-}
-
-MSWordSections& RtfExport::Sections() const
-{
-    return *m_pSections;
-}
-
-RtfSdrExport& RtfExport::SdrExporter() const
-{
-    return *m_pSdrExport;
-}
-
-bool RtfExport::HackIsWW8OrHigher() const
-{
-    return true;
-}
-
-bool RtfExport::CollapseScriptsforWordOk( sal_uInt16 nScript, sal_uInt16 nWhich )
-{
-    // FIXME is this actually true for rtf? - this is copied from DOCX
-    if ( nScript == i18n::ScriptType::ASIAN )
-    {
-        // for asian in ww8, there is only one fontsize
-        // and one fontstyle (posture/weight)
-        switch ( nWhich )
-        {
-            case RES_CHRATR_FONTSIZE:
-            case RES_CHRATR_POSTURE:
-            case RES_CHRATR_WEIGHT:
-                return false;
-            default:
-                break;
-        }
-    }
-    else if ( nScript != i18n::ScriptType::COMPLEX )
-    {
-        // for western in ww8, there is only one fontsize
-        // and one fontstyle (posture/weight)
-        switch ( nWhich )
-        {
-            case RES_CHRATR_CJK_FONTSIZE:
-            case RES_CHRATR_CJK_POSTURE:
-            case RES_CHRATR_CJK_WEIGHT:
-                return false;
-            default:
-                break;
-        }
-    }
-    return true;
-}
-
-void RtfExport::AppendBookmarks( const SwTxtNode& rNode, xub_StrLen nAktPos, xub_StrLen nLen )
-{
-    OSL_TRACE("%s", OSL_THIS_FUNC);
-
-    std::vector< OUString > aStarts;
-    std::vector< OUString > aEnds;
-
-    IMarkVector aMarks;
-    if ( GetBookmarks( rNode, nAktPos, nAktPos + nLen, aMarks ) )
-    {
-        for ( IMarkVector::const_iterator it = aMarks.begin(), end = aMarks.end();
-                it < end; ++it )
-        {
-            IMark* pMark = (*it);
-            xub_StrLen nStart = pMark->GetMarkStart().nContent.GetIndex();
-            xub_StrLen nEnd = pMark->GetMarkEnd().nContent.GetIndex();
-
-            if ( nStart == nAktPos )
-                aStarts.push_back( pMark->GetName() );
-
-            if ( nEnd == nAktPos )
-                aEnds.push_back( pMark->GetName() );
-        }
-    }
-
-    m_pAttrOutput->WriteBookmarks_Impl( aStarts, aEnds );
-}
-
-void RtfExport::AppendBookmark( const OUString& rName, bool /*bSkip*/ )
-{
-    OSL_TRACE("%s", OSL_THIS_FUNC);
-
-    std::vector<OUString> aStarts;
-    std::vector<OUString> aEnds;
-
-    aStarts.push_back(rName);
-    aEnds.push_back(rName);
-
-    m_pAttrOutput->WriteBookmarks_Impl(aStarts, aEnds);
-}
 
 //For i120928,to export graphic of bullet for RTF filter
 void RtfExport::ExportGrfBullet(const SwTxtNode& /* rNd */)
@@ -206,26 +112,6 @@ void RtfExport::WriteChar( sal_Unicode )
     /* WriteChar() has nothing to do for rtf. */
 }
 
-static bool IsExportNumRule( const SwNumRule& rRule, sal_uInt8* pEnd = 0 )
-{
-    sal_uInt8 nEnd = MAXLEVEL;
-    while( nEnd-- && !rRule.GetNumFmt( nEnd ))
-        ;
-    ++nEnd;
-
-    const SwNumFmt* pNFmt;
-    sal_uInt8 nLvl;
-
-    for( nLvl = 0; nLvl < nEnd; ++nLvl )
-        if( SVX_NUM_NUMBER_NONE != ( pNFmt = &rRule.Get( nLvl ))
-                ->GetNumberingType() || pNFmt->GetPrefix().Len() ||
-                (pNFmt->GetSuffix().Len() && pNFmt->GetSuffix() != aDotStr ))
-            break;
-
-    if( pEnd )
-        *pEnd = nEnd;
-    return nLvl != nEnd;
-}
 
 void RtfExport::BuildNumbering()
 {
@@ -237,12 +123,6 @@ void RtfExport::BuildNumbering()
         --n;
         if( n == rListTbl.Count() )
             pRule = (SwNumRule*)pDoc->GetOutlineNumRule();
-        else
-        {
-            pRule = rListTbl[ n ];
-            if( !pDoc->IsUsed( *pRule ))
-                continue;
-        }
 
         if( IsExportNumRule( *pRule ))
             GetId( *pRule );
@@ -285,10 +165,6 @@ void RtfExport::WriteRevTab()
         const SwRedline* pRedl = pDoc->GetRedlineTbl()[ i ];
 
         GetRedline(SW_MOD()->GetRedlineAuthor(pRedl->GetAuthor()));
-    }
-
-    // Now write the table
-    Strm() << '{' << OOO_STRING_SVTOOLS_RTF_IGNORE << OOO_STRING_SVTOOLS_RTF_REVTBL << ' ';
     for(sal_uInt16 i = 0; i < m_aRedlineTbl.size(); ++i)
     {
         const String* pAuthor = GetRedline(i);
@@ -829,10 +705,6 @@ SvStream& RtfExport::OutULong( sal_uLong nVal )
     return m_pWriter->OutULong( Strm(), nVal );
 }
 
-SvStream& RtfExport::OutLong( long nVal )
-{
-    return m_pWriter->OutLong( Strm(), nVal );
-}
 
 void RtfExport::OutUnicode(const sal_Char *pToken, const String &rContent)
 {
@@ -864,88 +736,6 @@ OString RtfExport::OutHex(sal_uLong nHex, sal_uInt8 nLen)
     return OString(pStr);
 }
 
-OString RtfExport::OutChar(sal_Unicode c, int *pUCMode, rtl_TextEncoding eDestEnc)
-{
-    OStringBuffer aBuf;
-    const sal_Char* pStr = 0;
-    // 0x0b instead of \n, etc because of the replacements in SwAttrIter::GetSnippet()
-    switch (c)
-    {
-        case 0x0b:
-            // hard line break
-            pStr = OOO_STRING_SVTOOLS_RTF_LINE;
-            break;
-        case '\t':
-            pStr = OOO_STRING_SVTOOLS_RTF_TAB;
-            break;
-        case '\\':
-        case '}':
-        case '{':
-            aBuf.append('\\');
-            aBuf.append((sal_Char)c);
-            break;
-        case 0xa0:
-            // non-breaking space
-            pStr = "\\~";
-            break;
-        case 0x1e:
-            // non-breaking hyphen
-            pStr = "\\_";
-            break;
-        case 0x1f:
-            // optional hyphen
-            pStr = "\\-";
-            break;
-        default:
-            if (c >= ' ' && c <= '~')
-                aBuf.append((sal_Char)c);
-            else {
-                //If we can't convert to the dest encoding, or if
-                //its an uncommon multibyte sequence which most
-                //readers won't be able to handle correctly, then
-                //If we can't convert to the dest encoding, then
-                //export as unicode
-                OUString sBuf(&c, 1);
-                OString sConverted;
-                sal_uInt32 nFlags =
-                    RTL_UNICODETOTEXT_FLAGS_UNDEFINED_ERROR |
-                    RTL_UNICODETOTEXT_FLAGS_INVALID_ERROR;
-                bool bWriteAsUnicode = !(sBuf.convertToString(&sConverted,
-                            eDestEnc, nFlags))
-                    || (RTL_TEXTENCODING_UTF8==eDestEnc); // #i43933# do not export UTF-8 chars in RTF;
-                if (bWriteAsUnicode)
-                    sBuf.convertToString(&sConverted,
-                            eDestEnc, OUSTRING_TO_OSTRING_CVTFLAGS);
-                const sal_Int32 nLen = sConverted.getLength();
-
-                if (bWriteAsUnicode && pUCMode)
-                {
-                    // then write as unicode - character
-                    if (*pUCMode != nLen)
-                    {
-                        aBuf.append("\\uc");
-                        aBuf.append((sal_Int32)nLen);
-                        // #i47831# add an additional whitespace, so that "document whitespaces" are not ignored.
-                        aBuf.append(' ');
-                        *pUCMode = nLen;
-                    }
-                    aBuf.append("\\u");
-                    aBuf.append((sal_Int32)c);
-                }
-
-                for (sal_Int32 nI = 0; nI < nLen; ++nI)
-                {
-                    aBuf.append("\\'");
-                    aBuf.append(OutHex(sConverted.getStr()[nI], 2));
-                }
-            }
-    }
-    if (pStr) {
-        aBuf.append(pStr);
-        aBuf.append(' ');
-    }
-    return aBuf.makeStringAndClear();
-}
 
 OString RtfExport::OutString(const String &rStr, rtl_TextEncoding eDestEnc)
 {
@@ -994,13 +784,6 @@ void RtfExport::InsColor( const Color& rCol )
             return; // Already in the table
         else if ((*it).second == COL_AUTO)
             bAutoColorInTable = true;
-    }
-
-    if (rCol.GetColor() == COL_AUTO)
-		// COL_AUTO gets value 0
-        n = 0;
-    else
-    {
 		// other colors get values >0
         n = m_aColTbl.size();
         if (!bAutoColorInTable)
@@ -1272,14 +1055,6 @@ void RtfExport::WriteHeaderFooter(const SwFrmFmt& rFmt, bool bHeader, const sal_
     OSL_TRACE("%s end", OSL_THIS_FUNC);
 }
 
-class SwRTFWriter : public Writer
-{
-    bool        m_bOutOutlineOnly;
-    public:
-               SwRTFWriter( const String& rFilterName, const String& rBaseURL );
-               virtual ~SwRTFWriter();
-               virtual sal_uLong WriteStream();
-};
 
 SwRTFWriter::SwRTFWriter( const String& rFltName, const String & rBaseURL )
 {
@@ -1301,10 +1076,5 @@ sal_uLong SwRTFWriter::WriteStream()
     return 0;
 }
 
-extern "C" SAL_DLLPUBLIC_EXPORT void SAL_CALL ExportRTF( const String& rFltName, const String& rBaseURL, WriterRef& xRet )
-{
-    OSL_TRACE("%s", OSL_THIS_FUNC);
-    xRet = new SwRTFWriter( rFltName, rBaseURL );
-}
 
 /* vi:set shiftwidth=4 expandtab: */

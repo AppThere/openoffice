@@ -134,58 +134,8 @@ sal_uInt16 MSWordExportBase::GetId( const SwNumRule& rNumRule )
     return nRet;
 }
 
-//GetFirstLineOffset should problem never appear unadorned apart from
-//here in the ww export filter
-sal_Int16 GetWordFirstLineOffset(const SwNumFmt &rFmt)
-{
-    ASSERT( rFmt.GetPositionAndSpaceMode() == SvxNumberFormat::LABEL_WIDTH_AND_POSITION,
-            "<GetWordFirstLineOffset> - misusage: position-and-space-mode does not equal LABEL_WIDTH_AND_POSITION" );
 
-    short nFirstLineOffset;
-    if (rFmt.GetNumAdjust() == SVX_ADJUST_RIGHT)
-        nFirstLineOffset = -rFmt.GetCharTextDistance();
-    else
-        nFirstLineOffset = rFmt.GetFirstLineOffset();
-    return nFirstLineOffset;
-}
 
-void WW8Export::WriteNumbering()
-{
-    if ( !pUsedNumTbl )
-        return; // no numbering is used
-
-    // list formats - LSTF
-    pFib->fcPlcfLst = pTableStrm->Tell();
-    SwWW8Writer::WriteShort( *pTableStrm, pUsedNumTbl->Count() );
-    NumberingDefinitions();
-    // set len to FIB
-    pFib->lcbPlcfLst = pTableStrm->Tell() - pFib->fcPlcfLst;
-
-    // list formats - LVLF
-    AbstractNumberingDefinitions();
-
-    // list formats - LFO
-    OutOverrideListTab();
-
-    // list formats - ListNames
-    OutListNamesTab();
-}
-
-void WW8AttributeOutput::NumberingDefinition( sal_uInt16 nId, const SwNumRule &rRule )
-{
-    SwWW8Writer::WriteLong( *m_rWW8Export.pTableStrm, nId );
-    SwWW8Writer::WriteLong( *m_rWW8Export.pTableStrm, nId );
-
-    // mit keinen Styles verbunden
-    for ( int i = 0; i < WW8ListManager::nMaxLevel; ++i )
-        SwWW8Writer::WriteShort( *m_rWW8Export.pTableStrm, 0xFFF );
-
-    sal_uInt8 nFlags = 0, nDummy = 0;
-    if ( rRule.IsContinusNum() )
-        nFlags |= 0x1;
-
-    *m_rWW8Export.pTableStrm << nFlags << nDummy;
-}
 
 void MSWordExportBase::NumberingDefinitions()
 {
@@ -203,168 +153,7 @@ void MSWordExportBase::NumberingDefinitions()
     }
 }
 
-static sal_uInt8 GetLevelNFC(  sal_uInt16 eNumType, const SfxItemSet *pOutSet)
-{
-    sal_uInt8 nRet = 0;
-    switch( eNumType )
-    {
-    case SVX_NUM_CHARS_UPPER_LETTER:
-    case SVX_NUM_CHARS_UPPER_LETTER_N:  nRet = 3;       break;
-    case SVX_NUM_CHARS_LOWER_LETTER:
-    case SVX_NUM_CHARS_LOWER_LETTER_N:  nRet = 4;       break;
-    case SVX_NUM_ROMAN_UPPER:           nRet = 1;       break;
-    case SVX_NUM_ROMAN_LOWER:           nRet = 2;       break;
 
-    case SVX_NUM_BITMAP:
-    case SVX_NUM_CHAR_SPECIAL:         nRet = 23;      break;
-    case SVX_NUM_FULL_WIDTH_ARABIC: nRet = 14; break;
-    case SVX_NUM_CIRCLE_NUMBER: nRet = 18;break;
-    case SVX_NUM_NUMBER_LOWER_ZH:
-        nRet = 35;
-        if ( pOutSet ) {
-            const SvxLanguageItem rLang = (const SvxLanguageItem&) pOutSet->Get( RES_CHRATR_CJK_LANGUAGE,true);
-            const LanguageType eLang = rLang.GetLanguage();
-            if (LANGUAGE_CHINESE_SIMPLIFIED ==eLang) {
-                nRet = 39;
-            }
-        }
-        break;
-    case SVX_NUM_NUMBER_UPPER_ZH: nRet = 38; break;
-    case SVX_NUM_NUMBER_UPPER_ZH_TW: nRet = 34;break;
-    case SVX_NUM_TIAN_GAN_ZH: nRet = 30; break;
-    case SVX_NUM_DI_ZI_ZH: nRet = 31; break;
-    case SVX_NUM_NUMBER_TRADITIONAL_JA: nRet = 16; break;
-    case SVX_NUM_AIU_FULLWIDTH_JA: nRet = 20; break;
-    case SVX_NUM_AIU_HALFWIDTH_JA: nRet = 12; break;
-    case SVX_NUM_IROHA_FULLWIDTH_JA: nRet = 21; break;
-    case SVX_NUM_IROHA_HALFWIDTH_JA: nRet = 13; break;
-    case style::NumberingType::HANGUL_SYLLABLE_KO: nRet = 24; break;// ganada
-    case style::NumberingType::HANGUL_JAMO_KO: nRet = 25; break;// chosung
-    case style::NumberingType::HANGUL_CIRCLED_SYLLABLE_KO: nRet = 24; break;
-    case style::NumberingType::HANGUL_CIRCLED_JAMO_KO: nRet = 25; break;
-    case style::NumberingType::NUMBER_HANGUL_KO: nRet = 41; break;
-    case style::NumberingType::NUMBER_UPPER_KO: nRet = 44; break;
-    case SVX_NUM_NUMBER_NONE:           nRet = 0xff;    break;
-    }
-    return nRet;
-}
-
-void WW8AttributeOutput::NumberingLevel( sal_uInt8 /*nLevel*/,
-        sal_uInt16 nStart,
-        sal_uInt16 nNumberingType,
-        SvxAdjust eAdjust,
-        const sal_uInt8 *pNumLvlPos,
-        sal_uInt8 nFollow,
-        const wwFont *pFont,
-        const SfxItemSet *pOutSet,
-        sal_Int16 nIndentAt,
-        sal_Int16 nFirstLineIndex,
-        sal_Int16 nListTabPos,
-        const String &rNumberingString,
-        const SvxBrushItem* pBrush //For i120928,to transfer graphic of bullet
-    )
-{
-    // Start value
-    SwWW8Writer::WriteLong( *m_rWW8Export.pTableStrm, nStart );
-
-    // Type
-    *m_rWW8Export.pTableStrm << GetLevelNFC( nNumberingType ,pOutSet);
-
-    // Justification
-    sal_uInt8 nAlign;
-    switch ( eAdjust )
-    {
-    case SVX_ADJUST_CENTER:
-        nAlign = 1;
-        break;
-    case SVX_ADJUST_RIGHT:
-        nAlign = 2;
-        break;
-    default:
-        nAlign = 0;
-        break;
-    }
-    *m_rWW8Export.pTableStrm << nAlign;
-
-    // Write the rgbxchNums[9], positions of placeholders for paragraph
-    // numbers in the text
-    m_rWW8Export.pTableStrm->Write( pNumLvlPos, WW8ListManager::nMaxLevel );
-
-    // Type of the character between the bullet and the text
-    *m_rWW8Export.pTableStrm << nFollow;
-
-    // dxaSoace/dxaIndent (Word 6 compatibility)
-    SwWW8Writer::WriteLong( *m_rWW8Export.pTableStrm, 0 );
-    SwWW8Writer::WriteLong( *m_rWW8Export.pTableStrm, 0 );
-
-    // cbGrpprlChpx
-    WW8Bytes aCharAtrs;
-    if ( pOutSet )
-    {
-        WW8Bytes* pOldpO = m_rWW8Export.pO;
-        m_rWW8Export.pO = &aCharAtrs;
-        if ( pFont )
-        {
-            sal_uInt16 nFontID = m_rWW8Export.maFontHelper.GetId( *pFont );
-
-            if ( m_rWW8Export.bWrtWW8 )
-            {
-                m_rWW8Export.InsUInt16( NS_sprm::LN_CRgFtc0 );
-                m_rWW8Export.InsUInt16( nFontID );
-                m_rWW8Export.InsUInt16( NS_sprm::LN_CRgFtc2 );
-            }
-            else
-                m_rWW8Export.pO->Insert( 93, m_rWW8Export.pO->Count() );
-            m_rWW8Export.InsUInt16( nFontID );
-        }
-
-        m_rWW8Export.OutputItemSet( *pOutSet, false, true, i18n::ScriptType::LATIN, m_rWW8Export.mbExportModeRTF );
-	//For i120928,achieve graphic's index of bullet from the bullet bookmark
-	if (SVX_NUM_BITMAP == nNumberingType && pBrush)
-	{
-		int nIndex = m_rWW8Export.GetGrfIndex(*pBrush);
-		if ( nIndex != -1 )
-		{
-			m_rWW8Export.InsUInt16(0x6887);
-			m_rWW8Export.InsUInt32(nIndex);
-			m_rWW8Export.InsUInt16(0x4888);
-			m_rWW8Export.InsUInt16(1);
-		}
-	}
-
-        m_rWW8Export.pO = pOldpO;
-    }
-    *m_rWW8Export.pTableStrm << sal_uInt8( aCharAtrs.Count() );
-
-    // cbGrpprlPapx
-    sal_uInt8 aPapSprms [] = {
-        0x5e, 0x84, 0, 0,               // sprmPDxaLeft
-        0x60, 0x84, 0, 0,               // sprmPDxaLeft1
-        0x15, 0xc6, 0x05, 0x00, 0x01, 0, 0, 0x06
-    };
-    *m_rWW8Export.pTableStrm << sal_uInt8( sizeof( aPapSprms ) );
-
-    // reserved
-    SwWW8Writer::WriteShort( *m_rWW8Export.pTableStrm, 0 );
-
-    // pap sprms
-    sal_uInt8* pData = aPapSprms + 2;
-    Set_UInt16( pData, nIndentAt );
-    pData += 2;
-    Set_UInt16( pData, nFirstLineIndex );
-    pData += 5;
-    Set_UInt16( pData, nListTabPos );
-
-    m_rWW8Export.pTableStrm->Write( aPapSprms, sizeof( aPapSprms ));
-
-    // write Chpx
-    if( aCharAtrs.Count() )
-        m_rWW8Export.pTableStrm->Write( aCharAtrs.GetData(), aCharAtrs.Count() );
-
-    // write the num string
-    SwWW8Writer::WriteShort( *m_rWW8Export.pTableStrm, rNumberingString.Len() );
-    SwWW8Writer::WriteString16( *m_rWW8Export.pTableStrm, rNumberingString, false );
-}
 
 void MSWordExportBase::AbstractNumberingDefinitions()
 {
@@ -397,35 +186,6 @@ void MSWordExportBase::AbstractNumberingDefinitions()
             if ( rFmt.GetPositionAndSpaceMode() == SvxNumberFormat::LABEL_WIDTH_AND_POSITION )
             {
                 nFollow = 2;     // ixchFollow: 0 - tab, 1 - blank, 2 - nothing
-            }
-            else if ( rFmt.GetPositionAndSpaceMode() == SvxNumberFormat::LABEL_ALIGNMENT )
-            {
-                switch ( rFmt.GetLabelFollowedBy() )
-                {
-                    case SvxNumberFormat::LISTTAB:
-                    {
-			// 0 (tab) unless there would be no content before the tab, in which case 2 (nothing)
-			nFollow = (SVX_NUM_NUMBER_NONE != rFmt.GetNumberingType()) ? 0 : 2;
-                    }
-                    break;
-                    case SvxNumberFormat::SPACE:
-                    {
-			// 1 (space) unless there would be no content before the space in which case 2 (nothing)
-			nFollow = (SVX_NUM_NUMBER_NONE != rFmt.GetNumberingType()) ? 1 : 2;
-                    }
-                    break;
-                    case SvxNumberFormat::NOTHING:
-                    {
-                        nFollow = 2;
-                    }
-                    break;
-                    default:
-                    {
-                        nFollow = 0;
-                        ASSERT( false,
-                                "unknown GetLabelFollowedBy() return value" );
-                    }
-                }
             }
             // <--
 
@@ -835,23 +595,6 @@ void MSWordExportBase::SubstituteBullet( String& rNumStr,
      delete pConvert;
 }
 
-static void SwWw8_InsertAnlText( const String& rStr, sal_uInt8*& rpCh,
-                                 sal_uInt16& rCharLen, SVBT8& r8Len )
-{
-    sal_uInt8 nb = 0;
-    WW8Bytes aO;
-    SwWW8Writer::InsAsString8( aO, rStr, RTL_TEXTENCODING_MS_1252 );
-
-    sal_uInt16 nCnt = aO.Count();
-    if( nCnt && nCnt < rCharLen )
-    {
-        nb = (sal_uInt8)nCnt;
-        memcpy( rpCh, aO.GetData(), nCnt );
-        rpCh += nCnt;
-        rCharLen = rCharLen - nCnt;
-    }
-    ByteToSVBT8( nb, r8Len );
-}
 
 void WW8Export::BuildAnlvBase(WW8_ANLV& rAnlv, sal_uInt8*& rpCh,
     sal_uInt16& rCharLen, const SwNumRule& rRul, const SwNumFmt& rFmt,
@@ -910,14 +653,6 @@ void WW8Export::BuildAnlvBase(WW8_ANLV& rAnlv, sal_uInt8*& rpCh,
     {
         SwWw8_InsertAnlText( rFmt.GetPrefix(), rpCh, rCharLen,
                              rAnlv.cbTextBefore );
-        SwWw8_InsertAnlText( rFmt.GetSuffix(), rpCh, rCharLen,
-                             rAnlv.cbTextAfter );
-    }
-
-    ShortToSVBT16( rFmt.GetStart(), rAnlv.iStartAt );
-    // --> OD 2008-06-03 #i86652#
-    if ( rFmt.GetPositionAndSpaceMode() == SvxNumberFormat::LABEL_WIDTH_AND_POSITION )
-    {
         ShortToSVBT16( -GetWordFirstLineOffset(rFmt), rAnlv.dxaIndent );
         ShortToSVBT16( rFmt.GetCharTextDistance(), rAnlv.dxaSpace );
     }

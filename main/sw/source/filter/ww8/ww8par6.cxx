@@ -122,275 +122,18 @@ sal_uInt8 lcl_ReadBorders(bool bVer67, WW8_BRC* brc, WW8PLCFx_Cp_FKP* pPap,
     const WW8RStyle* pSty = 0, const WW8PLCFx_SEPX* pSep = 0);
 
 
-ColorData SwWW8ImplReader::GetCol(sal_uInt8 nIco)
-{
-    static const ColorData eSwWW8ColA[] =
-    {
-        COL_AUTO, COL_BLACK, COL_LIGHTBLUE, COL_LIGHTCYAN, COL_LIGHTGREEN,
-        COL_LIGHTMAGENTA, COL_LIGHTRED, COL_YELLOW, COL_WHITE, COL_BLUE,
-        COL_CYAN, COL_GREEN, COL_MAGENTA, COL_RED, COL_BROWN, COL_GRAY,
-        COL_LIGHTGRAY
-    };
-
-    return eSwWW8ColA[nIco];
-}
-
-inline sal_uInt32 MSRoundTweak(sal_uInt32 x)
-{
-    return x;
-}
-
 /***************************************************************************
 #  Seiten - Attribute, die nicht ueber die Attribut-Verwaltung, sondern
 #   ueber ...->HasSprm abgearbeitet werden
 #   ( ausser OLST, dass weiterhin ein normales Attribut ist )
 #**************************************************************************/
 
-static short ReadSprm( const WW8PLCFx_SEPX* pSep, sal_uInt16 nId, short nDefaultVal )
-{
-    const sal_uInt8* pS = pSep->HasSprm( nId );          // sprm da ?
-    short nVal = ( pS ) ? SVBT16ToShort( pS ) : nDefaultVal;
-    return nVal;
-}
 
-static sal_uInt16 ReadUSprm( const WW8PLCFx_SEPX* pSep, sal_uInt16 nId, short nDefaultVal )
-{
-    const sal_uInt8* pS = pSep->HasSprm( nId );          // sprm da ?
-    sal_uInt16 nVal = ( pS ) ? SVBT16ToShort( pS ) : nDefaultVal;
-    return nVal;
-}
 
-static sal_uInt8 ReadBSprm( const WW8PLCFx_SEPX* pSep, sal_uInt16 nId, sal_uInt8 nDefaultVal )
-{
-    const sal_uInt8* pS = pSep->HasSprm( nId );          // sprm da ?
-    sal_uInt8 nVal = ( pS ) ? SVBT8ToByte( pS ) : nDefaultVal;
-    return nVal;
-}
 
 void wwSection::SetDirection()
 {
-    //sprmSTextFlow
-    switch (maSep.wTextFlow)
-    {
-        default:
-            ASSERT(sal_False, "Unknown layout type");
-        case 0:
-            meDir=FRMDIR_HORI_LEFT_TOP;
-            break;
-        case 1:
-            meDir=FRMDIR_VERT_TOP_RIGHT;
-            break;
-        case 2:
-            //asian letters are not rotated, western are. We can't import
-            //bottom to top going left to right, we can't do this in
-            //pages, (in drawboxes we could partly hack it with a rotated
-            //drawing box, though not frame)
-            meDir=FRMDIR_VERT_TOP_RIGHT;
-            break;
-        case 3:
-            //asian letters are not rotated, western are. We can't import
-            meDir=FRMDIR_VERT_TOP_RIGHT;
-            break;
-        case 4:
-            //asian letters are rotated, western not. We can't import
-            meDir=FRMDIR_HORI_LEFT_TOP;
-            break;
-    }
 
-    sal_uInt8 nRTLPgn = maSep.fBiDi;
-    if ((meDir == FRMDIR_HORI_LEFT_TOP) && nRTLPgn)
-        meDir = FRMDIR_HORI_RIGHT_TOP;
-}
-
-bool wwSection::IsVertical() const
-{
-    if (meDir == FRMDIR_VERT_TOP_RIGHT || meDir == FRMDIR_VERT_TOP_LEFT)
-        return true;
-    return false;
-}
-
-/*
-  #113694#
-  This is something of festering mapping, I'm open to better ways of doing it,
-  but primarily the grid in writer is different to that in word. In writer the
-  grid elements are squares with ruby rows inbetween. While in word there is no
-  ruby stuff, and the elements are rectangles. By misusing the ruby row I can
-  handle distortions in one direction, but its all a bit of a mess:
-*/
-void SwWW8ImplReader::SetDocumentGrid(SwFrmFmt &rFmt, const wwSection &rSection)
-{
-    if (bVer67)
-        return;
-
-    rFmt.SetFmtAttr(SvxFrameDirectionItem(rSection.meDir, RES_FRAMEDIR));
-
-    SwTwips nTextareaHeight = rFmt.GetFrmSize().GetHeight();
-    const SvxULSpaceItem &rUL = ItemGet<SvxULSpaceItem>(rFmt, RES_UL_SPACE);
-    nTextareaHeight -= rUL.GetUpper();
-    nTextareaHeight -= rUL.GetLower();
-
-    SwTextGridItem aGrid;
-    aGrid.SetDisplayGrid(false);
-    aGrid.SetPrintGrid(false);
-    SwTextGrid eType=GRID_NONE;
-
-    switch (rSection.maSep.clm)
-    {
-        case 0:
-            eType = GRID_NONE;
-            break;
-        default:
-            ASSERT(sal_False, "Unknown grid type");
-        case 3:
-            eType = GRID_LINES_CHARS;
-			aGrid.SetSnapToChars(sal_True);
-            break;
-        case 1:
-            eType = GRID_LINES_CHARS;
-			aGrid.SetSnapToChars(sal_False);
-            break;
-        case 2:
-            eType = GRID_LINES_ONLY;
-            break;
-    }
-
-    aGrid.SetGridType(eType);
-
-    // seem to not add external leading in word, or the character would run across
-    // two line in some cases.
-    if (eType != GRID_NONE)
-        rDoc.set(IDocumentSettingAccess::ADD_EXT_LEADING, false);
-
-   //force to set document as standard page mode
-    sal_Bool bSquaredMode = sal_False;
-    rDoc.SetDefaultPageMode( bSquaredMode );
-    aGrid.SetSquaredMode( bSquaredMode );
-
-    if ( eType != GRID_NONE )
-    {
-
-        //sep.dyaLinePitch
-        const sal_Int32 nLinePitch = rSection.maSep.dyaLinePitch;
-
-        //Get the size of word's default styles font
-        sal_uInt32 nCharWidth=240;
-        for (sal_uInt16 nI = 0; nI < pStyles->GetCount(); ++nI)
-        {
-            if (pCollA[nI].bValid
-                && pCollA[nI].pFmt != NULL
-                && pCollA[nI].IsWW8BuiltInDefaultStyle())
-            {
-                nCharWidth = ItemGet<SvxFontHeightItem>(*(pCollA[nI].pFmt),
-                    RES_CHRATR_CJK_FONTSIZE).GetHeight();
-                break;
-            }
-        }
-
-        //dxtCharSpace
-        if (rSection.maSep.dxtCharSpace)
-        {
-            sal_uInt32 nCharSpace = rSection.maSep.dxtCharSpace;
-            //main lives in top 20 bits, and is signed.
-            sal_Int32 nMain = (nCharSpace & 0xFFFFF000);
-            nMain/=0x1000;
-            nCharWidth += nMain*20;
-
-            int nFraction = (nCharSpace & 0x00000FFF);
-            nFraction = (nFraction*20)/0xFFF;
-            nCharWidth += nFraction;
-        }
-
-        SwTwips nTextareaWidth = rFmt.GetFrmSize().GetWidth();
-        {
-            const SvxLRSpaceItem &rLR = ItemGet<SvxLRSpaceItem>(rFmt, RES_LR_SPACE);
-            nTextareaWidth -= rLR.GetLeft();
-            nTextareaWidth -= rLR.GetRight();
-
-            if (rSection.IsVertical())
-                std::swap(nTextareaHeight, nTextareaWidth);
-        }
-
-        // only apply sensible grid property values
-        if ( nLinePitch > 0
-             && nCharWidth > 0
-             && nTextareaHeight > nLinePitch )
-        {
-            aGrid.SetBaseWidth( writer_cast<sal_uInt16>(nCharWidth));
-            aGrid.SetLines(writer_cast<sal_uInt16>(nTextareaHeight/nLinePitch));
-            aGrid.SetBaseHeight(writer_cast<sal_uInt16>(nLinePitch));
-        }
-
-        // ruby height is not supported in ww8
-        //sal_Int32 nRubyHeight = nLinePitch - nCharWidth;
-        //if (nRubyHeight < 0)
-        //    nRubyHeight = 0;
-        sal_Int32 nRubyHeight = 0;
-        aGrid.SetRubyHeight(writer_cast<sal_uInt16>(nRubyHeight));
-    }
-
-    rFmt.SetFmtAttr(aGrid);
-}
-
-void SwWW8ImplReader::Read_ParaBiDi(sal_uInt16, const sal_uInt8* pData, short nLen)
-{
-    if( nLen < 0 )
-        pCtrlStck->SetAttr(*pPaM->GetPoint(), RES_FRAMEDIR);
-    else
-    {
-        SvxFrameDirection eDir =
-            *pData ? FRMDIR_HORI_RIGHT_TOP : FRMDIR_HORI_LEFT_TOP;
-        NewAttr(SvxFrameDirectionItem(eDir, RES_FRAMEDIR));
-    }
-}
-
-bool wwSectionManager::SetCols(SwFrmFmt &rFmt, const wwSection &rSection,
-    sal_uInt32 nNettoWidth) const
-{
-    //sprmSCcolumns - Anzahl der Spalten - 1
-    sal_Int16 nCols = rSection.NoCols();
-
-    if (nCols < 2)
-        return false;                   // keine oder bloedsinnige Spalten
-
-    SwFmtCol aCol;                      // Erzeuge SwFmtCol
-
-    //sprmSDxaColumns   - Default-Abstand 1.25 cm
-    sal_Int32 nColSpace = rSection.StandardColSeperation();
-
-    // sprmSLBetween
-    if (rSection.maSep.fLBetween)
-    {
-        aCol.SetLineAdj(COLADJ_TOP);      // Line
-        aCol.SetLineHeight(100);
-        aCol.SetLineColor(Color(COL_BLACK));
-        aCol.SetLineWidth(1);
-    }
-
-    aCol.Init(nCols, writer_cast<sal_uInt16>(nColSpace),
-        writer_cast<sal_uInt16>(nNettoWidth));
-
-    // sprmSFEvenlySpaced
-    if (!rSection.maSep.fEvenlySpaced)
-    {
-        aCol._SetOrtho(false);
-        int nIdx = 1;
-        for (sal_uInt16 i = 0; i < nCols; i++ )
-        {
-            SwColumn* pCol = aCol.GetColumns()[i];
-            sal_Int32 nLeft = rSection.maSep.rgdxaColumnWidthSpacing[nIdx-1]/2;
-            sal_Int32 nRight = rSection.maSep.rgdxaColumnWidthSpacing[nIdx+1]/2;
-            sal_Int32 nWishWidth = rSection.maSep.rgdxaColumnWidthSpacing[nIdx]
-                + nLeft + nRight;
-            pCol->SetWishWidth(writer_cast<sal_uInt16>(nWishWidth));
-            pCol->SetLeft(writer_cast<sal_uInt16>(nLeft));
-            pCol->SetRight(writer_cast<sal_uInt16>(nRight));
-            nIdx += 2;
-        }
-        aCol.SetWishWidth(writer_cast<sal_uInt16>(nNettoWidth));
-    }
-    rFmt.SetFmtAttr(aCol);
-    return true;
-}
 
 void wwSectionManager::SetLeftRight(wwSection &rSection)
 {
@@ -451,12 +194,6 @@ void wwSectionManager::SetPage(SwPageDesc &rInPageDesc, SwFrmFmt &rFmt,
         SetCols(rFmt, rSection, rSection.GetTextAreaWidth());
 }
 
-sal_uInt16 lcl_MakeSafeNegativeSpacing(sal_uInt16 nIn)
-{
-    if (nIn > SHRT_MAX)
-        nIn = 0;
-    return nIn;
-}
 
 void SwWW8ImplReader::SetPageBorder(SwFrmFmt &rFmt, const wwSection &rSection) const
 {
@@ -491,13 +228,6 @@ void SwWW8ImplReader::SetPageBorder(SwFrmFmt &rFmt, const wwSection &rSection) c
                 aSizeArray[WW8_RIGHT] - nDist + aBox.GetDistance(BOX_LINE_RIGHT);
         }
 
-        if (aBox.GetTop())
-        {
-            nDist = aBox.GetDistance(BOX_LINE_TOP);
-            aBox.SetDistance(lcl_MakeSafeNegativeSpacing(static_cast<sal_uInt16>(aUL.GetUpper() - nDist)), BOX_LINE_TOP);
-            aSizeArray[WW8_TOP] =
-                aSizeArray[WW8_TOP] - nDist + aBox.GetDistance(BOX_LINE_TOP);
-        }
 
         if (aBox.GetBottom())
         {
@@ -659,88 +389,6 @@ void wwSectionManager::SetPageULSpaceItems(SwFrmFmt &rFmt,
             }
             else
             {
-                // --> OD 2005-05-20 #i48832# - set correct spacing between
-                // footer and body.
-                const SwTwips nFtUpperSpace( Abs(rSection.maSep.dyaBottom) - rData.nSwLo - rData.nSwFUp );
-                pFtFmt->SetFmtAttr(SwFmtFrmSize(ATT_FIX_SIZE, 0, rData.nSwFUp + nFtUpperSpace));
-                aFtUL.SetUpper( static_cast< sal_uInt16 >(nFtUpperSpace) );
-                // <--
-                pFtFmt->SetFmtAttr(SwHeaderAndFooterEatSpacingItem(
-                    RES_HEADER_FOOTER_EAT_SPACING, false));
-            }
-            pFtFmt->SetFmtAttr(aFtUL);
-        }
-    }
-
-    SvxULSpaceItem aUL(writer_cast<sal_uInt16>(rData.nSwUp),
-        writer_cast<sal_uInt16>(rData.nSwLo), RES_UL_SPACE);
-    rFmt.SetFmtAttr(aUL);
-}
-
-SwSectionFmt *wwSectionManager::InsertSection(
-    SwPaM& rMyPaM, wwSection &rSection)
-{
-    SwSectionData aSection( CONTENT_SECTION,
-            mrReader.rDoc.GetUniqueSectionName() );
-
-    SfxItemSet aSet( mrReader.rDoc.GetAttrPool(), aFrmFmtSetRange );
-
-    sal_uInt8 nRTLPgn = maSegments.empty() ? 0 : maSegments.back().IsBiDi();
-    aSet.Put(SvxFrameDirectionItem(
-        nRTLPgn ? FRMDIR_HORI_RIGHT_TOP : FRMDIR_HORI_LEFT_TOP, RES_FRAMEDIR));
-
-    if (2 == mrReader.pWDop->fpc)
-        aSet.Put( SwFmtFtnAtTxtEnd(FTNEND_ATTXTEND));
-    if (0 == mrReader.pWDop->epc)
-        aSet.Put( SwFmtEndAtTxtEnd(FTNEND_ATTXTEND));
-
-    aSection.SetProtectFlag(SectionIsProtected(rSection));
-
-    rSection.mpSection =
-        mrReader.rDoc.InsertSwSection( rMyPaM, aSection, 0, & aSet );
-    ASSERT(rSection.mpSection, "section not inserted!");
-    if (!rSection.mpSection)
-        return 0;
-
-    SwPageDesc *pPage = 0;
-    mySegrIter aEnd = maSegments.rend();
-    for (mySegrIter aIter = maSegments.rbegin(); aIter != aEnd; ++aIter)
-    {
-        if (0 != (pPage = aIter->mpPage))
-            break;
-    }
-
-    ASSERT(pPage, "no page outside this section!");
-
-    if (!pPage)
-        pPage = &mrReader.rDoc._GetPageDesc(0);
-
-    if (!pPage)
-        return 0;
-
-    SwSectionFmt *pFmt = rSection.mpSection->GetFmt();
-    ASSERT(pFmt, "impossible");
-    if (!pFmt)
-        return 0;
-
-    SwFrmFmt& rFmt = pPage->GetMaster();
-    const SvxLRSpaceItem& rLR = rFmt.GetLRSpace();
-    long nPageLeft  = rLR.GetLeft();
-    long nPageRight = rLR.GetRight();
-    long nSectionLeft = rSection.GetPageLeft() - nPageLeft;
-    long nSectionRight = rSection.GetPageRight() - nPageRight;
-    if ((nSectionLeft != 0) || (nSectionRight != 0))
-    {
-        SvxLRSpaceItem aLR(nSectionLeft, nSectionRight, 0, 0, RES_LR_SPACE);
-        pFmt->SetFmtAttr(aLR);
-    }
-
-    SetCols(*pFmt, rSection, rSection.GetTextAreaWidth());
-    return pFmt;
-}
-
-void SwWW8ImplReader::HandleLineNumbering(const wwSection &rSection)
-{
     // check if Line Numbering must be activated or resetted
     if (mbNewDoc && rSection.maSep.nLnnMod)
     {
@@ -777,11 +425,6 @@ void SwWW8ImplReader::HandleLineNumbering(const wwSection &rSection)
            )
         {
             SwFmtLineNumber aLN;
-            if (const SwFmtLineNumber* pLN
-                = (const SwFmtLineNumber*)GetFmtAttr(RES_LINENUMBER))
-            {
-                aLN.SetCountLines( pLN->IsCount() );
-            }
             aLN.SetStartValue(1 + rSection.maSep.lnnMin);
             NewAttr(aLN);
             pCtrlStck->SetAttr(*pPaM->GetPoint(), RES_LINENUMBER);
@@ -951,26 +594,6 @@ void wwSectionManager::CreateSep(const long nTxtPos, bool /*bMustHaveBreak*/)
             const sal_uInt8 nColumnCount = static_cast< sal_uInt8 >(aNewSection.maSep.ccolM1 + 1);
             for ( sal_uInt8 nColumn = 0; nColumn < nColumnCount; ++nColumn )
             {
-                //sprmSDxaColWidth
-                const sal_uInt8* pSW = pSep->HasSprm( nColumnWidthSprmId, nColumn );
-
-                ASSERT( pSW != NULL, "+Sprm 136 (bzw. 0xF203) (ColWidth) fehlt" );
-                sal_uInt16 nWidth = pSW != NULL ? SVBT16ToShort( pSW + 1 ) : 1440;
-
-                aNewSection.maSep.rgdxaColumnWidthSpacing[++nColumnDataIdx] = nWidth;
-
-                if ( nColumn < nColumnCount - 1 )
-                {
-                    //sprmSDxaColSpacing
-                    const sal_uInt8* pSD = pSep->HasSprm( nColumnSpacingSprmId, nColumn );
-
-                    ASSERT( pSD, "+Sprm 137 (bzw. 0xF204) (Colspacing) fehlt" );
-                    if ( pSD )
-                    {
-                        nWidth = SVBT16ToShort( pSD + 1 );
-                        aNewSection.maSep.rgdxaColumnWidthSpacing[++nColumnDataIdx] = nWidth;
-                    }
-                }
             }
         }
     }
@@ -1248,63 +871,6 @@ static bool _SetWW8_BRC(bool bVer67, WW8_BRC& rVar, const sal_uInt8* pS)
     return 0 != pS;
 }
 
-sal_uInt8 lcl_ReadBorders(bool bVer67, WW8_BRC* brc, WW8PLCFx_Cp_FKP* pPap,
-    const WW8RStyle* pSty, const WW8PLCFx_SEPX* pSep)
-{
-// Ausgegend von diesen defines:
-//      #define WW8_TOP 0
-//      #define WW8_LEFT 1
-//      #define WW8_BOT 2
-//      #define WW8_RIGHT 3
-//      #define WW8_BETW 4
-
-//returns a sal_uInt8 filled with a bit for each position that had a sprm
-//setting that border
-
-    sal_uInt8 nBorder = false;
-    if( pSep )
-    {
-        if( !bVer67 )
-        {
-             sal_uInt8* pSprm[4];
-
-            //  sprmSBrcTop, sprmSBrcLeft, sprmSBrcBottom, sprmSBrcRight
-             if( pSep->Find4Sprms(  0x702B,   0x702C,   0x702D,   0x702E,
-                                    pSprm[0], pSprm[1], pSprm[2], pSprm[3] ) )
-             {
-                for( int i = 0; i < 4; ++i )
-                    nBorder |= (_SetWW8_BRC( bVer67, brc[ i ], pSprm[ i ] ))<<i;
-             }
-        }
-    }
-    else
-    {
-
-        static const sal_uInt16 aVer67Ids[5] = { 38, 39, 40, 41, 42 };
-
-        static const sal_uInt16 aVer8Ids[5] =
-                { 0x6424, 0x6425, 0x6426, 0x6427, 0x6428 };
-
-        const sal_uInt16* pIds = bVer67 ? aVer67Ids : aVer8Ids;
-
-        if( pPap )
-        {
-            for( int i = 0; i < 5; ++i, ++pIds )
-                nBorder |= (_SetWW8_BRC( bVer67, brc[ i ], pPap->HasSprm( *pIds )))<<i;
-        }
-        else if( pSty )
-        {
-            for( int i = 0; i < 5; ++i, ++pIds )
-                nBorder |= (_SetWW8_BRC( bVer67, brc[ i ], pSty->HasParaSprm( *pIds )))<<i;
-        }
-        else {
-            ASSERT( pSty || pPap, "WW8PLCFx_Cp_FKP and WW8RStyle "
-                               "and WW8PLCFx_SEPX is 0" );
-        }
-    }
-
-    return nBorder;
-}
 
 void GetLineIndex(SvxBoxItem &rBox, short nLineThickness, short nSpace, sal_uInt8 nCol, short nIdx,
     sal_uInt16 nOOIndex, sal_uInt16 nWWIndex, short *pSize=0)
@@ -1404,129 +970,6 @@ void GetLineIndex(SvxBoxItem &rBox, short nLineThickness, short nSpace, sal_uInt
             else
                 eCodeIdx = WW8_BordersSO::double5;// 180
             break;
-        case 14:
-            if (nLineThickness < 46)
-                eCodeIdx = WW8_BordersSO::double0;//  22 Twips for us
-            else if (nLineThickness < 76)
-                eCodeIdx = WW8_BordersSO::double1;//  60
-            else if (nLineThickness < 121)
-                eCodeIdx = WW8_BordersSO::double4;//  90
-            else if (nLineThickness < 166)
-                eCodeIdx = WW8_BordersSO::double2;// 150
-            else
-                eCodeIdx = WW8_BordersSO::double6;// 180
-            break;
-        case 15:
-        case 16: //Don't have thin thick thin, so use thick thin
-            if (nLineThickness < 46)
-                eCodeIdx = WW8_BordersSO::double0;//  22 Twips for us
-            else if (nLineThickness < 76)
-                eCodeIdx = WW8_BordersSO::double1;//  60
-            else if (nLineThickness < 121)
-                eCodeIdx = WW8_BordersSO::double3;//  90
-            else if (nLineThickness < 166)
-                eCodeIdx = WW8_BordersSO::double2;// 150
-            else
-                eCodeIdx = WW8_BordersSO::double5;// 180
-            break;
-        case 17:
-            if (nLineThickness < 46)
-                eCodeIdx = WW8_BordersSO::double0;//  22 Twips for us
-            else if (nLineThickness < 72)
-                eCodeIdx = WW8_BordersSO::double7;//  52
-            else if (nLineThickness < 137)
-                eCodeIdx = WW8_BordersSO::double4;//  90
-            else
-                eCodeIdx = WW8_BordersSO::double6;// 180
-        break;
-        case 18:
-        case 19: //Don't have thin thick thin, so use thick thin
-            if (nLineThickness < 46)
-                eCodeIdx = WW8_BordersSO::double0;//  22 Twips for us
-            else if (nLineThickness < 62)
-                eCodeIdx = WW8_BordersSO::double7;//  52
-            else if (nLineThickness < 87)
-                eCodeIdx = WW8_BordersSO::double8;//  71
-            else if (nLineThickness < 117)
-                eCodeIdx = WW8_BordersSO::double9;// 101
-            else if (nLineThickness < 156)
-                eCodeIdx = WW8_BordersSO::double10;// 131
-            else
-                eCodeIdx = WW8_BordersSO::double5;// 180
-            break;
-        case 20:
-            if (nLineThickness < 46)
-                eCodeIdx = WW8_BordersSO::single1; //  20 Twips for us
-            else
-                eCodeIdx = WW8_BordersSO::double1;//  60
-            break;
-        case 21:
-            eCodeIdx = WW8_BordersSO::double1;//  60 Twips for us
-            break;
-        default:
-            eCodeIdx = WW8_BordersSO::single0;
-            break;
-    }
-
-    const WW8_BordersSO& rBorders = WW8_BordersSO::Get0x01LineMatch(eCodeIdx);
-    SvxBorderLine aLine;
-    aLine.SetOutWidth(rBorders.mnOut);
-    aLine.SetInWidth(rBorders.mnIn);
-    aLine.SetDistance(rBorders.mnDist);
-
-    //No AUTO for borders as yet, so if AUTO, use BLACK
-    if (nCol == 0)
-        nCol = 1;
-
-    aLine.SetColor(SwWW8ImplReader::GetCol(nCol));
-
-    if (pSize)
-        pSize[nWWIndex] = nLineThickness+nSpace;
-
-    rBox.SetLine(&aLine, nOOIndex);
-    rBox.SetDistance(nSpace, nOOIndex);
-
-}
-
-void Set1Border(bool bVer67, SvxBoxItem &rBox, const WW8_BRC& rBor,
-    sal_uInt16 nOOIndex, sal_uInt16 nWWIndex, short *pSize=0)
-{
-    sal_uInt8 nCol;
-    short nSpace, nIdx;
-    short nLineThickness = rBor.DetermineBorderProperties(bVer67,&nSpace,&nCol,
-        &nIdx);
-
-    GetLineIndex(rBox, nLineThickness, nSpace, nCol, nIdx, nOOIndex, nWWIndex, pSize );
-
-}
-
-bool lcl_IsBorder(bool bVer67, const WW8_BRC* pbrc, bool bChkBtwn = false)
-{
-    if( bVer67  )
-        return ( pbrc[WW8_TOP  ].aBits1[0] & 0x18 ) ||  // brcType  != 0
-               ( pbrc[WW8_LEFT ].aBits1[0] & 0x18 ) ||
-               ( pbrc[WW8_BOT  ].aBits1[0] & 0x18 ) ||
-               ( pbrc[WW8_RIGHT].aBits1[0] & 0x18 ) ||
-               ( bChkBtwn && ( pbrc[WW8_BETW ].aBits1[0] )) ||
-               //can have dotted and dashed with a brcType of 0
-               ( (pbrc[WW8_TOP  ].aBits1[0] & 0x07)+1 > 6) ||
-               ( (pbrc[WW8_LEFT ].aBits1[0] & 0x07)+1 > 6) ||
-               ( (pbrc[WW8_BOT  ].aBits1[0] & 0x07)+1 > 6) ||
-               ( (pbrc[WW8_RIGHT].aBits1[0] & 0x07)+1 > 6) ||
-               ( bChkBtwn && ( (pbrc[WW8_BETW ].aBits1[0] & 0x07)+1 > 6))
-               ;
-                // Abfrage auf 0x1f statt 0x18 ist noetig, da zumindest einige
-                // WW-Versionen ( 6.0 US ) bei dotted brcType auf 0 setzen
-    else
-        return pbrc[WW8_TOP  ].aBits1[1] ||         // brcType  != 0
-               pbrc[WW8_LEFT ].aBits1[1] ||
-               pbrc[WW8_BOT  ].aBits1[1] ||
-               pbrc[WW8_RIGHT].aBits1[1] ||
-               (bChkBtwn && pbrc[WW8_BETW ].aBits1[1]);
-}
-
-bool SwWW8ImplReader::IsBorder(const WW8_BRC* pbrc, bool bChkBtwn) const
-{
     return lcl_IsBorder(bVer67, pbrc, bChkBtwn);
 }
 
@@ -1660,14 +1103,6 @@ bool SwWW8ImplReader::SetFlyBordersShadow(SfxItemSet& rFlySet,
 #define MAX_BORDER_SIZE 210         // so breit ist max. der Border
 #define MAX_EMPTY_BORDER 10         // fuer +-1-Fehler, mindestens 1
 
-static void FlySecur1(short& rSize, const bool bBorder)
-{
-    const short nMin = MINFLY +
-        (bBorder ? MAX_BORDER_SIZE : MAX_EMPTY_BORDER);
-
-    if ( rSize < nMin )
-        rSize = nMin;
-}
 
 inline bool SetValSprm( sal_Int16* pVar, WW8PLCFx_Cp_FKP* pPap, sal_uInt16 nId )
 {
@@ -1677,13 +1112,6 @@ inline bool SetValSprm( sal_Int16* pVar, WW8PLCFx_Cp_FKP* pPap, sal_uInt16 nId )
     return ( pS != 0 );
 }
 
-inline bool SetValSprm( sal_Int16* pVar, const WW8RStyle* pStyle, sal_uInt16 nId )
-{
-    const sal_uInt8* pS = pStyle->HasParaSprm( nId );
-    if( pS )
-        *pVar = (sal_Int16)SVBT16ToShort( pS );
-    return ( pS != 0 );
-}
 
 /*
 #i1930 revealed that sprm 0x360D as used in tables can affect the frame
@@ -1696,50 +1124,10 @@ void WW8FlyPara::ApplyTabPos(const WW8_TablePos *pTabPos)
         nSp26 = pTabPos->nSp26;
         nSp27 = pTabPos->nSp27;
         nSp29 = pTabPos->nSp29;
-        nLeMgn = pTabPos->nLeMgn;
-        nRiMgn = pTabPos->nRiMgn;
-        nUpMgn = pTabPos->nUpMgn;
-        nLoMgn = pTabPos->nLoMgn;
-        nSp37 = pTabPos->nSp37;
-    }
-}
-
-WW8FlyPara::WW8FlyPara(bool bIsVer67, const WW8FlyPara* pSrc /* = 0 */)
-{
-    if ( pSrc )
-        memcpy( this, pSrc, sizeof( WW8FlyPara ) ); // Copy-Ctor
-    else
-    {
-        memset( this, 0, sizeof( WW8FlyPara ) );    // Default-Ctor
-        nSp37 = 2;                                  // Default: Umfluss
-    }
     bVer67 = bIsVer67;
 }
 
 bool WW8FlyPara::operator==(const WW8FlyPara& rSrc) const
-{
-    /*
-     Compare the parts that word seems to compare for equivalence.
-     Interestingly being autoheight or absolute height (the & 0x7fff) doesn't
-     matter to word e.g. #110507#
-    */
-    return
-       (
-         (nSp26 == rSrc.nSp26) &&
-         (nSp27 == rSrc.nSp27) &&
-         ((nSp45 & 0x7fff) == (rSrc.nSp45 & 0x7fff)) &&
-         (nSp28 == rSrc.nSp28) &&
-         (nLeMgn == rSrc.nLeMgn) &&
-         (nRiMgn == rSrc.nRiMgn) &&
-         (nUpMgn == rSrc.nUpMgn) &&
-         (nLoMgn == rSrc.nLoMgn) &&
-         (nSp29 == rSrc.nSp29) &&
-         (nSp37 == rSrc.nSp37)
-       );
-}
-
-// Read fuer normalen Text
-void WW8FlyPara::Read(const sal_uInt8* pSprm29, WW8PLCFx_Cp_FKP* pPap)
 {
     if (pSprm29)
         nOrigSp29 = *pSprm29;                           // PPC ( Bindung )
@@ -1867,55 +1255,6 @@ void WW8FlyPara::Read(const sal_uInt8* pSprm29, WW8RStyle* pStyle)
     const sal_uInt8* pS = 0;
     if (bVer67)
     {
-        SetValSprm( &nSp26, pStyle, 26 );   // X-Position
-        //set in me or in parent style
-        mbVertSet |= SetValSprm(&nSp27, pStyle, 27);    // Y-Position
-        SetValSprm( &nSp45, pStyle, 45 );   // Hoehe
-        SetValSprm( &nSp28, pStyle, 28 );   // Breite
-        SetValSprm( &nLeMgn,    pStyle, 49 );   // L-Raender
-        SetValSprm( &nRiMgn,    pStyle, 49 );   // R-Raender
-        SetValSprm( &nUpMgn,    pStyle, 48 );   // U-Raender
-        SetValSprm( &nLoMgn,    pStyle, 48 );   // D-Raender
-
-        pS = pStyle->HasParaSprm( 37 );             // Umfluss
-        if( pS )
-            nSp37 = *pS;
-    }
-    else
-    {
-        SetValSprm( &nSp26, pStyle, 0x8418 );   // X-Position
-        //set in me or in parent style
-        mbVertSet |= SetValSprm(&nSp27, pStyle, 0x8419);    // Y-Position
-        SetValSprm( &nSp45, pStyle, 0x442B );   // Hoehe
-        SetValSprm( &nSp28, pStyle, 0x841A );   // Breite
-        SetValSprm( &nLeMgn, pStyle, 0x842F );  // L-Raender
-        SetValSprm( &nRiMgn, pStyle, 0x842F );  // R-Raender
-        SetValSprm( &nUpMgn, pStyle, 0x842E );  // U-Raender
-        SetValSprm( &nLoMgn, pStyle, 0x842E );  // D-Raender
-
-        pS = pStyle->HasParaSprm( 0x2423 );             // Umfluss
-        if( pS )
-            nSp37 = *pS;
-    }
-
-    if (::lcl_ReadBorders(bVer67, brc, 0, pStyle))      // Umrandung
-        bBorderLines = ::lcl_IsBorder(bVer67, brc);
-
-    /*
-     #i8798#
-     Appears that with no dyaAbs set then the actual vert anchoring set is
-     ignored and we remain relative to text, so if that is the case we are 0
-     from para anchor, so we update the frame to have explicitly this type of
-     anchoring
-    */
-    if (!mbVertSet)
-        nSp29 = (nOrigSp29 & 0xCF) | 0x20;
-    else
-        nSp29 = nOrigSp29;
-}
-
-bool WW8FlyPara::IsEmpty() const
-{
     WW8FlyPara aEmpty(bVer67);
     /*
      wr of 0 like 2 appears to me to be equivalent for checking here. See
@@ -2023,52 +1362,6 @@ WW8SwFlyPara::WW8SwFlyPara( SwPaM& rPaM,
             break;
     }
 
-// OD 14.10.2003 #i18732#
-    switch( rWW.nSp27 )             // besondere Y-Positionen ?
-    {
-        case -4:
-            eVAlign = text::VertOrientation::TOP;
-            if (nYBind < 2)
-                nUpMgn = 0;
-            break;  // oben
-        case -8:
-            eVAlign = text::VertOrientation::CENTER;
-            break;  // zentriert
-        case -12:
-            eVAlign = text::VertOrientation::BOTTOM;
-            if (nYBind < 2)
-                nLoMgn = 0;
-            break;  // unten
-        default:
-            nYPos = rWW.nSp27 + (short)nIniFlyDy;
-            break;  // Korrekturen per Ini-Datei
-    }
-
-    switch( rWW.nSp26 )                 // besondere X-Positionen ?
-    {
-        case 0:
-            eHAlign = text::HoriOrientation::LEFT;
-            nLeMgn = 0;
-            break;  // links
-        case -4:
-            eHAlign = text::HoriOrientation::CENTER;
-            break;  // zentriert
-        case -8:
-            eHAlign = text::HoriOrientation::RIGHT;
-            nRiMgn = 0;
-            break;  // rechts
-        case -12:
-            eHAlign = text::HoriOrientation::LEFT;
-            bToggelPos = true;
-            break;  // innen
-        case -16:
-            eHAlign = text::HoriOrientation::RIGHT;
-            bToggelPos = true;
-            break;  // aussen
-        default:
-            nXPos = rWW.nSp26 + (short)nIniFlyDx;
-            break;  // Korrekturen per Ini-Datei
-    }
 
     nXBind = ( rWW.nSp29 & 0xc0 ) >> 6;
 // OD 14.10.2003 #i18732#
@@ -2195,41 +1488,11 @@ WW8SwFlyPara::WW8SwFlyPara( SwPaM& rPaM,
 // ohne Wissen ueber den Inhalt eingesetzt wird.
 void WW8SwFlyPara::BoxUpWidth( long nInWidth )
 {
-    if( bAutoWidth && nInWidth > nNewNettoWidth )
-        nNewNettoWidth = nInWidth;
-};
-
-// Die Klasse WW8FlySet ist von SfxItemSet abgeleitet und stellt auch
-// im Prizip nicht mehr zur Verfuegung, ist aber fuer mich besser
-// zu handeln
-// WW8FlySet-ctor fuer Apos und Graf-Apos
-WW8FlySet::WW8FlySet(SwWW8ImplReader& rReader, const WW8FlyPara* pFW,
-    const WW8SwFlyPara* pFS, bool bGraf)
-    : SfxItemSet(rReader.rDoc.GetAttrPool(),RES_FRMATR_BEGIN,RES_FRMATR_END-1)
-{
     if (!rReader.mbNewDoc)
         Reader::ResetFrmFmtAttrs(*this);    // Abstand/Umrandung raus
                                             // Position
     Put(SvxFrameDirectionItem(FRMDIR_HORI_LEFT_TOP, RES_FRAMEDIR));
 
-/*Below can all go when we have from left in rtl mode*/
-    SwTwips nXPos = pFS->nXPos;
-    sal_Int16 eHRel = pFS->eHRel;
-    rReader.MiserableRTLGraphicsHack(nXPos, pFS->nWidth, pFS->eHAlign, eHRel);
-/*Above can all go when we have from left in rtl mode*/
-    Put( SwFmtHoriOrient(nXPos, pFS->eHAlign, pFS->eHRel, pFS->bToggelPos ));
-    Put( SwFmtVertOrient( pFS->nYPos, pFS->eVAlign, pFS->eVRel ) );
-
-    if (pFS->nLeMgn || pFS->nRiMgn)     // Raender setzen
-        Put(SvxLRSpaceItem(pFS->nLeMgn, pFS->nRiMgn, 0, 0, RES_LR_SPACE));
-
-    if (pFS->nUpMgn || pFS->nLoMgn)
-        Put(SvxULSpaceItem(pFS->nUpMgn, pFS->nLoMgn, RES_UL_SPACE));
-
-    //we no longer need to hack around the header/footer problems
-    Put(SwFmtSurround(pFS->eSurround));
-
-    short aSizeArray[5]={0};
     rReader.SetFlyBordersShadow(*this,(const WW8_BRC*)pFW->brc,&aSizeArray[0]);
 
     // der 5. Parameter ist immer 0, daher geht beim Cast nix verloren
@@ -2432,25 +1695,6 @@ SwTwips SwWW8ImplReader::MoveOutsideFly(SwFrmFmt *pFlyFmt,
     return nRetWidth;
 }
 
-WW8FlyPara *SwWW8ImplReader::ConstructApo(const ApoTestResults &rApo,
-    const WW8_TablePos *pTabPos)
-{
-    WW8FlyPara *pRet = 0;
-    ASSERT(rApo.HasFrame() || pTabPos,
-        "If no frame found, *MUST* be in a table");
-
-    pRet = new WW8FlyPara(bVer67, rApo.mpStyleApo);
-
-    // APO-Parameter ermitteln und Test auf bGrafApo
-    if (rApo.HasFrame())
-        pRet->ReadFull(rApo.mpSprm29, this);
-
-    pRet->ApplyTabPos(pTabPos);
-
-    if (pRet->IsEmpty())
-        delete pRet, pRet = 0;
-    return pRet;
-}
 
 bool SwWW8ImplReader::IsDropCap()
 {
@@ -2659,17 +1903,6 @@ void SwWW8ImplReader::StopApo()
             nW += pSFlyPara->nWidth - pSFlyPara->nNettoWidth;   // Rand dazu
             pSFlyPara->pFlyFmt->SetFmtAttr(
                 SwFmtFrmSize( pSFlyPara->eHeightFix, nW, pSFlyPara->nHeight ) );
-        }
-        /*
-        #83307# Word set *no* width meaning its an automatic width. The
-        SwFlyPara reader will have already set a fallback width of the
-        printable regions width, so we should reuse it. Despite the related
-        problems with layout addressed with a hack in WW8FlyPara's constructor
-        #i27204# Added AutoWidth setting. Left the old CalculateFlySize in place
-        so that if the user unselects autowidth, the width doesn't max out
-        */
-        else if( !pWFlyPara->nSp28 )
-        {
             using namespace sw::util;
             SfxItemSet aFlySet( pSFlyPara->pFlyFmt->GetAttrSet() );
 
@@ -2776,40 +2009,6 @@ void SwWW8ImplReader::NewAttr( const SfxPoolItem& rAttr,
     }
 }
 
-// holt Attribut aus der FmtColl / Stack / Doc
-const SfxPoolItem* SwWW8ImplReader::GetFmtAttr( sal_uInt16 nWhich )
-{
-    const SfxPoolItem* pRet = 0;
-    if (pAktColl)
-        pRet = &(pAktColl->GetFmtAttr(nWhich));
-    else if (pAktItemSet)
-    {
-        pRet = pAktItemSet->GetItem(nWhich);
-        if (!pRet)
-            pRet = pStandardFmtColl ? &(pStandardFmtColl->GetFmtAttr(nWhich)) : 0;
-        if (!pRet)
-            pRet = &rDoc.GetAttrPool().GetDefaultItem(nWhich);
-    }
-    else if (pPlcxMan && pPlcxMan->GetDoingDrawTextBox())
-    {
-        pRet = pCtrlStck->GetStackAttr(*pPaM->GetPoint(), nWhich);
-        if (!pRet)
-        {
-            if (nAktColl < nColls && pCollA[nAktColl].pFmt &&
-                pCollA[nAktColl].bColl)
-            {
-                pRet = &(pCollA[nAktColl].pFmt->GetFmtAttr(nWhich));
-            }
-        }
-        if (!pRet)
-            pRet = pStandardFmtColl ? &(pStandardFmtColl->GetFmtAttr(nWhich)) : 0;
-        if (!pRet)
-            pRet = &rDoc.GetAttrPool().GetDefaultItem(nWhich);
-    }
-    else
-        pRet = pCtrlStck->GetFmtAttr(*pPaM->GetPoint(), nWhich);
-    return pRet;
-}
 
 /***************************************************************************
 #       eigentliche Attribute
@@ -2926,10 +2125,6 @@ void SwWW8ImplReader::Read_Symbol(sal_uInt16, const sal_uInt8* pData, short nLen
     }
 }
 
-SwWW8StyInf *SwWW8ImplReader::GetStyle(sal_uInt16 nColl) const
-{
-    return nColl < nColls ? &pCollA[nColl] : 0;
-}
 
 /***************************************************************************
 #  Zeichen - Attribute
@@ -3036,19 +2231,9 @@ void SwWW8ImplReader::Read_Bidi(sal_uInt16, const sal_uInt8* pData, short nLen)
 	{
 		bBidi = sal_False;
 		pCtrlStck->SetAttr(*pPaM->GetPoint(),RES_CHRATR_BIDIRTL);
-	}
-	else	//Property start
-	{
 		bBidi = sal_True;
 		sal_uInt8 nBidi = SVBT8ToByte( pData );
 		NewAttr( SfxInt16Item( RES_CHRATR_BIDIRTL, (nBidi!=0)? 1 : 0 ) );
-	}
-}
-
-// Read_BoldUsw for BiDi Italic, Bold
-void SwWW8ImplReader::Read_BoldBiDiUsw(sal_uInt16 nId, const sal_uInt8* pData,
-    short nLen)
-{
     static const sal_uInt16 nEndIds[2] =
     {
         RES_CHRATR_CTL_WEIGHT, RES_CHRATR_CTL_POSTURE,
@@ -3191,21 +2376,6 @@ void SwWW8ImplReader::SetToggleAttr(sal_uInt8 nAttrId, bool bOn)
     }
 }
 
-void SwWW8ImplReader::_ChkToggleAttr( sal_uInt16 nOldStyle81Mask,
-                                        sal_uInt16 nNewStyle81Mask )
-{
-    sal_uInt16 i = 1, nToggleAttrFlags = pCtrlStck->GetToggleAttrFlags();
-    for (sal_uInt8 n = 0; n < 7; ++n, i <<= 1)
-    {
-        if (
-            (i & nToggleAttrFlags) &&
-            ((i & nOldStyle81Mask) != (i & nNewStyle81Mask))
-           )
-        {
-            SetToggleAttr(n, (i & nOldStyle81Mask));
-        }
-    }
-}
 
 void SwWW8ImplReader::_ChkToggleBiDiAttr( sal_uInt16 nOldStyle81Mask,
                                         sal_uInt16 nNewStyle81Mask )
@@ -3250,39 +2420,6 @@ void SwWW8ImplReader::Read_SubSuper( sal_uInt16, const sal_uInt8* pData, short n
     NewAttr( SvxEscapementItem( nEs, nProp, RES_CHRATR_ESCAPEMENT ) );
 }
 
-SwFrmFmt *SwWW8ImplReader::ContainsSingleInlineGraphic(const SwPaM &rRegion)
-{
-    /*
-    #92489# & #92946#
-    For inline graphics and objects word has a hacked in feature to use
-    subscripting to force the graphic into a centered position on the line, so
-    we must check when applying sub/super to see if it the subscript range
-    contains only a single graphic, and if that graphic is anchored as
-    FLY_AS_CHAR and then we can change its anchoring to centered in the line.
-    */
-    SwFrmFmt *pRet=0;
-    SwNodeIndex aBegin(rRegion.Start()->nNode);
-    xub_StrLen nBegin(rRegion.Start()->nContent.GetIndex());
-    SwNodeIndex aEnd(rRegion.End()->nNode);
-    xub_StrLen nEnd(rRegion.End()->nContent.GetIndex());
-    const SwTxtNode* pTNd;
-    const SwTxtAttr* pTFlyAttr;
-    if (
-         aBegin == aEnd && nBegin == nEnd - 1 &&
-         0 != (pTNd = aBegin.GetNode().GetTxtNode()) &&
-         0 != (pTFlyAttr = pTNd->GetTxtAttrForCharAt(nBegin, RES_TXTATR_FLYCNT))
-       )
-    {
-        const SwFmtFlyCnt& rFly = pTFlyAttr->GetFlyCnt();
-        SwFrmFmt *pFlyFmt = rFly.GetFrmFmt();
-        if (pFlyFmt &&
-            (FLY_AS_CHAR == pFlyFmt->GetAnchor().GetAnchorId()))
-        {
-            pRet = pFlyFmt;
-        }
-    }
-    return pRet;
-}
 
 bool SwWW8ImplReader::ConvertSubToGraphicPlacement()
 {
@@ -3436,7 +2573,6 @@ void SwWW8ImplReader::Read_DoubleLine_Rotate( sal_uInt16, const sal_uInt8* pData
                 case 1: cStt = '(', cEnd = ')'; break;
                 case 2: cStt = '[', cEnd = ']'; break;
                 case 3: cStt = '<', cEnd = '>'; break;
-                case 4: cStt = '{', cEnd = '}'; break;
                 }
                 NewAttr( SvxTwoLinesItem( sal_True, cStt, cEnd, RES_CHRATR_TWO_LINES ));
             }
@@ -3547,11 +2683,6 @@ void SwWW8ImplReader::Read_UnderlineColor(sal_uInt16, const sal_uInt8* pData, sh
 bool SwWW8ImplReader::GetFontParams( sal_uInt16 nFCode, FontFamily& reFamily,
     String& rName, FontPitch& rePitch, CharSet& reCharSet )
 {
-    // Die Defines, aus denen diese Tabellen erzeugt werden, stehen in windows.h
-    static const FontPitch ePitchA[] =
-    {
-        PITCH_DONTKNOW, PITCH_FIXED, PITCH_VARIABLE, PITCH_DONTKNOW
-    };
 
     static const FontFamily eFamilyA[] =
     {
@@ -3585,44 +2716,6 @@ bool SwWW8ImplReader::GetFontParams( sal_uInt16 nFCode, FontFamily& reFamily,
     // pF->ff : Family
     sal_uInt8 b = pF->ff;
 
-    // make sure Font Family Code is set correctly
-    // at least for the most important fonts
-    // ( might be set wrong when Doc was not created by
-    //   Winword but by third party program like Applixware... )
-        /*
-        0: FAMILY_DONTKNOW
-        1: FAMILY_ROMAN
-        2: FAMILY_SWISS
-        3: FAMILY_MODERN
-        4: FAMILY_SCRIPT
-        5: FAMILY_DECORATIVE
-    */
-#define FONTNAMETAB_SZ    14
-#define MAX_FONTNAME_ROMAN 6
-    static const sal_Char
-        // first comes ROMAN
-        sFontName0[] = "\x07""Tms Rmn",
-        sFontName1[] = "\x07""Timmons",
-        sFontName2[] = "\x08""CG Times",
-        sFontName3[] = "\x08""MS Serif",
-        sFontName4[] = "\x08""Garamond",
-        sFontName5[] = "\x11""Times Roman",
-        sFontName6[] = "\x15""Times New Roman",
-        // from here SWISS --> see above: #define MAX_FONTNAME_ROMAN 6
-        sFontName7[] = "\x04""Helv",
-        sFontName8[] = "\x05""Arial",
-        sFontName9[] = "\x07""Univers",
-        sFontName10[]= "\x11""LinePrinter",
-        sFontName11[]= "\x11""Lucida Sans",
-        sFontName12[]= "\x11""Small Fonts",
-        sFontName13[]= "\x13""MS Sans Serif";
-    static const sal_Char* const aFontNameTab[ FONTNAMETAB_SZ ] =
-    {
-        sFontName0,  sFontName1,  sFontName2,  sFontName3,
-        sFontName4,  sFontName5,  sFontName6,  sFontName7,
-        sFontName8,  sFontName9,  sFontName10, sFontName11,
-        sFontName12, sFontName13
-    };
 
     for( sal_uInt16 n = 0;  n < FONTNAMETAB_SZ; n++ )
     {
@@ -3914,21 +3007,6 @@ void SwWW8ImplReader::Read_CColl( sal_uInt16, const sal_uInt8* pData, short nLen
 {
     if( nLen < 0 ){                 // Ende des Attributes
         pCtrlStck->SetAttr( *pPaM->GetPoint(), RES_TXTATR_CHARFMT );
-        nCharFmt = -1;
-        return;
-    }
-    sal_uInt16 nId = SVBT16ToShort( pData );    // Style-Id (NICHT Sprm-Id!)
-
-    if( nId >= nColls || !pCollA[nId].pFmt  // ungueltige Id ?
-        || pCollA[nId].bColl )              // oder Para-Style ?
-        return;                             // dann ignorieren
-
-    // if current on loading a TOX field, and current trying to apply a hyperlink character style,
-    // just ignore. For the hyperlinks inside TOX in MS Word is not same with a common hyperlink
-    // Character styles: without underline and blue font color. And such type style will be applied in others
-    // processes.
-    if (mbLoadingTOXCache && pCollA[nId].GetWWStyleId() == ww::stiHyperlink)
-    {
         return;
     }
 
@@ -4052,18 +3130,6 @@ void SwWW8ImplReader::Read_NoLineNumb(sal_uInt16 , const sal_uInt8* pData, short
     NewAttr( aLN );
 }
 
-bool lcl_HasExplicitLeft(const WW8PLCFMan *pPlcxMan, bool bVer67)
-{
-	WW8PLCFx_Cp_FKP *pPap = pPlcxMan ? pPlcxMan->GetPapPLCF() : 0;
-	if (pPap)
-	{
-		if (bVer67)
-			return pPap->HasSprm(17);
-		else
-			return (pPap->HasSprm(0x840F) || pPap->HasSprm(0x845E));
-	}
-	return false;
-}
 // Sprm 16, 17
 void SwWW8ImplReader::Read_LR( sal_uInt16 nId, const sal_uInt8* pData, short nLen )
 {
@@ -4360,51 +3426,6 @@ void SwWW8ImplReader::Read_ParaAutoAfter(sal_uInt16, const sal_uInt8 *pData, sho
     }
 }
 
-// Sprm 21, 22
-void SwWW8ImplReader::Read_UL( sal_uInt16 nId, const sal_uInt8* pData, short nLen )
-{
-// Nun eine Umpopelung eines WW-Fehlers: Bei nProduct == 0c03d wird
-// faelschlicherweise ein DyaAfter 240 ( delta y abstand after, amn.d.?b.)
-// im Style "Normal" eingefuegt, der
-// gar nicht da ist. Ueber das IniFlag WW8FL_NO_STY_DYA laesst sich dieses
-// Verhalten auch fuer andere WW-Versionen erzwingen
-//  ASSERT( !bStyNormal || bWWBugNormal, "+Dieses Doc deutet evtl. auf einen
-// Fehler in der benutzten WW-Version hin. Wenn sich die Styles <Standard> bzw.
-// <Normal> zwischen WW und SW im Absatz- oder Zeilenabstand unterscheiden,
-// dann bitte dieses Doc SH zukommen lassen." );
-// bWWBugNormal ist kein hinreichendes Kriterium dafuer, dass der
-// angegebene Abstand falsch ist
-
-    if( nLen < 0 )
-    {
-        // Ende des Attributes
-        pCtrlStck->SetAttr( *pPaM->GetPoint(), RES_UL_SPACE );
-        return;
-    }
-    short nPara = SVBT16ToShort( pData );
-    if( nPara < 0 )
-        nPara = -nPara;
-
-    SvxULSpaceItem aUL( *(const SvxULSpaceItem*)GetFmtAttr( RES_UL_SPACE ));
-
-    switch( nId )
-    {
-        //sprmPDyaBefore
-        case     21:
-        case 0xA413:
-            aUL.SetUpper( nPara );
-            break;
-        //sprmPDyaAfter
-        case     22:
-        case 0xA414:
-            aUL.SetLower( nPara );
-            break;
-        default:
-            return;
-    };
-
-    NewAttr( aUL );
-}
 
 void SwWW8ImplReader::Read_IdctHint( sal_uInt16, const sal_uInt8* pData, short nLen )
 {
@@ -4773,44 +3794,6 @@ void SwWW8Shade::SetShade(ColorData nFore, ColorData nBack, sal_uInt16 nIndex)
          970
     };// 62
 
-
-    //NO auto for shading so Foreground: Auto = Black
-    if (nFore == COL_AUTO)
-        nFore = COL_BLACK;
-
-    //NO auto for shading so background: Auto = Weiss
-    ColorData nUseBack = nBack;
-    if (nUseBack == COL_AUTO)
-        nUseBack = COL_WHITE;
-
-
-    if( nIndex >= sizeof( eMSGrayScale ) / sizeof ( eMSGrayScale[ 0 ] ) )
-        nIndex = 0;
-
-    sal_uLong nWW8BrushStyle = eMSGrayScale[nIndex];
-
-    switch (nWW8BrushStyle)
-    {
-        case 0: // Null-Brush
-            aColor.SetColor( nBack );
-            break;
-        default:
-            {
-                Color aForeColor(nFore);
-                Color aBackColor(nUseBack);
-
-                sal_uInt32 nRed = aForeColor.GetRed() * nWW8BrushStyle;
-                sal_uInt32 nGreen = aForeColor.GetGreen() * nWW8BrushStyle;
-                sal_uInt32 nBlue = aForeColor.GetBlue() * nWW8BrushStyle;
-                nRed += aBackColor.GetRed()  * (1000L - nWW8BrushStyle);
-                nGreen += aBackColor.GetGreen()* (1000L - nWW8BrushStyle);
-                nBlue += aBackColor.GetBlue() * (1000L - nWW8BrushStyle);
-
-                aColor.SetColor( RGB_COLORDATA( nRed/1000, nGreen/1000,
-                    nBlue/1000 ) );
-            }
-            break;
-    }
 }
 
 void SwWW8ImplReader::Read_Shade( sal_uInt16, const sal_uInt8* pData, short nLen )
@@ -6298,29 +5281,6 @@ const wwSprmDispatcher *GetWW8SprmDispatcher()
 //      Hilfsroutinen : SPRM finden
 //-----------------------------------------
 
-const SprmReadInfo& SwWW8ImplReader::GetSprmReadInfo(sal_uInt16 nId) const
-{
-    ww::WordVersion eVersion = pWwFib->GetFIBVersion();
-    const wwSprmDispatcher *pDispatcher;
-    if (eVersion <= ww::eWW2)
-        pDispatcher = GetWW2SprmDispatcher();
-    else if (eVersion < ww::eWW8)
-        pDispatcher = GetWW6SprmDispatcher();
-    else
-        pDispatcher = GetWW8SprmDispatcher();
-
-    SprmReadInfo aSrch = {0, 0};
-    aSrch.nId = nId;
-    const SprmReadInfo* pFound = pDispatcher->search(aSrch);
-
-    if (!pFound)
-    {
-        aSrch.nId = 0;
-        pFound = pDispatcher->search(aSrch);
-    }
-
-    return *pFound;
-}
 
 //-----------------------------------------
 //      Hilfsroutinen : SPRMs

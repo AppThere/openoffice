@@ -569,285 +569,17 @@ PlcDrawObj::~PlcDrawObj()
 {
 }
 
-//Its irritating to have to change the RTL frames position into LTR ones
-//so that word will have to place them in the right place. Doubly so that
-//the SO drawings and writer frames have different ideas themselves as to
-//how to be positioned when in RTL mode!
-bool RTLGraphicsHack(SwTwips &rLeft, SwTwips nWidth,
-sal_Int16 eHoriOri, sal_Int16 eHoriRel, SwTwips nPageLeft,
-    SwTwips nPageRight, SwTwips nPageSize)
-{
-    bool bRet = false;
-    if (eHoriOri == text::HoriOrientation::NONE)
-    {
-        if (eHoriRel == text::RelOrientation::PAGE_FRAME)
-        {
-            rLeft = nPageSize - rLeft;
-            bRet = true;
-        }
-        else if (
-                  (eHoriRel == text::RelOrientation::PAGE_PRINT_AREA) ||
-                  (eHoriRel == text::RelOrientation::FRAME) ||
-                  (eHoriRel == text::RelOrientation::PRINT_AREA)
-                )
-        {
-            rLeft = nPageSize - nPageLeft - nPageRight - rLeft;
-            bRet = true;
-        }
-    }
-    if (bRet)
-        rLeft -= nWidth;
-    return bRet;
-}
 
-bool RTLDrawingsHack(long &rLeft, long /*nWidth*/,
-    sal_Int16 eHoriOri, sal_Int16 eHoriRel, SwTwips nPageLeft,
-    SwTwips nPageRight, SwTwips nPageSize)
-{
-    bool bRet = false;
-    if (eHoriOri == text::HoriOrientation::NONE)
-    {
-        if (eHoriRel == text::RelOrientation::PAGE_FRAME)
-        {
-            rLeft = nPageSize + rLeft;
-            bRet = true;
-        }
-        else if (
-                  (eHoriRel == text::RelOrientation::PAGE_PRINT_AREA) ||
-                  (eHoriRel == text::RelOrientation::FRAME) ||
-                  (eHoriRel == text::RelOrientation::PRINT_AREA)
-                )
-        {
-            rLeft = nPageSize - nPageLeft - nPageRight + rLeft;
-            bRet = true;
-        }
-    }
-    return bRet;
-}
 
-bool WW8Export::MiserableRTLFrmFmtHack(SwTwips &rLeft, SwTwips &rRight,
-    const sw::Frame &rFrmFmt)
-{
-    //Require nasty bidi swap
-    if (FRMDIR_HORI_RIGHT_TOP != pDoc->GetTextDirection(rFrmFmt.GetPosition()))
-        return false;
-
-    SwTwips nWidth = rRight - rLeft;
-    SwTwips nPageLeft, nPageRight;
-    SwTwips nPageSize = CurrentPageWidth(nPageLeft, nPageRight);
-
-    const SwFmtHoriOrient& rHOr = rFrmFmt.GetFrmFmt().GetHoriOrient();
-
-    bool bRet = false;
-    sw::Frame::WriterSource eSource = rFrmFmt.GetWriterType();
-    if (eSource == sw::Frame::eDrawing || eSource == sw::Frame::eFormControl)
-    {
-        if (RTLDrawingsHack(rLeft, nWidth, rHOr.GetHoriOrient(),
-            rHOr.GetRelationOrient(), nPageLeft, nPageRight, nPageSize))
-        {
-            bRet = true;
-        }
-    }
     else
     {
         if (RTLGraphicsHack(rLeft, nWidth, rHOr.GetHoriOrient(),
             rHOr.GetRelationOrient(), nPageLeft, nPageRight, nPageSize))
         {
             bRet = true;
-        }
-    }
-    if (bRet)
-        rRight = rLeft + nWidth;
-    return bRet;
-}
-
-void PlcDrawObj::WritePlc( WW8Export& rWrt ) const
-{
     if (8 > rWrt.pFib->nVersion)    // Cannot export drawobject in vers 7-
         return;
 
-    sal_uInt32 nFcStart = rWrt.pTableStrm->Tell();
-
-    if (!maDrawObjs.empty())
-    {
-        // write CPs
-        WW8Fib& rFib = *rWrt.pFib;
-        WW8_CP nCpOffs = GetCpOffset(rFib);
-
-        cDrawObjIter aEnd = maDrawObjs.end();
-        cDrawObjIter aIter;
-
-        for (aIter = maDrawObjs.begin(); aIter < aEnd; ++aIter)
-            SwWW8Writer::WriteLong(*rWrt.pTableStrm, aIter->mnCp - nCpOffs);
-
-        SwWW8Writer::WriteLong(*rWrt.pTableStrm, rFib.ccpText + rFib.ccpFtn +
-            rFib.ccpHdr + rFib.ccpEdn + rFib.ccpTxbx + rFib.ccpHdrTxbx + 1);
-
-        for (aIter = maDrawObjs.begin(); aIter < aEnd; ++aIter)
-        {
-            // write the fspa-struct
-            const sw::Frame &rFrmFmt = aIter->maCntnt;
-            const SwFrmFmt &rFmt = rFrmFmt.GetFrmFmt();
-            const SdrObject* pObj = rFmt.FindRealSdrObject();
-
-            Rectangle aRect;
-            SwFmtVertOrient rVOr = rFmt.GetVertOrient();
-            SwFmtHoriOrient rHOr = rFmt.GetHoriOrient();
-            // --> OD 2005-01-06 #i30669# - convert the positioning attributes.
-            // Most positions are converted, if layout information exists.
-            const bool bPosConverted =
-                WinwordAnchoring::ConvertPosition( rHOr, rVOr, rFmt );
-            // <--
-
-            Point aObjPos;
-            if (RES_FLYFRMFMT == rFmt.Which())
-            {
-                SwRect aLayRect(rFmt.FindLayoutRect(false, &aObjPos));
-                // the Object is not visible - so get the values from
-                // the format. The Position may not be correct.
-                if( aLayRect.IsEmpty() )
-                    aRect.SetSize( rFmt.GetFrmSize().GetSize() );
-                else
-                {
-                    // --> FME 2007-06-20 #i56090# Do not only consider the first client
-                    // Note that we actually would have to find the maximum size of the
-                    // frame format clients. However, this already should work in most cases.
-                    const SwRect aSizeRect(rFmt.FindLayoutRect());
-                    if ( aSizeRect.Width() > aLayRect.Width() )
-                        aLayRect.Width( aSizeRect.Width() );
-                    // <--
-
-                    aRect = aLayRect.SVRect();
-                }
-            }
-            else
-            {
-                ASSERT(pObj, "wo ist das SDR-Object?");
-                if (pObj)
-                {
-                    aRect = pObj->GetSnapRect();
-                }
-            }
-
-            // --> OD 2005-01-06 #i30669# - use converted position, if conversion
-            // is performed. Unify position determination of Writer fly frames
-            // and drawing objects.
-            if ( bPosConverted )
-            {
-                aRect.SetPos( Point( rHOr.GetPos(), rVOr.GetPos() ) );
-            }
-            else
-            {
-                aRect -= aIter->maParentPos;
-                aObjPos = aRect.TopLeft();
-                if (text::VertOrientation::NONE == rVOr.GetVertOrient())
-                {
-                    // CMC, OD 24.11.2003 #i22673#
-                    sal_Int16 eOri = rVOr.GetRelationOrient();
-                    if (eOri == text::RelOrientation::CHAR || eOri == text::RelOrientation::TEXT_LINE)
-                        aObjPos.Y() = -rVOr.GetPos();
-                    else
-                        aObjPos.Y() = rVOr.GetPos();
-                }
-                if (text::HoriOrientation::NONE == rHOr.GetHoriOrient())
-                    aObjPos.X() = rHOr.GetPos();
-                aRect.SetPos( aObjPos );
-            }
-            // <--
-
-            sal_Int32 nThick = aIter->mnThick;
-
-            //If we are being exported as an inline hack, set
-            //corner to 0 and forget about border thickness for positioning
-            if (rFrmFmt.IsInline())
-            {
-                aRect.SetPos(Point(0,0));
-                nThick = 0;
-            }
-
-            // spid
-            SwWW8Writer::WriteLong(*rWrt.pTableStrm, aIter->mnShapeId);
-
-            SwTwips nLeft = aRect.Left() + nThick;
-            SwTwips nRight = aRect.Right() - nThick;
-
-            //Nasty swap for bidi if necessary
-            rWrt.MiserableRTLFrmFmtHack(nLeft, nRight, rFrmFmt);
-
-            //xaLeft/yaTop/xaRight/yaBottom - rel. to anchor
-            //(most of) the border is outside the graphic is word, so
-            //change dimensions to fit
-            SwWW8Writer::WriteLong(*rWrt.pTableStrm, nLeft);
-            SwWW8Writer::WriteLong(*rWrt.pTableStrm,aRect.Top() + nThick);
-            SwWW8Writer::WriteLong(*rWrt.pTableStrm, nRight);
-            SwWW8Writer::WriteLong(*rWrt.pTableStrm,aRect.Bottom() - nThick);
-
-            //fHdr/bx/by/wr/wrk/fRcaSimple/fBelowText/fAnchorLock
-            sal_uInt16 nFlags=0;
-            //If nFlags isn't 0x14 its overridden by the escher properties
-            if (FLY_AT_PAGE == rFmt.GetAnchor().GetAnchorId())
-                nFlags = 0x0000;
-            else
-                nFlags = 0x0014;        // x-rel to text,  y-rel to text
-
-            const SwFmtSurround& rSurr = rFmt.GetSurround();
-            sal_uInt16 nContour = rSurr.IsContour() ? 0x0080 : 0x0040;
-            SwSurround eSurround = rSurr.GetSurround();
-
-            /*
-             #i3958#
-             The inline elements being export as anchored to character inside
-             the shape field hack are required to be wrap through so as to flow
-             over the following dummy 0x01 graphic
-            */
-            if (rFrmFmt.IsInline())
-                eSurround = SURROUND_THROUGHT;
-
-            switch (eSurround)
-            {
-                case SURROUND_NONE:
-                    nFlags |= 0x0020;
-                    break;
-                case SURROUND_THROUGHT:
-                    nFlags |= 0x0060;
-                    break;
-                case SURROUND_PARALLEL:
-                    nFlags |= 0x0000 | nContour;
-                    break;
-                case SURROUND_IDEAL:
-                    nFlags |= 0x0600 | nContour;
-                    break;
-                case SURROUND_LEFT:
-                    nFlags |= 0x0200 | nContour;
-                    break;
-                case SURROUND_RIGHT:
-                    nFlags |= 0x0400 | nContour;
-                    break;
-                default:
-                    ASSERT(sal_False, "Unsupported surround type for export");
-                    break;
-            }
-            if (pObj && (pObj->GetLayer() == rWrt.pDoc->GetHellId() ||
-                    pObj->GetLayer() == rWrt.pDoc->GetInvisibleHellId()))
-            {
-                nFlags |= 0x4000;
-            }
-
-            /*
-             #i3958# Required to make this inline stuff work in WordXP, not
-             needed for 2003 interestingly
-             */
-            if (rFrmFmt.IsInline())
-                nFlags |= 0x8000;
-
-            SwWW8Writer::WriteShort(*rWrt.pTableStrm, nFlags);
-
-            // cTxbx
-            SwWW8Writer::WriteLong(*rWrt.pTableStrm, 0);
-        }
-
-        RegisterWithFib(rFib, nFcStart, rWrt.pTableStrm->Tell() - nFcStart);
-    }
 }
 
 void MainTxtPlcDrawObj::RegisterWithFib(WW8Fib &rFib, sal_uInt32 nStart,
@@ -869,10 +601,6 @@ void HdFtPlcDrawObj::RegisterWithFib(WW8Fib &rFib, sal_uInt32 nStart,
     rFib.lcbPlcfspaHdr = nLen;
 }
 
-WW8_CP HdFtPlcDrawObj::GetCpOffset(const WW8Fib &rFib) const
-{
-    return rFib.ccpText + rFib.ccpFtn;
-}
 
 DrawObj& DrawObj::operator=(const DrawObj& rOther)
 {
@@ -927,19 +655,6 @@ bool WW8_WrPlcTxtBoxes::WriteTxt( WW8Export& rWrt )
     bRet = WriteGenericTxt( rWrt, nTyp, rccp );
 
     WW8_CP nCP = rWrt.Fc2Cp( rWrt.Strm().Tell() );
-    WW8Fib& rFib = *rWrt.pFib;
-    WW8_CP nMyOffset = rFib.ccpText + rFib.ccpFtn + rFib.ccpHdr + rFib.ccpAtn
-                            + rFib.ccpEdn;
-    if( TXT_TXTBOX == nTyp )
-        rWrt.pFldTxtBxs->Finish( nCP, nMyOffset );
-    else
-        rWrt.pFldHFTxtBxs->Finish( nCP, nMyOffset + rFib.ccpTxbx );
-    rWrt.bInWriteEscher = false;
-    return bRet;
-}
-
-void WW8_WrPlcTxtBoxes::Append( const SdrObject& rObj, sal_uInt32 nShapeId )
-{
     void* p = (void*)&rObj;
     aCntnt.Insert( p, aCntnt.Count() );
     aShapeIds.Insert( nShapeId, aShapeIds.Count() );
@@ -952,18 +667,6 @@ void WW8_WrPlcTxtBoxes::Append( const SwFrmFmt* pFmt, sal_uInt32 nShapeId )
 	//no sdr object, we insert a NULL in the aCntnt and save the real fmt in aSpareFmts.
 	aCntnt.Insert( (void*)NULL, aCntnt.Count() );
 	aShapeIds.Insert( nShapeId, aShapeIds.Count() );
-	aSpareFmts.Insert( (void*)pFmt, aSpareFmts.Count() );
-}
-
-const SvULongs* WW8_WrPlcTxtBoxes::GetShapeIdArr() const
-{
-    return &aShapeIds;
-}
-
-/* */
-
-sal_uInt32 WW8Export::GetSdrOrdNum( const SwFrmFmt& rFmt ) const
-{
     sal_uInt32 nOrdNum;
     const SdrObject* pObj = rFmt.FindRealSdrObject();
     if( pObj )
@@ -1017,22 +720,6 @@ void WW8Export::AppendFlyInFlys(const sw::Frame& rFrmFmt,
         pChpPlc->AppendFkpEntry( Strm().Tell() );
         WriteChar( 0x8 );
         pChpPlc->AppendFkpEntry( Strm().Tell(), sizeof( aSpec8 ), aSpec8 );
-
-        //Need dummy picture frame
-        if (rFrmFmt.IsInline())
-            OutGrf(rFrmFmt);
-    }
-
-    if (rFrmFmt.IsInline())
-        OutputField(0, ww::eSHAPE, aEmptyStr, WRITEFIELD_CLOSE);
-}
-
-MSWord_SdrAttrIter::MSWord_SdrAttrIter( MSWordExportBase& rWr,
-    const EditTextObject& rEditObj, sal_uInt8 nTyp )
-    : MSWordAttrIter( rWr ), pEditObj(&rEditObj), pEditPool(0),
-    aTxtAtrArr( 0, 4 ), aChrTxtAtrArr( 0, 4 ), aChrSetArr( 0, 4 ),
-    mnTyp(nTyp)
-{
     NextPara( 0 );
 }
 
@@ -1059,53 +746,6 @@ void MSWord_SdrAttrIter::NextPara( sal_uInt16 nPar )
     nAktSwPos = SearchNext( 1 );
 }
 
-rtl_TextEncoding MSWord_SdrAttrIter::GetNextCharSet() const
-{
-    if( aChrSetArr.Count() )
-        return (rtl_TextEncoding)aChrSetArr[ aChrSetArr.Count() - 1 ];
-    return eNdChrSet;
-}
-
-// der erste Parameter in SearchNext() liefert zurueck, ob es ein TxtAtr ist.
-xub_StrLen MSWord_SdrAttrIter::SearchNext( xub_StrLen nStartPos )
-{
-    xub_StrLen nPos;
-    xub_StrLen nMinPos = STRING_MAXLEN;
-    xub_StrLen i;
-
-    for( i = 0; i < aTxtAtrArr.Count(); i++ )
-    {
-        const EECharAttrib& rHt = aTxtAtrArr[ i ];
-        nPos = rHt.nStart;  // gibt erstes Attr-Zeichen
-        if( nPos >= nStartPos && nPos <= nMinPos )
-        {
-            nMinPos = nPos;
-            SetCharSet(rHt, true);
-        }
-
-//??        if( pHt->GetEnd() )         // Attr mit Ende
-        {
-            nPos = rHt.nEnd;        // gibt letztes Attr-Zeichen + 1
-            if( nPos >= nStartPos && nPos < nMinPos )
-            {
-                nMinPos = nPos;
-                SetCharSet(rHt, false);
-            }
-        }
-/*      else
-        {                                   // Attr ohne Ende
-            nPos = rHt.nStart + 1;  // Laenge 1 wegen CH_TXTATR im Text
-            if( nPos >= nStartPos && nPos < nMinPos )
-            {
-                nMinPos = nPos;
-                SetCharSet(rHt, false);
-            }
-        }
-*/
-    }
-    return nMinPos;
-}
-
 void MSWord_SdrAttrIter::SetCharSet(const EECharAttrib& rAttr, bool bStart)
 {
     void* p = 0;
@@ -1127,9 +767,6 @@ void MSWord_SdrAttrIter::SetCharSet(const EECharAttrib& rAttr, bool bStart)
             nPos = aChrSetArr.Count();
             aChrSetArr.Insert( eChrSet, nPos );
             aChrTxtAtrArr.Insert( p, nPos );
-        }
-        else if( USHRT_MAX != ( nPos = aChrTxtAtrArr.GetPos( p )) )
-        {
             aChrTxtAtrArr.Remove( nPos );
             aChrSetArr.Remove( nPos );
         }
@@ -1171,37 +808,6 @@ void MSWord_SdrAttrIter::OutAttr( xub_StrLen nSwPos )
         sal_uInt16 i, nWhich, nSlotId;
         for( i = 0; i < aTxtAtrArr.Count(); i++ )
         {
-            const EECharAttrib& rHt = aTxtAtrArr[ i ];
-            if (nSwPos >= rHt.nStart && nSwPos < rHt.nEnd)
-            {
-                nWhich = rHt.pAttr->Which();
-                if (nWhich == EE_FEATURE_FIELD)
-                {
-                    OutEEField(*rHt.pAttr);
-                    continue;
-                }
-                else if (nWhich == EE_FEATURE_TAB)
-                {
-                    m_rExport.WriteChar(0x9);
-                    continue;
-                }
-                nSlotId = pSrcPool->GetSlotId(nWhich);
-
-                if (nSlotId && nWhich != nSlotId)
-                {
-                    nWhich = rDstPool.GetWhich(nSlotId);
-                    if (nWhich && nWhich != nSlotId &&
-                        nWhich < RES_UNKNOWNATR_BEGIN &&
-                        m_rExport.CollapseScriptsforWordOk(nScript,nWhich))
-                    {
-                        // use always the SW-Which Id !
-                        SfxPoolItem* pI = rHt.pAttr->Clone();
-                        pI->SetWhich( nWhich );
-                        m_rExport.AttrOutput().OutputItem( *pI );
-                        delete pI;
-                    }
-                }
-            }
 
             if( nSwPos < rHt.nStart )
                 break;
@@ -1262,19 +868,6 @@ const SfxPoolItem* MSWord_SdrAttrIter::HasTextItem(sal_uInt16 nWhich) const
     return pRet;
 }
 
-const SfxPoolItem& MSWord_SdrAttrIter::GetItem( sal_uInt16 nWhich ) const
-{
-    using sw::hack::GetSetWhichFromSwDocWhich;
-    const SfxPoolItem* pRet = HasTextItem(nWhich);
-    if (!pRet)
-    {
-        SfxItemSet aSet(pEditObj->GetParaAttribs(nPara));
-        nWhich = GetSetWhichFromSwDocWhich(aSet, *m_rExport.pDoc, nWhich);
-        ASSERT(nWhich, "Impossible, catastrophic failure imminent");
-        pRet = &aSet.Get(nWhich);
-    }
-    return *pRet;
-}
 
 void MSWord_SdrAttrIter::OutParaAttr(bool bCharAttr)
 {
@@ -1343,10 +936,6 @@ void WW8Export::WriteSdrTextObj(const SdrObject& rObj, sal_uInt8 nTyp)
         if( bOwnParaObj )
             delete pParaObj;
     }
-}
-
-void WW8Export::WriteOutliner(const OutlinerParaObject& rParaObj, sal_uInt8 nTyp)
-{
     bool bAnyWrite = false;
     const EditTextObject& rEditObj = rParaObj.GetTextObject();
     MSWord_SdrAttrIter aAttrIter( *this, rEditObj, nTyp );
@@ -1388,36 +977,6 @@ void WW8Export::WriteOutliner(const OutlinerParaObject& rParaObj, sal_uInt8 nTyp
                                             pO->Count(), pO->GetData() );
             pO->Remove( 0, pO->Count() );                   // leeren
 
-                        // Ausnahme: Fussnoten am Zeilenende
-            if( nNextAttr == nEnd && bTxtAtr )
-                WriteCR();              // CR danach
-            nAktPos = nNextAttr;
-            eChrSet = eNextChrSet;
-            aAttrIter.NextPos();
-        }
-        while( nAktPos < nEnd );
-
-        ASSERT( !pO->Count(), " pO ist am ZeilenEnde nicht leer" );
-
-        pO->Insert( bNul, pO->Count() );        // Style # as short
-        pO->Insert( bNul, pO->Count() );
-
-        aAttrIter.OutParaAttr(false);
-
-        sal_uLong nPos = Strm().Tell();
-        pPapPlc->AppendFkpEntry( Strm().Tell(),
-                                        pO->Count(), pO->GetData() );
-        pO->Remove( 0, pO->Count() );                       // leeren
-        pChpPlc->AppendFkpEntry( nPos );
-    }
-
-    bAnyWrite = 0 != nPara;
-    if( !bAnyWrite )
-        WriteStringAsPara( aEmptyStr );
-}
-
-void WinwordAnchoring::WriteData( EscherEx& rEx ) const
-{
     //Toplevel groups get their winword extra data attached, and sub elements
     //use the defaults
     if (rEx.GetGroupLevel() <= 1)
@@ -1501,13 +1060,6 @@ SwEscherExGlobal::~SwEscherExGlobal()
 {
 }
 
-SvStream* SwEscherExGlobal::ImplQueryPictureStream()
-{
-    // this function will be called exactly once
-    mxPicStrm.reset( new SvMemoryStream );
-    mxPicStrm->SetNumberFormatInt(NUMBERFORMAT_INT_LITTLEENDIAN);
-    return mxPicStrm.get();
-}
 
 SwBasicEscherEx::SwBasicEscherEx(SvStream* pStrm, WW8Export& rWW8Wrt)
     : EscherEx( EscherExGlobalRef( new SwEscherExGlobal ), *pStrm), rWrt(rWW8Wrt), pEscherStrm(pStrm)
@@ -1589,30 +1141,6 @@ sal_Int32 SwBasicEscherEx::WriteGrfBullet(const Graphic& rGrf)
 	aPropOpt.AddOpt( ESCHER_Prop_dyTextTop, DrawModelToEmu(0));
 	aPropOpt.AddOpt( ESCHER_Prop_dyTextBottom, DrawModelToEmu(0));
 	aPropOpt.AddOpt( ESCHER_Prop_dxTextLeft, DrawModelToEmu(0));
-	aPropOpt.AddOpt( ESCHER_Prop_dxTextRight, DrawModelToEmu(0));
-	aPropOpt.AddOpt( ESCHER_Prop_fNoLineDrawDash, 0x80000 );
-	aPropOpt.AddOpt( ESCHER_Prop_dyTextTop, 0 );
-	aPropOpt.AddOpt( ESCHER_Prop_dyTextBottom, 0 );
-	aPropOpt.AddOpt( ESCHER_Prop_dxTextLeft, 0 );
-	aPropOpt.AddOpt( ESCHER_Prop_dxTextRight, 0 );
-	const Color aTmpColor( COL_WHITE );
-	SvxBrushItem aBrush( aTmpColor, RES_BACKGROUND );
-	const SvxBrushItem *pRet = rWrt.GetCurrentPageBgBrush();
-	if (pRet && (pRet->GetGraphic() ||( pRet->GetColor() != COL_TRANSPARENT)))
-		aBrush = *pRet;
-	WriteBrushAttr(aBrush, aPropOpt);
-
-	aPropOpt.AddOpt( ESCHER_Prop_pictureActive, 0 );
-	aPropOpt.Commit( GetStream() );
-	AddAtom(4, ESCHER_ClientAnchor);
-	GetStream() << (sal_uInt32)0x80000000;
-	CloseContainer();
-
-	return 0;
-}
-
-sal_Int32 SwBasicEscherEx::WriteGrfFlyFrame(const SwFrmFmt& rFmt, sal_uInt32 nShapeId)
-{
     sal_Int32 nBorderThick=0;
     SwNoTxtNode *pNd = GetNoTxtNodeFromSwFrmFmt(rFmt);
     SwGrfNode *pGrfNd = pNd ? pNd->GetGrfNode() : 0;
@@ -1660,11 +1188,6 @@ sal_Int32 SwBasicEscherEx::WriteGrfFlyFrame(const SwFrmFmt& rFmt, sal_uInt32 nSh
             const   MapMode aMap100mm( MAP_100TH_MM );
             Size    aSize( aGraphic.GetPrefSize() );
 
-            if ( MAP_PIXEL == aGraphic.GetPrefMapMode().GetMapUnit() )
-            {
-                aSize = Application::GetDefaultDevice()->PixelToLogic(
-                    aSize, aMap100mm );
-            }
             else
             {
                 aSize = OutputDevice::LogicToLogic( aSize,
@@ -2184,10 +1707,6 @@ sal_Int32 SwBasicEscherEx::ToFract16(sal_Int32 nVal, sal_uInt32 nMax) const
     return 0;
 }
 
-SdrLayerID SwBasicEscherEx::GetInvisibleHellId() const
-{
-    return rWrt.pDoc->GetInvisibleHellId();
-}
 
 void SwBasicEscherEx::WritePictures()
 {
@@ -2275,17 +1794,6 @@ SwEscherEx::SwEscherEx(SvStream* pStrm, WW8Export& rWW8Wrt)
                         if (pSdrObj)
                         {
                             bool bSwapInPage = false;
-                            if (!pSdrObj->GetPage())
-                            {
-                                if (SwDrawModel* pModel = rWrt.pDoc->GetDrawModel())
-                                {
-                                    if (SdrPage *pPage = pModel->GetPage(0))
-                                    {
-                                        bSwapInPage = true;
-                                        (const_cast<SdrObject*>(pSdrObj))->SetPage(pPage);
-                                    }
-                                }
-                            }
 
                             nShapeId = AddSdrObject(*pSdrObj);
 
@@ -2358,10 +1866,6 @@ SwEscherEx::SwEscherEx(SvStream* pStrm, WW8Export& rWW8Wrt)
         }
     CloseContainer();   // ESCHER_DgContainer
     }
-}
-
-SwEscherEx::~SwEscherEx()
-{
 }
 
 void SwEscherEx::FinishEscher()

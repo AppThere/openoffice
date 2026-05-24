@@ -74,553 +74,50 @@ sal_Bool isAlefChar ( xub_Unicode cCh )
            cCh == 0x622 || cCh == 0x671 || cCh == 0x672 || cCh == 0x673 || cCh == 0x675 );
 }
 
-sal_Bool isWawChar ( xub_Unicode cCh )
-{
-   return ( cCh == 0x624 || cCh == 0x648 || cCh == 0x676 || cCh == 0x677 ||
-           ( cCh >= 0x6C4 &&  cCh <= 0x6CB ) || cCh == 0x6CF );
-}
 
-sal_Bool isDalChar ( xub_Unicode cCh )
-{
-   return ( cCh == 0x62F || cCh == 0x630 || cCh == 0x688 || cCh == 0x689 || cCh == 0x690 );
-}
 
-sal_Bool isRehChar ( xub_Unicode cCh )
-{
-   return ( cCh == 0x631 || cCh == 0x632 || ( cCh >= 0x691 && cCh <= 0x699 ));
-}
 
-sal_Bool isTehMarbutaChar ( xub_Unicode cCh )
-{
-   return ( cCh == 0x629 || cCh == 0x6C0 );
-}
 
-sal_Bool isBaaChar ( xub_Unicode cCh )
-{
-   return ( cCh == 0x628 || cCh == 0x62A || cCh == 0x62B || cCh == 0x679 || cCh == 0x680 );
-}
 
-sal_Bool isYehChar ( xub_Unicode cCh )
-{
-   return ( cCh == 0x626 || cCh == 0x649 || cCh == 0x64A || cCh == 0x678 || cCh == 0x6CC ||
-       cCh == 0x6CE || cCh == 0x6D0 || cCh == 0x6D1 );
-}
 
-sal_Bool isSeenOrSadChar ( xub_Unicode cCh )
-{
-   return ( ( cCh >= 0x633 && cCh <= 0x636 ) || ( cCh >= 0x69A && cCh <= 0x69E )
-           || cCh == 0x6FA || cCh == 0x6FB );
-}
 
-sal_Bool isHahChar ( xub_Unicode cCh )
-{
-   return ( ( cCh >= 0x62C && cCh <= 0x62E ) || ( cCh >= 0x681 && cCh <= 0x687 )
-           || cCh == 0x6BF );
-}
 
-sal_Bool isAinChar ( xub_Unicode cCh )
-{
-   return ( cCh == 0x639 || cCh == 0x63A || cCh == 0x6A0 || cCh == 0x6FC );
-}
 
-sal_Bool isKafChar ( xub_Unicode cCh )
-{
-   return ( cCh == 0x643 || ( cCh >= 0x6AC && cCh <= 0x6AE ) );
-}
-
-sal_Bool isLamChar ( xub_Unicode cCh )
-{
-   return ( cCh == 0x644 || ( cCh >= 0x6B5 && cCh <= 0x6B8 ) );
-}
-
-sal_Bool isGafChar ( xub_Unicode cCh )
-{
-   return ( cCh == 0x6A9 || cCh == 0x6AB ||( cCh >= 0x6AF && cCh <= 0x6B4 ) );
-}
-
-sal_Bool isQafChar ( xub_Unicode cCh )
-{
-   return ( cCh == 0x642 || cCh == 0x6A7 || cCh == 0x6A8  );
-}
-
-sal_Bool isFeChar ( xub_Unicode cCh )
-{
-   return ( cCh == 0x641 || ( cCh >= 0x6A1 && cCh <= 0x6A6 ) );
-}
-sal_Bool isTransparentChar ( xub_Unicode cCh )
-{
-    return ( ( cCh >= 0x610 && cCh <= 0x61A ) ||
-            ( cCh >= 0x64B && cCh <= 0x65E ) ||
-            ( cCh == 0x670 ) ||
-            ( cCh >= 0x6D6 && cCh <= 0x6DC ) ||
-            ( cCh >= 0x6DF && cCh <= 0x6E4 ) ||
-            ( cCh >= 0x6E7 && cCh <= 0x6E8 ) ||
-            ( cCh >= 0x6EA && cCh <= 0x6ED ));
-}
-
-/*************************************************************************
- *                 lcl_IsLigature
- *
- * Checks if cCh + cNectCh builds a ligature (used for Kashidas)
- *************************************************************************/
 
 sal_Bool lcl_IsLigature( xub_Unicode cCh, xub_Unicode cNextCh )
 {
-            // Lam + Alef
-    return ( isLamChar ( cCh ) && isAlefChar ( cNextCh ));
-}
-
-/*************************************************************************
- *                 lcl_ConnectToPrev
- *
- * Checks if cCh is connectable to cPrevCh (used for Kashidas)
- *************************************************************************/
-
-sal_Bool lcl_ConnectToPrev( xub_Unicode cCh, xub_Unicode cPrevCh )
-{
-    // Alef, Dal, Thal, Reh, Zain, and Waw do not connect to the left
-    // Uh, there seem to be some more characters that are not connectable
-    // to the left. So we look for the characters that are actually connectable
-    // to the left. Here is the complete list of WH:
-
-	// (hennerdrewes):
-	// added lam forms 0x06B5..0x06B8
-	// added 0x6FA..0x6FC, according to unicode documentation, although not present in my fonts
-	// added heh goal 0x6C1
-    sal_Bool bRet = 0x628 == cPrevCh ||
-                    ( 0x62A <= cPrevCh && cPrevCh <= 0x62E ) ||
-                  ( 0x633 <= cPrevCh && cPrevCh <= 0x647 ) ||
-                      0x649 == cPrevCh || // Alef Maksura does connect !!!
-                      0x64A == cPrevCh ||
-                    ( 0x678 <= cPrevCh && cPrevCh <= 0x687 ) ||
-                  ( 0x69A <= cPrevCh && cPrevCh <= 0x6C1 ) ||
-                  ( 0x6C3 <= cPrevCh && cPrevCh <= 0x6D3 ) ||
-		          ( 0x6FA <= cPrevCh && cPrevCh <= 0x6FC )  ;
-
-    // check for ligatures cPrevChar + cChar
-	if( bRet )
-		bRet = !lcl_IsLigature( cPrevCh, cCh );
-    return bRet;
-}
-
-/*************************************************************************
- *                 lcl_HasStrongLTR
- *************************************************************************/
- bool lcl_HasStrongLTR ( const String& rTxt, xub_StrLen nStart, xub_StrLen nEnd )
- {
-     for ( xub_StrLen nCharIdx = nStart; nCharIdx < nEnd; ++nCharIdx )
-     {
-         const UCharDirection nCharDir = u_charDirection ( rTxt.GetChar ( nCharIdx ));
-         if ( nCharDir == U_LEFT_TO_RIGHT ||
-              nCharDir == U_LEFT_TO_RIGHT_EMBEDDING ||
-              nCharDir == U_LEFT_TO_RIGHT_OVERRIDE )
-             return true;
-     }
-     return false;
- }
-
-/*************************************************************************
- *				   SwLineLayout::~SwLineLayout()
- *
- * class SwLineLayout: Das Layout einer einzelnen Zeile. Dazu
- * gehoeren vor allen Dingen die Dimension, die Anzahl der
- * Character und der Wortzwischenraeume in der Zeile.
- * Zeilenobjekte werden in einem eigenen Pool verwaltet, um zu
- * erreichen, dass sie im Speicher moeglichst beeinander liegen
- * (d.h. zusammen gepaged werden und den Speicher nicht
- * fragmentieren).
- *************************************************************************/
-
-SwLineLayout::~SwLineLayout()
-{
-	Truncate();
-	if( GetNext() )
-		delete GetNext();
-	if( pBlink )
-		pBlink->Delete( this );
-    delete pLLSpaceAdd;
-    if ( pKanaComp )
-        delete pKanaComp;
-}
-
-/*************************************************************************
- *				  virtual SwLineLayout::Insert()
- *************************************************************************/
-
-SwLinePortion *SwLineLayout::Insert( SwLinePortion *pIns )
-{
-	// Erster Attributwechsel, Masse und Laengen
-	// aus *pCurr in die erste Textportion kopieren.
-	if( !pPortion )
-	{
-		if( GetLen() )
-		{
-			pPortion = new SwTxtPortion( *(SwLinePortion*)this );
-			if( IsBlinking() && pBlink )
-			{
-				SetBlinking( sal_False );
-				pBlink->Replace( this, pPortion );
-			}
-		}
-		else
-		{
-			SetPortion( pIns );
-			return pIns;
-		}
-	}
-	// mit Skope aufrufen, sonst Rekursion !
-	return pPortion->SwLinePortion::Insert( pIns );
-}
-
-/*************************************************************************
- *				  virtual SwLineLayout::Append()
- *************************************************************************/
-
-SwLinePortion *SwLineLayout::Append( SwLinePortion *pIns )
-{
-	// Erster Attributwechsel, Masse und Laengen
-	// aus *pCurr in die erste Textportion kopieren.
-	if( !pPortion )
-		pPortion = new SwTxtPortion( *(SwLinePortion*)this );
-	// mit Skope aufrufen, sonst Rekursion !
-	return pPortion->SwLinePortion::Append( pIns );
-}
-
-/*************************************************************************
- *				  virtual SwLineLayout::Format()
- *************************************************************************/
-
-// fuer die Sonderbehandlung bei leeren Zeilen
-
-sal_Bool SwLineLayout::Format( SwTxtFormatInfo &rInf )
-{
-	if( GetLen() )
-		return SwTxtPortion::Format( rInf );
-	else
-	{
-		Height( rInf.GetTxtHeight() );
-		return sal_True;
-	}
-}
-
-/*************************************************************************
- *					  SwLineLayout::CalcLeftMargin()
- *
- * Wir sammeln alle FlyPortions am Anfang der Zeile zu einer MarginPortion.
- *************************************************************************/
-
-SwMarginPortion *SwLineLayout::CalcLeftMargin()
-{
-	SwMarginPortion *pLeft = (GetPortion() && GetPortion()->IsMarginPortion()) ?
-		(SwMarginPortion *)GetPortion() : 0;
-	if( !GetPortion() )
-		 SetPortion( new SwTxtPortion( *(SwLinePortion*)this ) );
-	if( !pLeft )
-	{
-		pLeft = new SwMarginPortion( 0 );
-		pLeft->SetPortion( GetPortion() );
-		SetPortion( pLeft );
-	}
-	else
-	{
-		pLeft->Height( 0 );
-		pLeft->Width( 0 );
-		pLeft->SetLen( 0 );
-		pLeft->SetAscent( 0 );
-		pLeft->SetPortion( NULL );
-		pLeft->SetFixWidth(0);
-	}
-
-	SwLinePortion *pPos = pLeft->GetPortion();
-	while( pPos )
-	{
-		DBG_LOOP;
-		if( pPos->IsFlyPortion() )
-		{
-			// Die FlyPortion wird ausgesogen ...
-			pLeft->Join( (SwGluePortion*)pPos );
-			pPos = pLeft->GetPortion();
-			if( GetpKanaComp() )
-				GetKanaComp().Remove( 0, 1 );
-		}
-		else
-			pPos = 0;
-	}
-	return pLeft;
-}
-
-/*************************************************************************
- *                    SwLineLayout::InitSpaceAdd()
- *************************************************************************/
-
-void SwLineLayout::InitSpaceAdd()
-{
-    if ( !pLLSpaceAdd )
-        CreateSpaceAdd();
-    else
-        SetLLSpaceAdd( 0, 0 );
-}
-
-/*************************************************************************
- *					  SwLineLayout::CreateSpaceAdd()
- *************************************************************************/
-
-void SwLineLayout::CreateSpaceAdd( const long nInit )
-{
-    pLLSpaceAdd = new std::vector<long>;
-    SetLLSpaceAdd( nInit, 0 );
-}
-
-/*************************************************************************
- * Local helper function. Returns true if there are only blanks
- * in [nStt, nEnd[
- *************************************************************************/
-
-bool lcl_HasOnlyBlanks( const XubString& rTxt, xub_StrLen nStt, xub_StrLen nEnd )
-{
-    bool bBlankOnly = true;
-    while ( nStt < nEnd )
-    {
-        const xub_Unicode cChar = rTxt.GetChar( nStt++ );
-        if ( ' ' != cChar && 0x3000 != cChar )
-        {
-            bBlankOnly = false;
-            break;
-        }
-    }
-    return bBlankOnly;
-}
-
-/*************************************************************************
- *					  SwLineLayout::CalcLine()
- *
- * Aus FormatLine() ausgelagert.
- *************************************************************************/
-
-void SwLineLayout::CalcLine( SwTxtFormatter &rLine, SwTxtFormatInfo &rInf )
-{
 	const KSHORT nLineWidth = rInf.RealWidth();
-
     KSHORT nFlyAscent = 0;
     KSHORT nFlyHeight = 0;
     KSHORT nFlyDescent = 0;
 	sal_Bool bOnlyPostIts = sal_True;
-	SetHanging( sal_False );
 
 	sal_Bool bTmpDummy = ( 0 == GetLen() );
 	SwFlyCntPortion* pFlyCnt = 0;
-	if( bTmpDummy )
-	{
-		nFlyAscent = 0;
-		nFlyHeight = 0;
-		nFlyDescent = 0;
-	}
 
-    // --> FME 2006-03-01 #i3952#
     const bool bIgnoreBlanksAndTabsForLineHeightCalculation =
             rInf.GetTxtFrm()->GetNode()->getIDocumentSettingAccess()->get(IDocumentSettingAccess::IGNORE_TABS_AND_BLANKS_FOR_LINE_CALCULATION);
 
     bool bHasBlankPortion = false;
     bool bHasOnlyBlankPortions = true;
-    // <--
 
 	if( pPortion )
 	{
 		SetCntnt( sal_False );
-		if( pPortion->IsBreakPortion() )
-		{
-			SetLen( pPortion->GetLen() );
-			if( GetLen() )
-				bTmpDummy = sal_False;
-		}
-		else
 		{
 			Init( GetPortion() );
 			SwLinePortion *pPos = pPortion;
 			SwLinePortion *pLast = this;
 			KSHORT nMaxDescent = 0;
 
-			//	Eine Gruppe ist ein Abschnitt in der Portion-Kette von
-			//	pCurr oder einer Fix-Portion bis zum Ende bzw. zur naechsten
-			//	Fix-Portion.
-			while( pPos )
 			{
-				DBG_LOOP;
-				ASSERT( POR_LIN != pPos->GetWhichPor(),
-						"SwLineLayout::CalcLine: don't use SwLinePortions !" );
-
-                // Null-Portions werden eliminiert. Sie koennen entstehen,
-				// wenn zwei FlyFrms ueberlappen.
-				if( !pPos->Compress() )
-				{
-					// 8110: Hoehe und Ascent nur uebernehmen, wenn sonst in der
-					// Zeile nichts mehr los ist.
-					if( !pPos->GetPortion() )
-					{
-						if( !Height() )
-							Height( pPos->Height() );
-						if( !GetAscent() )
-							SetAscent( pPos->GetAscent() );
-					}
-					delete pLast->Cut( pPos );
-					pPos = pLast->GetPortion();
-					continue;
-				}
 
                 const xub_StrLen nPorSttIdx = rInf.GetLineStart() + nLineLength;
                 nLineLength = nLineLength + pPos->GetLen();
-				AddPrtWidth( pPos->Width() );
 
                 // --> FME 2006-03-01 #i3952#
                 if ( bIgnoreBlanksAndTabsForLineHeightCalculation )
                 {
-                    if ( pPos->InTabGrp() || pPos->IsHolePortion() ||
-                            ( pPos->IsTextPortion() &&
-                              lcl_HasOnlyBlanks( rInf.GetTxt(), nPorSttIdx, nPorSttIdx + pPos->GetLen() ) ) )
-                    {
-        				pLast = pPos;
-	    			    pPos = pPos->GetPortion();
-                        bHasBlankPortion = true;
-                        continue;
-                    }
-                }
-                // <--
-
-                bHasOnlyBlankPortions = false;
-
-				// Es gab Attributwechsel: Laengen und Masse aufaddieren;
-				// bzw.Maxima bilden.
-
-                KSHORT nPosHeight = pPos->Height();
-				KSHORT nPosAscent = pPos->GetAscent();
-
-				ASSERT( nPosHeight >= nPosAscent,
-						"SwLineLayout::CalcLine: bad ascent or height" );
-
-                if( pPos->IsHangingPortion() )
-				{
-					SetHanging( sal_True );
-					rInf.GetParaPortion()->SetMargin( sal_True );
-				}
-
-				// Damit ein Paragraphende-Zeichen nicht durch ein Descent zu einer
-				// geaenderten Zeilenhoehe und zum Umformatieren fuehrt.
-				if ( !pPos->IsBreakPortion() || !Height() )
-				{
-					bOnlyPostIts &= pPos->IsPostItsPortion();
-
-                    if( bTmpDummy && !nLineLength )
-					{
-						if( pPos->IsFlyPortion() )
-						{
-							if( nFlyHeight < nPosHeight )
-								nFlyHeight = nPosHeight;
-							if( nFlyAscent < nPosAscent )
-								nFlyAscent = nPosAscent;
-							if( nFlyDescent < nPosHeight - nPosAscent )
-								nFlyDescent = nPosHeight - nPosAscent;
-						}
-						else
-						{
-							if( pPos->InNumberGrp() )
-							{
-								KSHORT nTmp = rInf.GetFont()->GetAscent(
-                                                rInf.GetVsh(), *rInf.GetOut() );
-								if( nTmp > nPosAscent )
-								{
-									nPosHeight += nTmp - nPosAscent;
-									nPosAscent = nTmp;
-								}
-								nTmp = rInf.GetFont()->GetHeight( rInf.GetVsh(),
-                                                                 *rInf.GetOut() );
-								if( nTmp > nPosHeight )
-									nPosHeight = nTmp;
-							}
-							Height( nPosHeight );
-							nAscent = nPosAscent;
-							nMaxDescent = nPosHeight - nPosAscent;
-						}
-					}
-					else if( !pPos->IsFlyPortion() )
-					{
-						if( Height() < nPosHeight )
-							Height( nPosHeight );
-						if( pPos->IsFlyCntPortion() || ( pPos->IsMultiPortion()
-							&& ((SwMultiPortion*)pPos)->HasFlyInCntnt() ) )
-							rLine.SetFlyInCntBase();
-						if( pPos->IsFlyCntPortion() &&
-							((SwFlyCntPortion*)pPos)->GetAlign() )
-						{
-							((SwFlyCntPortion*)pPos)->SetMax( sal_False );
-							if( !pFlyCnt || pPos->Height() > pFlyCnt->Height() )
-								pFlyCnt = (SwFlyCntPortion*)pPos;
-						}
-						else
-						{
-							if( nAscent < nPosAscent )
-								nAscent = nPosAscent;
-							if( nMaxDescent < nPosHeight - nPosAscent )
-								nMaxDescent = nPosHeight - nPosAscent;
-						}
-					}
-				}
-				else if( pPos->GetLen() )
-					bTmpDummy = sal_False;
-
-                if( !HasCntnt() && !pPos->InNumberGrp() )
-				{
-					if ( pPos->InExpGrp() )
-					{
-						XubString aTxt;
-						if( pPos->GetExpTxt( rInf, aTxt ) && aTxt.Len() )
-							SetCntnt( sal_True );
-					}
-                    else if( ( pPos->InTxtGrp() || pPos->IsMultiPortion() ) &&
-                             pPos->GetLen() )
-						SetCntnt( sal_True );
-				}
-
-                bTmpDummy = bTmpDummy && !HasCntnt() &&
-							( !pPos->Width() || pPos->IsFlyPortion() );
-
-				pLast = pPos;
-				pPos = pPos->GetPortion();
-			}
-
-            if( pFlyCnt )
-			{
-				if( pFlyCnt->Height() == Height() )
-				{
-					pFlyCnt->SetMax( sal_True );
-					if( Height() > nMaxDescent + nAscent )
-					{
-						if( 3 == pFlyCnt->GetAlign() ) // Bottom
-							nAscent = Height() - nMaxDescent;
-						else if( 2 == pFlyCnt->GetAlign() ) // Center
-							nAscent = ( Height() + nAscent - nMaxDescent ) / 2;
-					}
-					pFlyCnt->SetAscent( nAscent );
-				}
-			}
-
-            if( bTmpDummy && nFlyHeight )
-			{
-				nAscent = nFlyAscent;
-				if( nFlyDescent > nFlyHeight - nFlyAscent )
-					Height( nFlyHeight + nFlyDescent );
-				else
-					Height( nFlyHeight );
-			}
-			else if( nMaxDescent > Height() - nAscent )
-				Height( nMaxDescent + nAscent );
-
-            if( bOnlyPostIts && !( bHasBlankPortion && bHasOnlyBlankPortions ) )
-			{
-                Height( rInf.GetFont()->GetHeight( rInf.GetVsh(), *rInf.GetOut() ) );
-                nAscent = rInf.GetFont()->GetAscent( rInf.GetVsh(), *rInf.GetOut() );
-			}
-		}
-	}
 	else
     {
 		SetCntnt( !bTmpDummy );
@@ -638,31 +135,6 @@ void SwLineLayout::CalcLine( SwTxtFormatter &rLine, SwTxtFormatInfo &rInf )
     if ( bHasBlankPortion && bHasOnlyBlankPortions )
     {
         sal_uInt16 nTmpAscent = GetAscent();
-        sal_uInt16 nTmpHeight = Height();
-        rLine.GetAttrHandler().GetDefaultAscentAndHeight( rInf.GetVsh(), *rInf.GetOut(), nTmpAscent, nTmpHeight );
-        SetAscent( nTmpAscent );
-        Height( nTmpHeight );
-    }
-    // <--
-
-	// Robust:
-	if( nLineWidth < Width() )
-		Width( nLineWidth );
-	ASSERT( nLineWidth >= Width(), "SwLineLayout::CalcLine: line is bursting" );
-	SetDummy( bTmpDummy );
-	SetRedline( rLine.GetRedln() &&
-		rLine.GetRedln()->CheckLine( rLine.GetStart(), rLine.GetEnd() ) );
-}
-
-// --> OD 2005-05-20 #i47162# - add optional parameter <_bNoFlyCntPorAndLinePor>
-// to control, if the fly content portions and line portion are considered.
-void SwLineLayout::MaxAscentDescent( SwTwips& _orAscent,
-                                     SwTwips& _orDescent,
-                                     SwTwips& _orObjAscent,
-                                     SwTwips& _orObjDescent,
-                                     const SwLinePortion* _pDontConsiderPortion,
-                                     const bool _bNoFlyCntPorAndLinePor ) const
-{
     _orAscent = 0;
     _orDescent = 0;
     _orObjAscent = 0;
@@ -670,11 +142,6 @@ void SwLineLayout::MaxAscentDescent( SwTwips& _orAscent,
 
     const SwLinePortion* pTmpPortion = this;
     if ( !pTmpPortion->GetLen() && pTmpPortion->GetPortion() )
-    {
-        pTmpPortion = pTmpPortion->GetPortion();
-    }
-
-    while ( pTmpPortion )
     {
         if ( !pTmpPortion->IsBreakPortion() && !pTmpPortion->IsFlyPortion() &&
              ( !_bNoFlyCntPorAndLinePor ||
@@ -738,12 +205,6 @@ SwScriptInfo::SwScriptInfo() :
 {
 };
 
-/*************************************************************************
- *                      SwScriptInfo::~SwScriptInfo()
- *************************************************************************/
-SwScriptInfo::~SwScriptInfo()
-{
-}
 
 /*************************************************************************
  *                     SwScriptInfo::WhichFont()
@@ -2231,25 +1692,6 @@ sal_uInt16 SwScriptInfo::ThaiJustify( const XubString& rTxt, sal_Int32* pKernArr
  *                      SwScriptInfo::GetScriptInfo()
  *************************************************************************/
 
-SwScriptInfo* SwScriptInfo::GetScriptInfo( const SwTxtNode& rTNd,
-                                           sal_Bool bAllowInvalid )
-{
-    SwIterator<SwTxtFrm,SwTxtNode> aIter( rTNd );
-    SwScriptInfo* pScriptInfo = 0;
-
-    for( SwTxtFrm* pLast = aIter.First(); pLast; pLast = aIter.Next() )
-    {
-            pScriptInfo = (SwScriptInfo*)pLast->GetScriptInfo();
-            if ( pScriptInfo )
-            {
-                if ( !bAllowInvalid && STRING_LEN != pScriptInfo->GetInvalidity() )
-                    pScriptInfo = 0;
-                else break;
-            }
-        }
-
-    return pScriptInfo;
-}
 
 /*************************************************************************
  *                      SwParaPortion::SwParaPortion()
@@ -2288,22 +1730,6 @@ xub_StrLen SwParaPortion::GetParLen() const
  *						SwParaPortion::FindDropPortion()
  *************************************************************************/
 
-const SwDropPortion *SwParaPortion::FindDropPortion() const
-{
-	const SwLineLayout *pLay = this;
-	while( pLay && pLay->IsDummy() )
-		pLay = pLay->GetNext();
-	while( pLay )
-	{
-		const SwLinePortion *pPos = pLay->GetPortion();
-		while ( pPos && !pPos->GetLen() )
-			pPos = pPos->GetPortion();
-		if( pPos && pPos->IsDropPortion() )
-			return (SwDropPortion *)pPos;
-		pLay = pLay->GetLen() ? NULL : pLay->GetNext();
-	}
-	return NULL;
-}
 
 /*************************************************************************
  *						SwLineLayout::Init()
@@ -2434,17 +1860,5 @@ void SwScriptInfo::CalcHiddenRanges( const SwTxtNode& rNode, MultiSelection& rHi
         }
     }
 
-    //
-    // We calculated a lot of stuff. Finally we can update the flags at the text node.
-    //
-    const bool bNewContainsHiddenChars = rHiddenMulti.GetRangeCount() > 0;
-    bool bNewHiddenCharsHidePara = false;
-    if ( bNewContainsHiddenChars )
-    {
-        const Range& rRange = rHiddenMulti.GetRange( 0 );
-        const xub_StrLen nHiddenStart = (xub_StrLen)rRange.Min();
-        const xub_StrLen nHiddenEnd = (xub_StrLen)rRange.Max() + 1;
-        bNewHiddenCharsHidePara = ( nHiddenStart == 0 && nHiddenEnd >= rNode.GetTxt().Len() );
-    }
     rNode.SetHiddenCharAttribute( bNewHiddenCharsHidePara, bNewContainsHiddenChars );
 }

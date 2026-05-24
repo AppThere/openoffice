@@ -80,238 +80,8 @@
 using namespace ::com::sun::star;
 
 
-class WW8SelBoxInfo: public SwSelBoxes_SAR
-{
-private:
-    WW8SelBoxInfo(const WW8SelBoxInfo&);
-    WW8SelBoxInfo& operator=(const WW8SelBoxInfo&);
-public:
-    short nGroupXStart;
-    short nGroupWidth;
-    bool bGroupLocked;
-
-    WW8SelBoxInfo(short nXCenter, short nWidth)
-        : nGroupXStart( nXCenter ), nGroupWidth( nWidth ), bGroupLocked(false)
-    {}
-};
-
-typedef WW8SelBoxInfo* WW8SelBoxInfoPtr;
-
-SV_DECL_PTRARR_DEL(WW8MergeGroups, WW8SelBoxInfoPtr, 16,16)
-SV_IMPL_PTRARR(WW8MergeGroups, WW8SelBoxInfoPtr)
-
-struct WW8TabBandDesc
-{
-    WW8TabBandDesc* pNextBand;
-    short nGapHalf;
-    short mnDefaultLeft;
-    short mnDefaultTop;
-    short mnDefaultRight;
-    short mnDefaultBottom;
-    bool mbHasSpacing;
-    short nLineHeight;
-    short nRows;
-    sal_uInt16 maDirections[MAX_COL + 1];
-    short nCenter[MAX_COL + 1]; // X-Rand aller Zellen dieses Bandes
-    short nWidth[MAX_COL + 1];  // Laenge aller Zellen dieses Bandes
-    short nWwCols;      // sal_uInt8 wuerde reichen, alignment -> short
-    short nSwCols;      // SW: so viele Spalten fuer den Writer
-    bool bLEmptyCol;    // SW: Links eine leere Zusatz-Spalte
-    bool bREmptyCol;    // SW: dito rechts
-    bool bCantSplit;
-    bool bCantSplit90;
-    WW8_TCell* pTCs;
-    sal_uInt8 nOverrideSpacing[MAX_COL + 1];
-    short nOverrideValues[MAX_COL + 1][4];
-    WW8_SHD* pSHDs;
-    sal_uInt32* pNewSHDs;
-    WW8_BRC aDefBrcs[6];
 
 
-    // nur fuer WW6-7: diese Zelle hat WW-Flag bMerged (horizontal) gesetzt
-    //bool bWWMergedVer6[MAX_COL];
-
-
-    bool bExist[MAX_COL];           // Existiert diese Zelle ?
-    sal_uInt8 nTransCell[MAX_COL + 2];  // UEbersetzung WW-Index -> SW-Index
-
-    WW8TabBandDesc();
-    WW8TabBandDesc(WW8TabBandDesc& rBand);    // tief kopieren
-    ~WW8TabBandDesc();
-    static void setcelldefaults(WW8_TCell *pCells, short nCells);
-    void ReadDef(bool bVer67, const sal_uInt8* pS);
-    void ProcessDirection(const sal_uInt8* pParams);
-    void ProcessSprmTSetBRC(bool bVer67, const sal_uInt8* pParamsTSetBRC);
-    void ProcessSprmTTableBorders(bool bVer67, const sal_uInt8* pParams);
-    void ProcessSprmTDxaCol(const sal_uInt8* pParamsTDxaCol);
-    void ProcessSprmTDelete(const sal_uInt8* pParamsTDelete);
-    void ProcessSprmTInsert(const sal_uInt8* pParamsTInsert);
-    void ProcessSpacing(const sal_uInt8* pParamsTInsert);
-    void ProcessSpecificSpacing(const sal_uInt8* pParamsTInsert);
-    void ReadShd(const sal_uInt8* pS );
-    void ReadNewShd(const sal_uInt8* pS, bool bVer67);
-
-    enum wwDIR {wwTOP = 0, wwLEFT = 1, wwBOTTOM = 2, wwRIGHT = 3};
-};
-
-WW8TabBandDesc::WW8TabBandDesc()
-{
-    memset(this, 0, sizeof(*this));
-    for (size_t i = 0; i < sizeof(maDirections)/sizeof(sal_uInt16); ++i)
-        maDirections[i] = 4;
-}
-
-WW8TabBandDesc::~WW8TabBandDesc()
-{
-    delete[] pTCs;
-    delete[] pSHDs;
-    delete[] pNewSHDs;
-}
-
-class WW8TabDesc
-{
-    std::vector<String> aNumRuleNames;
-    sw::util::RedlineStack *mpOldRedlineStack;
-
-    SwWW8ImplReader* pIo;
-
-    WW8TabBandDesc* pFirstBand;
-    WW8TabBandDesc* pActBand;
-
-    SwPosition* pTmpPos;
-
-    SwTableNode* pTblNd;            // Tabellen-Node
-    const SwTableLines* pTabLines;  // Zeilen-Array davon
-    SwTableLine* pTabLine;          // akt. Zeile
-    SwTableBoxes* pTabBoxes;        // Boxen-Array in akt. Zeile
-    SwTableBox* pTabBox;            // akt. Zelle
-
-    WW8MergeGroups* pMergeGroups;   // Listen aller zu verknuepfenden Zellen
-
-    WW8_TCell* pAktWWCell;
-
-    short nRows;
-    short nDefaultSwCols;
-    short nBands;
-    short nMinLeft;
-    short nConvertedLeft;
-    short nMaxRight;
-    short nSwWidth;
-    short nPreferredWidth;
-    short nOrgDxaLeft;
-
-    bool bOk;
-    bool bClaimLineFmt;
-    sal_Int16 eOri;
-    bool bIsBiDi;
-                                // 2. allgemeine Verwaltungsinfo
-    short nAktRow;
-    short nAktBandRow;          // SW: in dieser Zeile des akt. Bandes bin ich
-                                // 3. Verwaltungsinfo fuer Writer
-    short nAktCol;
-
-    sal_uInt16 nRowsToRepeat;
-
-    // 4. Methoden
-
-    sal_uInt16 GetLogicalWWCol() const;
-    void SetTabBorders( SwTableBox* pBox, short nIdx );
-    void SetTabShades( SwTableBox* pBox, short nWwIdx );
-    void SetTabVertAlign( SwTableBox* pBox, short nWwIdx );
-    void SetTabDirection( SwTableBox* pBox, short nWwIdx );
-    void CalcDefaults();
-    bool SetPamInCell(short nWwCol, bool bPam);
-    void InsertCells( short nIns );
-    void AdjustNewBand();
-
-    // durchsucht pMergeGroups, meldet Index der ersten, passenden Gruppe bzw.
-    // -1 Details siehe bei der Implementierung
-    bool FindMergeGroup(short nX1, short nWidth, bool bExact, short& nMGrIdx);
-
-    // einzelne Box ggfs. in eine Merge-Gruppe aufnehmen
-    // (die Merge-Gruppen werden dann spaeter auf einen Schlag abgearbeitet)
-    SwTableBox* UpdateTableMergeGroup(WW8_TCell& rCell,
-        WW8SelBoxInfo* pActGroup, SwTableBox* pActBox, sal_uInt16 nCol  );
-    void StartMiserableHackForUnsupportedDirection(short nWwCol);
-    void EndMiserableHackForUnsupportedDirection(short nWwCol);
-    //No copying
-    WW8TabDesc(const WW8TabDesc&);
-    WW8TabDesc &operator=(const WW8TabDesc&);
-public:
-    const SwTable* pTable;          // Tabelle
-    SwPosition* pParentPos;
-    SwFlyFrmFmt* pFlyFmt;
-    SfxItemSet aItemSet;
-    bool IsValidCell(short nCol) const;
-    bool InFirstParaInCell() const;
-
-    WW8TabDesc( SwWW8ImplReader* pIoClass, WW8_CP nStartCp );
-    bool Ok() const { return bOk; }
-    void CreateSwTable();
-    void UseSwTable();
-    void SetSizePosition(SwFrmFmt* pFrmFmt);
-    void TableCellEnd();
-    void MoveOutsideTable();
-    void ParkPaM();
-    void FinishSwTable();
-    void MergeCells();
-    short GetMinLeft() const { return nConvertedLeft; }
-    ~WW8TabDesc();
-    SwPosition *GetPos() { return pTmpPos; }
-
-    const WW8_TCell* GetAktWWCell() const { return pAktWWCell; }
-    short GetAktCol() const { return nAktCol; }
-    // find name of numrule valid for current WW-COL
-    const String& GetNumRuleName() const;
-    void SetNumRuleName( const String& rName );
-
-    sw::util::RedlineStack* getOldRedlineStack(){ return mpOldRedlineStack; }
-};
-
-void sw::util::RedlineStack::close( const SwPosition& rPos,
-    RedlineType_t eType, WW8TabDesc* pTabDesc )
-{
-    // If the redline type is not found in the redline stack, we have to check if there has been
-    // a tabledesc and to check its saved redline stack, too. (#136939, #i68139)
-    if( !close( rPos, eType ) )
-    {
-        if( pTabDesc && pTabDesc->getOldRedlineStack() )
-        {
-#ifdef DBG_UTIL
-            ASSERT( pTabDesc->getOldRedlineStack()->close(rPos, eType), "close without open!");
-#else
-            pTabDesc->getOldRedlineStack()->close( rPos, eType );
-#endif
-        }
-    }
-}
-
-
-void wwSectionManager::SetCurrentSectionHasFootnote()
-{
-    ASSERT(!maSegments.empty(),
-        "should not be possible, must be at least one segment");
-    if (!maSegments.empty())
-        maSegments.back().mbHasFootnote = true;
-}
-
-bool wwSectionManager::CurrentSectionIsVertical() const
-{
-    ASSERT(!maSegments.empty(),
-        "should not be possible, must be at least one segment");
-    if (!maSegments.empty())
-        return maSegments.back().IsVertical();
-    return false;
-}
-
-bool wwSectionManager::CurrentSectionIsProtected() const
-{
-    ASSERT(!maSegments.empty(),
-        "should not be possible, must be at least one segment");
-    if (!maSegments.empty())
-        return SectionIsProtected(maSegments.back());
-    return false;
-}
 
 sal_uInt32 wwSectionManager::GetPageLeft() const
 {
@@ -333,11 +103,6 @@ sal_uInt32 wwSectionManager::GetTextAreaWidth() const
     return !maSegments.empty() ? maSegments.back().GetTextAreaWidth() : 0;
 }
 
-// --> OD 2007-07-03 #148498#
-sal_uInt32 wwSectionManager::GetWWPageTopMargin() const
-{
-    return !maSegments.empty() ? maSegments.back().maSep.dyaTop : 0;
-}
 // <--
 
 sal_uInt16 SwWW8ImplReader::End_Ftn()
@@ -378,7 +143,6 @@ sal_uInt16 SwWW8ImplReader::End_Ftn()
         SwFmtFtn aFtn(rDesc.meType == MAN_EDN);
         pFN = pTxt->InsertItem(aFtn, nPos, nPos);
     }
-    ASSERT(pFN, "Probleme beim Anlegen des Fussnoten-Textes");
     if (pFN)
     {
 
@@ -425,28 +189,6 @@ sal_uInt16 SwWW8ImplReader::End_Ftn()
                 // Strip out tabs we may have inserted on export #i24762#
                 if (pTNd->GetTxt().GetChar(1) == 0x09)
                     pPaM->GetMark()->nContent++;
-                pPaM->GetMark()->nContent++;
-                pReffingStck->Delete(*pPaM);
-                rDoc.DeleteRange( *pPaM );
-                pPaM->DeleteMark();
-            }
-        }
-
-        *pPaM->GetPoint() = aTmpPos;        // restore Cursor
-
-        pPlcxMan = pOldPlcxMan;             // Restore attributes
-        pPlcxMan->RestoreAllPLCFx( aSave );
-    }
-
-    if (bFtEdOk)
-        maSectionManager.SetCurrentSectionHasFootnote();
-
-    maFtnStack.pop_back();
-    return 0;
-}
-
-long SwWW8ImplReader::Read_Ftn(WW8PLCFManResult* pRes)
-{
     /*
     #84095#
     Ignoring Footnote outside of the normal Text. People will put footnotes
@@ -490,24 +232,6 @@ bool SwWW8ImplReader::SearchRowEnd(WW8PLCFx_Cp_FKP* pPap, WW8_CP &rStartCp,
 
     while (pPap->HasFkp() && rStartCp != WW8_CP_MAX)
     {
-        if (pPap->Where() != WW8_CP_MAX)
-        {
-            const sal_uInt8* pB = pPap->HasSprm(TabRowSprm(nLevel));
-            if (pB && *pB == 1)
-            {
-                const sal_uInt8 *pLevel = 0;
-                if (0 != (pLevel = pPap->HasSprm(0x6649)))
-                {
-                    if (nLevel + 1 == *pLevel)
-                        return true;
-                }
-                else
-                {
-                    ASSERT(!nLevel || pLevel, "sublevel without level sprm");
-                    return true;    // RowEnd found
-                }
-            }
-        }
 
         aRes.nStartPos = aRes.nEndPos;
         aRes.pMemPos = 0;
@@ -526,188 +250,10 @@ bool SwWW8ImplReader::SearchRowEnd(WW8PLCFx_Cp_FKP* pPap, WW8_CP &rStartCp,
     return false;
 }
 
-ApoTestResults SwWW8ImplReader::TestApo(int nCellLevel, bool bTableRowEnd,
-        const WW8_TablePos *pTabPos, bool bReadTablePos)
-{
-    const WW8_TablePos *pTopLevelTable = nCellLevel <= 1 ? pTabPos : 0;
-    ApoTestResults aRet;
-    // Frame in Style Definition (word appears to ignore them if inside an
-    // text autoshape, e.g. #94418#)
-    if (!bTxbxFlySection)
-        aRet.mpStyleApo = StyleExists(nAktColl) ? pCollA[nAktColl].pWWFly : 0;
-
-    /*
-    #i1140#
-    If I have a table and apply a style to one of its frames that should cause
-    a paragraph that its applied to it to only exist as a separate floating
-    frame, then the behavour depends on which cell that it has been applied
-    to. If its the first cell of a row then the whole table row jumps into the
-    new frame, if its not then then the paragraph attributes are applied
-    "except" for the floating frame stuff. i.e. its ignored. So if theres a
-    table, and we're not in the first cell then we ignore the fact that the
-    paragraph style wants to be in a different frame.
-
-    This sort of mindbending inconsistency is surely why frames are deprecated
-    in word 97 onwards and hidden away from the user
-
-
-    #i1532# & #i5379#
-    If we are already a table in a frame then we must grab the para properties
-    to see if we are still in that frame.
-    */
-    // If table front don't have some content and it is doc first table, ignore table text wrapping property
-    if ( bReadTablePos )
-    {
-        aRet.mpSprm37 = pPlcxMan->HasParaSprm( bVer67 ? 37 : 0x2423 );
-        aRet.mpSprm29 = pPlcxMan->HasParaSprm( bVer67 ? 29 : 0x261B );
-    }
-
-
-    // Is there some frame data here
-    bool bNowApo = aRet.HasFrame() || pTopLevelTable;
-    if (bNowApo)
-    {
-        if (WW8FlyPara *pTest = ConstructApo(aRet, pTabPos))
-            delete pTest;
-        else
-            bNowApo = false;
-    }
-
-    bool bTestAllowed = !bTxbxFlySection && !bTableRowEnd;
-    if (bTestAllowed)
-    {
-        //Test is allowed if there is no table.
-        //Otherwise only allowed if we are in the
-        //first paragraph of the first cell of a row.
-        //(And only if the row we are inside is at the
-        //same level as the previous row, think tables
-        //in tables)
-        if (nCellLevel == nInTable)
-        {
-
-            if (!nInTable)
-                bTestAllowed = true;
-            else
-            {
-                if (!pTableDesc)
-                {
-                    ASSERT(pTableDesc, "What!");
-                    bTestAllowed = false;
-                }
-                else
-                {
-                    // --> OD 2005-02-01 #i39468#
-                    // If current cell isn't valid, the test is allowed.
-                    // The cell isn't valid, if e.g. there is a new row
-                    // <pTableDesc->nAktRow> >= <pTableDesc->pTabLines->Count()>
-                    bTestAllowed =
-                        pTableDesc->GetAktCol() == 0 &&
-                        ( !pTableDesc->IsValidCell( pTableDesc->GetAktCol() ) ||
-                          pTableDesc->InFirstParaInCell() );
-                    // <--
-                }
-            }
-        }
-    }
-
-    if (!bTestAllowed)
-        return aRet;
-
-    aRet.mbStartApo = bNowApo && !InAnyApo(); // APO-start
-    aRet.mbStopApo = InEqualOrHigherApo(nCellLevel) && !bNowApo;  // APO-end
-
-    //If it happens that we are in a table, then if its not the first cell
-    //then any attributes that might otherwise cause the contents to jump
-    //into another frame don't matter, a table row sticks together as one
-    //unit no matter what else happens. So if we are not in a table at
-    //all, or if we are in the first cell then test that the last frame
-    //data is the same as the current one
-    if (bNowApo && InEqualApo(nCellLevel))
-    {
-        // two bordering eachother
-        if (!TestSameApo(aRet, pTabPos))
-            aRet.mbStopApo = aRet.mbStartApo = true;
-    }
-
-    return aRet;
-}
 //---------------------------------------------------------------------
 //   Hilfroutinen fuer Kapitelnummerierung und Aufzaehlung / Gliederung
 //---------------------------------------------------------------------
 
-static void SetBaseAnlv(
-    SwNumFmt &rNum,
-    WW8_ANLV &rAV,
-    sal_uInt8 nSwLevel )
-{
-    static SvxExtNumType eNumA[8] =
-    { SVX_NUM_ARABIC, SVX_NUM_ROMAN_UPPER, SVX_NUM_ROMAN_LOWER,
-      SVX_NUM_CHARS_UPPER_LETTER_N, SVX_NUM_CHARS_LOWER_LETTER_N,
-      SVX_NUM_ARABIC, SVX_NUM_ARABIC, SVX_NUM_ARABIC };
-
-    static SvxAdjust eAdjA[4] =
-    { SVX_ADJUST_LEFT, SVX_ADJUST_RIGHT, SVX_ADJUST_LEFT, SVX_ADJUST_LEFT };
-
-    if (SVBT8ToByte( rAV.nfc ) < 8) {
-        rNum.SetNumberingType(static_cast< sal_Int16 >(eNumA[SVBT8ToByte( rAV.nfc ) ]));
-    } else {
-        sal_Int16 nType = style::NumberingType::ARABIC; // Fallback to ARABIC instead of NONE
-        switch(SVBT8ToByte( rAV.nfc ))
-        {
-        case 14:
-        case 19:nType = style::NumberingType::FULLWIDTH_ARABIC ;	break;
-        case 30:nType = style::NumberingType::TIAN_GAN_ZH ;	break;
-        case 31:nType = style::NumberingType::DI_ZI_ZH ;	break;
-        case 35:
-        case 36:
-        case 37:
-        case 39:
-            nType = style::NumberingType::NUMBER_LOWER_ZH ;	break;
-        case 34:nType = style::NumberingType::NUMBER_UPPER_ZH_TW ;	break;
-        case 38:nType = style::NumberingType::NUMBER_UPPER_ZH ;	break;
-        case 10:
-        case 11:
-            nType = style::NumberingType::NUMBER_TRADITIONAL_JA ;	break;
-        case 20: 	nType = style::NumberingType::AIU_FULLWIDTH_JA ;	break;
-        case 12: 	nType = style::NumberingType::AIU_HALFWIDTH_JA ;	break;
-        case 21: 	nType = style::NumberingType::IROHA_FULLWIDTH_JA ;	break;
-        case 13: 	nType = style::NumberingType::IROHA_HALFWIDTH_JA ;	break;
-        case 24: 	nType = style::NumberingType::HANGUL_SYLLABLE_KO;break;
-        case 25:	nType = style::NumberingType::HANGUL_JAMO_KO;break;
-        case 41:	nType = style::NumberingType::NUMBER_HANGUL_KO; break;
-        case 44:	nType = style::NumberingType::NUMBER_UPPER_KO; break;
-        default:    nType = style::NumberingType::ARABIC; break;
-        }
-
-    	rNum.SetNumberingType( nType ) ;
-    }
-
-    if ((SVBT8ToByte(rAV.aBits1 ) & 0x4) >> 2)
-    {
-        rNum.SetIncludeUpperLevels(nSwLevel + 1);
-    }
-    rNum.SetStart( SVBT16ToShort( rAV.iStartAt ) );
-
-    rNum.SetNumAdjust( eAdjA[SVBT8ToByte( rAV.aBits1 ) & 0x3] );
-
-    rNum.SetCharTextDistance( SVBT16ToShort( rAV.dxaSpace ) );
-    sal_Int16 nIndent = Abs( (sal_Int16) SVBT16ToShort( rAV.dxaIndent ) );
-    if ( SVBT8ToByte( rAV.aBits1 ) & 0x08 )      //fHang
-    {
-        rNum.SetFirstLineOffset( -nIndent );
-        rNum.SetLSpace( nIndent );
-        rNum.SetAbsLSpace( nIndent );
-    }
-    else
-        rNum.SetCharTextDistance( nIndent );        // Breite der Nummer fehlt
-
-    if( SVBT8ToByte( rAV.nfc ) == 5 || SVBT8ToByte( rAV.nfc ) == 7 )
-    {
-        String sP( rNum.GetSuffix() );
-        sP.Insert( '.', 0 );
-        rNum.SetSuffix( sP );   // Ordinalzahlen
-    }
-}
 
 void SwWW8ImplReader::SetAnlvStrings(SwNumFmt &rNum, WW8_ANLV &rAV,
     const sal_uInt8* pTxt, bool bOutline)
@@ -869,14 +415,6 @@ void SwWW8ImplReader::Read_ANLevelNo( sal_uInt16, const sal_uInt8* pData, short 
                 nSwNumLevel = *pData - 1;
                 if (!bNoAttrImport)
                     ( (SwTxtFmtColl*) pAktColl )->AssignToListLevelOfOutlineStyle( nSwNumLevel );
-                    // Bei WW-NoNumbering koennte auch NO_NUMBERING gesetzt
-                    // werden. ( Bei normaler Nummerierung muss NO_NUM gesetzt
-                    // werden: NO_NUM : Nummerierungs-Pause,
-                    // NO_NUMBERING : ueberhaupt keine Nummerierung )
-
-            }
-            else if( *pData == 10 || *pData == 11 )
-            {
                 // Typ merken, der Rest geschieht bei Sprm 12
                 pStyles->nWwNumLevel = *pData;
             }
@@ -944,17 +482,6 @@ void SwWW8ImplReader::Read_ANLevelDesc( sal_uInt16, const sal_uInt8* pData, shor
 void SwWW8ImplReader::SetNumOlst(SwNumRule* pNumR, WW8_OLST* pO, sal_uInt8 nSwLevel)
 {
     SwNumFmt aNF;
-    WW8_ANLV &rAV = pO->rganlv[nSwLevel];
-    SetBaseAnlv(aNF, rAV, nSwLevel);
-                                            // ... und then the Strings
-    int nTxtOfs = 0;
-    sal_uInt8 i;
-    WW8_ANLV* pAV1;                 // search String-Positions
-    for (i = 0, pAV1 = pO->rganlv; i < nSwLevel; ++i, ++pAV1)
-    {
-        nTxtOfs += SVBT8ToByte(pAV1->cbTextBefore)
-            + SVBT8ToByte(pAV1->cbTextAfter);
-    }
 
     if (!bVer67)
         nTxtOfs *= 2;
@@ -979,29 +506,6 @@ void SwWW8ImplReader::Read_OLST( sal_uInt16, const sal_uInt8* pData, short nLen 
     if( nLen < sal::static_int_cast< sal_Int32 >(sizeof( WW8_OLST )) )         // auffuellen, falls zu kurz
         memset( pNumOlst, 0, sizeof( *pNumOlst ) );
     *pNumOlst = *(WW8_OLST*)pData;
-}
-
-WW8LvlType GetNumType(sal_uInt8 nWwLevelNo)
-{
-    WW8LvlType nRet = WW8_None;
-    if( nWwLevelNo == 12 )
-       nRet = WW8_Pause;
-    else if( nWwLevelNo == 10 )
-       nRet = WW8_Numbering;
-    else if( nWwLevelNo == 11 )
-       nRet = WW8_Sequence;
-    else if( nWwLevelNo > 0 && nWwLevelNo <= 9 )
-       nRet = WW8_Outline;
-    return nRet;
-}
-
-SwNumRule *ANLDRuleMap::GetNumRule(sal_uInt8 nNumType)
-{
-    return (WW8_Numbering == nNumType ? mpNumberingNumRule : mpOutlineNumRule);
-}
-
-void ANLDRuleMap::SetNumRule(SwNumRule *pRule, sal_uInt8 nNumType)
-{
     if (WW8_Numbering == nNumType)
         mpNumberingNumRule = pRule;
     else
@@ -1075,17 +579,6 @@ void SwWW8ImplReader::StartAnl(const sal_uInt8* pSprm13)
 
     bAnl = true;
 
-    // NumRules ueber Stack setzen
-    pCtrlStck->NewAttr(*pPaM->GetPoint(),
-        SfxStringItem(RES_FLTR_NUMRULE, pNumRule->GetName()));
-
-    maANLDRules.SetNumRule(pNumRule, nWwNumType);
-}
-
-// NextAnlLine() wird fuer jede Zeile einer
-// Gliederung / Nummerierung / Aufzaehlung einmal gerufen
-void SwWW8ImplReader::NextAnlLine(const sal_uInt8* pSprm13)
-{
     if (!bAnl)
         return;
 
@@ -1342,39 +835,6 @@ void WW8TabBandDesc::ProcessSprmTSetBRC(bool bVer67, const sal_uInt8* pParamsTSe
         if (nitcFirst >= nWwCols)
             return;
 
-        if (nitcLim > nWwCols)
-            nitcLim = nWwCols;
-
-        bool bChangeRight  = (nFlag & 0x08) ? true : false;
-        bool bChangeBottom = (nFlag & 0x04) ? true : false;
-        bool bChangeLeft   = (nFlag & 0x02) ? true : false;
-        bool bChangeTop    = (nFlag & 0x01) ? true : false;
-
-        WW8_TCell* pAktTC  = pTCs + nitcFirst;
-        if( bVer67 )
-        {
-            WW8_BRCVer6* pBRC = (WW8_BRCVer6*)(pParamsTSetBRC+3);
-
-            for( int i = nitcFirst; i < nitcLim; i++, ++pAktTC )
-            {
-                if( bChangeTop )
-                    memcpy( pAktTC->rgbrc[ WW8_TOP  ].aBits1,
-                            pBRC->aBits1,
-                            sizeof( SVBT16 ) );
-                if( bChangeLeft )
-                    memcpy( pAktTC->rgbrc[ WW8_LEFT ].aBits1,
-                            pBRC->aBits1,
-                            sizeof( SVBT16 ) );
-                if( bChangeBottom )
-                    memcpy( pAktTC->rgbrc[ WW8_BOT  ].aBits1,
-                            pBRC->aBits1,
-                            sizeof( SVBT16 ) );
-                if( bChangeRight )
-                    memcpy( pAktTC->rgbrc[ WW8_RIGHT].aBits1,
-                            pBRC->aBits1,
-                            sizeof( SVBT16 ) );
-            }
-        }
         else
         {
             WW8_BRC* pBRC = (WW8_BRC*)(pParamsTSetBRC+3);
@@ -1455,28 +915,8 @@ void WW8TabBandDesc::ProcessSprmTInsert(const sal_uInt8* pParamsTInsert)
         sal_uInt8 nctc  = pParamsTInsert[1];      // number of cells
         sal_uInt16 ndxaCol = SVBT16ToShort( pParamsTInsert+2 );
 
-        short nNewWwCols;
-        if (nitcInsert > nWwCols)
-        {
-            nNewWwCols = nitcInsert+nctc;
-            //if new count would be outside max possible count, clip it, and calc a new replacement
-            //legal nctc
-            if (nNewWwCols > MAX_COL)
-            {
-                nNewWwCols = MAX_COL;
-                nctc = ::sal::static_int_cast<sal_uInt8>(nNewWwCols-nitcInsert);
-            }
-        }
         else
         {
-            nNewWwCols = nWwCols+nctc;
-            //if new count would be outside max possible count, clip it, and calc a new replacement
-            //legal nctc
-            if (nNewWwCols > MAX_COL)
-            {
-                nNewWwCols = MAX_COL;
-                nctc = ::sal::static_int_cast<sal_uInt8>(nNewWwCols-nWwCols);
-            }
         }
 
         WW8_TCell *pTC2s = new WW8_TCell[nNewWwCols];
@@ -1702,18 +1142,6 @@ void WW8TabBandDesc::setcelldefaults(WW8_TCell *pCells, short nCols)
     memset( pCells, 0, nCols * sizeof( WW8_TCell ) );
 }
 
-const sal_uInt8 *HasTabCellSprm(WW8PLCFx_Cp_FKP* pPap, bool bVer67)
-{
-    const sal_uInt8 *pParams;
-    if (bVer67)
-        pParams = pPap->HasSprm(24);
-    else
-    {
-        if (0 == (pParams = pPap->HasSprm(0x244B)))
-            pParams = pPap->HasSprm(0x2416);
-    }
-    return pParams;
-}
 
 enum wwTableSprm
 {
@@ -1727,113 +1155,6 @@ enum wwTableSprm
     sprmTDefTableNewShd, sprmTSpacing, sprmTNewSpacing
 };
 
-wwTableSprm GetTableSprm(sal_uInt16 nId, ww::WordVersion eVer)
-{
-    switch (eVer)
-    {
-        case ww::eWW8:
-            switch (nId)
-            {
-                case 0xF614:
-                    return sprmTTableWidth;
-                case 0x7629:
-                    return sprmTTextFlow;
-                case 0x3403:
-                    return sprmTFCantSplit;
-                case 0x3404:
-                    return sprmTTableHeader;
-                case 0x3466:
-                    return sprmTFCantSplit90;
-                case 0x5400:
-                    return sprmTJc;
-                case 0x560B:
-                    return sprmTFBiDi;
-                case 0x5622:
-                    return sprmTDelete;
-                case 0x7621:
-                    return sprmTInsert;
-                case 0x7623:
-                    return sprmTDxaCol;
-                case 0x9407:
-                    return sprmTDyaRowHeight;
-                case 0x9601:
-                    return sprmTDxaLeft;
-                case 0x9602:
-                    return sprmTDxaGapHalf;
-                case 0xD605:
-                    return sprmTTableBorders;
-                case 0xD608:
-                    return sprmTDefTable;
-                case 0xD609:
-                    return sprmTDefTableShd;
-                case 0xD612:
-                    return sprmTDefTableNewShd;
-                case 0xD620:
-                    return sprmTSetBrc;
-                case 0xD632:
-                    return sprmTSpacing;
-                case 0xD634:
-                    return sprmTNewSpacing;
-            }
-            break;
-        case ww::eWW7:
-        case ww::eWW6:
-            switch (nId)
-            {
-                case 182:
-                    return sprmTJc;
-                case 183:
-                    return sprmTDxaLeft;
-                case 184:
-                    return sprmTDxaGapHalf;
-                case 186:
-                    return sprmTTableHeader;
-                case 187:
-                    return sprmTTableBorders;
-                case 189:
-                    return sprmTDyaRowHeight;
-                case 190:
-                    return sprmTDefTable;
-                case 191:
-                    return sprmTDefTableShd;
-                case 193:
-                    return sprmTSetBrc;
-                case 194:
-                    return sprmTInsert;
-                case 195:
-                    return sprmTDelete;
-                case 196:
-                    return sprmTDxaCol;
-            }
-            break;
-        case ww::eWW2:
-            switch (nId)
-            {
-                case 146:
-                    return sprmTJc;
-                case 147:
-                    return sprmTDxaLeft;
-                case 148:
-                    return sprmTDxaGapHalf;
-                case 153:
-                    return sprmTDyaRowHeight;
-                case 154:
-                    return sprmTDefTable;
-                case 155:
-                    return sprmTDefTableShd;
-                case 157:
-                    return sprmTSetBrc;
-                case 158:
-                    return sprmTInsert;
-                case 159:
-                    return sprmTDelete;
-                case 160:
-                    return sprmTDxaCol;
-            }
-            break;
-    }
-    return sprmNil;
-}
 
 WW8TabDesc::WW8TabDesc(SwWW8ImplReader* pIoClass, WW8_CP nStartCp) :
     mpOldRedlineStack(0),
@@ -2183,47 +1504,12 @@ void WW8TabDesc::CalcDefaults()
     nMinLeft = SHRT_MAX;
     nMaxRight = SHRT_MIN;
 
-    /*
-    #101175#
-    If we are an honestly inline centered table, then the normal rules of
-    engagement for left and right margins do not apply. The multiple rows are
-    centered regardless of the actual placement of rows, so we cannot have
-    mismatched rows as is possible in other configurations.
-
-    e.g. change the example bugdoc in word from text wrapping of none (inline)
-    to around (in frame (bApo)) and the table splits into two very disjoint
-    rows as the beginning point of each row are very different
-    */
-    if ((!pIo->InLocalApo()) && (eOri == text::HoriOrientation::CENTER))
-    {
-        for (pR = pFirstBand; pR; pR = pR->pNextBand)
-            for( short i = pR->nWwCols; i >= 0; --i)
-                pR->nCenter[i] = pR->nCenter[i] -  pR->nCenter[0];
-    }
-
     // 1. Durchlauf: aeusserste L- und R-Grenzen finden
     for( pR = pFirstBand; pR; pR = pR->pNextBand )
     {
         if( pR->nCenter[0] < nMinLeft )
             nMinLeft = pR->nCenter[0];
 
-        for( short i = 0; i < pR->nWwCols; i++ )
-        {
-           /*
-            #74387# If the margins are so large as to make the displayable
-            area inside them smaller than the minimum allowed then adjust the
-            width to fit. But only do it if the two cells are not the exact
-            same value, if they are then the cell does not really exist and will
-            be blended together into the same cell through the use of the
-            nTrans(late) array.
-            #i28333# If the nGapHalf is greater than the cell width best to ignore it
-            */
-            int nCellWidth = pR->nCenter[i+1] - pR->nCenter[i];
-            if (nCellWidth && ((nCellWidth - pR->nGapHalf*2) < MINLAY) && pR->nGapHalf < nCellWidth)
-            {
-                pR->nCenter[i+1] = pR->nCenter[i]+MINLAY+pR->nGapHalf * 2;
-            }
-        }
 
         if( pR->nCenter[pR->nWwCols] > nMaxRight )
             nMaxRight = pR->nCenter[pR->nWwCols];
@@ -2330,16 +1616,6 @@ void WW8TabDesc::CalcDefaults()
         {
             short nThickness = pR->pTCs[0].rgbrc[1].
                 DetermineBorderProperties(pIo->bVer67);
-            if (nThickness > nLeftMaxThickness)
-                nLeftMaxThickness = nThickness;
-        }
-    }
-    nSwWidth = nSwWidth + nRightMaxThickness;
-    nMaxRight = nMaxRight + nRightMaxThickness;
-    nConvertedLeft = nMinLeft-(nLeftMaxThickness/2);
-
-    for( pR = pFirstBand; pR; pR = pR->pNextBand )
-    {
         pR->nSwCols = pR->nWwCols;
         pR->bLEmptyCol = pR->nCenter[0] - nMinLeft >= MINLAY;
         pR->bREmptyCol = (nMaxRight - pR->nCenter[pR->nWwCols] - nRightMaxThickness) >= MINLAY;
@@ -2354,11 +1630,6 @@ void WW8TabDesc::CalcDefaults()
             {
                 pR->bExist[i] = true;
                 j++;
-            }
-            else
-            {
-                pR->bExist[i] = false;
-                nAddCols--;
             }
         }
 
@@ -3175,36 +2446,6 @@ void WW8TabDesc::SetTabShades( SwTableBox* pBox, short nWwIdx )
     }
 }
 
-SvxFrameDirection MakeDirection(sal_uInt16 nCode, sal_Bool bIsBiDi)
-{
-    SvxFrameDirection eDir = FRMDIR_ENVIRONMENT;
-    // 1: Asian layout with rotated CJK characters
-    // 5: Asian layout
-    // 3: Western layout rotated by 90 degrees
-    // 4: Western layout
-    switch (nCode)
-    {
-        default:
-            ASSERT(eDir == 4, "unknown direction code, maybe its a bitfield");
-        case 3:
-            // --> FME/Alan Yaniger: 2006-09-15 #i38158# Consider RTL tables:
-            eDir = bIsBiDi ? FRMDIR_HORI_RIGHT_TOP : FRMDIR_HORI_LEFT_TOP;
-            // <--
-            break;
-        case 5:
-            eDir = FRMDIR_VERT_TOP_RIGHT;
-            break;
-        case 1:
-            eDir = FRMDIR_VERT_TOP_RIGHT;
-            break;
-        case 4:
-            // --> FME/Alan Yaniger: 2006-09-15 #i38158# Consider RTL tables:
-            eDir = bIsBiDi ? FRMDIR_HORI_RIGHT_TOP : FRMDIR_HORI_LEFT_TOP;
-            // <--
-            break;
-    }
-    return eDir;
-}
 
 void WW8TabDesc::SetTabDirection(SwTableBox* pBox, short nWwIdx)
 {
@@ -3415,52 +2656,6 @@ void WW8TabDesc::TableCellEnd()
         pIo->StopAllAnl(IsValidCell(nAktCol));
 }
 
-// ggfs. die Box in fuer diese Col offene Merge-Gruppe eintragen
-SwTableBox* WW8TabDesc::UpdateTableMergeGroup(  WW8_TCell&     rCell,
-                                                WW8SelBoxInfo* pActGroup,
-                                                SwTableBox*    pActBox,
-                                                sal_uInt16         nCol )
-{
-    // Rueckgabewert defaulten
-    SwTableBox* pResult = 0;
-
-    // pruefen, ob die Box zu mergen ist
-    // --> OD 2005-02-04 #118544# - If cell is the first one to be merged,
-    // a new merge group has to be provided.
-    // E.g., it could be that a cell is the first one to be merged, but no
-    // new merge group is provided, because the potential other cell to be merged
-    // doesn't exist - see method <WW8TabDesc::MergeCells>.
-    if ( pActBand->bExist[ nCol ] &&
-         ( ( rCell.bFirstMerged && pActGroup ) ||
-           rCell.bMerged ||
-           rCell.bVertMerge ||
-           rCell.bVertRestart ) )
-    // <--
-    {
-        // passende Merge-Gruppe ermitteln
-        WW8SelBoxInfo* pTheMergeGroup = 0;
-        if( pActGroup )
-            // Gruppe uebernehmen
-            pTheMergeGroup = pActGroup;
-        else
-        {
-            // Gruppe finden
-            short nMGrIdx;
-            if( FindMergeGroup( pActBand->nCenter[ nCol ],
-                                pActBand->nWidth[  nCol ], true, nMGrIdx ) )
-                pTheMergeGroup = (*pMergeGroups)[ nMGrIdx ];
-        }
-        if( pTheMergeGroup )
-        {
-            // aktuelle Box der Merge-Gruppe hinzufuegen
-            pTheMergeGroup->Insert( pActBox, pTheMergeGroup->Count() );
-
-            // Target-Box zurueckmelden
-            pResult = (*pTheMergeGroup)[ 0 ];
-        }
-    }
-    return pResult;
-}
 
 
 sal_uInt16 WW8TabDesc::GetLogicalWWCol() const // returns number of col as INDICATED within WW6 UI status line -1
@@ -3632,44 +2827,6 @@ bool SwWW8ImplReader::StartTable(WW8_CP nStartCp)
     return bSuccess;
 }
 
-bool lcl_PamContainsFly(SwPaM & rPam)
-{
-    bool bResult = false;
-    SwNodeRange aRg( rPam.Start()->nNode, rPam.End()->nNode );
-    SwDoc * pDoc = rPam.GetDoc();
-
-    sal_uInt16 n = 0;
-    SwSpzFrmFmts * pSpzFmts = pDoc->GetSpzFrmFmts();
-    sal_uInt16 nCount = pSpzFmts->Count();
-    while (!bResult && n < nCount)
-    {
-        SwFrmFmt* pFly = (*pSpzFmts)[n];
-        const SwFmtAnchor* pAnchor = &pFly->GetAnchor();
-
-        switch (pAnchor->GetAnchorId())
-        {
-            case FLY_AT_PARA:
-            case FLY_AT_CHAR:
-            {
-                const SwPosition* pAPos = pAnchor->GetCntntAnchor();
-
-                if (pAPos != NULL &&
-                    aRg.aStart <= pAPos->nNode &&
-                    pAPos->nNode <= aRg.aEnd)
-                {
-                    bResult = true;
-                }
-            }
-                break;
-            default:
-                break;
-        }
-
-        ++n;
-    }
-
-    return bResult;
-}
 
 void SwWW8ImplReader::TabCellEnd()
 {
@@ -3769,22 +2926,6 @@ bool SwWW8ImplReader::IsInvalidOrToBeMergedTabCell() const
     if( !pTableDesc )
         return false;
 
-    const WW8_TCell* pCell = pTableDesc->GetAktWWCell();
-
-    return     !pTableDesc->IsValidCell( pTableDesc->GetAktCol() )
-            || (    pCell
-                 && (    !pCell->bFirstMerged
-                      && (    pCell->bMerged
-                           || (    pCell->bVertMerge
-                                && !pCell->bVertRestart
-                              )
-                         )
-                    )
-                );
-}
-
-sal_uInt16 SwWW8ImplReader::StyleUsingLFO( sal_uInt16 nLFOIndex ) const
-{
     sal_uInt16 nRes = USHRT_MAX;
     if( pCollA )
     {
@@ -3796,21 +2937,6 @@ sal_uInt16 SwWW8ImplReader::StyleUsingLFO( sal_uInt16 nLFOIndex ) const
     return nRes;
 }
 
-const SwFmt* SwWW8ImplReader::GetStyleWithOrgWWName( String& rName ) const
-{
-    SwFmt* pRet = 0;
-    if( pCollA )
-    {
-        for(sal_uInt16 nI = 0; nI < pStyles->GetCount(); nI++ )
-            if(    pCollA[ nI ].bValid
-                && (rName.Equals( pCollA[ nI ].GetOrgWWName())) )
-            {
-                pRet = pCollA[ nI ].pFmt;
-                break;
-            }
-    }
-    return pRet;
-}
 
 //-----------------------------------------
 //          class WW8RStyle
@@ -3886,16 +3012,6 @@ static inline short WW8SkipOdd(SvStream* pSt )
     return 0;
 }
 
-static inline short WW8SkipEven(SvStream* pSt )
-{
-    if (!(pSt->Tell() & 0x1))
-    {
-        sal_uInt8 c;
-        pSt->Read( &c, 1 );
-        return 1;
-    }
-    return 0;
-}
 
 short WW8RStyle::ImportUPX(short nLen, bool bPAP, bool bOdd)
 {
@@ -3956,13 +3072,6 @@ void WW8RStyle::ImportGrupx(short nLen, bool bPara, bool bOdd)
     ImportUPX(nLen, false, bOdd);                   // Grupx.Chpx
 }
 
-WW8RStyle::WW8RStyle(WW8Fib& _rFib, SwWW8ImplReader* pI)
-    : WW8Style(*pI->pTableStream, _rFib), maSprmParser(_rFib.GetFIBVersion()),
-    pIo(pI), pStStrm(pI->pTableStream), pStyRule(0), nWwNumLevel(0)
-{
-    pIo->nColls = cstd;
-    pIo->pCollA = cstd ? new SwWW8StyInf[ cstd ] : NULL; // Style-UEbersetzung WW->SW
-}
 
 void WW8RStyle::Set1StyleDefaults()
 {
@@ -4035,22 +3144,6 @@ bool WW8RStyle::PrepareStyle(SwWW8StyInf &rSI, ww::sti eSti, sal_uInt16 nThisSty
         bStyExist = aResult.second;
     }
 
-    bool bImport = !bStyExist || pIo->mbNewDoc; // Inhalte Importieren ?
-    bool bOldNoImp = pIo->bNoAttrImport;
-    rSI.bImportSkipped = !bImport;
-
-    if( !bImport )
-        pIo->bNoAttrImport = true;
-    else
-    {
-        if (bStyExist)
-        {
-            // --> OD 2007-01-25 #i73790# - method renamed
-            pColl->ResetAllFmtAttr();
-            // <--
-        }
-        pColl->SetAuto(false);          // nach Empfehlung JP
-    }                                   // macht die UI aber anders
     pIo->pAktColl = pColl;
     rSI.pFmt = pColl;                  // UEbersetzung WW->SW merken
     rSI.bImportSkipped = !bImport;
@@ -4208,20 +3301,6 @@ void WW8RStyle::PostProcessStyles()
      Register the num formats and tabstop changes on the styles recursively.
     */
 
-    /*
-     In the same loop apply the tabstop changes required because we need to
-     change their location if theres a special indentation for the first line,
-     By avoiding making use of each styles margins during reading of their
-     tabstops we don't get problems with doubly adjusting tabstops that
-     are inheritied.
-    */
-    for (i=0; i < cstd; ++i)
-    {
-        if (pIo->pCollA[i].bValid)
-        {
-            RecursiveReg(i);
-        }
-    }
 }
 
 void WW8RStyle::ScanStyles()        // untersucht Style-Abhaengigkeiten
@@ -4251,241 +3330,6 @@ void WW8RStyle::ScanStyles()        // untersucht Style-Abhaengigkeiten
     }
 }
 
-std::vector<sal_uInt8> ChpxToSprms(const Word2CHPX &rChpx)
-{
-    std::vector<sal_uInt8> aRet;
-
-    aRet.push_back(60);
-    aRet.push_back( static_cast< sal_uInt8 >(128 + rChpx.fBold) );
-
-    aRet.push_back(61);
-    aRet.push_back( static_cast< sal_uInt8 >(128 + rChpx.fItalic) );
-
-    aRet.push_back(62);
-    aRet.push_back( static_cast< sal_uInt8 >(128 + rChpx.fStrike) );
-
-    aRet.push_back(63);
-    aRet.push_back( static_cast< sal_uInt8 >(128 + rChpx.fOutline) );
-
-    aRet.push_back(65);
-    aRet.push_back( static_cast< sal_uInt8 >(128 + rChpx.fSmallCaps) );
-
-    aRet.push_back(66);
-    aRet.push_back( static_cast< sal_uInt8 >(128 + rChpx.fCaps) );
-
-    aRet.push_back(67);
-    aRet.push_back( static_cast< sal_uInt8 >(128 + rChpx.fVanish) );
-
-    if (rChpx.fsFtc)
-    {
-        aRet.push_back(68);
-        SVBT16 a;
-        ShortToSVBT16(rChpx.ftc, a);
-        aRet.push_back(a[1]);
-        aRet.push_back(a[0]);
-    }
-
-    if (rChpx.fsKul)
-    {
-        aRet.push_back(69);
-        aRet.push_back(rChpx.kul);
-    }
-
-    if (rChpx.fsLid)
-    {
-        aRet.push_back(72);
-        SVBT16 a;
-        ShortToSVBT16(rChpx.lid, a);
-        aRet.push_back(a[1]);
-        aRet.push_back(a[0]);
-    }
-
-    if (rChpx.fsIco)
-    {
-        aRet.push_back(73);
-        aRet.push_back(rChpx.ico);
-    }
-
-    if (rChpx.fsHps)
-    {
-        aRet.push_back(74);
-
-        SVBT16 a;
-        ShortToSVBT16(rChpx.hps, a);
-        aRet.push_back(a[0]);
-//        aRet.push_back(a[1]);
-    }
-
-    if (rChpx.fsPos)
-    {
-        aRet.push_back(76);
-        aRet.push_back(rChpx.hpsPos);
-    }
-
-    aRet.push_back(80);
-    aRet.push_back( static_cast< sal_uInt8 >(128 + rChpx.fBoldBi) );
-
-    aRet.push_back(81);
-    aRet.push_back( static_cast< sal_uInt8 >(128 + rChpx.fItalicBi) );
-
-    if (rChpx.fsFtcBi)
-    {
-        aRet.push_back(82);
-        SVBT16 a;
-        ShortToSVBT16(rChpx.fsFtcBi, a);
-        aRet.push_back(a[1]);
-        aRet.push_back(a[0]);
-    }
-
-    if (rChpx.fsLidBi)
-    {
-        aRet.push_back(83);
-        SVBT16 a;
-        ShortToSVBT16(rChpx.lidBi, a);
-        aRet.push_back(a[1]);
-        aRet.push_back(a[0]);
-    }
-
-    if (rChpx.fsIcoBi)
-    {
-        aRet.push_back(84);
-        aRet.push_back(rChpx.icoBi);
-    }
-
-    if (rChpx.fsHpsBi)
-    {
-        aRet.push_back(85);
-        SVBT16 a;
-        ShortToSVBT16(rChpx.hpsBi, a);
-        aRet.push_back(a[1]);
-        aRet.push_back(a[0]);
-    }
-
-    return aRet;
-}
-
-Word2CHPX ReadWord2Chpx(SvStream &rSt, sal_Size nOffset, sal_uInt8 nSize)
-{
-    Word2CHPX aChpx;
-
-    if (!nSize)
-        return aChpx;
-
-    rSt.Seek(nOffset);
-
-    sal_uInt8 nCount=0;
-
-    while (1)
-    {
-        sal_uInt8 nFlags8;
-        rSt >> nFlags8;
-        nCount++;
-
-        aChpx.fBold = nFlags8 & 0x01;
-        aChpx.fItalic = (nFlags8 & 0x02) >> 1;
-        aChpx.fRMarkDel = (nFlags8 & 0x04) >> 2;
-        aChpx.fOutline = (nFlags8 & 0x08) >> 3;
-        aChpx.fFldVanish = (nFlags8 & 0x10) >> 4;
-        aChpx.fSmallCaps = (nFlags8 & 0x20) >> 5;
-        aChpx.fCaps = (nFlags8 & 0x40) >> 6;
-        aChpx.fVanish = (nFlags8 & 0x80) >> 7;
-
-        if (nCount >= nSize) break;
-        rSt >> nFlags8;
-        nCount++;
-
-        aChpx.fRMark = nFlags8 & 0x01;
-        aChpx.fSpec = (nFlags8 & 0x02) >> 1;
-        aChpx.fStrike = (nFlags8 & 0x04) >> 2;
-        aChpx.fObj = (nFlags8 & 0x08) >> 3;
-        aChpx.fBoldBi = (nFlags8 & 0x10) >> 4;
-        aChpx.fItalicBi = (nFlags8 & 0x20) >> 5;
-        aChpx.fBiDi = (nFlags8 & 0x40) >> 6;
-        aChpx.fDiacUSico = (nFlags8 & 0x80) >> 7;
-
-        if (nCount >= nSize) break;
-        rSt >> nFlags8;
-        nCount++;
-
-        aChpx.fsIco = nFlags8 & 0x01;
-        aChpx.fsFtc = (nFlags8 & 0x02) >> 1;
-        aChpx.fsHps = (nFlags8 & 0x04) >> 2;
-        aChpx.fsKul = (nFlags8 & 0x08) >> 3;
-        aChpx.fsPos = (nFlags8 & 0x10) >> 4;
-        aChpx.fsSpace = (nFlags8 & 0x20) >> 5;
-        aChpx.fsLid = (nFlags8 & 0x40) >> 6;
-        aChpx.fsIcoBi = (nFlags8 & 0x80) >> 7;
-
-        if (nCount >= nSize) break;
-        rSt >> nFlags8;
-        nCount++;
-
-        aChpx.fsFtcBi = nFlags8 & 0x01;
-        aChpx.fsHpsBi = (nFlags8 & 0x02) >> 1;
-        aChpx.fsLidBi = (nFlags8 & 0x04) >> 2;
-
-        if (nCount >= nSize) break;
-        rSt >> aChpx.ftc;
-        nCount+=2;
-
-        if (nCount >= nSize) break;
-        rSt >> aChpx.hps;
-        nCount+=2;
-
-        if (nCount >= nSize) break;
-        rSt >> nFlags8;
-        nCount++;
-
-        aChpx.qpsSpace = nFlags8 & 0x3F;
-        aChpx.fSysVanish = (nFlags8 & 0x40) >> 6;
-        aChpx.fNumRun = (nFlags8 & 0x80) >> 7;
-
-        if (nCount >= nSize) break;
-        rSt >> nFlags8;
-        nCount++;
-
-        aChpx.ico = nFlags8 & 0x1F;
-        aChpx.kul = (nFlags8 & 0xE0) >> 5;
-
-        if (nCount >= nSize) break;
-        rSt >> aChpx.hpsPos;
-        nCount++;
-
-        if (nCount >= nSize) break;
-        rSt >> aChpx.icoBi;
-        nCount++;
-
-        if (nCount >= nSize) break;
-        rSt >> aChpx.lid;
-        nCount+=2;
-
-        if (nCount >= nSize) break;
-        rSt >> aChpx.ftcBi;
-        nCount+=2;
-
-        if (nCount >= nSize) break;
-        rSt >> aChpx.hpsBi;
-        nCount+=2;
-
-        if (nCount >= nSize) break;
-        rSt >> aChpx.lidBi;
-        nCount+=2;
-
-        if (nCount >= nSize) break;
-        rSt >> aChpx.fcPic;
-        nCount+=4;
-
-        break;
-    }
-
-    rSt.SeekRel(nSize-nCount);
-    return aChpx;
-}
-
-namespace
-{
-    struct pxoffset { sal_Size mnOffset; sal_uInt8 mnSize; };
-}
 
 void WW8RStyle::ImportOldFormatStyles()
 {
@@ -4645,33 +3489,6 @@ void WW8RStyle::ImportOldFormatStyles()
 
         SwWW8StyInf &rSI = pIo->pCollA[stc];
         rSI.nBase = stcBase;
-
-        ww::sti eSti = ww::GetCanonicalStiFromStc(stc);
-
-        if (eSti == ww::stiNil)
-            continue;
-
-        rSI.bValid = true;
-
-        if (ww::StandardStiIsCharStyle(eSti) && !aPAPXOffsets[stcp].mnSize)
-            pIo->pCollA[stc].bColl = false;
-
-        bool bOldNoImp = PrepareStyle(rSI, eSti, stc, stcNext);
-
-        ImportSprms(aPAPXOffsets[stcp].mnOffset, aPAPXOffsets[stcp].mnSize,
-            true);
-
-        if (aConvertedChpx[stcp].size() > 0)
-            ImportSprms(&(aConvertedChpx[stcp][0]),
-                        static_cast< short >(aConvertedChpx[stcp].size()),
-                        false);
-
-        PostStyle(rSI, bOldNoImp);
-    }
-}
-
-void WW8RStyle::ImportNewFormatStyles()
-{
     ScanStyles();                       // Scanne Based On
 
     for (sal_uInt16 i = 0; i < cstd; ++i) // import Styles
@@ -4693,29 +3510,6 @@ void WW8RStyle::Import()
     pIo->pStandardFmtColl =
         pIo->rDoc.GetTxtCollFromPool(RES_POOLCOLL_STANDARD, false);
 
-    if( pIo->nIniFlags & WW8FL_NO_STYLES )
-        return;
-
-    ImportStyles();
-
-    for (sal_uInt16 i = 0; i < cstd; ++i)
-    {
-        // Follow chain
-        SwWW8StyInf* pi = &pIo->pCollA[i];
-        sal_uInt16 j = pi->nFollow;
-        if( j < cstd )
-        {
-            SwWW8StyInf* pj = &pIo->pCollA[j];
-            if ( j != i                             // sinnvoller Index ?
-                 && pi->pFmt                        // Format ok ?
-                 && pj->pFmt                        // Derived-Format ok ?
-                 && pi->bColl                       // geht nur bei Absatz-Vorlagen (WW)
-                 && pj->bColl ){                    // beides gleicher Typ ?
-                    ( (SwTxtFmtColl*)pi->pFmt )->SetNextTxtFmtColl(
-                     *(SwTxtFmtColl*)pj->pFmt );    // ok, eintragen
-            }
-        }
-    }
 // Die Sonderbehandlung zur Setzen der
 // Default-Zeichenvorlage "Absatz-Standardschriftart" ( Style-ID 65 ) fehlt
 // Sie ist aber defaultmaessig leer ( WW6 dt und US ) und von der
@@ -4734,17 +3528,6 @@ void WW8RStyle::Import()
     // set Hyphenation flag on BASIC para-style
     if (pIo->mbNewDoc && pIo->pStandardFmtColl)
     {
-        if (pIo->pWDop->fAutoHyphen
-            && SFX_ITEM_SET != pIo->pStandardFmtColl->GetItemState(
-                                            RES_PARATR_HYPHENZONE, false) )
-        {
-            SvxHyphenZoneItem aAttr(true, RES_PARATR_HYPHENZONE);
-            aAttr.GetMinLead()    = 2;
-            aAttr.GetMinTrail()   = 2;
-            aAttr.GetMaxHyphens() = 0;
-
-            pIo->pStandardFmtColl->SetFmtAttr( aAttr );
-        }
 
         /*
         Word defaults to ltr not from environment like writer. Regardless of
@@ -4770,11 +3553,5 @@ CharSet SwWW8StyInf::GetCharSet() const
     return eLTRFontSrcCharSet;
 }
 
-CharSet SwWW8StyInf::GetCJKCharSet() const
-{
-    if ((pFmt) && (pFmt->GetFrmDir().GetValue() == FRMDIR_HORI_RIGHT_TOP))
-        return eRTLFontSrcCharSet;
-    return eCJKFontSrcCharSet;
-}
 
 /* vi:set tabstop=4 shiftwidth=4 expandtab: */

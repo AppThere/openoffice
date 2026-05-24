@@ -414,9 +414,3 @@ SdrView* ViewShell::GetDrawView()
 	return Imp()->GetDrawView();
 }
 
-SdrView* ViewShell::GetDrawViewWithValidMarkList()
-{
-	SwDrawView* pDView = Imp()->GetDrawView();
-	pDView->ValidateMarkList();
-	return pDView;
-}

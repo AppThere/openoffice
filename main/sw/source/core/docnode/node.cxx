@@ -405,72 +405,6 @@ SwNode::~SwNode()
 // Tabelle wird 0 returnt.
 
 
-SwTableNode* SwNode::FindTableNode()
-{
-	if( IsTableNode() )
-		return GetTableNode();
-	SwStartNode* pTmp = pStartOfSection;
-	while( !pTmp->IsTableNode() && pTmp->GetIndex() )
-#if defined( ALPHA ) && defined( UNX )
-		pTmp = ((SwNode*)pTmp)->pStartOfSection;
-#else
-		pTmp = pTmp->pStartOfSection;
-#endif
-	return pTmp->GetTableNode();
-}
-
-
-// liegt der Node im Sichtbarenbereich der Shell ?
-sal_Bool SwNode::IsInVisibleArea( ViewShell* pSh ) const
-{
-	sal_Bool bRet = sal_False;
-	const SwCntntNode* pNd;
-
-	if( ND_STARTNODE & nNodeType )
-	{
-		SwNodeIndex aIdx( *this );
-		pNd = GetNodes().GoNext( &aIdx );
-	}
-	else if( ND_ENDNODE & nNodeType )
-	{
-		SwNodeIndex aIdx( *EndOfSectionNode() );
-		pNd = GetNodes().GoPrevious( &aIdx );
-	}
-	else
-		pNd = GetCntntNode();
-
-	if( !pSh )
-		// dann die Shell vom Doc besorgen:
-		GetDoc()->GetEditShell( &pSh );
-
-    if( pSh )
-    {
-	    const SwFrm* pFrm;
-	    if( pNd && 0 != ( pFrm = pNd->getLayoutFrm( pSh->GetLayout(), 0, 0, sal_False ) ) )
-	    {
-
-			if ( pFrm->IsInTab() )
-				pFrm = pFrm->FindTabFrm();
-
-			if( !pFrm->IsValid() )
-				do
-				{	pFrm = pFrm->FindPrev();
-				} while ( pFrm && !pFrm->IsValid() );
-
-			if( !pFrm || pSh->VisArea().IsOver( pFrm->Frm() ) )
-				bRet = sal_True;
-		}
-	}
-
-	return bRet;
-}
-
-sal_Bool SwNode::IsInProtectSect() const
-{
-	const SwNode* pNd = ND_SECTIONNODE == nNodeType ? pStartOfSection : this;
-	const SwSectionNode* pSectNd = pNd->FindSectionNode();
-	return pSectNd && pSectNd->GetSection().IsProtectFlag();
-}
 
 	// befindet sich der Node in irgendetwas geschuetzten ?
 	// (Bereich/Rahmen/Tabellenzellen/... incl. des Ankers bei
@@ -517,313 +451,10 @@ sal_Bool SwNode::IsProtect() const
 	return sal_False;
 }
 
-	// suche den PageDesc, mit dem dieser Node formatiert ist. Wenn das
-	// Layout vorhanden ist wird ueber das gesucht, ansonsten gibt es nur
-	// die harte Tour ueber die Nodes nach vorne suchen!!
-const SwPageDesc* SwNode::FindPageDesc( sal_Bool bCalcLay,
-                                        sal_uInt32* pPgDescNdIdx ) const
-{
-    // OD 18.03.2003 #106329#
-    if ( !GetNodes().IsDocNodes() )
-    {
-        return 0;
-    }
-
-    const SwPageDesc* pPgDesc = 0;
-
-    const SwCntntNode* pNode;
-    if( ND_STARTNODE & nNodeType )
-    {
-        SwNodeIndex aIdx( *this );
-        pNode = GetNodes().GoNext( &aIdx );
-    }
-    else if( ND_ENDNODE & nNodeType )
-    {
-        SwNodeIndex aIdx( *EndOfSectionNode() );
-        pNode = GetNodes().GoPrevious( &aIdx );
-    }
-    else
-    {
-        pNode = GetCntntNode();
-        if( pNode )
-            pPgDesc = ((SwFmtPageDesc&)pNode->GetAttr( RES_PAGEDESC )).GetPageDesc();
-    }
-
-    // geht es uebers Layout?
-    if( !pPgDesc )
-    {
-        const SwFrm* pFrm;
-        const SwPageFrm* pPage;
-        if( pNode && 0 != ( pFrm = pNode->getLayoutFrm( pNode->GetDoc()->GetCurrentLayout(), 0, 0, bCalcLay ) ) &&
-            0 != ( pPage = pFrm->FindPageFrm() ) )
-        {
-            pPgDesc = pPage->GetPageDesc();
-            // OD 18.03.2003 #106329#
-            if ( pPgDescNdIdx )
-            {
-                *pPgDescNdIdx = pNode->GetIndex();
-            }
-        }
-    }
-
-    if( !pPgDesc )
-    {
-        // dann also uebers Nodes-Array
-        const SwDoc* pDoc = GetDoc();
-        const SwNode* pNd = this;
-        const SwStartNode* pSttNd;
-        if( pNd->GetIndex() < GetNodes().GetEndOfExtras().GetIndex() &&
-            0 != ( pSttNd = pNd->FindFlyStartNode() ) )
-        {
-            // dann erstmal den richtigen Anker finden
-            const SwFrmFmt* pFmt = 0;
-            const SwSpzFrmFmts& rFmts = *pDoc->GetSpzFrmFmts();
-            sal_uInt16 n;
-
-            for( n = 0; n < rFmts.Count(); ++n )
-            {
-                SwFrmFmt* pFrmFmt = rFmts[ n ];
-                const SwFmtCntnt& rCntnt = pFrmFmt->GetCntnt();
-                if( rCntnt.GetCntntIdx() &&
-                    &rCntnt.GetCntntIdx()->GetNode() == (SwNode*)pSttNd )
-                {
-                    pFmt = pFrmFmt;
-                    break;
-                }
-            }
-
-            if( pFmt )
-            {
-                const SwFmtAnchor* pAnchor = &pFmt->GetAnchor();
-                if ((FLY_AT_PAGE != pAnchor->GetAnchorId()) &&
-                    pAnchor->GetCntntAnchor() )
-                {
-                    pNd = &pAnchor->GetCntntAnchor()->nNode.GetNode();
-                    const SwNode* pFlyNd = pNd->FindFlyStartNode();
-                    while( pFlyNd )
-                    {
-                        // dann ueber den Anker nach oben "hangeln"
-                        for( n = 0; n < rFmts.Count(); ++n )
-                        {
-                            const SwFrmFmt* pFrmFmt = rFmts[ n ];
-                            const SwNodeIndex* pIdx = pFrmFmt->GetCntnt().
-                                                        GetCntntIdx();
-                            if( pIdx && pFlyNd == &pIdx->GetNode() )
-                            {
-                                if( pFmt == pFrmFmt )
-                                {
-                                    pNd = pFlyNd;
-                                    pFlyNd = 0;
-                                    break;
-                                }
-                                pAnchor = &pFrmFmt->GetAnchor();
-                                if ((FLY_AT_PAGE == pAnchor->GetAnchorId()) ||
-                                    !pAnchor->GetCntntAnchor() )
-                                {
-                                    pFlyNd = 0;
-                                    break;
-                                }
-
-                                pFlyNd = pAnchor->GetCntntAnchor()->nNode.
-                                        GetNode().FindFlyStartNode();
-                                break;
-                            }
-                        }
-                        if( n >= rFmts.Count() )
-                        {
-                            ASSERT( sal_False, "Fly-Section but no format found" );
-                            return NULL;
-                        }
-                    }
-                }
-            }
-            // in pNd sollte jetzt der richtige Anker Node stehen oder
-            // immer noch der this
-        }
-
-        if( pNd->GetIndex() < GetNodes().GetEndOfExtras().GetIndex() )
-        {
-            if( pNd->GetIndex() > GetNodes().GetEndOfAutotext().GetIndex() )
-            {
-                pPgDesc = &pDoc->GetPageDesc( 0 );
-                pNd = 0;
-            }
-            else
-            {
-                // suche den Body Textnode
-                if( 0 != ( pSttNd = pNd->FindHeaderStartNode() ) ||
-                    0 != ( pSttNd = pNd->FindFooterStartNode() ))
-                {
-                    // dann in den PageDescs diesen StartNode suchen
-                    sal_uInt16 nId;
-                    UseOnPage eAskUse;
-                    if( SwHeaderStartNode == pSttNd->GetStartNodeType())
-                    {
-                        nId = RES_HEADER;
-                        eAskUse = nsUseOnPage::PD_HEADERSHARE;
-                    }
-                    else
-                    {
-                        nId = RES_FOOTER;
-                        eAskUse = nsUseOnPage::PD_FOOTERSHARE;
-                    }
-
-                    for( sal_uInt16 n = pDoc->GetPageDescCnt(); n && !pPgDesc; )
-                    {
-                        const SwPageDesc& rPgDsc = pDoc->GetPageDesc( --n );
-                        const SwFrmFmt* pFmt = &rPgDsc.GetMaster();
-                        int nStt = 0, nLast = 1;
-                        if( !( eAskUse & rPgDsc.ReadUseOn() )) ++nLast;
-
-                        for( ; nStt < nLast; ++nStt, pFmt = &rPgDsc.GetLeft() )
-                        {
-                            const SwFmtHeader& rHdFt = (SwFmtHeader&)
-                                                    pFmt->GetFmtAttr( nId );
-                            if( rHdFt.GetHeaderFmt() )
-                            {
-                                const SwFmtCntnt& rCntnt =
-                                    rHdFt.GetHeaderFmt()->GetCntnt();
-                                if( rCntnt.GetCntntIdx() &&
-                                    &rCntnt.GetCntntIdx()->GetNode() ==
-                                    (SwNode*)pSttNd )
-                                {
-                                    pPgDesc = &rPgDsc;
-                                    break;
-                                }
-                            }
-                        }
-                    }
-
-                    if( !pPgDesc )
-                        pPgDesc = &pDoc->GetPageDesc( 0 );
-                    pNd = 0;
-                }
-                else if( 0 != ( pSttNd = pNd->FindFootnoteStartNode() ))
-                {
-                    // der Anker kann nur im Bodytext sein
-                    const SwTxtFtn* pTxtFtn;
-                    const SwFtnIdxs& rFtnArr = pDoc->GetFtnIdxs();
-                    for( sal_uInt16 n = 0; n < rFtnArr.Count(); ++n )
-                        if( 0 != ( pTxtFtn = rFtnArr[ n ])->GetStartNode() &&
-                            (SwNode*)pSttNd ==
-                            &pTxtFtn->GetStartNode()->GetNode() )
-                        {
-                            pNd = &pTxtFtn->GetTxtNode();
-                            break;
-                        }
-                }
-                else
-                {
-                    // kann jetzt nur noch ein Seitengebundener Fly sein
-                    // oder irgendetwas neueres.
-                    // Hier koennen wir nur noch den Standard returnen
-                    ASSERT( pNd->FindFlyStartNode(),
-                            "wo befindet sich dieser Node?" );
-
-                    pPgDesc = &pDoc->GetPageDesc( 0 );
-                    pNd = 0;
-                }
-            }
-        }
-
-        if( pNd )
-        {
-            SwFindNearestNode aInfo( *pNd );
-            // dann ueber alle Nodes aller PageDesc
-            const SfxPoolItem* pItem;
-            sal_uInt32 i, nMaxItems = pDoc->GetAttrPool().GetItemCount2( RES_PAGEDESC );
-            for( i = 0; i < nMaxItems; ++i )
-                if( 0 != (pItem = pDoc->GetAttrPool().GetItem2( RES_PAGEDESC, i ) ) &&
-                    ((SwFmtPageDesc*)pItem)->GetDefinedIn() )
-                {
-                    const SwModify* pMod = ((SwFmtPageDesc*)pItem)->GetDefinedIn();
-                    if( pMod->ISA( SwCntntNode ) )
-                        aInfo.CheckNode( *(SwCntntNode*)pMod );
-                    else if( pMod->ISA( SwFmt ))
-                        ((SwFmt*)pMod)->GetInfo( aInfo );
-                }
-
-            if( 0 != ( pNd = aInfo.GetFoundNode() ))
-            {
-                if( pNd->IsCntntNode() )
-                    pPgDesc = ((SwFmtPageDesc&)pNd->GetCntntNode()->
-                                GetAttr( RES_PAGEDESC )).GetPageDesc();
-                else if( pNd->IsTableNode() )
-                    pPgDesc = pNd->GetTableNode()->GetTable().
-                            GetFrmFmt()->GetPageDesc().GetPageDesc();
-                else if( pNd->IsSectionNode() )
-                    pPgDesc = pNd->GetSectionNode()->GetSection().
-                            GetFmt()->GetPageDesc().GetPageDesc();
-                // OD 18.03.2003 #106329#
-                if ( pPgDescNdIdx )
-                {
-                    *pPgDescNdIdx = pNd->GetIndex();
-                }
-            }
-            if( !pPgDesc )
-                pPgDesc = &pDoc->GetPageDesc( 0 );
-        }
-    }
-	return pPgDesc;
-}
 
 
-	// falls der Node in einem Fly steht, dann wird das entsprechende Format
-	// returnt
-SwFrmFmt* SwNode::GetFlyFmt() const
-{
-	SwFrmFmt* pRet = 0;
-	const SwNode* pSttNd = FindFlyStartNode();
-	if( pSttNd )
-	{
-		if( IsCntntNode() )
-		{
-			SwCntntFrm* pFrm = SwIterator<SwCntntFrm,SwCntntNode>::FirstElement( *(SwCntntNode*)this );
-			if( pFrm )
-				pRet = pFrm->FindFlyFrm()->GetFmt();
-		}
-		if( !pRet )
-		{
-			// dann gibts noch harten steinigen Weg uebers Dokument:
-			const SwSpzFrmFmts& rFrmFmtTbl = *GetDoc()->GetSpzFrmFmts();
-			for( sal_uInt16 n = 0; n < rFrmFmtTbl.Count(); ++n )
-			{
-				SwFrmFmt* pFmt = rFrmFmtTbl[n];
-				const SwFmtCntnt& rCntnt = pFmt->GetCntnt();
-				if( rCntnt.GetCntntIdx() &&
-					&rCntnt.GetCntntIdx()->GetNode() == pSttNd )
-				{
-					pRet = pFmt;
-					break;
-				}
-			}
-		}
-	}
-	return pRet;
-}
 
-SwTableBox* SwNode::GetTblBox() const
-{
-	SwTableBox* pBox = 0;
-	const SwNode* pSttNd = FindTableBoxStartNode();
-	if( pSttNd )
-		pBox = (SwTableBox*)pSttNd->FindTableNode()->GetTable().GetTblBox(
-													pSttNd->GetIndex() );
-	return pBox;
-}
 
-SwStartNode* SwNode::FindSttNodeByType( SwStartNodeType eTyp )
-{
-	SwStartNode* pTmp = IsStartNode() ? (SwStartNode*)this : pStartOfSection;
-
-	while( eTyp != pTmp->GetStartNodeType() && pTmp->GetIndex() )
-#if defined( ALPHA ) && defined( UNX )
-		pTmp = ((SwNode*)pTmp)->pStartOfSection;
-#else
-		pTmp = pTmp->pStartOfSection;
-#endif
-	return eTyp == pTmp->GetStartNodeType() ? pTmp : 0;
-}
 
 const SwTxtNode* SwNode::FindOutlineNodeOfLevel( sal_uInt8 nLvl ) const
 {
@@ -835,14 +466,6 @@ const SwTxtNode* SwNode::FindOutlineNodeOfLevel( sal_uInt8 nLvl ) const
 		SwNode* pNd = (SwNode*)this;
 		sal_Bool bCheckFirst = sal_False;
 		if( !rONds.Seek_Entry( pNd, &nPos ))
-		{
-			if( nPos )
-				nPos = nPos-1;
-			else
-				bCheckFirst = sal_True;
-		}
-
-		if( bCheckFirst )
 		{
 			// der 1.GliederungsNode liegt hinter dem Fragenden. Dann
 			// teste mal, ob dieser auf der gleichen Seite steht. Wenn
@@ -890,35 +513,6 @@ sal_uInt8 SwNode::HasPrevNextLayNode() const
 {
     // assumption: <this> node is a node inside the document nodes array section.
 
-	sal_uInt8 nRet = 0;
-	if( IsValidNextPrevNd( *this ))
-	{
-		SwNodeIndex aIdx( *this, -1 );
-        // --> OD 2007-06-04 #i77805#
-        // skip section start and end nodes
-        while ( aIdx.GetNode().IsSectionNode() ||
-                ( aIdx.GetNode().IsEndNode() &&
-                  aIdx.GetNode().StartOfSectionNode()->IsSectionNode() ) )
-        {
-            --aIdx;
-        }
-        // <--
-		if( IsValidNextPrevNd( aIdx.GetNode() ))
-			nRet |= ND_HAS_PREV_LAYNODE;
-        // --> OD 2007-06-04 #i77805#
-        // skip section start and end nodes
-//        aIdx += 2;
-        aIdx = SwNodeIndex( *this, +1 );
-        while ( aIdx.GetNode().IsSectionNode() ||
-                ( aIdx.GetNode().IsEndNode() &&
-                  aIdx.GetNode().StartOfSectionNode()->IsSectionNode() ) )
-        {
-            ++aIdx;
-        }
-        // <--
-        if( IsValidNextPrevNd( aIdx.GetNode() ))
-			nRet |= ND_HAS_NEXT_LAYNODE;
-	}
 	return nRet;
 }
 
@@ -1083,17 +677,6 @@ void SwCntntNode::Modify( const SfxPoolItem* pOldValue, const SfxPoolItem* pNewV
 		break;
 
 
-	case RES_FMT_CHG:
-		// falls mein Format Parent umgesetzt wird, dann melde ich
-		// meinen Attrset beim Neuen an.
-
-		// sein eigenes Modify ueberspringen !!
-        if( GetpSwAttrSet() &&
-			((SwFmtChg*)pNewValue)->pChangedFmt == GetRegisteredIn() )
-		{
-			// den Set an den neuen Parent haengen
-            AttrSetHandleHelper::SetParent( mpAttrSet, *this, GetFmtColl(), GetFmtColl() );
-		}
 		break;
 //FEATURE::CONDCOLL
 	case RES_CONDCOLL_CONDCHG:
@@ -1116,24 +699,8 @@ void SwCntntNode::Modify( const SfxPoolItem* pOldValue, const SfxPoolItem* pNewV
 		}
 		break;
 
-    case RES_UPDATE_ATTR:
-		if( GetNodes().IsDocNodes() && IsTxtNode() )
-        {
-            const sal_uInt16 nTmp = ((SwUpdateAttr*)pNewValue)->getWhichAttr();
-            if ( RES_ATTRSET_CHG == nTmp )
-            {
-                // anybody wants to do some optimization here?
-                ((SwTxtNode*)this)->SetCalcHiddenCharFlags();
-            }
-        }
         break;
 	}
-
-	NotifyClients( pOldValue, pNewValue );
-}
-
-sal_Bool SwCntntNode::InvalidateNumRule()
-{
 	SwNumRule* pRule = 0;
 	const SfxPoolItem* pItem;
 	if( GetNodes().IsDocNodes() &&
@@ -1147,12 +714,6 @@ sal_Bool SwCntntNode::InvalidateNumRule()
 	return 0 != pRule;
 }
 
-SwCntntFrm *SwCntntNode::getLayoutFrm( const SwRootFrm* _pRoot,
-    const Point* pPoint, const SwPosition *pPos, const sal_Bool bCalcFrm ) const
-{
-	return (SwCntntFrm*) ::GetFrmOfModify( _pRoot, *(SwModify*)this, FRM_CNTNT,
-											pPoint, pPos, bCalcFrm );
-}
 
 SwRect SwCntntNode::FindLayoutRect( const sal_Bool bPrtArea, const Point* pPoint,
 									const sal_Bool bCalcFrm ) const
@@ -1173,50 +734,9 @@ SwRect SwCntntNode::FindPageFrmRect( const sal_Bool bPrtArea, const Point* pPoin
 											FRM_CNTNT, pPoint, 0, bCalcFrm );
 	if( pFrm && 0 != ( pFrm = pFrm->FindPageFrm() ))
 		aRet = bPrtArea ? pFrm->Prt() : pFrm->Frm();
-	return aRet;
-}
-
-xub_StrLen SwCntntNode::Len() const { return 0; }
 
 
 
-SwFmtColl *SwCntntNode::ChgFmtColl( SwFmtColl *pNewColl )
-{
-	ASSERT( pNewColl, "Collectionpointer ist 0." );
-	SwFmtColl *pOldColl = GetFmtColl();
-
-	if( pNewColl != pOldColl )
-	{
-		pNewColl->Add( this );
-
-		// setze den Parent von unseren Auto-Attributen auf die neue
-		// Collection:
-        if( GetpSwAttrSet() )
-            AttrSetHandleHelper::SetParent( mpAttrSet, *this, pNewColl, pNewColl );
-
-//FEATURE::CONDCOLL
-		// HACK: hier muss die entsprechend der neuen Vorlage die Bedingungen
-		//		neu ueberprueft werden!
-		if( sal_True /*pNewColl */ )
-		{
-			SetCondFmtColl( 0 );
-		}
-//FEATURE::CONDCOLL
-
-		if( !IsModifyLocked() )
-		{
-			SwFmtChg aTmp1( pOldColl );
-			SwFmtChg aTmp2( pNewColl );
-            SwCntntNode::Modify( &aTmp1, &aTmp2 );
-		}
-	}
-	if ( IsInCache() )
-	{
-		SwFrm::GetCache().Delete( this );
-		SetInCache( sal_False );
-	}
-	return pOldColl;
-}
 
 
 sal_Bool SwCntntNode::GoNext(SwIndex * pIdx, sal_uInt16 nMode ) const
@@ -1240,35 +760,9 @@ sal_Bool SwCntntNode::GoNext(SwIndex * pIdx, sal_uInt16 nMode ) const
                                    pBreakIt->GetLocale( rTNd.GetLang( nPos ) ),
                                    nItrMode, 1, nDone );
 
-                // Check if nPos is inside hidden text range:
-                if ( CRSR_SKIP_HIDDEN & nMode )
-                {
-                    xub_StrLen nHiddenStart;
-                    xub_StrLen nHiddenEnd;
-                    SwScriptInfo::GetBoundsOfHiddenRange( rTNd, nPos, nHiddenStart, nHiddenEnd );
-                    if ( nHiddenStart != STRING_LEN && nHiddenStart != nPos )
-                         nPos = nHiddenEnd;
-                }
 
 				if( 1 == nDone )
 					*pIdx = nPos;
-				else
-					bRet = sal_False;
-			}
-			else if( nPos < rTNd.GetTxt().Len() )
-				(*pIdx)++;
-			else
-				bRet = sal_False;
-		}
-	}
-	else
-		bRet = sal_False;
-	return bRet;
-}
-
-
-sal_Bool SwCntntNode::GoPrevious(SwIndex * pIdx, sal_uInt16 nMode ) const
-{
 	sal_Bool bRet = sal_True;
 	if( pIdx->GetIndex() > 0 )
 	{
@@ -1458,10 +952,6 @@ SwCntntNode *SwCntntNode::JoinNext()
 }
 
 
-SwCntntNode *SwCntntNode::JoinPrev()
-{
-	return this;
-}
 
 
 
@@ -1510,13 +1000,6 @@ sal_Bool SwCntntNode::GetInfo( SfxPoolItem& rInfo ) const
 		return sal_False;
 	}
 
-	return SwModify::GetInfo( rInfo );
-}
-
-
-	// setze ein Attribut
-sal_Bool SwCntntNode::SetAttr(const SfxPoolItem& rAttr )
-{
     if( !GetpSwAttrSet() )            // lasse von den entsprechenden Nodes die
 		NewAttrSet( GetDoc()->GetAttrPool() );		// AttrSets anlegen
 
@@ -1543,15 +1026,6 @@ sal_Bool SwCntntNode::SetAttr(const SfxPoolItem& rAttr )
 		{
             SwAttrSetChg aChgOld( *GetpSwAttrSet(), aOld );
             SwAttrSetChg aChgNew( *GetpSwAttrSet(), aNew );
-			ModifyNotification( &aChgOld, &aChgNew );		// alle veraenderten werden verschickt
-		}
-	}
-	return bRet;
-}
-#include <svl/itemiter.hxx>
-
-sal_Bool SwCntntNode::SetAttr( const SfxItemSet& rSet )
-{
     if ( IsInCache() )
 	{
 		SwFrm::GetCache().Delete( this );
@@ -1607,11 +1081,6 @@ sal_Bool SwCntntNode::SetAttr( const SfxItemSet& rSet )
          ( !GetDepends() &&
            SFX_ITEM_SET != rSet.GetItemState( RES_PARATR_NUMRULE, sal_False ) ) )
 	{
-		// einige Sonderbehandlungen fuer Attribute
-        bRet = 0 != AttrSetHandleHelper::Put( mpAttrSet, *this, rSet );
-	}
-	else
-	{
         SwAttrSet aOld( *GetpSwAttrSet()->GetPool(), GetpSwAttrSet()->GetRanges() ),
                   aNew( *GetpSwAttrSet()->GetPool(), GetpSwAttrSet()->GetRanges() );
         if( 0 != (bRet = 0 != AttrSetHandleHelper::Put_BC( mpAttrSet, *this, rSet, &aOld, &aNew )) )
@@ -1639,23 +1108,6 @@ sal_Bool SwCntntNode::ResetAttr( sal_uInt16 nWhich1, sal_uInt16 nWhich2 )
 		SetInCache( sal_False );
 	}
 
-	// wenn Modify gelockt ist, werden keine Modifies verschickt
-	if( IsModifyLocked() )
-	{
-        sal_uInt16 nDel = 0;
-        if ( !nWhich2 || nWhich2 < nWhich1 )
-        {
-            std::vector<sal_uInt16> aClearWhichIds;
-            aClearWhichIds.push_back( nWhich1 );
-            nDel = ClearItemsFromAttrSet( aClearWhichIds );
-        }
-        else
-            nDel = AttrSetHandleHelper::ClearItem_BC( mpAttrSet, *this, nWhich1, nWhich2, 0, 0 );
-
-        if( !GetpSwAttrSet()->Count() )   // leer, dann loeschen
-            mpAttrSet.reset();//DELETEZ( mpAttrSet );
-		return 0 != nDel;
-	}
 
 	// sollte kein gueltiger Bereich definiert sein ?
 	if( !nWhich2 || nWhich2 < nWhich1 )
@@ -1791,27 +1243,6 @@ sal_uInt16 SwCntntNode::ClearItemsFromAttrSet( const std::vector<sal_uInt16>& rW
     return nRet;
 }
 
-const SfxPoolItem* SwCntntNode::GetNoCondAttr( sal_uInt16 nWhich,
-												sal_Bool bInParents ) const
-{
-	const SfxPoolItem* pFnd = 0;
-	if( pCondColl && pCondColl->GetRegisteredIn() )
-	{
-        if( !GetpSwAttrSet() || ( SFX_ITEM_SET != GetpSwAttrSet()->GetItemState(
-					nWhich, sal_False, &pFnd ) && bInParents ))
-			((SwFmt*)GetRegisteredIn())->GetItemState( nWhich, bInParents, &pFnd );
-	}
-    // --> OD 2005-10-25 #126347# - undo change of issue #i51029#
-    // Note: <GetSwAttrSet()> returns <mpAttrSet>, if set, otherwise it returns
-    //       the attribute set of the paragraph style, which is valid for the
-    //       content node - see file <node.hxx>
-    else
-    // <--
-    {
-		GetSwAttrSet().GetItemState( nWhich, bInParents, &pFnd );
-    }
-	return pFnd;
-}
 
 	// koennen 2 Nodes zusammengefasst werden ?
 	// in pIdx kann die 2. Position returnt werden.
@@ -1838,27 +1269,6 @@ int SwCntntNode::CanJoinNext( SwNodeIndex* pIdx ) const
         if( nSum > STRING_LEN )
             return sal_False;
     }
-	if( pIdx )
-		*pIdx = aIdx;
-	return sal_True;
-}
-
-
-	// koennen 2 Nodes zusammengefasst werden ?
-	// in pIdx kann die 2. Position returnt werden.
-int SwCntntNode::CanJoinPrev( SwNodeIndex* pIdx ) const
-{
-    sal_uInt8 nNdType = GetNodeType();
-	SwNodeIndex aIdx( *this, -1 );
-
-	const SwNode* pNd = this;
-	while( aIdx.GetIndex() &&
-		(( pNd = &aIdx.GetNode())->IsSectionNode() ||
-            ( pNd->IsEndNode() && pNd->StartOfSectionNode()->IsSectionNode() )))
-		aIdx--;
-
-	if( pNd->GetNodeType() != nNdType || 0 == aIdx.GetIndex() )
-		return sal_False;
 	if( pIdx )
 		*pIdx = aIdx;
 	return sal_True;
@@ -1960,9 +1370,6 @@ sal_Bool SwCntntNode::IsAnyCondition( SwCollCondition& rTmp ) const
                         ? pSttNd->StartOfSectionNode()
 						: 0;
 		}
-	}
-
-	{
 		sal_uInt16 nPos;
 		const SwOutlineNodes& rOutlNds = rNds.GetOutLineNds();
 		if( rOutlNds.Count() )
@@ -2069,23 +1476,6 @@ short SwCntntNode::GetTextDirection( const SwPosition& rPos,
 }
 // <--
 
-SwOLENodes* SwCntntNode::CreateOLENodesArray( const SwFmtColl& rColl, bool bOnlyWithInvalidSize )
-{
-    SwOLENodes *pNodes = 0;
-    SwIterator<SwCntntNode,SwFmtColl> aIter( rColl );
-    for( SwCntntNode* pNd = aIter.First(); pNd; pNd = aIter.Next() )
-    {
-        SwOLENode *pONd = pNd->GetOLENode();
-        if ( pONd && (!bOnlyWithInvalidSize || pONd->IsOLESizeInvalid()) )
-        {
-            if ( !pNodes  )
-                pNodes = new SwOLENodes;
-            pNodes->Insert( pONd, pNodes->Count() );
-        }
-    }
-
-    return pNodes;
-}
 
 //UUUU
 drawinglayer::attribute::SdrAllFillAttributesHelperPtr SwCntntNode::getSdrAllFillAttributesHelper() const
@@ -2101,35 +1491,11 @@ SwTxtNode   *SwNode::GetTxtNode()
 {
 	 return ND_TEXTNODE == nNodeType ? (SwTxtNode*)this : 0;
 }
-const SwTxtNode   *SwNode::GetTxtNode() const
-{
-	 return ND_TEXTNODE == nNodeType ? (const SwTxtNode*)this : 0;
-}
 #endif
 
-/*
- * Document Interface Access
- */
-const IDocumentSettingAccess* SwNode::getIDocumentSettingAccess() const { return GetDoc(); }
-const IDocumentDeviceAccess* SwNode::getIDocumentDeviceAccess() const { return GetDoc(); }
-const IDocumentMarkAccess* SwNode::getIDocumentMarkAccess() const { return GetDoc()->getIDocumentMarkAccess(); }
-const IDocumentRedlineAccess* SwNode::getIDocumentRedlineAccess() const { return GetDoc(); }
-const IDocumentStylePoolAccess* SwNode::getIDocumentStylePoolAccess() const { return GetDoc(); }
-const IDocumentLineNumberAccess* SwNode::getIDocumentLineNumberAccess() const { return GetDoc(); }
-const IDocumentDrawModelAccess* SwNode::getIDocumentDrawModelAccess() const { return GetDoc(); }
 const IDocumentLayoutAccess* SwNode::getIDocumentLayoutAccess() const { return GetDoc(); }
-IDocumentLayoutAccess* SwNode::getIDocumentLayoutAccess() { return GetDoc(); }
 const IDocumentLinksAdministration* SwNode::getIDocumentLinksAdministration() const { return GetDoc(); }
-IDocumentLinksAdministration* SwNode::getIDocumentLinksAdministration() { return GetDoc(); }
 const IDocumentFieldsAccess* SwNode::getIDocumentFieldsAccess() const { return GetDoc(); }
-IDocumentFieldsAccess* SwNode::getIDocumentFieldsAccess() { return GetDoc(); }
-IDocumentContentOperations* SwNode::getIDocumentContentOperations() { return GetDoc(); }
-IStyleAccess& SwNode::getIDocumentStyleAccess() { return GetDoc()->GetIStyleAccess(); }
-// --> OD 2007-10-31 #i83479#
-IDocumentListItems& SwNode::getIDocumentListItems()
-{
-    return *GetDoc();
-}
 // <--
 
 sal_Bool SwNode::IsInRedlines() const

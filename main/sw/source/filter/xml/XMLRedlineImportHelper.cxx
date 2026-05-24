@@ -95,35 +95,6 @@ SwDoc* lcl_GetDocViaTunnel( Reference<XTextRange> & rRange )
 // which may cause bookmarks (as used by XTextRange) to be deleted.
 //
 
-class XTextRangeOrNodeIndexPosition
-{
-	Reference<XTextRange> xRange;
-	SwNodeIndex* pIndex;	/// pIndex will point to the *previous* node
-
-public:
-	XTextRangeOrNodeIndexPosition();
-	~XTextRangeOrNodeIndexPosition();
-
-	void Set( Reference<XTextRange> & rRange );
-	void Set( SwNodeIndex& rIndex );
-	void SetAsNodeIndex( Reference<XTextRange> & rRange );
-
-    void CopyPositionInto(SwPosition& rPos, SwDoc & rDoc);
-	SwDoc* GetDoc();
-
-	sal_Bool IsValid();
-};
-
-XTextRangeOrNodeIndexPosition::XTextRangeOrNodeIndexPosition() :
-	xRange(NULL),
-	pIndex(NULL)
-{
-}
-
-XTextRangeOrNodeIndexPosition::~XTextRangeOrNodeIndexPosition()
-{
-	delete pIndex;
-}
 
 void XTextRangeOrNodeIndexPosition::Set( Reference<XTextRange> & rRange )
 {
@@ -194,12 +165,6 @@ XTextRangeOrNodeIndexPosition::CopyPositionInto(SwPosition& rPos, SwDoc & rDoc)
 	}
 }
 
-SwDoc* XTextRangeOrNodeIndexPosition::GetDoc()
-{
-	DBG_ASSERT(IsValid(), "Can't get Doc");
-
-	return (NULL != pIndex) ? pIndex->GetNodes().GetDoc() : lcl_GetDocViaTunnel(xRange);
-}
 
 sal_Bool XTextRangeOrNodeIndexPosition::IsValid()
 {
@@ -211,52 +176,7 @@ sal_Bool XTextRangeOrNodeIndexPosition::IsValid()
 // RedlineInfo: temporary storage for redline data
 //
 
-class RedlineInfo
-{
-public:
-	RedlineInfo();
-	~RedlineInfo();
 
-	/// redline type (insert, delete, ...)
-	RedlineType_t eType;
-
-	// info fields:
-	OUString sAuthor;				/// change author string
-	OUString sComment;				/// change comment string
-	util::DateTime aDateTime;		/// change DateTime
-    sal_Bool bMergeLastParagraph;   /// the SwRedline::IsDelLastPara flag
-
-	// each position can may be either empty, an XTextRange, or an SwNodeIndex
-
-	// start pos of anchor (may be empty)
-	XTextRangeOrNodeIndexPosition aAnchorStart;
-
-	// end pos of anchor (may be empty)
-	XTextRangeOrNodeIndexPosition aAnchorEnd;
-
-	/// index of content node (maybe NULL)
-	SwNodeIndex* pContentIndex;
-
-	/// next redline info (for hierarchical redlines)
-	RedlineInfo* pNextRedline;
-
-    /// store whether we expect an adjustment for this redline
-    sal_Bool bNeedsAdjustment;
-};
-
-RedlineInfo::RedlineInfo() :
-	eType(nsRedlineType_t::REDLINE_INSERT),
-	sAuthor(),
-	sComment(),
-	aDateTime(),
-    bMergeLastParagraph( sal_False ),
-	aAnchorStart(),
-	aAnchorEnd(),
-	pContentIndex(NULL),
-	pNextRedline(NULL),
-    bNeedsAdjustment( sal_False )
-{
-}
 
 RedlineInfo::~RedlineInfo()
 {
@@ -265,100 +185,9 @@ RedlineInfo::~RedlineInfo()
 }
 
 
-//
-// XMLRedlineImportHelper
-//
-
-XMLRedlineImportHelper::XMLRedlineImportHelper(
-	sal_Bool bNoRedlinesPlease,
-	const Reference<XPropertySet> & rModel,
-	const Reference<XPropertySet> & rImportInfo ) :
-		sEmpty(),
-		sInsertion( GetXMLToken( XML_INSERTION )),
-		sDeletion( GetXMLToken( XML_DELETION )),
-		sFormatChange( GetXMLToken( XML_FORMAT_CHANGE )),
-		sShowChanges(RTL_CONSTASCII_USTRINGPARAM("ShowChanges")),
-		sRecordChanges(RTL_CONSTASCII_USTRINGPARAM("RecordChanges")),
-		sRedlineProtectionKey(RTL_CONSTASCII_USTRINGPARAM("RedlineProtectionKey")),
-		aRedlineMap(),
-		bIgnoreRedlines(bNoRedlinesPlease),
-		xModelPropertySet(rModel),
-		xImportInfoPropertySet(rImportInfo)
-{
-	// check to see if redline mode is handled outside of component
-	sal_Bool bHandleShowChanges = sal_True;
-	sal_Bool bHandleRecordChanges = sal_True;
-	sal_Bool bHandleProtectionKey = sal_True;
-	if ( xImportInfoPropertySet.is() )
-	{
-		Reference<XPropertySetInfo> xInfo =
-			xImportInfoPropertySet->getPropertySetInfo();
-
-		bHandleShowChanges = ! xInfo->hasPropertyByName( sShowChanges );
-		bHandleRecordChanges = ! xInfo->hasPropertyByName( sRecordChanges );
-		bHandleProtectionKey = ! xInfo->hasPropertyByName( sRedlineProtectionKey );
-	}
-
-	// get redline mode
-	bShowChanges = *(sal_Bool*)
-		( bHandleShowChanges ? xModelPropertySet : xImportInfoPropertySet )
-		->getPropertyValue( sShowChanges ).getValue();
-	bRecordChanges = *(sal_Bool*)
-		( bHandleRecordChanges ? xModelPropertySet : xImportInfoPropertySet )
-		->getPropertyValue( sRecordChanges ).getValue();
-	{
-		Any aAny = (bHandleProtectionKey  ? xModelPropertySet
-										  : xImportInfoPropertySet )
-						->getPropertyValue( sRedlineProtectionKey );
-		aAny >>= aProtectionKey;
-	}
-
-	// set redline mode to "don't record changes"
-	if( bHandleRecordChanges )
-	{
-		Any aAny;
-		sal_Bool bTmp = sal_False;
-		aAny.setValue( &bTmp, ::getBooleanCppuType() );
-		xModelPropertySet->setPropertyValue( sRecordChanges, aAny );
-	}
-}
 
 XMLRedlineImportHelper::~XMLRedlineImportHelper()
 {
-	// delete all left over (and obviously incomplete) RedlineInfos (and map)
-	RedlineMapType::iterator aFind = aRedlineMap.begin();
-	for( ; aRedlineMap.end() != aFind; aFind++ )
-	{
-        RedlineInfo* pInfo = aFind->second;
-
-        // left-over redlines. Insert them if possible (but assert),
-        // and delete the incomplete ones. Finally, delete it.
-        if( IsReady(pInfo) )
-        {
-            DBG_ERROR("forgotten RedlineInfo; now inserted");
-            InsertIntoDocument( pInfo );
-        }
-        else
-        {
-            // try if only the adjustment was missing
-            pInfo->bNeedsAdjustment = sal_False;
-            if( IsReady(pInfo) )
-            {
-                DBG_ERROR("RedlineInfo without adjustment; now inserted");
-                InsertIntoDocument( pInfo );
-            }
-            else
-            {
-                // this situation occurs if redlines aren't closed
-                // (i.e. end without start, or start without
-                // end). This may well be a problem in the file,
-                // rather than the code.
-                DBG_ERROR("incomplete redline (maybe file was corrupt); "
-                          "now deleted");
-            }
-        }
-        delete pInfo;
-	}
 	aRedlineMap.clear();
 
 	// set redline mode, either to info property set, or directly to
@@ -715,44 +544,6 @@ void XMLRedlineImportHelper::InsertIntoDocument(RedlineInfo* pRedlineInfo)
 	}
 }
 
-SwRedlineData* XMLRedlineImportHelper::ConvertRedline(
-	RedlineInfo* pRedlineInfo,
-	SwDoc* pDoc)
-{
-	// convert info:
-	// 1) Author String -> Author ID (default to zero)
-	sal_uInt16 nAuthorId = (NULL == pDoc) ? 0 :
-		pDoc->InsertRedlineAuthor( pRedlineInfo->sAuthor );
-
-	// 2) util::DateTime -> DateTime
-	DateTime aDT;
-	aDT.SetYear(	pRedlineInfo->aDateTime.Year );
-	aDT.SetMonth(	pRedlineInfo->aDateTime.Month );
-	aDT.SetDay(		pRedlineInfo->aDateTime.Day );
-	aDT.SetHour(	pRedlineInfo->aDateTime.Hours );
-	aDT.SetMin(		pRedlineInfo->aDateTime.Minutes );
-	aDT.SetSec(		pRedlineInfo->aDateTime.Seconds );
-	aDT.Set100Sec(	pRedlineInfo->aDateTime.HundredthSeconds );
-
-	// 3) recursively convert next redline
-	//    ( check presence and sanity of hierarchical redline info )
-	SwRedlineData* pNext = NULL;
-	if ( (NULL != pRedlineInfo->pNextRedline) &&
-		 (nsRedlineType_t::REDLINE_DELETE == pRedlineInfo->eType) &&
-		 (nsRedlineType_t::REDLINE_INSERT == pRedlineInfo->pNextRedline->eType) )
-	{
-		pNext = ConvertRedline(pRedlineInfo->pNextRedline, pDoc);
-	}
-
-	// create redline data
-	SwRedlineData* pData = new SwRedlineData(pRedlineInfo->eType,
-											 nAuthorId, aDT,
-											 pRedlineInfo->sComment,
-											 pNext,	// next data (if available)
-											 NULL);	// no extra data
-
-	return pData;
-}
 
 
 void XMLRedlineImportHelper::SetShowChanges( sal_Bool bShow )

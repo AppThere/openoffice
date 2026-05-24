@@ -141,10 +141,3 @@ SvXMLIgnoreSectionListContext::SvXMLIgnoreSectionListContext(
 SvXMLIgnoreSectionListContext::~SvXMLIgnoreSectionListContext ( void )
 {
 }
-SvXMLImportContext *SvXMLIgnoreSectionListContext::CreateChildContext(
-	sal_uInt16 nPrefix,
-	const OUString& rLocalName,
-	const uno::Reference< xml::sax::XAttributeList > & xAttrList )
-{
-	return  new SvXMLIgnoreSectionListContext (rLocalRef, nPrefix, rLocalName, xAttrList);
-}

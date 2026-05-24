@@ -401,15 +401,3 @@ void SwFldPage::EnableInsert(sal_Bool bEnable)
 	 Beschreibung:
  --------------------------------------------------------------------*/
 
-IMPL_LINK( SwFldPage, NumFormatHdl, ListBox *, EMPTYARG )
-{
-	InsertHdl();
-
-	return 0;
-}
-
-void SwFldPage::SetWrtShell( SwWrtShell* pShell )
-{
-    m_pWrtShell = pShell;
-    m_aMgr.SetWrtShell( pShell );
-}

@@ -81,85 +81,6 @@
 // Ausserdem gibt es jetzt zusaetzlich das Bit bPhysical. Ist dieses Bit
 // sal_True, werden die Pool-Formatnamen NICHT mit eingetragen.
 
-class SwImplShellAction
-{
-	SwWrtShell* pSh;
-	CurrShell* pCurrSh;
-public:
-	SwImplShellAction( SwDoc& rDoc );
-	~SwImplShellAction();
-
-	SwWrtShell* GetSh() { return pSh; }
-};
-
-SwImplShellAction::SwImplShellAction( SwDoc& rDoc )
-	: pCurrSh( 0 )
-{
-	if( rDoc.GetDocShell() )
-		pSh = rDoc.GetDocShell()->GetWrtShell();
-	else
-		pSh = 0;
-
-	if( pSh )
-	{
-		pCurrSh = new CurrShell( pSh );
-		pSh->StartAllAction();
-	}
-}
-
-SwImplShellAction::~SwImplShellAction()
-{
-	if( pCurrSh )
-	{
-		pSh->EndAllAction();
-		delete pCurrSh;
-	}
-}
-
-/*--------------------------------------------------------------------
-	Beschreibung:	SwCharFormate finden/anlegen
-					evtl. Style fuellen
- --------------------------------------------------------------------*/
-
-SwCharFmt* lcl_FindCharFmt(	SwDoc& rDoc,
-							const String& rName,
-							SwDocStyleSheet* pStyle = 0,
-							sal_Bool bCreate = sal_True )
-{
-	SwCharFmt* 	pFmt = 0;
-	if( rName.Len() )
-	{
-		pFmt = rDoc.FindCharFmtByName( rName );
-		if( !pFmt && rName == *SwStyleNameMapper::GetTextUINameArray()[ RES_POOLCOLL_STANDARD -
-												RES_POOLCOLL_TEXT_BEGIN ] )
-		{
-			// Standard-Zeichenvorlage
-			pFmt = (SwCharFmt*)rDoc.GetDfltCharFmt();
-		}
-
-		if( !pFmt && bCreate )
-		{	// Pool abklappern
-			const sal_uInt16 nId = SwStyleNameMapper::GetPoolIdFromUIName(rName, nsSwGetPoolIdFromName::GET_POOLID_CHRFMT);
-			if(nId != USHRT_MAX)
-				pFmt = rDoc.GetCharFmtFromPool(nId);
-		}
-	}
-	if(pStyle)
-	{
-		if(pFmt)
-		{
-			pStyle->SetPhysical(sal_True);
-			SwFmt* p = pFmt->DerivedFrom();
-			if( p && !p->IsDefault() )
-				pStyle->PresetParent( p->GetName() );
-			else
-				pStyle->PresetParent( aEmptyStr );
-		}
-		else
-			pStyle->SetPhysical(sal_False);
-	}
-	return pFmt;
-}
 
 
 /*--------------------------------------------------------------------
@@ -338,24 +259,6 @@ sal_uInt16 lcl_FindName( const SwPoolFmtList& rLst, SfxStyleFamily eFam,
 	return USHRT_MAX;
 }
 
-sal_Bool FindPhyStyle( SwDoc& rDoc, const String& rName, SfxStyleFamily eFam )
-{
-	switch( eFam )
-	{
-	case SFX_STYLE_FAMILY_CHAR :
-		return 0 != lcl_FindCharFmt( rDoc, rName, 0, sal_False );
-	case SFX_STYLE_FAMILY_PARA :
-		return 0 != lcl_FindParaFmt( rDoc, rName, 0, sal_False );
-	case SFX_STYLE_FAMILY_FRAME:
-		return 0 != lcl_FindFrmFmt( rDoc, rName, 0, sal_False );
-	case SFX_STYLE_FAMILY_PAGE :
-		return 0 != lcl_FindPageDesc( rDoc, rName, 0, sal_False );
-	case SFX_STYLE_FAMILY_PSEUDO:
-		return 0 != lcl_FindNumRule( rDoc, rName, 0, sal_False );
-    default:; //prevent warning
-	}
-	return sal_False;
-}
 
 
 /*--------------------------------------------------------------------
@@ -366,15 +269,6 @@ sal_Bool FindPhyStyle( SwDoc& rDoc, const String& rName, SfxStyleFamily eFam )
 void SwPoolFmtList::Append( char cChar, const String& rStr )
 {
 	String* pStr = new String( cChar );
-	*pStr += rStr;
-	for ( sal_uInt16 i=0; i < Count(); ++i )
-	{
-		if( *operator[](i) == *pStr )
-		{
-			delete pStr;
-			return;
-		}
-	}
 	Insert( pStr, Count() );
 }
 
@@ -390,60 +284,6 @@ void SwPoolFmtList::Erase()
 
 /* */
 
-/*--------------------------------------------------------------------
-	Beschreibung:  UI-seitige implementierung von StyleSheets
-				   greift auf die Core-Engine zu
- --------------------------------------------------------------------*/
-
-SwDocStyleSheet::SwDocStyleSheet(	SwDoc&			rDocument,
-                                    const String& 			rName,
-                                    SwDocStyleSheetPool&    _rPool,
-                                    SfxStyleFamily 			eFam,
-                                    sal_uInt16                  _nMask) :
-
-    SfxStyleSheetBase( rName, _rPool, eFam, _nMask ),
-    pCharFmt(0),
-    pColl(0),
-    pFrmFmt(0),
-    pDesc(0),
-    pNumRule(0),
-
-    rDoc(rDocument),
-    aCoreSet(GetPool().GetPool(),   //UUUU sorted by indices, one double removed
-            RES_CHRATR_BEGIN,		RES_CHRATR_END - 1,             // [1
-            RES_PARATR_BEGIN,       RES_PARATR_END - 1,             // [60
-            // --> OD 2008-02-25 #refactorlists#
-            RES_PARATR_LIST_BEGIN,  RES_PARATR_LIST_END - 1,        // [77
-            // <--
-            RES_FRMATR_BEGIN, 		RES_FRMATR_END - 1,             // [82
-            RES_UNKNOWNATR_BEGIN, 	RES_UNKNOWNATR_END-1,           // [143
-
-            //UUUU FillAttribute support
-            XATTR_FILL_FIRST, XATTR_FILL_LAST,                      // [1014
-
-            SID_ATTR_BORDER_INNER, 	SID_ATTR_BORDER_INNER,          // [10023
-            SID_ATTR_PAGE, 			SID_ATTR_PAGE_EXT1,             // [10050
-            SID_ATTR_PAGE_HEADERSET,SID_ATTR_PAGE_FOOTERSET,        // [10058
-            SID_ATTR_PARA_MODEL,	SID_ATTR_PARA_MODEL,            // [10065
-
-            //UUUU items to hand over XPropertyList things like
-            // XColorList, XHatchList, XGradientList and XBitmapList
-            // to the Area TabPage
-            SID_COLOR_TABLE,        SID_BITMAP_LIST,                // [10179
-
-            SID_SWREGISTER_COLLECTION, SID_SWREGISTER_COLLECTION,   // [10451
-            SID_ATTR_PARA_PAGENUM, SID_ATTR_PARA_PAGENUM,           // [10457
-            SID_SWREGISTER_MODE,    SID_SWREGISTER_MODE,            // [10467
-            SID_PARA_BACKGRND_DESTINATION,	SID_ATTR_BRUSH_CHAR,    // [10590
-            SID_ATTR_NUMBERING_RULE,	SID_ATTR_NUMBERING_RULE,    // [10855
-            SID_ATTR_AUTO_STYLE_UPDATE,	SID_ATTR_AUTO_STYLE_UPDATE, // [12065
-            FN_PARAM_FTN_INFO, 		FN_PARAM_FTN_INFO,              // [21123
-            FN_COND_COLL,			FN_COND_COLL,                   // [22401
-            0),
-    bPhysical(sal_False)
-{
-	nHelpId = UCHAR_MAX;
-}
 
 
 SwDocStyleSheet::SwDocStyleSheet( const SwDocStyleSheet& rOrg) :
@@ -1066,90 +906,6 @@ sal_Bool   SwDocStyleSheet::SetFollow( const String& rStr)
 	Beschreibung:	ueber Name und Family, Mask den ItemSet rausholen
  --------------------------------------------------------------------*/
 
-SfxItemSet&   SwDocStyleSheet::GetItemSet()
-{
-	if(!bPhysical)
-		FillStyleSheet( FillPhysical );
-
-	switch(nFamily)
-	{
-		case SFX_STYLE_FAMILY_CHAR:
-			{
-				ASSERT(pCharFmt, "Wo ist das SwCharFmt");
-				aCoreSet.Put(pCharFmt->GetAttrSet());
-				if(pCharFmt->DerivedFrom())
-					aCoreSet.SetParent(&pCharFmt->DerivedFrom()->GetAttrSet());
-			}
-			break;
-		case SFX_STYLE_FAMILY_PARA :
-		case SFX_STYLE_FAMILY_FRAME:
-			{
-                SvxBoxInfoItem aBoxInfo( SID_ATTR_BORDER_INNER );
-				aBoxInfo.SetTable( sal_False );
-				aBoxInfo.SetDist( sal_True);	// Abstandsfeld immer anzeigen
-				aBoxInfo.SetMinDist( sal_True );// Minimalgroesse in Tabellen und Absaetzen setzen
-				aBoxInfo.SetDefDist( MIN_BORDER_DIST );// Default-Abstand immer setzen
-					// Einzelne Linien koennen nur in Tabellen DontCare-Status haben
-				aBoxInfo.SetValid( VALID_DISABLE, sal_True );
-				if ( nFamily == SFX_STYLE_FAMILY_PARA )
-				{
-					ASSERT(pColl, "Wo ist die Collektion");
-					aCoreSet.Put(pColl->GetAttrSet());
-					aCoreSet.Put( aBoxInfo );
-					aCoreSet.Put(SfxBoolItem(SID_ATTR_AUTO_STYLE_UPDATE, pColl->IsAutoUpdateFmt()));
-					if(pColl->DerivedFrom())
-						aCoreSet.SetParent(&pColl->DerivedFrom()->GetAttrSet());
-				}
-				else
-				{
-					ASSERT(pFrmFmt, "Wo ist das FrmFmt");
-					aCoreSet.Put(pFrmFmt->GetAttrSet());
-					aCoreSet.Put( aBoxInfo );
-					aCoreSet.Put(SfxBoolItem(SID_ATTR_AUTO_STYLE_UPDATE, pFrmFmt->IsAutoUpdateFmt()));
-					if(pFrmFmt->DerivedFrom())
-						aCoreSet.SetParent(&pFrmFmt->DerivedFrom()->GetAttrSet());
-
-                    //UUUU create needed items for XPropertyList entries from the DrawModel so that
-                    // the Area TabPage can access them
-                    const SwDrawModel* pDrawModel = rDoc.GetDrawModel();
-
-                    aCoreSet.Put(SvxColorTableItem(pDrawModel->GetColorTableFromSdrModel(), SID_COLOR_TABLE));
-                    aCoreSet.Put(SvxGradientListItem(pDrawModel->GetGradientListFromSdrModel(), SID_GRADIENT_LIST));
-                    aCoreSet.Put(SvxHatchListItem(pDrawModel->GetHatchListFromSdrModel(), SID_HATCH_LIST));
-                    aCoreSet.Put(SvxBitmapListItem(pDrawModel->GetBitmapListFromSdrModel(), SID_BITMAP_LIST));
-                }
-			}
-			break;
-
-		case SFX_STYLE_FAMILY_PAGE :
-			{
-                //UUUU set correct parent to get the XFILL_NONE FillStyle as needed
-                if(!aCoreSet.GetParent())
-                {
-                    aCoreSet.SetParent(&rDoc.GetDfltFrmFmt()->GetAttrSet());
-                }
-
-				ASSERT(pDesc, "Kein PageDescriptor");
-				::PageDescToItemSet(*((SwPageDesc*)pDesc), aCoreSet);
-			}
-			break;
-
-		case SFX_STYLE_FAMILY_PSEUDO:
-			{
-				ASSERT(pNumRule, "Keine NumRule");
-				SvxNumRule aRule = pNumRule->MakeSvxNumRule();
-				aCoreSet.Put(SvxNumBulletItem(aRule));
-			}
-			break;
-
-		default:
-			ASSERT(sal_False, "unknown style family");
-	}
-	// Member der Basisklasse
-	pSet = &aCoreSet;
-
-	return aCoreSet;
-}
 
 // --> OD 2008-02-13 #newlistlevelattrs#
 void SwDocStyleSheet::MergeIndentAttrsOfListStyle( SfxItemSet& rSet )
@@ -1178,21 +934,6 @@ void SwDocStyleSheet::MergeIndentAttrsOfListStyle( SfxItemSet& rSet )
                     aLR.SetTxtFirstLineOfst( static_cast<short>(rFmt.GetFirstLineIndent()) );
                     rSet.Put( aLR );
                 }
-            }
-        }
-    }
-}
-// <--
-
-/*--------------------------------------------------------------------
-	Beschreibung:	ItemSet setzen
- --------------------------------------------------------------------*/
-
-// --> OD 2008-02-12 #newlistlevelattrs#
-// handling of parameter <bResetIndentAttrsAtParagraphStyle>
-void SwDocStyleSheet::SetItemSet( const SfxItemSet& rSet,
-                                  const bool bResetIndentAttrsAtParagraphStyle )
-{
 	// gegebenenfalls Format erst ermitteln
 	if(!bPhysical)
 		FillStyleSheet( FillPhysical );
@@ -1216,11 +957,6 @@ void SwDocStyleSheet::SetItemSet( const SfxItemSet& rSet,
 
 	switch(nFamily)
 	{
-		case SFX_STYLE_FAMILY_CHAR :
-			{
-				ASSERT(pCharFmt, "Wo ist das CharFormat");
-				pFmt = pCharFmt;
-			}
 			break;
 
 		case SFX_STYLE_FAMILY_PARA :
@@ -1483,147 +1219,7 @@ void SwDocStyleSheet::SetItemSet( const SfxItemSet& rSet,
     // <--
 }
 
-void lcl_SaveStyles( sal_uInt16 nFamily, SvPtrarr& rArr, SwDoc& rDoc )
-{
-	switch( nFamily )
-	{
-	case SFX_STYLE_FAMILY_CHAR:
-		{
-			const SwCharFmts& rTbl = *rDoc.GetCharFmts();
-			for( sal_uInt16 n = 0, nCnt = rTbl.Count(); n < nCnt; ++n )
-			{
-				void* p = (void*)rTbl[ n ];
-				rArr.Insert( p, n );
-			}
-		}
-		break;
-	case SFX_STYLE_FAMILY_PARA:
-		{
-			const SwTxtFmtColls& rTbl = *rDoc.GetTxtFmtColls();
-			for( sal_uInt16 n = 0, nCnt = rTbl.Count(); n < nCnt; ++n )
-			{
-				void* p = (void*)rTbl[ n ];
-				rArr.Insert( p, n );
-			}
-		}
-		break;
-	case SFX_STYLE_FAMILY_FRAME:
-		{
-			const SwFrmFmts& rTbl = *rDoc.GetFrmFmts();
-			for( sal_uInt16 n = 0, nCnt = rTbl.Count(); n < nCnt; ++n )
-			{
-				void* p = (void*)rTbl[ n ];
-				rArr.Insert( p, n );
-			}
-		}
-		break;
 
-	case SFX_STYLE_FAMILY_PAGE:
-		{
-			for( sal_uInt16 n = 0, nCnt = rDoc.GetPageDescCnt(); n < nCnt; ++n )
-			{
-				void* p =
-                    (void*)&const_cast<const SwDoc &>(rDoc).GetPageDesc( n );
-				rArr.Insert( p, n );
-			}
-		}
-		break;
-
-	case SFX_STYLE_FAMILY_PSEUDO:
-		{
-			const SwNumRuleTbl& rTbl = rDoc.GetNumRuleTbl();
-			for( sal_uInt16 n = 0, nCnt = rTbl.Count(); n < nCnt; ++n )
-			{
-				void* p = (void*)rTbl[ n ];
-				rArr.Insert( p, n );
-			}
-		}
-		break;
-	}
-}
-
-void lcl_DeleteInfoStyles( sal_uInt16 nFamily, SvPtrarr& rArr, SwDoc& rDoc )
-{
-	sal_uInt16 n, nCnt;
-	switch( nFamily )
-	{
-	case SFX_STYLE_FAMILY_CHAR:
-		{
-			SvUShorts aDelArr;
-			const SwCharFmts& rTbl = *rDoc.GetCharFmts();
-			for( n = 0, nCnt = rTbl.Count(); n < nCnt; ++n )
-			{
-				void* p = (void*)rTbl[ n ];
-				if( USHRT_MAX == rArr.GetPos( p ))
-					aDelArr.Insert( n, 0 );
-			}
-			for( n = 0, nCnt = aDelArr.Count(); n < nCnt; ++n )
-				rDoc.DelCharFmt( aDelArr[ n ] );
-		}
-		break;
-
-	case SFX_STYLE_FAMILY_PARA :
-		{
-			SvUShorts aDelArr;
-			const SwTxtFmtColls& rTbl = *rDoc.GetTxtFmtColls();
-			for( n = 0, nCnt = rTbl.Count(); n < nCnt; ++n )
-			{
-				void* p = (void*)rTbl[ n ];
-				if( USHRT_MAX == rArr.GetPos( p ))
-					aDelArr.Insert( n, 0 );
-			}
-			for( n = 0, nCnt = aDelArr.Count(); n < nCnt; ++n )
-				rDoc.DelTxtFmtColl( aDelArr[ n ] );
-		}
-		break;
-
-	case SFX_STYLE_FAMILY_FRAME:
-		{
-			SvPtrarr aDelArr;
-			const SwFrmFmts& rTbl = *rDoc.GetFrmFmts();
-			for( n = 0, nCnt = rTbl.Count(); n < nCnt; ++n )
-			{
-				void* p = (void*)rTbl[ n ];
-				if( USHRT_MAX == rArr.GetPos( p ))
-					aDelArr.Insert( p, 0 );
-			}
-			for( n = 0, nCnt = aDelArr.Count(); n < nCnt; ++n )
-				rDoc.DelFrmFmt( (SwFrmFmt*)aDelArr[ n ] );
-		}
-		break;
-
-	case SFX_STYLE_FAMILY_PAGE:
-		{
-			SvUShorts aDelArr;
-			for( n = 0, nCnt = rDoc.GetPageDescCnt(); n < nCnt; ++n )
-			{
-				void* p =
-                    (void*)&const_cast<const SwDoc &>(rDoc).GetPageDesc( n );
-				if( USHRT_MAX == rArr.GetPos( p ))
-					aDelArr.Insert( n, 0 );
-			}
-			for( n = 0, nCnt = aDelArr.Count(); n < nCnt; ++n )
-				rDoc.DelPageDesc( aDelArr[ n ] );
-		}
-		break;
-
-
-	case SFX_STYLE_FAMILY_PSEUDO:
-		{
-			SvPtrarr aDelArr;
-			const SwNumRuleTbl& rTbl = rDoc.GetNumRuleTbl();
-			for( n = 0, nCnt = rTbl.Count(); n < nCnt; ++n )
-			{
-				void* p = (void*)rTbl[ n ];
-				if( USHRT_MAX == rArr.GetPos( p ))
-					aDelArr.Insert( p, 0 );
-			}
-			for( n = 0, nCnt = aDelArr.Count(); n < nCnt; ++n )
-				rDoc.DelNumRule( ((SwNumRule*)aDelArr[ n ])->GetName() );
-		}
-		break;
-	}
-}
 
 /*--------------------------------------------------------------------
 	Beschreibung:	Das Format ermitteln
@@ -1735,19 +1331,6 @@ sal_Bool SwDocStyleSheet::FillStyleSheet( FillStyleType eFType )
 		SetMask( USER_FMT & nPoolId ? SFXSTYLEBIT_USERDEF : 0 );
 
 		bRet = 0 != pDesc || USHRT_MAX != nPoolId;
-		if( bDeleteInfo )
-			pDesc = 0;
-		break;
-
-	case SFX_STYLE_FAMILY_PSEUDO:
-		pNumRule = lcl_FindNumRule(rDoc, aName, this, bCreate);
-		bPhysical = 0 != pNumRule;
-		if( bFillOnlyInfo && !pNumRule )
-		{
-			bDeleteInfo = sal_True;
-            ::lcl_SaveStyles( static_cast< sal_uInt16 >(nFamily), aDelArr, rDoc );
-			pNumRule = lcl_FindNumRule( rDoc, aName, this, sal_True );
-		}
 
 		if( pNumRule )
 		{
@@ -1787,40 +1370,6 @@ sal_Bool SwDocStyleSheet::FillStyleSheet( FillStyleType eFType )
 		{
         case COLL_TEXT_BITS:     _nMask |= SWSTYLEBIT_TEXT;   break;
         case COLL_DOC_BITS :     _nMask |= SWSTYLEBIT_CHAPTER; break;
-        case COLL_LISTS_BITS:    _nMask |= SWSTYLEBIT_LIST;   break;
-        case COLL_REGISTER_BITS: _nMask |= SWSTYLEBIT_IDX;    break;
-        case COLL_EXTRA_BITS:    _nMask |= SWSTYLEBIT_EXTRA;      break;
-        case COLL_HTML_BITS:     _nMask |= SWSTYLEBIT_HTML;   break;
-		}
-
-		if( pFmt )
-		{
-			ASSERT( bPhysical, "Format nicht gefunden" );
-
-			nHelpId = pFmt->GetPoolHelpId();
-			if( pFmt->GetPoolHlpFileId() != UCHAR_MAX )
-				aHelpFile = *rDoc.GetDocPattern( pFmt->GetPoolHlpFileId() );
-			else
-				aHelpFile.Erase();
-
-			if( RES_CONDTXTFMTCOLL == pFmt->Which() )
-                _nMask |= SWSTYLEBIT_CONDCOLL;
-		}
-
-        SetMask( _nMask );
-	}
-	if( bDeleteInfo && bFillOnlyInfo )
-        ::lcl_DeleteInfoStyles( static_cast< sal_uInt16 >(nFamily), aDelArr, rDoc );
-	return bRet;
-}
-
-/*--------------------------------------------------------------------
-	Beschreibung:	Neues Format in der Core anlegen
- --------------------------------------------------------------------*/
-
-
-void SwDocStyleSheet::Create()
-{
 	switch(nFamily)
 	{
 		case SFX_STYLE_FAMILY_CHAR :
@@ -1859,31 +1408,6 @@ void SwDocStyleSheet::Create()
 			}
 			break;
 
-		case SFX_STYLE_FAMILY_PSEUDO:
-			pNumRule = lcl_FindNumRule( rDoc, aName );
-			if( !pNumRule )
-			{
-				//JP 05.02.99: temp Namen erzeugen, damit kein ASSERT kommt
-				String sTmpNm( aName );
-				if( !aName.Len() )
-					sTmpNm = rDoc.GetUniqueNumRuleName();
-
-                // --> OD 2008-02-11 #newlistlevelattrs#
-                SwNumRule* pRule = rDoc.GetNumRuleTbl()[
-                    rDoc.MakeNumRule( sTmpNm, 0, sal_False,
-                                      // --> OD 2008-06-06 #i89178#
-                                      numfunc::GetDefaultPositionAndSpaceMode() ) ];
-                                      // <--
-                // <--
-				pRule->SetAutoRule( sal_False );
-				if( !aName.Len() )
-                {
-                    // --> OD 2008-07-08 #i91400#
-                    pRule->SetName( aName, rDoc );
-                    // <--
-                }
-				pNumRule = pRule;
-			}
 			break;
         default:; //prevent warning
 	}
@@ -1897,35 +1421,11 @@ void SwDocStyleSheet::Create()
 
 
 
-SwCharFmt* SwDocStyleSheet::GetCharFmt()
-{
-	if(!bPhysical)
-		FillStyleSheet( FillPhysical );
-	return pCharFmt;
-}
 
 
-SwTxtFmtColl* SwDocStyleSheet::GetCollection()
-{
-	if(!bPhysical)
-		FillStyleSheet( FillPhysical );
-	return pColl;
-}
 
 
-const SwPageDesc* SwDocStyleSheet::GetPageDesc()
-{
-	if(!bPhysical)
-		FillStyleSheet( FillPhysical );
-	return pDesc;
-}
 
-const SwNumRule * SwDocStyleSheet::GetNumRule()
-{
-	if(!bPhysical)
-		FillStyleSheet( FillPhysical );
-	return pNumRule;
-}
 
 void SwDocStyleSheet::SetNumRule(const SwNumRule& rRule)
 {
@@ -1968,12 +1468,6 @@ void SwDocStyleSheet::SetPhysical(sal_Bool bPhys)
 	}
 }
 
-SwFrmFmt* SwDocStyleSheet::GetFrmFmt()
-{
-	if(!bPhysical)
-		FillStyleSheet( FillPhysical );
-	return pFrmFmt;
-}
 
 
 sal_Bool  SwDocStyleSheet::IsUsed() const
@@ -2179,132 +1673,6 @@ SfxStyleSheetBase&	 SwDocStyleSheetPool::Make(
 {
 	mxStyleSheet->PresetName(rName);
 	mxStyleSheet->PresetParent(aEmptyStr);
-	mxStyleSheet->PresetFollow(aEmptyStr);
-    mxStyleSheet->SetMask(_nMask) ;
-	mxStyleSheet->SetFamily(eFam);
-	mxStyleSheet->SetPhysical(sal_True);
-	mxStyleSheet->Create();
-
-	return *mxStyleSheet.get();
-}
-
-
-SfxStyleSheetBase*   SwDocStyleSheetPool::Create( const SfxStyleSheetBase& /*rOrg*/)
-{
-	ASSERT(sal_False, "Create in the SW style sheet pool is not working" );
-	return NULL;
-}
-
-
-SfxStyleSheetBase*	 SwDocStyleSheetPool::Create( const String &,
-												SfxStyleFamily, sal_uInt16 )
-{
-	ASSERT( sal_False, "Create in the SW style sheet pool is not working" );
-	return NULL;
-}
-
-void  SwDocStyleSheetPool::Replace( SfxStyleSheetBase& rSource,
-											SfxStyleSheetBase& rTarget )
-{
-	SfxStyleFamily eFamily( rSource.GetFamily() );
-	if( rSource.HasParentSupport())
-	{
-		const String& rParentName = rSource.GetParent();
-		if( 0 != rParentName.Len() )
-		{
-			SfxStyleSheetBase* pParentOfNew = Find( rParentName, eFamily );
-			if( pParentOfNew )
-				rTarget.SetParent( rParentName );
-		}
-	}
-	if( rSource.HasFollowSupport())
-	{
-		const String& rFollowName = rSource.GetFollow();
-		if( 0 != rFollowName.Len() )
-		{
-			SfxStyleSheetBase* pFollowOfNew = Find( rFollowName, eFamily );
-			if( pFollowOfNew )
-				rTarget.SetFollow( rFollowName );
-		}
-	}
-
-	SwImplShellAction aTmpSh( rDoc );
-
-	sal_Bool bSwSrcPool = GetAppName() == rSource.GetPool().GetAppName();
-	if( SFX_STYLE_FAMILY_PAGE == eFamily && bSwSrcPool )
-	{
-		// gesondert behandeln!!
-		SwPageDesc* pDestDsc =
-			(SwPageDesc*)((SwDocStyleSheet&)rTarget).GetPageDesc();
-		SwPageDesc* pCpyDsc =
-			(SwPageDesc*)((SwDocStyleSheet&)rSource).GetPageDesc();
-		rDoc.CopyPageDesc( *pCpyDsc, *pDestDsc );
-	}
-	else
-	{
-		const SwFmt *pSourceFmt = 0;
-		SwFmt *pTargetFmt = 0;
-		sal_uInt16 nPgDscPos = USHRT_MAX;
-		switch( eFamily )
-		{
-		case SFX_STYLE_FAMILY_CHAR :
-			if( bSwSrcPool )
-				pSourceFmt = ((SwDocStyleSheet&)rSource).GetCharFmt();
-			pTargetFmt = ((SwDocStyleSheet&)rTarget).GetCharFmt();
-			break;
-		case SFX_STYLE_FAMILY_PARA :
-			if( bSwSrcPool )
-				pSourceFmt = ((SwDocStyleSheet&)rSource).GetCollection();
-			pTargetFmt = ((SwDocStyleSheet&)rTarget).GetCollection();
-			break;
-		case SFX_STYLE_FAMILY_FRAME:
-			if( bSwSrcPool )
-				pSourceFmt = ((SwDocStyleSheet&)rSource).GetFrmFmt();
-			pTargetFmt = ((SwDocStyleSheet&)rTarget).GetFrmFmt();
-			break;
-		case SFX_STYLE_FAMILY_PAGE:
-			if( bSwSrcPool )
-				pSourceFmt = &((SwDocStyleSheet&)rSource).GetPageDesc()
-								->GetMaster();
-			{
-				SwPageDesc *pDesc = rDoc.FindPageDescByName(
-					((SwDocStyleSheet&)rTarget).GetPageDesc()->GetName(),
-					&nPgDscPos );
-
-				if( pDesc )
-					pTargetFmt = &pDesc->GetMaster();
-			}
-			break;
-		case SFX_STYLE_FAMILY_PSEUDO:
-			// Eine NumRule besteht nur aus einem Item, also muss man
-			// hier nichts loeschen.
-			break;
-        default:; //prevent warning
-		}
-		if( pTargetFmt )
-		{
-			if( pSourceFmt )
-				pTargetFmt->DelDiffs( *pSourceFmt );
-			else if( USHRT_MAX != nPgDscPos )
-                pTargetFmt->ResetFmtAttr( RES_PAGEDESC, RES_FRMATR_END-1 );
-			else
-            {
-                // --> OD 2007-01-25 #i73790# - method renamed
-                pTargetFmt->ResetAllFmtAttr();
-                // <--
-            }
-
-			if( USHRT_MAX != nPgDscPos )
-				rDoc.ChgPageDesc( nPgDscPos,
-                                  const_cast<const SwDoc &>(rDoc).
-                                  GetPageDesc(nPgDscPos) );
-		}
-		((SwDocStyleSheet&)rTarget).SetItemSet( rSource.GetItemSet() );
-	}
-}
-
-SfxStyleSheetIteratorPtr SwDocStyleSheetPool::CreateIterator( SfxStyleFamily eFam, sal_uInt16 _nMask )
-{
     return SfxStyleSheetIteratorPtr(new SwStyleSheetIterator( this, eFam, _nMask ));
 }
 
@@ -2371,63 +1739,6 @@ void SwDocStyleSheetPool::Remove( SfxStyleSheetBase* pStyle)
 
 
 
-sal_Bool  SwDocStyleSheetPool::SetParent( SfxStyleFamily eFam,
-								const String &rStyle, const String &rParent )
-{
-	SwFmt* pFmt = 0, *pParent = 0;
-	switch( eFam )
-	{
-	case SFX_STYLE_FAMILY_CHAR :
-		if( 0 != ( pFmt = lcl_FindCharFmt( rDoc, rStyle ) ) && rParent.Len() )
-			pParent = lcl_FindCharFmt(rDoc, rParent );
-		break;
-
-	case SFX_STYLE_FAMILY_PARA :
-		if( 0 != ( pFmt = lcl_FindParaFmt( rDoc, rStyle ) ) && rParent.Len() )
-			pParent = lcl_FindParaFmt( rDoc, rParent );
-		break;
-
-	case SFX_STYLE_FAMILY_FRAME:
-		if( 0 != ( pFmt = lcl_FindFrmFmt( rDoc, rStyle ) ) && rParent.Len() )
-			pParent = lcl_FindFrmFmt( rDoc, rParent );
-		break;
-
-	case SFX_STYLE_FAMILY_PAGE:
-	case SFX_STYLE_FAMILY_PSEUDO:
-		break;
-
-	default:
-		ASSERT(sal_False, "unknown style family");
-	}
-
-	sal_Bool bRet = sal_False;
-	if( pFmt && pFmt->DerivedFrom() &&
-		pFmt->DerivedFrom()->GetName() != rParent )
-	{
-		{
-			SwImplShellAction aTmpSh( rDoc );
-			bRet = pFmt->SetDerivedFrom( pParent );
-		}
-
-		if( bRet )
-		{
-			// nur fuer das Broadcasting
-			mxStyleSheet->PresetName( rStyle );
-			mxStyleSheet->PresetParent( rParent );
-			if( SFX_STYLE_FAMILY_PARA == eFam )
-				mxStyleSheet->PresetFollow( ((SwTxtFmtColl*)pFmt)->
-						GetNextTxtFmtColl().GetName() );
-			else
-				mxStyleSheet->PresetFollow( aEmptyStr );
-
-			Broadcast( SfxStyleSheetHint( SFX_STYLESHEET_MODIFIED,
-											*(mxStyleSheet.get()) ) );
-		}
-	}
-
-	return bRet;
-}
-
 SfxStyleSheetBase* SwDocStyleSheetPool::Find( const String& rName,
 											SfxStyleFamily eFam, sal_uInt16 n )
 {
@@ -2440,21 +1751,6 @@ SfxStyleSheetBase* SwDocStyleSheetPool::Find( const String& rName,
 		else
 			nSMask &= SFXSTYLEBIT_USED | SFXSTYLEBIT_USERDEF |
 								SWSTYLEBIT_CONDCOLL | SWSTYLEBIT_HTML;
-		if( !nSMask )
-			nSMask = SWSTYLEBIT_HTML;
-	}
-
-	const sal_Bool bSearchUsed = ( n != SFXSTYLEBIT_ALL &&
-							 n & SFXSTYLEBIT_USED ) ? sal_True : sal_False;
-	const SwModify* pMod = 0;
-
-	mxStyleSheet->SetPhysical( sal_False );
-	mxStyleSheet->PresetName( rName );
-	mxStyleSheet->SetFamily( eFam );
-	sal_Bool bFnd = mxStyleSheet->FillStyleSheet( SwDocStyleSheet::FillOnlyName );
-
-	if( mxStyleSheet->IsPhysical() )
-	{
 		switch( eFam )
 		{
 		case SFX_STYLE_FAMILY_CHAR:
@@ -2896,26 +2192,6 @@ SfxStyleSheetBase*  SwStyleSheetIterator::Next()
 	return 0;
 }
 
-SfxStyleSheetBase*  SwStyleSheetIterator::Find( const UniString& rName )
-{
-	// suchen
-	if( !bFirstCalled )
-		First();
-
-	nLastPos = lcl_FindName( aLst, nSearchFamily, rName );
-	if( USHRT_MAX != nLastPos )
-	{
-		// gefunden
-		mxStyleSheet->PresetNameAndFamily(*aLst[nLastPos]);
-		// neuer Name gesetzt, also bestimme seine Daten
-		mxStyleSheet->FillStyleSheet( SwDocStyleSheet::FillOnlyName );
-		if( !mxStyleSheet->IsPhysical() )
-			mxStyleSheet->SetPhysical( sal_False );
-
-		return mxStyleSheet.get();
-	}
-	return 0;
-}
 
 void SwStyleSheetIterator::AppendStyleList(const SvStringsDtor& rList,
 											sal_Bool 	bTestUsed,

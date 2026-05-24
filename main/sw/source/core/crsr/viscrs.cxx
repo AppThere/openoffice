@@ -172,123 +172,10 @@ MapMode* SwSelPaintRects::pMapMode = 0;
 #ifdef SHOW_REDLINES
 #include <redline.hxx>
 
-class SwRedlineRects : public SwSelPaintRects
-{
-	sal_uInt16 nMode;
-	sal_uInt16 nNm;
-
-	virtual void Paint( const Rectangle& rRect );
-	virtual void FillRects();
-
-public:
-	SwRedlineRects( const SwCrsrShell& rSh, sal_uInt16 nName, sal_uInt16 n )
-		: SwSelPaintRects( rSh ), nMode( n ), nNm( nName )
-	{}
-};
-
-void SwRedlineRects::Paint( const Rectangle& rRect )
-{
-	Window* pWin = GetShell()->GetWin();
-
-	RasterOp eOld( pWin->GetRasterOp() );
-	sal_Bool bLCol = pWin->IsLineColor();
-	Color aLCol( pWin->GetLineColor() );
-	sal_Bool bFCol = pWin->IsFillColor();
-	Color aFCol( pWin->GetFillColor() );
-
-	pWin->SetRasterOp( ROP_XOR );
-	Color aCol;
-
-	sal_uInt8 nVal = 0xc8 - ( (nMode / 4) * 16 );
-	switch( nMode % 4 )
-	{
-	case 0: aCol = RGB_COLORDATA( nVal, nVal, 0xFF );	break;
-	case 1: aCol = RGB_COLORDATA( 0xFF, 0xc8, nVal );	break;
-	case 2: aCol = RGB_COLORDATA( nVal, 0xFF, nVal );	break;
-	case 3: aCol = RGB_COLORDATA( 0xFF, nVal, nVal );	break;
-	}
-	aCol = aCol.GetColor() ^ COL_WHITE;
-
-	pWin->SetFillColor( aCol );
-	pWin->SetLineColor( aCol );
-
-	pWin->DrawRect( rRect );
-
-	if( bLCol ) pWin->SetLineColor( aLCol ); else pWin->SetLineColor();
-	if( bFCol ) pWin->SetFillColor( aFCol ); else pWin->SetFillColor();
-	pWin->SetRasterOp( eOld );
-}
-
-void SwRedlineRects::FillRects()
-{
-	SwRegionRects aReg( GetShell()->VisArea() );
-
-	const SwRedlineTbl& rTbl = GetShell()->GetDoc()->GetRedlineTbl();
-	SwShellCrsr* pCrsr = 0;
-	for( sal_uInt16 n = 0; n < rTbl.Count(); ++n )
-	{
-		const SwRedline& rRed = *rTbl[ n ];
-		if( rRed.HasMark() && (nMode % 4 ) == rRed.GetType() &&
-			nNm == rRed.GetAuthor() )
-		{
-			if( !pCrsr )
-			{
-				pCrsr = new SwShellCrsr( *GetShell(), *rRed.GetPoint() );
-				pCrsr->SetMark();
-			}
-			else
-				*pCrsr->GetPoint() = *rRed.GetPoint();
-			*pCrsr->GetMark() = *rRed.GetMark();
-			pCrsr->FillRects();
-			for( sal_uInt16 i = 0; i < pCrsr->Count(); ++i )
-				aReg -= (*pCrsr)[ i ];
-
-			pCrsr->Remove( 0, i );
-		}
-	}
-	if( pCrsr ) delete pCrsr;
-
-	aReg.Invert();
-	SwRects::Insert( &aReg, 0 );
-}
 
 SwRedlineRects* aRedlines[ 10 * 4 ];
 static int bFirstCall = sal_True;
 
-void ShowRedlines( const SwCrsrShell* pSh, int nAction, const SwRect* pRect = 0 )
-{
-	if( bFirstCall )
-	{
-		memset( aRedlines, 0, sizeof(aRedlines));
-		bFirstCall = sal_False;
-	}
-
-	const SwRedlineTbl& rTbl = pSh->GetDoc()->GetRedlineTbl();
-	const SwRedlineAuthorTbl& rAuthorTbl = pSh->GetDoc()->GetRedlineAuthorTbl();
-
-	for( sal_uInt16 n = 0; n < rAuthorTbl.Count(); ++n )
-	{
-		for( int i = 0; i < 4; ++i  )
-		{
-			SwRedlineRects** ppRedRect = &aRedlines[ n * 4 + i ];
-			if( rTbl.Count() && !*ppRedRect )
-				*ppRedRect = new SwRedlineRects( *pSh, n, n * 4 + i );
-
-			if( *ppRedRect )
-			{
-				switch( nAction )
-				{
-				case 1: (*ppRedRect)->Show(); break;
-				case 2:	(*ppRedRect)->Hide(); break;
-				case 3: (*ppRedRect)->Invalidate( *pRect ); break;
-				}
-
-				if( !(*ppRedRect)->Count() )
-					delete *ppRedRect, *ppRedRect = 0;
-			}
-		}
-	}
-}
 
 #define SHOWREDLINES1( nAct )			ShowRedlines( GetShell(),nAct );
 #define SHOWREDLINES2( nAct, pRect )	ShowRedlines( GetShell(),nAct, pRect );
@@ -301,12 +188,6 @@ void ShowRedlines( const SwCrsrShell* pSh, int nAction, const SwRect* pRect = 0 
 #endif
 
 #ifdef JP_REDLINE
-	if( GetDoc()->GetRedlineTbl().Count() )
-	{
-		SwRedlineTbl& rRedlineTbl = (SwRedlineTbl&)GetDoc()->GetRedlineTbl();
-		for( sal_uInt16 i = 0; i < rRedlineTbl.Count(); ++i )
-			rRedlineTbl[ i ]->HideRects( *GetShell() );
-	}
 #endif
 
 // --------  Ab hier Klassen / Methoden fuer den nicht Text-Cursor ------
@@ -341,33 +222,6 @@ SwVisCrsr::~SwVisCrsr()
 }
 
 
-
-
-void SwVisCrsr::Show()
-{
-	if( !bIsVisible )
-	{
-		bIsVisible = sal_True;
-
-		// muss ueberhaupt angezeigt werden ?
-		if( pCrsrShell->VisArea().IsOver( pCrsrShell->aCharRect ) )
-#ifdef SW_CRSR_TIMER
-		{
-			if( bTimerOn )
-				Start();            // Timer aufsetzen
-			else
-			{
-				if( IsActive() )
-					Stop();         // Timer Stoppen
-
-				_SetPosAndShow();
-			}
-		}
-#else
-			_SetPosAndShow();
-#endif
-	}
-}
 
 
 
@@ -980,10 +834,6 @@ SwShellTableCrsr::~SwShellTableCrsr() {}
 
 void SwShellTableCrsr::SetMark() 				{ SwShellCrsr::SetMark(); }
 
-SwCursor* SwShellTableCrsr::Create( SwPaM* pRing ) const
-{
-	return SwShellCrsr::Create( pRing );
-}
 short SwShellTableCrsr::MaxReplaceArived()
 {
 	return SwShellCrsr::MaxReplaceArived();
@@ -1031,14 +881,6 @@ void SwShellTableCrsr::FillRects()
 			pFrm = pFrm->GetUpper();
 
         ASSERT( pFrm, "Node nicht in einer Tabelle" );
-
-        while ( pFrm )
-        {
-    		if( pFrm && aReg.GetOrigin().IsOver( pFrm->Frm() ) )
-	    		aReg -= pFrm->Frm();
-
-            pFrm = pFrm->GetNextCellLeaf( MAKEPAGE_NONE );
-        }
     }
 	aReg.Invert();
 	Insert( &aReg, 0 );
@@ -1077,13 +919,6 @@ sal_Bool SwShellTableCrsr::IsInside( const Point& rPt ) const
 // JP 05.03.98: zum Testen des UNO-Crsr Verhaltens hier die Implementierung
 //				am sichtbaren Cursor
 sal_Bool SwShellTableCrsr::IsSelOvr( int eFlags )
-{
-	return SwShellCrsr::IsSelOvr( eFlags );
-}
-
-#endif
-
-sal_Bool SwShellTableCrsr::IsAtValidPos( sal_Bool bPoint ) const
 {
 	return SwShellCrsr::IsAtValidPos( bPoint );
 }

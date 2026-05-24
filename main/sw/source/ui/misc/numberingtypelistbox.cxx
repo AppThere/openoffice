@@ -40,35 +40,6 @@ using namespace rtl;
 
 /* -----------------------------01.03.01 16:04--------------------------------
 
- ---------------------------------------------------------------------------*/
-struct SwNumberingTypeListBox_Impl
-{
-	uno::Reference<text::XNumberingTypeInfo> xInfo;
-};
-/* -----------------------------01.03.01 14:46--------------------------------
-
- ---------------------------------------------------------------------------*/
-SwNumberingTypeListBox::SwNumberingTypeListBox( Window* pWin, const ResId& rResId,
-		sal_uInt16 nTypeFlags ) :
-	ListBox(pWin, rResId),
-	pImpl(new SwNumberingTypeListBox_Impl)
-{
-	uno::Reference< lang::XMultiServiceFactory > xMSF = ::comphelper::getProcessServiceFactory();
-	uno::Reference < uno::XInterface > xI = xMSF->createInstance(
-		::rtl::OUString::createFromAscii( "com.sun.star.text.DefaultNumberingProvider" ) );
-	uno::Reference<text::XDefaultNumberingProvider> xDefNum(xI, uno::UNO_QUERY);
-	DBG_ASSERT(xDefNum.is(), "service missing: \"com.sun.star.text.DefaultNumberingProvider\"");
-
-	pImpl->xInfo = uno::Reference<text::XNumberingTypeInfo>(xDefNum, uno::UNO_QUERY);
-	Reload(nTypeFlags);
-}
-/* -----------------------------01.03.01 14:46--------------------------------
-
- ---------------------------------------------------------------------------*/
-SwNumberingTypeListBox::~SwNumberingTypeListBox()
-{
-	delete pImpl;
-}
 /* -----------------------------01.03.01 16:02--------------------------------
 
  ---------------------------------------------------------------------------*/

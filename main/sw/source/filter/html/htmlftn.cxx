@@ -45,152 +45,9 @@
 typedef SwTxtFtn *SwTxtFtnPtr;
 SV_DECL_PTRARR( SwHTMLTxtFtns, SwTxtFtnPtr, 1, 1 )
 
-struct SwHTMLFootEndNote_Impl
-{
-	SwHTMLTxtFtns aTxtFtns;
-	SvStringsDtor aNames;
-
-	String sName;
-	String sContent;			// Infos fuer die letzte Fussnote
-	sal_Bool bEndNote;
-	sal_Bool bFixed;
-};
-
-
-xub_StrLen lcl_html_getNextPart( String& rPart, const String& rContent,
-							 xub_StrLen nPos )
-{
-	rPart = aEmptyStr;
-	xub_StrLen nLen = rContent.Len();
-	if( nPos >= nLen )
-	{
-		nPos = STRING_MAXLEN;
-	}
-	else
-	{
-		sal_Bool bQuoted = sal_False, bDone = sal_False;
-		for( ; nPos < nLen && !bDone; nPos++ )
-		{
-			sal_Unicode c = rContent.GetChar( nPos );
-			switch( c )
-			{
-			case '\\':
-				if( bQuoted )
-					rPart += c;
-				bQuoted = !bQuoted;
-				break;
-
-			case ';':
-				if( bQuoted )
-					rPart += c;
-				else
-					bDone = sal_True;
-				bQuoted = sal_False;
-				break;
-
-			default:
-				rPart += c;
-				bQuoted = sal_False;
-				break;
-			}
-		}
-	}
-
-	return nPos;
-}
-
-xub_StrLen lcl_html_getEndNoteInfo( SwEndNoteInfo& rInfo,
-									const String& rContent,
-									sal_Bool bEndNote )
-{
-	xub_StrLen nStrPos = 0;
-	for( sal_uInt16 nPart = 0; nPart < 4; nPart++ )
-	{
-		String aPart;
-		if( STRING_MAXLEN != nStrPos )
-			nStrPos = lcl_html_getNextPart( aPart, rContent, nStrPos );
-
-		switch( nPart )
-		{
-		case 0:
-            rInfo.aFmt.SetNumberingType( static_cast< sal_Int16 >(bEndNote ? SVX_NUM_ROMAN_LOWER : SVX_NUM_ARABIC));
-			if( aPart.Len() )
-				rInfo.aFmt.SetNumberingType(SwHTMLParser::GetNumType( aPart,
-															 rInfo.aFmt.GetNumberingType() ));
-			break;
-
-		case 1:
-			rInfo.nFtnOffset = aPart.Len() == 0 ? 0 : (sal_uInt16)aPart.ToInt32();
-			break;
-
-		case 2:
-			rInfo.SetPrefix( aPart );
-			break;
-
-		case 3:
-			rInfo.SetSuffix( aPart );
-			break;
-		}
-	}
-
-	return nStrPos;
-}
-
-void SwHTMLParser::FillEndNoteInfo( const String& rContent )
-{
-	SwEndNoteInfo aInfo( pDoc->GetEndNoteInfo() );
-	lcl_html_getEndNoteInfo( aInfo, rContent, sal_True );
-	pDoc->SetEndNoteInfo( aInfo );
-}
 
 void SwHTMLParser::FillFootNoteInfo( const String& rContent )
 {
-	SwFtnInfo aInfo( pDoc->GetFtnInfo() );
-
-	xub_StrLen nStrPos = lcl_html_getEndNoteInfo( aInfo, rContent, sal_False );
-
-	for( sal_uInt16 nPart = 4; nPart < 8; nPart++ )
-	{
-		String aPart;
-		if( STRING_MAXLEN != nStrPos )
-			nStrPos = lcl_html_getNextPart( aPart, rContent, nStrPos );
-
-		switch( nPart )
-		{
-		case 4:
-			aInfo.eNum = FTNNUM_DOC;
-			if( aPart.Len() )
-			{
-				switch( aPart.GetChar(0) )
-				{
-				case 'D': aInfo.eNum = FTNNUM_DOC; break;
-				case 'C': aInfo.eNum = FTNNUM_CHAPTER; break;
-				case 'P': aInfo.eNum = FTNNUM_PAGE; break;
-				}
-			}
-			break;
-
-		case 5:
-			aInfo.ePos = FTNPOS_PAGE;
-			if( aPart.Len() )
-			{
-				switch( aPart.GetChar(0) )
-				{
-				case 'C': aInfo.ePos = FTNPOS_CHAPTER; break;
-				case 'P': aInfo.ePos = FTNPOS_PAGE; break;
-				}
-			}
-			break;
-
-		case 6:
-			aInfo.aQuoVadis = aPart;
-			break;
-
-		case 7:
-			aInfo.aErgoSum = aPart;
-			break;
-		}
-	}
 
 	pDoc->SetFtnInfo( aInfo );
 }
@@ -234,13 +91,6 @@ void SwHTMLParser::FinishFootEndNote()
 		pFootEndNoteImpl->aNames.Insert( new String(pFootEndNoteImpl->sName),
 										 pFootEndNoteImpl->aNames.Count() );
 	}
-	pFootEndNoteImpl->sName = aEmptyStr;
-	pFootEndNoteImpl->sContent = aEmptyStr;
-	pFootEndNoteImpl->bFixed = sal_False;
-}
-
-void SwHTMLParser::InsertFootEndNoteText()
-{
 	if( pFootEndNoteImpl && pFootEndNoteImpl->bFixed )
 		pFootEndNoteImpl->sContent += aToken;
 }
@@ -251,94 +101,7 @@ void SwHTMLParser::DeleteFootEndNoteImpl()
 	pFootEndNoteImpl = 0;
 }
 
-SwNodeIndex *SwHTMLParser::GetFootEndNoteSection( const String& rName )
-{
-	SwNodeIndex *pStartNodeIdx = 0;
 
-	if( pFootEndNoteImpl )
-	{
-		String aName( rName );
-		// TODO: ToUpperAscii
-		aName.ToUpperAscii();
-
-		sal_uInt16 nCount = pFootEndNoteImpl->aNames.Count();
-		for( sal_uInt16 i=0; i<nCount; i++ )
-		{
-			if( *pFootEndNoteImpl->aNames[i] == aName )
-			{
-				pStartNodeIdx = pFootEndNoteImpl->aTxtFtns[i]->GetStartNode();
-				pFootEndNoteImpl->aNames.DeleteAndDestroy( i, 1 );
-				pFootEndNoteImpl->aTxtFtns.Remove( i, 1 );
-				if( !pFootEndNoteImpl->aNames.Count() )
-				{
-					delete pFootEndNoteImpl;
-					pFootEndNoteImpl = 0;
-				}
-
-				break;
-			}
-		}
-	}
-
-	return pStartNodeIdx;
-}
-
-Writer& OutHTML_SwFmtFtn( Writer& rWrt, const SfxPoolItem& rHt )
-{
-	SwHTMLWriter& rHTMLWrt = (SwHTMLWriter&)rWrt;
-
-	SwFmtFtn& rFmtFtn = (SwFmtFtn&)rHt;
-	SwTxtFtn *pTxtFtn = rFmtFtn.GetTxtFtn();
-	if( !pTxtFtn )
-		return rWrt;
-
-	String sFtnName, sClass;
-	sal_uInt16 nPos;
-	if( rFmtFtn.IsEndNote() )
-	{
-		nPos = rHTMLWrt.pFootEndNotes ? rHTMLWrt.pFootEndNotes->Count() : 0;
-		ASSERT( nPos == rHTMLWrt.nFootNote + rHTMLWrt.nEndNote,
-				"OutHTML_SwFmtFtn: Position falsch" );
-		sClass.AssignAscii( OOO_STRING_SVTOOLS_HTML_sdendnote_anc );
-		sFtnName.AssignAscii( OOO_STRING_SVTOOLS_HTML_sdendnote );
-		sFtnName += String::CreateFromInt32( (sal_Int32)(++rHTMLWrt.nEndNote) );
-	}
-	else
-	{
-		nPos = rHTMLWrt.nFootNote;
-		sClass.AssignAscii( OOO_STRING_SVTOOLS_HTML_sdfootnote_anc );
-		sFtnName.AssignAscii( OOO_STRING_SVTOOLS_HTML_sdfootnote);
-		sFtnName += String::CreateFromInt32( (sal_Int32)(++rHTMLWrt.nFootNote));
-	}
-
-	if( !rHTMLWrt.pFootEndNotes )
-		rHTMLWrt.pFootEndNotes = new SwHTMLTxtFtns;
-	rHTMLWrt.pFootEndNotes->Insert( pTxtFtn, nPos );
-
-	ByteString sOut( '<' );
-	(((sOut += OOO_STRING_SVTOOLS_HTML_anchor) += ' ') += OOO_STRING_SVTOOLS_HTML_O_class) += "=\"";
-	rWrt.Strm() << sOut.GetBuffer();
-	HTMLOutFuncs::Out_String( rWrt.Strm(), sClass, rHTMLWrt.eDestEnc, &rHTMLWrt.aNonConvertableCharacters );
-	((sOut = "\" ") += OOO_STRING_SVTOOLS_HTML_O_name) += "=\"";
-	rWrt.Strm() << sOut.GetBuffer();
-	HTMLOutFuncs::Out_String( rWrt.Strm(), sFtnName, rHTMLWrt.eDestEnc, &rHTMLWrt.aNonConvertableCharacters );
-	(((sOut = OOO_STRING_SVTOOLS_HTML_FTN_anchor) += "\" ") += OOO_STRING_SVTOOLS_HTML_O_href) += "=\"#";
-	rWrt.Strm() << sOut.GetBuffer();
-	HTMLOutFuncs::Out_String( rWrt.Strm(), sFtnName, rHTMLWrt.eDestEnc, &rHTMLWrt.aNonConvertableCharacters );
-	(sOut = OOO_STRING_SVTOOLS_HTML_FTN_symbol)+= '\"';
-	if( rFmtFtn.GetNumStr().Len() )
-		(sOut += ' ') += OOO_STRING_SVTOOLS_HTML_O_sdfixed;
-	sOut += '>';
-	rWrt.Strm() << sOut.GetBuffer();
-	HTMLOutFuncs::Out_AsciiTag( rWrt.Strm(), OOO_STRING_SVTOOLS_HTML_superscript, sal_True );
-
-	HTMLOutFuncs::Out_String( rWrt.Strm(), rFmtFtn.GetViewNumStr(*rWrt.pDoc),
-						   	  rHTMLWrt.eDestEnc, &rHTMLWrt.aNonConvertableCharacters );
-	HTMLOutFuncs::Out_AsciiTag( rWrt.Strm(), OOO_STRING_SVTOOLS_HTML_superscript, sal_False );
-	HTMLOutFuncs::Out_AsciiTag( rWrt.Strm(), OOO_STRING_SVTOOLS_HTML_anchor, sal_False );
-
-	return rWrt;
-}
 
 void SwHTMLWriter::OutFootEndNotes()
 {
@@ -384,14 +147,6 @@ void SwHTMLWriter::OutFootEndNotes()
 
 		ASSERT( pTxtFtn, "SwHTMLWriter::OutFootEndNotes: SwTxtFtn fehlt" );
 		SwNodeIndex *pSttNdIdx = pTxtFtn->GetStartNode();
-		ASSERT( pSttNdIdx,
-				"SwHTMLWriter::OutFootEndNotes: StartNode-Index fehlt" );
-		if( pSttNdIdx )
-		{
-			HTMLSaveData aSaveData( *this, pSttNdIdx->GetIndex()+1,
-				pSttNdIdx->GetNode().EndOfSectionIndex(), sal_False );
-			Out_SwDoc( pCurPam );
-		}
 
 		DecIndentLevel();	// Inhalt von <DIV> einruecken
 		if( bLFPossible )
@@ -415,17 +170,6 @@ void SwHTMLWriter::OutFootEndNotes()
 #ifdef DBG_UTIL
 	ASSERT( nFtn == nFootNote,
 			"SwHTMLWriter::OutFootEndNotes: Anzahl Fussnoten stimmt nicht" );
-	ASSERT( nEn == nEndNote,
-			"SwHTMLWriter::OutFootEndNotes: Anzahl Endnoten stimmt nicht" );
-#endif
-
-	delete pFootEndNotes;
-	pFootEndNotes = 0;
-	nFootNote = nEndNote = 0;
-}
-
-String SwHTMLWriter::GetFootEndNoteSym( const SwFmtFtn& rFmtFtn )
-{
 	const SwEndNoteInfo * pInfo = 0;
 	if( rFmtFtn.GetNumStr().Len() == 0 )
 		pInfo = rFmtFtn.IsEndNote() ? &pDoc->GetEndNoteInfo()
@@ -492,81 +236,6 @@ void SwHTMLWriter::OutFootEndNoteSym( const SwFmtFtn& rFmtFtn,
 	HTMLOutFuncs::Out_String( Strm(), sFtnName, eDestEnc, &aNonConvertableCharacters );
 	(sOut = OOO_STRING_SVTOOLS_HTML_FTN_anchor) += "\">";
 	Strm() << sOut.GetBuffer();
-
-	HTMLOutFuncs::Out_String( Strm(), rNum, eDestEnc, &aNonConvertableCharacters );
-	HTMLOutFuncs::Out_AsciiTag( Strm(), OOO_STRING_SVTOOLS_HTML_anchor, sal_False );
-}
-
-sal_uInt16 lcl_html_fillEndNoteInfo( const SwEndNoteInfo& rInfo,
-								 String *pParts,
-								 sal_Bool bEndNote	)
-{
-	sal_uInt16 nParts = 0;
-	sal_Int16 eFmt = rInfo.aFmt.GetNumberingType();
-	if( (bEndNote ? SVX_NUM_ROMAN_LOWER : SVX_NUM_ARABIC) != eFmt )
-	{
-		const sal_Char *pStr = SwHTMLWriter::GetNumFormat( eFmt );
-		if( pStr )
-		{
-			pParts[0] = String::CreateFromAscii( pStr );
-			nParts = 1;
-		}
-	}
-	if( rInfo.nFtnOffset > 0 )
-	{
-		pParts[1] =	String::CreateFromInt32( (sal_Int32)rInfo.nFtnOffset );
-		nParts = 2;
-	}
-	if( rInfo.GetPrefix().Len() > 0 )
-	{
-		pParts[2] =	rInfo.GetPrefix();
-		nParts = 3;
-	}
-	if( rInfo.GetSuffix().Len() > 0 )
-	{
-		pParts[3] =	rInfo.GetSuffix();
-		nParts = 4;
-	}
-
-	return nParts;
-}
-
-void lcl_html_outFootEndNoteInfo( Writer& rWrt, String *pParts,
-								  sal_uInt16 nParts, const sal_Char *pName )
-{
-	SwHTMLWriter& rHTMLWrt = (SwHTMLWriter&)rWrt;
-
-	String aContent;
-	for( sal_uInt16 i=0; i<nParts; i++ )
-	{
-		xub_StrLen nPos = 0;
-		String aTmp( pParts[i] );
-		String aRep( String::CreateFromAscii("\\\\") );
-		while( STRING_NOTFOUND != (nPos = aTmp.SearchAndReplaceAscii( "\\",
-													 aRep, nPos ) ) )
-			nPos += 2;
-		nPos = 0;
-		aRep.AssignAscii( "\\;" );
-		while( STRING_NOTFOUND != (nPos = aTmp.SearchAndReplaceAscii( ";",
-													 aRep, nPos ) ) )
-			nPos += 2;
-		if( i > 0 )
-			aContent += ';';
-		aContent += aTmp;
-	}
-
-	rHTMLWrt.OutNewLine();
-	ByteString sOut( '<' );
-	(((((((sOut += OOO_STRING_SVTOOLS_HTML_meta) +=  ' ')
-		+= OOO_STRING_SVTOOLS_HTML_O_name) += "=\"") += pName) += "\" ")
-		+= OOO_STRING_SVTOOLS_HTML_O_content) += "=\"";
-	rWrt.Strm() << sOut.GetBuffer();
-	HTMLOutFuncs::Out_String( rWrt.Strm(), aContent, rHTMLWrt.eDestEnc, &rHTMLWrt.aNonConvertableCharacters );
-	rWrt.Strm() << "\">";
-}
-
-void SwHTMLWriter::OutFootEndNoteInfo()
-{
 	// Nummerntyp (1 bzw. i)
 	// Offset (0)
 	// Davor
@@ -589,11 +258,6 @@ void SwHTMLWriter::OutFootEndNoteInfo()
 		{
 			aParts[5] = 'C';
 			nParts = 6;
-		}
-		if( rInfo.aQuoVadis.Len() > 0 )
-		{
-			aParts[6] =	rInfo.aQuoVadis;
-			nParts = 7;
 		}
 		if( rInfo.aErgoSum.Len() > 0 )
 		{

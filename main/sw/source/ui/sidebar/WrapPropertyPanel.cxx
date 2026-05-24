@@ -44,58 +44,6 @@
 
 namespace sw { namespace sidebar {
 
-WrapPropertyPanel* WrapPropertyPanel::Create (
-	Window* pParent,
-	const ::com::sun::star::uno::Reference< ::com::sun::star::frame::XFrame >& rxFrame,
-	SfxBindings* pBindings)
-{
-	if (pParent == NULL)
-		throw ::com::sun::star::lang::IllegalArgumentException(A2S("no parent Window given to WrapPropertyPanel::Create"), NULL, 0);
-	if ( ! rxFrame.is())
-		throw ::com::sun::star::lang::IllegalArgumentException(A2S("no XFrame given to WrapPropertyPanel::Create"), NULL, 1);
-	if (pBindings == NULL)
-		throw ::com::sun::star::lang::IllegalArgumentException(A2S("no SfxBindings given to WrapPropertyPanel::Create"), NULL, 2);
-
-	return new WrapPropertyPanel(
-		pParent,
-		rxFrame,
-		pBindings);
-}
-
-
-WrapPropertyPanel::WrapPropertyPanel(
-	Window* pParent,
-	const ::com::sun::star::uno::Reference< ::com::sun::star::frame::XFrame >& rxFrame,
-	SfxBindings* pBindings )
-	: Control(pParent, SW_RES(RID_PROPERTYPANEL_SWOBJWRAP_PAGE))
-	, mxFrame( rxFrame )
-	, mpBindings(pBindings)
-	// visible controls
-	, mpRBNoWrap( ::sfx2::sidebar::ControlFactory::CreateCustomImageRadionButton( this, SW_RES(RB_NO_WRAP) ) )
-	, mpRBWrapLeft( ::sfx2::sidebar::ControlFactory::CreateCustomImageRadionButton( this, SW_RES(RB_WRAP_LEFT) ) )
-	, mpRBWrapRight( ::sfx2::sidebar::ControlFactory::CreateCustomImageRadionButton( this, SW_RES(RB_WRAP_RIGHT) ) )
-	, mpRBWrapParallel( ::sfx2::sidebar::ControlFactory::CreateCustomImageRadionButton( this, SW_RES(RB_WRAP_PARALLEL) ) )
-	, mpRBWrapThrough( ::sfx2::sidebar::ControlFactory::CreateCustomImageRadionButton( this, SW_RES(RB_WRAP_THROUGH) ) )
-	, mpRBIdealWrap( ::sfx2::sidebar::ControlFactory::CreateCustomImageRadionButton( this, SW_RES(RB_WRAP_IDEAL) ) )
-	// resources
-	, aWrapIL(6,2)
-	, aWrapILH(6,2)
-	// controller items
-	, maSwNoWrapControl(FN_FRAME_NOWRAP, *pBindings, *this)
-	, maSwWrapLeftControl(FN_FRAME_WRAP, *pBindings, *this)
-	, maSwWrapRightControl(FN_FRAME_WRAP_RIGHT, *pBindings, *this)
-	, maSwWrapParallelControl(FN_FRAME_WRAP_LEFT, *pBindings, *this)
-	, maSwWrapThroughControl(FN_FRAME_WRAPTHRU, *pBindings, *this)
-	, maSwWrapIdealControl(FN_FRAME_WRAP_IDEAL, *pBindings, *this)
-{
-	Initialize();
-	FreeResource();
-}
-
-
-WrapPropertyPanel::~WrapPropertyPanel()
-{
-}
 
 
 void WrapPropertyPanel::Initialize()
@@ -173,38 +121,6 @@ void WrapPropertyPanel::Initialize()
 }
 
 
-IMPL_LINK(WrapPropertyPanel, WrapTypeHdl, void *, EMPTYARG)
-{
-	sal_uInt16 nSlot = 0;
-	if ( mpRBWrapLeft->IsChecked() )
-	{
-		nSlot = FN_FRAME_WRAP_LEFT;
-	}
-	else if( mpRBWrapRight->IsChecked() )
-	{
-		nSlot = FN_FRAME_WRAP_RIGHT;
-	}
-	else if ( mpRBWrapParallel->IsChecked() )
-	{
-		nSlot = FN_FRAME_WRAP;
-	}
-	else if( mpRBWrapThrough->IsChecked() )
-	{
-		nSlot = FN_FRAME_WRAPTHRU;
-	}
-	else if( mpRBIdealWrap->IsChecked() )
-	{
-		nSlot = FN_FRAME_WRAP_IDEAL;
-	}
-	else
-	{
-		nSlot = FN_FRAME_NOWRAP;
-	}
-	SfxBoolItem bStateItem( nSlot, sal_True );
-	mpBindings->GetDispatcher()->Execute( nSlot, SFX_CALLMODE_RECORD, &bStateItem, 0L );
-
-	return 0;
-}
 
 
 void WrapPropertyPanel::NotifyItemUpdate(
@@ -222,33 +138,6 @@ void WrapPropertyPanel::NotifyItemUpdate(
 		mpRBNoWrap->Enable(true);
 		mpRBWrapLeft->Enable(true);
 		mpRBWrapRight->Enable(true);
-		mpRBWrapParallel->Enable(true);
-		mpRBWrapThrough->Enable(true);
-		mpRBIdealWrap->Enable(true);
-
-		const SfxBoolItem* pBoolItem = static_cast< const SfxBoolItem* >( pState );
-		switch( nSId )
-		{
-		case FN_FRAME_WRAP_RIGHT:
-			mpRBWrapRight->Check( pBoolItem->GetValue() );
-			break;
-		case FN_FRAME_WRAP_LEFT:
-			mpRBWrapLeft->Check( pBoolItem->GetValue() );
-			break;
-		case FN_FRAME_WRAPTHRU:
-			mpRBWrapThrough->Check( pBoolItem->GetValue() );
-			break;
-		case FN_FRAME_WRAP_IDEAL:
-			mpRBIdealWrap->Check( pBoolItem->GetValue() );
-			break;
-		case FN_FRAME_WRAP:
-			mpRBWrapParallel->Check( pBoolItem->GetValue() );
-			break;
-		case FN_FRAME_NOWRAP:
-		default:
-			mpRBNoWrap->Check( pBoolItem->GetValue() );
-			break;
-		}
 	}
 	else
 	{

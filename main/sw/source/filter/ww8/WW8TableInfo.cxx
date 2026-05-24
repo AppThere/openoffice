@@ -195,102 +195,6 @@ TableBoxVectorPtr WW8TableNodeInfoInner::getTableBoxesOfRow()
     return pResult;
 }
 
-GridColsPtr WW8TableNodeInfoInner::getGridColsOfRow(AttributeOutputBase & rBase)
-{
-    GridColsPtr pResult(new GridCols);
-    WidthsPtr pWidths(getWidthsOfRow());
-
-    const SwFrmFmt *pFmt = getTable()->GetFrmFmt();
-    ASSERT(pFmt,"Impossible");
-    if (!pFmt)
-        return pResult;
-
-    const SwFmtFrmSize &rSize = pFmt->GetFrmSize();
-    unsigned long nTblSz = static_cast<unsigned long>(rSize.GetWidth());
-
-    sal_uInt32 nPageSize = 0;
-    bool bRelBoxSize = false;
-
-    rBase.GetTablePageSize
-        ( this, nPageSize, bRelBoxSize );
-
-    SwTwips nSz = 0;
-    Widths::const_iterator aWidthsEnd = pWidths->end();
-    for ( Widths::const_iterator aIt = pWidths->begin();
-          aIt != aWidthsEnd;
-          aIt++)
-    {
-        nSz += *aIt;
-        SwTwips nCalc = nSz;
-        if ( bRelBoxSize )
-            nCalc = ( nCalc * nPageSize ) / nTblSz;
-
-        pResult->push_back( nCalc );
-    }
-
-    return pResult;
-}
-
-WidthsPtr WW8TableNodeInfoInner::getWidthsOfRow()
-{
-    WidthsPtr pWidths;
-
-    WW8TableCellGrid::Pointer_t pCellGrid =
-        mpParent->getParent()->getCellGridForTable(getTable(), false);
-
-    if (pCellGrid.get() == NULL)
-    {
-        const SwTableBox * pTabBox = getTableBox();
-        const SwTableLine * pTabLine = pTabBox->GetUpper();
-        const SwTableBoxes & rTabBoxes = pTabLine->GetTabBoxes();
-
-        pWidths = WidthsPtr(new Widths);
-        // number of cell written
-        sal_uInt32 nBoxes = rTabBoxes.Count();
-        if ( nBoxes > MAXTABLECELLS )
-            nBoxes = MAXTABLECELLS;
-
-        for (sal_uInt32 n = 0; n < nBoxes; n++)
-        {
-            const SwFrmFmt* pBoxFmt = rTabBoxes[ n ]->GetFrmFmt();
-            const SwFmtFrmSize& rLSz = pBoxFmt->GetFrmSize();
-
-            pWidths->push_back(rLSz.GetWidth());
-        }
-    }
-    else
-        pWidths = pCellGrid->getWidthsOfRow(this);
-
-    return pWidths;
-}
-
-RowSpansPtr WW8TableNodeInfoInner::getRowSpansOfRow()
-{
-    RowSpansPtr pResult(new RowSpans);
-
-    WW8TableCellGrid::Pointer_t pCellGrid =
-        mpParent->getParent()->getCellGridForTable(getTable(), false);
-
-    if (pCellGrid.get() == NULL)
-    {
-        const SwTableBox * pTabBox = getTableBox();
-        const SwTableLine * pTabLine = pTabBox->GetUpper();
-        const SwTableBoxes & rTabBoxes = pTabLine->GetTabBoxes();
-
-        sal_uInt32 nBoxes = rTabBoxes.Count();
-        if (nBoxes > MAXTABLECELLS)
-            nBoxes = MAXTABLECELLS;
-
-        for (sal_uInt32 n = 0; n < nBoxes; ++n)
-        {
-            pResult->push_back(rTabBoxes[n]->getRowSpan());
-        }
-    }
-    else
-        pResult = pCellGrid->getRowSpansOfRow(this);
-
-    return pResult;
- }
 
 const SwTableBox * WW8TableNodeInfoInner::getTableBox() const
 {
@@ -480,10 +384,6 @@ void WW8TableNodeInfo::setShadowsAfter(sal_uInt32 nShadowsAfter)
     getInnerForDepth(mnDepth)->setShadowsAfter(nShadowsAfter);
 }
 
-WW8TableInfo * WW8TableNodeInfo::getParent() const
-{
-    return mpParent;
-}
 
 sal_uInt32 WW8TableNodeInfo::getDepth() const
 {
@@ -498,15 +398,7 @@ const SwNode * WW8TableNodeInfo::getNode() const
     return mpNode;
 }
 
-const SwTableBox * WW8TableNodeInfo::getTableBox() const
-{
-    return getInnerForDepth(mnDepth)->getTableBox();
-}
 
-const SwTable * WW8TableNodeInfo::getTable() const
-{
-    return getInnerForDepth(mnDepth)->getTable();
-}
 
 WW8TableNodeInfo * WW8TableNodeInfo::getNext() const
 {
@@ -528,11 +420,6 @@ bool WW8TableNodeInfo::isEndOfLine() const
     return getInnerForDepth(mnDepth)->isEndOfLine();
 }
 
-bool WW8TableNodeInfo::isEndOfCell() const
-{
-    return getInnerForDepth(mnDepth)->isEndOfCell();
-}
-
 sal_uInt32 WW8TableNodeInfo::getCell() const
 {
     return getInnerForDepth(mnDepth)->getCell();
@@ -544,21 +431,6 @@ sal_uInt32 WW8TableNodeInfo::getRow() const
 }
 
 const ww8::WW8TableNodeInfo::Inners_t & WW8TableNodeInfo::getInners() const
-{
-    return mInners;
-}
-
-const WW8TableNodeInfoInner::Pointer_t WW8TableNodeInfo::getFirstInner() const
-{
-    WW8TableNodeInfoInner::Pointer_t pResult;
-
-    if (mInners.size() > 0)
-        pResult = mInners.begin()->second;
-
-    return pResult;
-}
-
-const WW8TableNodeInfoInner::Pointer_t WW8TableNodeInfo::getInnerForDepth(sal_uInt32 nDepth) const
 {
     WW8TableNodeInfoInner::Pointer_t pResult;
 
@@ -580,7 +452,6 @@ WW8TableInfo::WW8TableInfo()
 WW8TableInfo::~WW8TableInfo()
 {
 }
-
 WW8TableNodeInfo *
 WW8TableInfo::processSwTableByLayout(const SwTable * pTable)
 {
@@ -598,48 +469,6 @@ WW8TableInfo::processSwTableByLayout(const SwTable * pTable)
         snprintf(sBuffer, sizeof(sBuffer),
                  "<rect top=\"%ld\" bottom=\"%ld\" left=\"%ld\" right=\"%ld\"/>",
                  aRect.Top(), aRect.Bottom(), aRect.Left(), aRect.Right());
-        ::std::clog << sBuffer << ::std::endl;
-#endif
-        const SwTableBox * pTableBox = aTableCellInfo.getTableBox();
-        const SwStartNode * pSttNd = pTableBox->GetSttNd();
-
-        if (pSttNd != NULL)
-        {
-            SwPaM aPam(*pSttNd, 0);
-
-            bool bDone = false;
-            do
-            {
-                SwNode & rNode = aPam.GetPoint()->nNode.GetNode();
-
-                insertTableNodeInfo(&rNode, pTable, pTableBox, 0, 0, 1, & aRect);
-
-                if (rNode.IsEndNode())
-                {
-                    SwEndNode * pEndNode = rNode.GetEndNode();
-                    SwStartNode * pTmpSttNd = pEndNode->StartOfSectionNode();
-
-                    if (pTmpSttNd == pSttNd)
-                        bDone = true;
-                }
-
-                aPam.GetPoint()->nNode++;
-            }
-            while (!bDone);
-        }
-
-#ifdef DEBUG
-        ::std::clog << "</CellFrm>" << ::std::endl;
-#endif
-    }
-
-    pPrev = reorderByLayout(pTable);
-
-    return pPrev;
-}
-
-void WW8TableInfo::processSwTable(const SwTable * pTable)
-{
 #ifdef DEBUG
     ::std::clog << "<processSwTable>" << ::std::endl;
 #endif
@@ -943,29 +772,6 @@ WW8TableNodeInfo::Pointer_t WW8TableInfo::getTableNodeInfo
     return pResult;
 }
 
-const SwNode * WW8TableInfo::getNextNode(const SwNode * pNode)
-{
-    const SwNode * pResult = NULL;
-
-    WW8TableNodeInfo::Pointer_t pNodeInfo = getTableNodeInfo(pNode);
-
-    if (pNodeInfo.get() != NULL)
-    {
-        WW8TableNodeInfo * pNextInfo = pNodeInfo->getNext();
-
-        if (pNextInfo != NULL)
-            pResult = pNextInfo->getNode();
-        else
-        {
-            const SwNode * pNextNode = pNodeInfo->getNextNode();
-
-            if (pNextNode != NULL)
-                pResult = pNextNode;
-        }
-    }
-
-    return pResult;
-}
 
 bool WW8TableNodeInfo::operator < (const WW8TableNodeInfo & rInfo) const
 {
@@ -1013,19 +819,6 @@ bool CellInfo::operator < (const CellInfo & aCellInfo) const
                             aRet = true;
                         else
                         {
-                            aRet = *m_pNodeInfo < *aCellInfo.getTableNodeInfo();
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    return aRet;
-}
-
-::std::string CellInfo::toString() const
-{
     static char sBuffer[256];
 
     snprintf(sBuffer, sizeof(sBuffer),
@@ -1079,16 +872,6 @@ WW8TableCellGridRow::Pointer_t WW8TableCellGrid::getRow(long nTop, bool bCreate)
             pResult = WW8TableCellGridRow::Pointer_t(new WW8TableCellGridRow);
             m_aRows[nTop] = pResult;
             m_aRowTops.insert(nTop);
-        }
-    }
-    else
-        pResult = m_aRows[nTop];
-
-    return pResult;
-}
-
-WW8TableCellGrid::RowTops_t::const_iterator WW8TableCellGrid::getRowTopsBegin() const
-{
     return m_aRowTops.begin();
 }
 
@@ -1200,114 +983,6 @@ void WW8TableCellGrid::addShadowCells()
 #endif
 }
 
-WW8TableNodeInfo * WW8TableCellGrid::connectCells()
-{
-    RowTops_t::const_iterator aTopsIt = getRowTopsBegin();
-    sal_uInt32 nRow = 0;
-    WW8TableNodeInfo * pLastNodeInfo = NULL;
-
-    while (aTopsIt != getRowTopsEnd())
-    {
-        CellInfoMultiSet::const_iterator aCellIt = getCellsBegin(*aTopsIt);
-        CellInfoMultiSet::const_iterator aCellEndIt = getCellsEnd(*aTopsIt);
-        GridColsPtr pWidths(new Widths);
-        TableBoxVectorPtr pTableBoxes(new TableBoxVector);
-
-        sal_uInt32 nShadows = 0;
-        sal_uInt32 nCell = 0;
-        bool bBeginningOfCell = true;
-        WW8TableNodeInfo * pEndOfCellInfo = NULL;
-        sal_uInt32 nDepthInCell = 0;
-        while (aCellIt != aCellEndIt)
-        {
-            long nCellX = aCellIt->left();
-            WW8TableNodeInfo * pNodeInfo = aCellIt->getTableNodeInfo();
-            if (pNodeInfo != NULL)
-            {
-                const SwNode * pNode = pNodeInfo->getNode();
-
-                if (pNode->IsStartNode())
-                {
-                    nDepthInCell++;
-                    pEndOfCellInfo = NULL;
-                }
-
-                if (nDepthInCell == 1 && pNode->IsTxtNode())
-                    pEndOfCellInfo = pNodeInfo;
-
-                pNodeInfo->setShadowsBefore(nShadows);
-                pNodeInfo->setCell(nCell);
-                pNodeInfo->setRow(nRow);
-                if (pLastNodeInfo != NULL)
-                {
-                    pLastNodeInfo->setNext(pNodeInfo);
-                    pLastNodeInfo->setNextNode(pNode);
-                }
-                pLastNodeInfo = pNodeInfo;
-                nShadows = 0;
-
-                if (pNode->IsEndNode())
-                {
-                    nDepthInCell--;
-
-                    if (nDepthInCell == 0 && pEndOfCellInfo == NULL)
-                        pEndOfCellInfo = pNodeInfo;
-                }
-            }
-            else
-            {
-                nShadows++;
-            }
-
-            if (bBeginningOfCell)
-            {
-                pWidths->push_back(aCellIt->getFmtFrmWidth());
-
-                if (pNodeInfo != NULL)
-                    pTableBoxes->push_back(pNodeInfo->getTableBox());
-                else
-                    pTableBoxes->push_back(NULL);
-            }
-
-            aCellIt++;
-            bBeginningOfCell = false;
-
-            if (aCellIt != aCellEndIt && aCellIt->left() != nCellX)
-            {
-                nCell++;
-                bBeginningOfCell = true;
-
-                if (pEndOfCellInfo != NULL)
-                {
-                    pEndOfCellInfo->setEndOfCell(true);
-                }
-
-                pEndOfCellInfo = NULL;
-            }
-        }
-
-        pLastNodeInfo->setShadowsAfter(nShadows);
-
-        if (pEndOfCellInfo == NULL)
-        {
-            pEndOfCellInfo = pLastNodeInfo;
-        }
-
-        pEndOfCellInfo->setEndOfCell(true);
-        pLastNodeInfo->setEndOfLine(true);
-
-        WW8TableCellGridRow::Pointer_t pRow(getRow(*aTopsIt));
-        pRow->setTableBoxVector(pTableBoxes);
-        pRow->setWidths(pWidths);
-
-        nShadows = 0;
-
-        aTopsIt++;
-        nRow++;
-    }
-
-    return pLastNodeInfo;
-}
 
 string WW8TableCellGrid::toString()
 {
@@ -1378,20 +1053,6 @@ string WW8TableCellGrid::toString()
             }
 
             sResult += "</rowspans>";
-        }
-
-        sResult += "</row>\n";
-        aTopsIt++;
-    }
-
-    sResult += "</WW8TableCellGrid>\n";
-
-    return sResult;
-}
-
-TableBoxVectorPtr WW8TableCellGrid::getTableBoxesOfRow
-(WW8TableNodeInfoInner * pNodeInfoInner)
-{
     TableBoxVectorPtr pResult;
     WW8TableCellGridRow::Pointer_t pRow =
         getRow(pNodeInfoInner->getRect().Top(), false);
@@ -1457,10 +1118,6 @@ void WW8TableCellGridRow::insert(const CellInfo & rCellInfo)
 #endif
 }
 
-CellInfoMultiSet::const_iterator WW8TableCellGridRow::begin() const
-{
-    return m_pCellInfos->begin();
-}
 
 CellInfoMultiSet::const_iterator WW8TableCellGridRow::end() const
 {
@@ -1482,20 +1139,12 @@ void WW8TableCellGridRow::setRowSpans(RowSpansPtr pRowSpans)
     m_pRowSpans = pRowSpans;
 }
 
-TableBoxVectorPtr WW8TableCellGridRow::getTableBoxVector() const
-{
-    return m_pTableBoxVector;
-}
 
 WidthsPtr WW8TableCellGridRow::getWidths() const
 {
     return m_pWidths;
 }
 
-RowSpansPtr WW8TableCellGridRow::getRowSpans() const
-{
-    return m_pRowSpans;
-}
 
 CellInfo::CellInfo(const SwRect & aRect, WW8TableNodeInfo * pNodeInfo)
 : m_aRect(aRect), m_pNodeInfo(pNodeInfo), m_nFmtFrmWidth(0)

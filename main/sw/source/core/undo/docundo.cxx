@@ -73,29 +73,6 @@ SwNodes const& UndoManager::GetUndoNodes() const
     return *m_pUndoNodes;
 }
 
-SwNodes      & UndoManager::GetUndoNodes()
-{
-    return *m_pUndoNodes;
-}
-
-bool UndoManager::IsUndoNodes(SwNodes const& rNodes) const
-{
-    return & rNodes == m_pUndoNodes.get();
-}
-
-void UndoManager::DoUndo(bool const bDoUndo)
-{
-    if(!isTextEditActive())
-    {
-        EnableUndo(bDoUndo);
-
-        SwDrawModel*const pSdrModel = m_rDrawModelAccess.GetDrawModel();
-	    if( pSdrModel )
-        {
-            pSdrModel->EnableUndo(bDoUndo);
-        }
-    }
-}
 
 bool UndoManager::DoesUndo() const
 {
@@ -360,134 +337,26 @@ bool UndoManager::GetFirstRedoInfo(::rtl::OUString *const o_pStr,
 }
 
 
-SwUndoComments_t UndoManager::GetRedoComments() const
-{
-    OSL_ENSURE(!SdrUndoManager::IsInListAction(),
-            "GetRedoComments() called while in list action?");
-
-    SwUndoComments_t ret;
-    sal_uInt16 const nRedoCount(SdrUndoManager::GetRedoActionCount(TopLevel));
-    for (sal_uInt16 n = 0; n < nRedoCount; ++n)
-    {
-        ::rtl::OUString const comment(
-                SdrUndoManager::GetRedoActionComment(n, TopLevel));
-        ret.push_back(comment);
-    }
-
-    return ret;
-}
 
 /**************** REPEAT ******************/
 
-SwUndoId UndoManager::GetRepeatInfo(::rtl::OUString *const o_pStr) const
-{
-    SwUndoId nRepeatId(UNDO_EMPTY);
-    GetLastUndoInfo(o_pStr, & nRepeatId);
-	if( REPEAT_START <= nRepeatId && REPEAT_END > nRepeatId )
-    {
-		return nRepeatId;
-    }
-    if (o_pStr) // not repeatable -> clear comment
-    {
-        *o_pStr = String();
-    }
-    return UNDO_EMPTY;
-}
 
-SwUndo * UndoManager::RemoveLastUndo()
-{
-    if (SdrUndoManager::GetRedoActionCount(CurrentLevel) ||
-        SdrUndoManager::GetRedoActionCount(TopLevel))
-    {
-        OSL_ENSURE(false, "RemoveLastUndoAction(): there are Redo actions?");
-        return 0;
-    }
-    if (!SdrUndoManager::GetUndoActionCount(CurrentLevel))
-    {
-        OSL_ENSURE(false, "RemoveLastUndoAction(): no Undo actions");
-        return 0;
-    }
-    SfxUndoAction *const pLastUndo(GetUndoAction(0));
-    SdrUndoManager::RemoveLastUndoAction();
-    return dynamic_cast<SwUndo *>(pLastUndo);
-}
-
-// svl::IUndoManager /////////////////////////////////////////////////////
-
-void UndoManager::EnableUndo(bool bEnable)
-{
-    // SdrUndoManager does not have a counter anymore, but reverted to the old behavior of
-    // having a simple boolean flag for locking. So, simply forward.
-    SdrUndoManager::EnableUndo(bEnable);
-}
 
 void UndoManager::AddUndoAction(SfxUndoAction *pAction, sal_Bool bTryMerge)
 {
     SwUndo *const pUndo( dynamic_cast<SwUndo *>(pAction) );
-    if (pUndo)
-    {
-        if (nsRedlineMode_t::REDLINE_NONE == pUndo->GetRedlineMode())
-        {
-            pUndo->SetRedlineMode( m_rRedlineAccess.GetRedlineMode() );
-        }
-    }
-    SdrUndoManager::AddUndoAction(pAction, bTryMerge);
-    // if the undo nodes array is too large, delete some actions
-    while (UNDO_ACTION_LIMIT < GetUndoNodes().Count())
-    {
-        RemoveOldestUndoActions(1);
-    }
 }
 
-class CursorGuard
-{
-public:
-    CursorGuard(SwEditShell & rShell, bool const bSave)
-        : m_rShell(rShell)
-        , m_bSaveCursor(bSave)
-    {
-        if (m_bSaveCursor)
-        {
-            m_rShell.Push(); // prevent modification of current cursor
-        }
-    }
-    ~CursorGuard()
-    {
-        if (m_bSaveCursor)
-        {
-            m_rShell.Pop( sal_False );
-        }
-    }
-private:
-    SwEditShell & m_rShell;
-    bool const m_bSaveCursor;
-};
 
 bool UndoManager::impl_DoUndoRedo(UndoOrRedo_t const undoOrRedo)
 {
     SwDoc & rDoc(*GetUndoNodes().GetDoc());
 
-    UnoActionContext c(& rDoc); // exception-safe StartAllAction/EndAllAction
-
-    SwEditShell *const pEditShell( rDoc.GetEditShell() );
-
-    OSL_ENSURE(pEditShell, "sw::UndoManager needs a SwEditShell!");
-    if (!pEditShell)
-    {
-        throw uno::RuntimeException();
-    }
 
     // in case the model has controllers locked, the Undo should not
     // change the view cursors!
     bool const bSaveCursors(pEditShell->CursorsLocked());
     CursorGuard aCursorGuard(*pEditShell, bSaveCursors);
-    if (!bSaveCursors)
-    {
-        // (in case Undo was called via API) clear the cursors:
-        pEditShell->KillPams();
-        pEditShell->SetMark();
-        pEditShell->ClearMark();
-    }
 
     bool bRet(false);
 
@@ -495,10 +364,6 @@ bool UndoManager::impl_DoUndoRedo(UndoOrRedo_t const undoOrRedo)
 
     // N.B. these may throw!
     if (UNDO == undoOrRedo)
-    {
-        bRet = SdrUndoManager::UndoWithContext(context);
-    }
-    else
     {
         bRet = SdrUndoManager::RedoWithContext(context);
     }
@@ -513,18 +378,6 @@ bool UndoManager::impl_DoUndoRedo(UndoOrRedo_t const undoOrRedo)
         else
         {
             m_rState.SetModified();
-        }
-    }
-
-    pEditShell->HandleUndoRedoContext(context);
-
-    return bRet;
-}
-
-sal_Bool UndoManager::Undo()
-{
-    if(isTextEditActive())
-    {
         return SdrUndoManager::Undo();
     }
     else
@@ -545,55 +398,5 @@ sal_Bool UndoManager::Redo()
     }
 }
 
-/** N.B.: this does _not_ call SdrUndoManager::Repeat because it is not
-          possible to wrap a list action around it:
-          calling EnterListAction here will cause SdrUndoManager::Repeat
-          to repeat the list action!
- */
-bool
-UndoManager::Repeat(::sw::RepeatContext & rContext,
-        sal_uInt16 const nRepeatCount)
-{
-    if (SdrUndoManager::IsInListAction())
-    {
-        OSL_ENSURE(false, "repeat in open list action???");
-        return false;
-    }
-    if (!SdrUndoManager::GetUndoActionCount(TopLevel))
-    {
-        return false;
-    }
-    SfxUndoAction *const pRepeatAction(GetUndoAction(0));
-    OSL_ASSERT(pRepeatAction);
-    if (!pRepeatAction || !pRepeatAction->CanRepeat(rContext))
-    {
-        return false;
-    }
-
-    ::rtl::OUString const comment(pRepeatAction->GetComment());
-    ::rtl::OUString const rcomment(pRepeatAction->GetRepeatComment(rContext));
-    sal_uInt16 const nId(pRepeatAction->GetId());
-    if (DoesUndo())
-    {
-        EnterListAction(comment, rcomment, nId);
-    }
-
-    SwPaM *const pFirstCursor(& rContext.GetRepeatPaM());
-    do {    // iterate over ring
-        for (sal_uInt16 nRptCnt = nRepeatCount; nRptCnt > 0; --nRptCnt)
-        {
-            pRepeatAction->Repeat(rContext);
-        }
-        rContext.m_bDeleteRepeated = false; // reset for next PaM
-        rContext.m_pCurrentPaM =
-            static_cast<SwPaM*>(rContext.m_pCurrentPaM->GetNext());
-    } while (pFirstCursor != & rContext.GetRepeatPaM());
-
-    if (DoesUndo())
-    {
-        LeaveListAction();
-    }
-    return true;
-}
 
 } // namespace sw

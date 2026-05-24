@@ -89,60 +89,6 @@ using namespace ::com::sun::star::ui::dialogs;
 
 /* -----------------------------05.06.01 13:54--------------------------------
 
- ---------------------------------------------------------------------------*/
-struct SwMailMergeDlg_Impl
-{
-    uno::Reference<runtime::XFormController> xFController;
-    uno::Reference<XSelectionChangeListener> xChgLstnr;
-    uno::Reference<XSelectionSupplier> xSelSupp;
-};
-/* -----------------------------05.06.01 13:47--------------------------------
-    helper classes
- ---------------------------------------------------------------------------*/
-class SwXSelChgLstnr_Impl : public cppu::WeakImplHelper1
-<
-    view::XSelectionChangeListener
->
-{
-    SwMailMergeDlg& rParent;
-public:
-    SwXSelChgLstnr_Impl(SwMailMergeDlg& rParentDlg);
-    ~SwXSelChgLstnr_Impl();
-
-    virtual void SAL_CALL selectionChanged( const EventObject& aEvent ) throw (RuntimeException);
-    virtual void SAL_CALL disposing( const EventObject& Source ) throw (RuntimeException);
-};
-/* -----------------------------05.06.01 13:51--------------------------------
-
- ---------------------------------------------------------------------------*/
-SwXSelChgLstnr_Impl::SwXSelChgLstnr_Impl(SwMailMergeDlg& rParentDlg) :
-    rParent(rParentDlg)
-{}
-/* -----------------------------05.06.01 14:06--------------------------------
-
- ---------------------------------------------------------------------------*/
-SwXSelChgLstnr_Impl::~SwXSelChgLstnr_Impl()
-{}
-/* -----------------------------05.06.01 14:06--------------------------------
-
- ---------------------------------------------------------------------------*/
-void SwXSelChgLstnr_Impl::selectionChanged( const EventObject&  ) throw (RuntimeException)
-{
-    //call the parent to enable selection mode
-    Sequence <Any> aSelection;
-    if(rParent.pImpl->xSelSupp.is())
-        rParent.pImpl->xSelSupp->getSelection() >>= aSelection;
-
-    sal_Bool bEnable = aSelection.getLength() > 0;
-    rParent.aMarkedRB.Enable(bEnable);
-    if(bEnable)
-        rParent.aMarkedRB.Check();
-    else if(rParent.aMarkedRB.IsChecked())
-    {
-        rParent.aAllRB.Check();
-        rParent.m_aSelection.realloc(0);
-    }
-}
 /* -----------------------------05.06.01 14:06--------------------------------
 
  ---------------------------------------------------------------------------*/
@@ -509,25 +455,6 @@ void SwMailMergeDlg::Apply()
 }
 /*-- 01.06.2007 13:06:50---------------------------------------------------
 
-  -----------------------------------------------------------------------*/
-void lcl_MoveControlY( Window* ppW, long nDiffSize )
-{
-    Point aPos( ppW->GetPosPixel());
-    aPos.Y() += nDiffSize;
-    ppW->SetPosPixel( aPos );
-}
-void lcl_MoveControlX( Window* ppW, long nDiffSize )
-{
-    Point aPos( ppW->GetPosPixel());
-    aPos.X() += nDiffSize;
-    ppW->SetPosPixel( aPos );
-}
-void lcl_ChangeWidth( Window* ppW, long nDiffSize )
-{
-    Size aSize( ppW->GetSizePixel());
-    aSize.Width() += nDiffSize;
-    ppW->SetSizePixel( aSize );
-}
 void    SwMailMergeDlg::Resize()
 {
     //the only controls that profit from the resize is pBeamerWin
@@ -541,81 +468,6 @@ void    SwMailMergeDlg::Resize()
     if( pBeamerWin->IsVisible() )
     {
         Window* aCntrlArr[] = {
-            &aAllRB       ,
-            &aMarkedRB    ,
-            &aFromRB      ,
-            &aFromNF      ,
-            &aBisFT       ,
-            &aToNF        ,
-            &aRecordFL    ,
-            &aPrinterRB   ,
-            &aMailingRB   ,
-            &aFileRB      ,
-            &aSingleJobsCB,
-            &aSaveMergedDocumentFL,
-            &aSaveSingleDocRB,
-            &aSaveIndividualRB,
-            &aGenerateFromDataBaseCB,
-            &aPathFT      ,
-            &aPathED      ,
-            &aPathPB      ,
-            &aColumnFT,
-            &aColumnLB    ,
-            &aFilterFT    ,
-            &aFilterLB    ,
-            &aAddressFldLB,
-            &aSubjectFT   ,
-            &aSubjectED   ,
-            &aFormatFT    ,
-            &aAttachFT    ,
-            &aAttachED    ,
-            &aAttachPB    ,
-            &aFormatHtmlCB,
-            &aFormatRtfCB ,
-            &aFormatSwCB  ,
-            &aDestFL      ,
-            &aSeparatorFL ,
-            &aBottomSeparatorFL,
-            &aOkBTN,
-            &aCancelBTN,
-            &aHelpBTN,
-            0};
-        for( Window** ppW = aCntrlArr; *ppW; ++ppW )
-        {
-            lcl_MoveControlY( *ppW, aDiffSize.Height() );
-        }
-        //some controls have to be extended horizontally
-        lcl_MoveControlX( &aOkBTN, aDiffSize.Width() );
-        lcl_MoveControlX( &aCancelBTN, aDiffSize.Width() );
-        lcl_MoveControlX( &aHelpBTN, aDiffSize.Width() );
-        lcl_MoveControlX( &aPathPB, aDiffSize.Width() );
-        lcl_MoveControlX( &aFileRB, aDiffSize.Width()/2 );
-
-        lcl_ChangeWidth( &aBottomSeparatorFL, aDiffSize.Width() );
-        lcl_ChangeWidth( &aSaveMergedDocumentFL, aDiffSize.Width() );
-        lcl_ChangeWidth( &aColumnLB, aDiffSize.Width() );
-        lcl_ChangeWidth( &aPathED, aDiffSize.Width() );
-        lcl_ChangeWidth( &aFilterLB, aDiffSize.Width() );
-        lcl_ChangeWidth( &aDestFL, aDiffSize.Width() );
-
-        Size aBeamerSize( pBeamerWin->GetSizePixel() ) ;
-        aBeamerSize.Width() += aDiffSize.Width();
-        aBeamerSize.Height() += aDiffSize.Height();
-        pBeamerWin->SetSizePixel(aBeamerSize);
-    }
-}
-
-/*------------------------------------------------------------------------
- Beschreibung:
-------------------------------------------------------------------------*/
-
-IMPL_LINK( SwMailMergeDlg, ButtonHdl, Button *, pBtn )
-{
-	if (pBtn == &aOkBTN)
-	{
-        if( ExecQryShell() )
-            EndDialog(RET_OK);
-	}
 	return 0;
 }
 
@@ -635,32 +487,6 @@ IMPL_LINK( SwMailMergeDlg, OutputTypeHdl, RadioButton *, pBtn )
     if( !bPrint )
     {
         SaveTypeHdl( aSaveSingleDocRB.IsChecked() ? &aSaveSingleDocRB : &aSaveIndividualRB );
-    }
-    else
-    {
-        aPathFT.Enable(false);
-        aPathED.Enable(false);
-        aPathPB.Enable(false);
-        aColumnFT.Enable(false);
-        aColumnLB.Enable(false);
-        aFilterFT.Enable(false);
-        aFilterLB.Enable(false);
-        aGenerateFromDataBaseCB.Enable(false);
-    }
-
-	return 0;
-}
-/*-- 01.06.2007 12:36:43---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-IMPL_LINK( SwMailMergeDlg, SaveTypeHdl, RadioButton*,  pBtn )
-{
-    bool bIndividual = pBtn == &aSaveIndividualRB;
-
-    aGenerateFromDataBaseCB.Enable( bIndividual );
-    if( bIndividual )
-    {
-        FilenameHdl( &aGenerateFromDataBaseCB );
     }
     else
     {
@@ -858,23 +684,6 @@ IMPL_LINK( SwMailMergeDlg, InsertPathHdl, PushButton *, EMPTYARG )
  Beschreibung:
 ------------------------------------------------------------------------*/
 
-IMPL_LINK( SwMailMergeDlg, AttachFileHdl, PushButton *, EMPTYARG )
-{
-	SvxAbstractDialogFactory* pFact = SvxAbstractDialogFactory::Create();
-	if(pFact)
-	{
-        AbstractSvxMultiFileDialog* pFileDlg = pFact->CreateSvxMultiFileDialog( this );
-        DBG_ASSERT(pFileDlg, "Dialogdiet fail!");
-		pFileDlg->SetFiles(aAttachED.GetText());
-		pFileDlg->SetHelpId(HID_FILEDLG_MAILMRGE2);
-
-		if (pFileDlg->Execute())
-			aAttachED.SetText(pFileDlg->GetFiles());
-
-		delete pFileDlg;
-	}
-	return 0;
-}
 /* -----------------------------05.06.01 14:56--------------------------------
 
  ---------------------------------------------------------------------------*/
@@ -909,21 +718,6 @@ SwMailMergeCreateFromDlg::SwMailMergeCreateFromDlg(Window* pParent) :
   -----------------------------------------------------------------------*/
 SwMailMergeCreateFromDlg::~SwMailMergeCreateFromDlg()
 {
-}
-/* -----------------04.02.2003 13:45-----------------
- *
- * --------------------------------------------------*/
-SwMailMergeFieldConnectionsDlg::SwMailMergeFieldConnectionsDlg(Window* pParent) :
-    ModalDialog(pParent, SW_RES(DLG_MERGE_FIELD_CONNECTIONS)),
-    aConnectionsFL( this, SW_RES( FL_CONNECTIONS  )),
-    aUseExistingRB( this, SW_RES( RB_USEEXISTING )),
-    aCreateNewRB(   this, SW_RES( RB_CREATENEW    )),
-    aInfoFI(        this, SW_RES( FT_INFO        )),
-    aOK(            this, SW_RES( BT_OK          )),
-    aCancel(        this, SW_RES( BT_CANCEL      )),
-    aHelp(          this, SW_RES( BT_HELP        ))
-{
-    FreeResource();
 }
 /* -----------------04.02.2003 13:45-----------------
  *

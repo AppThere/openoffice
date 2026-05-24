@@ -85,58 +85,6 @@ SwLineNumberInfo::SwLineNumberInfo(const SwLineNumberInfo &rCpy ) : SwClient(),
 		((SwModify*)rCpy.GetRegisteredIn())->Add( this );
 }
 
-SwLineNumberInfo& SwLineNumberInfo::operator=(const SwLineNumberInfo &rCpy)
-{
-	if ( rCpy.GetRegisteredIn() )
-		((SwModify*)rCpy.GetRegisteredIn())->Add( this );
-	else if ( GetRegisteredIn() )
-		GetRegisteredInNonConst()->Remove( this );
-
-	aType = rCpy.GetNumType();
-	aDivider = rCpy.GetDivider();
-	nPosFromLeft = rCpy.GetPosFromLeft();
-	nCountBy = rCpy.GetCountBy();
-	nDividerCountBy = rCpy.GetDividerCountBy();
-	ePos = rCpy.GetPos();
-	bPaintLineNumbers = rCpy.IsPaintLineNumbers();
-	bCountBlankLines = rCpy.IsCountBlankLines();
-	bCountInFlys = rCpy.IsCountInFlys();
-	bRestartEachPage = rCpy.IsRestartEachPage();
-
-	return *this;
-}
-
-sal_Bool SwLineNumberInfo::operator==( const SwLineNumberInfo& rInf ) const
-{
-	return  GetRegisteredIn() == rInf.GetRegisteredIn() &&
-			aType.GetNumberingType() == rInf.GetNumType().GetNumberingType() &&
-			aDivider == rInf.GetDivider() &&
-			nPosFromLeft == rInf.GetPosFromLeft() &&
-			nCountBy == rInf.GetCountBy() &&
-			nDividerCountBy == rInf.GetDividerCountBy() &&
-			ePos == rInf.GetPos() &&
-			bPaintLineNumbers == rInf.IsPaintLineNumbers() &&
-			bCountBlankLines == rInf.IsCountBlankLines() &&
-			bCountInFlys == rInf.IsCountInFlys() &&
-			bRestartEachPage == rInf.IsRestartEachPage();
-}
-
-
-SwCharFmt* SwLineNumberInfo::GetCharFmt( IDocumentStylePoolAccess& rIDSPA ) const
-{
-	if ( !GetRegisteredIn() )
-	{
-        SwCharFmt* pFmt = rIDSPA.GetCharFmtFromPool( RES_POOLCHR_LINENUM );
-		pFmt->Add( (SwClient*)this );
-	}
-	return (SwCharFmt*)GetRegisteredIn();
-}
-
-void SwLineNumberInfo::SetCharFmt( SwCharFmt *pChFmt )
-{
-	ASSERT( pChFmt, "SetCharFmt, 0 is not a valid pointer" );
-	pChFmt->Add( this );
-}
 
 void SwLineNumberInfo::Modify( const SfxPoolItem* pOld, const SfxPoolItem* pNew )
 {
@@ -151,4 +99,3 @@ void SwLineNumberInfo::Modify( const SfxPoolItem* pOld, const SfxPoolItem* pNew 
 		//pRoot->GetCurrShell()->AddPaintRect( pRoot->Frm() );
 		pRoot->EndAllAction();
 	}
-}

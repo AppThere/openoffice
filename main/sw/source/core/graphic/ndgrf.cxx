@@ -64,72 +64,7 @@ using namespace com::sun::star;
 
 #define SWAPGRAPHIC_TIMEOUT     5000
 
-// For comments see same method used in svx
-sal_uInt32 getCacheTimeInMs()
-{
-    static bool bSetAtAll(true);
 
-    if(bSetAtAll)
-    {
-        static bool bSetToPreferenceTime(true);
-
-        if(bSetToPreferenceTime)
-        {
-            const SvtCacheOptions aCacheOptions;
-            const sal_Int32 nSeconds(aCacheOptions.GetGraphicManagerObjectReleaseTime());
-
-            return nSeconds * 1000 / 12;
-        }
-        else
-        {
-            return SWAPGRAPHIC_TIMEOUT;
-        }
-    }
-
-    return 0;
-}
-
-// --------------------
-// SwGrfNode
-// --------------------
-SwGrfNode::SwGrfNode(
-    const SwNodeIndex & rWhere,
-    const String& rGrfName,
-    const String& rFltName,
-    const Graphic* pGraphic,
-    SwGrfFmtColl *pGrfColl,
-    SwAttrSet* pAutoAttr )
-        : SwNoTxtNode( rWhere, ND_GRFNODE, pGrfColl, pAutoAttr ),
-          maGrfObj(),
-          mpReplacementGraphic( 0 ),
-          mbLinkedInputStreamReady( false ),
-          mbIsStreamReadOnly( sal_False )
-{
-    maGrfObj.SetSwapStreamHdl( LINK( this, SwGrfNode, SwapGraphic ), getCacheTimeInMs() );
-    bInSwapIn = bChgTwipSize = bChgTwipSizeFromPixel = bLoadLowResGrf = bFrameInPaint = bScaleImageMap = sal_False;
-
-    bGrafikArrived = sal_True;
-    ReRead( rGrfName, rFltName, pGraphic, 0, sal_False );
-}
-
-SwGrfNode::SwGrfNode(
-    const SwNodeIndex & rWhere,
-    const GraphicObject& rGrfObj,
-    SwGrfFmtColl *pGrfColl,
-    SwAttrSet* pAutoAttr )
-        : SwNoTxtNode( rWhere, ND_GRFNODE, pGrfColl, pAutoAttr ),
-          maGrfObj( rGrfObj ),
-          mpReplacementGraphic( 0 ),
-          mbLinkedInputStreamReady( false ),
-          mbIsStreamReadOnly( sal_False )
-{
-    maGrfObj = rGrfObj;
-    maGrfObj.SetSwapStreamHdl( LINK( this, SwGrfNode, SwapGraphic ), getCacheTimeInMs() );
-    if ( rGrfObj.HasUserData() && rGrfObj.IsSwappedOut() )
-        maGrfObj.SetSwapState();
-    bInSwapIn = bChgTwipSize = bChgTwipSizeFromPixel = bLoadLowResGrf = bFrameInPaint = bScaleImageMap = sal_False;
-    bGrafikArrived = sal_True;
-}
 
 // Konstruktor fuer den SW/G-Reader. Dieser ctor wird verwendet,
 // wenn eine gelinkte Grafik gelesen wird. Sie liest diese NICHT ein.
@@ -489,15 +424,6 @@ SwGrfNode * SwNodes::MakeGrfNode(
     return pNode;
 }
 
-SwGrfNode * SwNodes::MakeGrfNode(
-    const SwNodeIndex & rWhere,
-    const GraphicObject& rGrfObj,
-    SwGrfFmtColl* pGrfColl,
-    SwAttrSet* pAutoAttr )
-{
-    ASSERT( pGrfColl, "MakeGrfNode: Formatpointer ist 0." );
-    return new SwGrfNode( rWhere, rGrfObj, pGrfColl, pAutoAttr );
-}
 
 Size SwGrfNode::GetTwipSize() const
 {
@@ -522,16 +448,6 @@ sal_Bool SwGrfNode::ImportGraphic(
     }
 
     return sal_False;
-}
-
-// Returnwert:
-// -1 : ReRead erfolgreich
-//  0 : nicht geladen
-//  1 : Einlesen erfolgreich
-
-short SwGrfNode::SwapIn(
-    sal_Bool bWaitForData )
-{
     if ( bInSwapIn )					// nicht rekuriv!!
         return !maGrfObj.IsSwappedOut();
 
@@ -554,14 +470,6 @@ short SwGrfNode::SwapIn(
                 delete mpReplacementGraphic;
                 mpReplacementGraphic = 0;
 
-                maGrfObj.SetGraphic( Graphic() );
-                onGraphicChanged();
-                SwMsgPoolItem aMsgHint( RES_GRAPHIC_PIECE_ARRIVED );
-                ModifyNotification( &aMsgHint, &aMsgHint );
-            }
-        }
-        else if ( maGrfObj.IsSwappedOut() )
-        {
             // nachzuladender Link
             //TODO pLink->setInputStream(getInputStream());
             nRet = pLink->SwapIn( bWaitForData ) ? 1 : 0;
@@ -938,55 +846,6 @@ uno::Reference< embed::XStorage > SwGrfNode::_GetDocSubstorageOrRoot(
  after the method returns, because its parent stream is closed and deleted.
  Proposed name of embedded graphic stream is also provided by parameter.
 
- @author OD
- */
-SvStream* SwGrfNode::_GetStreamForEmbedGrf(
-    const uno::Reference< embed::XStorage >& _refPics,
-    String& _aStrmName ) const
-    {
-    SvStream* pStrm( 0L );
-
-    if ( _refPics.is() && _aStrmName.Len() )
-    {
-        // If stream doesn't exist in the storage, try access the graphic file by
-        // re-generating its name.
-        // A save action can have changed the filename of the embedded graphic,
-        // because a changed unique ID of the graphic is calculated.
-        // #b6364738#
-        // recursive calls of <GetUniqueID()> have to be avoided.
-        // Thus, use local static boolean to assure this.
-        static bool bInRegenerateStrmName( false );
-        if ( !bInRegenerateStrmName &&
-             ( !_refPics->hasByName( _aStrmName ) ||
-               !_refPics->isStreamElement( _aStrmName ) ) )
-        {
-            bInRegenerateStrmName = true;
-            xub_StrLen nExtPos = _aStrmName.Search( '.' );
-            String aExtStr = _aStrmName.Copy( nExtPos );
-            Graphic aGraphic( GetGrfObj().GetGraphic() );
-            if ( aGraphic.GetType() != GRAPHIC_NONE )
-            {
-                _aStrmName = String( GetGrfObj().GetUniqueID(), RTL_TEXTENCODING_ASCII_US );
-                _aStrmName += aExtStr;
-            }
-            bInRegenerateStrmName = false;
-        }
-
-        // assure that graphic file exist in the storage.
-        if ( _refPics->hasByName( _aStrmName ) &&
-             _refPics->isStreamElement( _aStrmName ) )
-        {
-            uno::Reference< io::XStream > refStrm = _refPics->openStreamElement( _aStrmName, embed::ElementModes::READ );
-            pStrm = utl::UcbStreamHelper::CreateStream( refStrm );
-        }
-        else
-        {
-            ASSERT( false, "<SwGrfNode::_GetStreamForEmbedGrf(..)> - embedded graphic file not found!" );
-        }
-    }
-
-    return pStrm;
-}
 
 
 void SwGrfNode::_GetStreamStorageNames(
@@ -1022,228 +881,6 @@ void SwGrfNode::_GetStreamStorageNames(
     {
         ASSERT( false,
             "<SwGrfNode::_GetStreamStorageNames(..)> - unknown graphic URL type. Code for handling 3.1 - 5.2 storages has been deleted by issue i53025." );
-    }
-    ASSERT( STRING_NOTFOUND == rStrmName.Search( '/' ),
-        "invalid graphic stream name" );
-}
-
-
-SwCntntNode* SwGrfNode::MakeCopy(
-    SwDoc* pDoc,
-    const SwNodeIndex& rIdx ) const
-    {
-    // kopiere die Formate in das andere Dokument:
-    SwGrfFmtColl* pColl = pDoc->CopyGrfColl( *GetGrfColl() );
-
-    Graphic aTmpGrf;
-    SwBaseLink* pLink = (SwBaseLink*) (::sfx2::SvBaseLink*) refLink;
-    if ( !pLink && HasEmbeddedStreamName() )
-    {
-        try
-        {
-            String aStrmName, aPicStgName;
-            _GetStreamStorageNames( aStrmName, aPicStgName );
-            uno::Reference< embed::XStorage > refPics = _GetDocSubstorageOrRoot( aPicStgName );
-            SvStream* pStrm = _GetStreamForEmbedGrf( refPics, aStrmName );
-            if ( pStrm )
-            {
-                const String aURL( maGrfObj.GetUserData() );
-                GraphicFilter::GetGraphicFilter()->ImportGraphic( aTmpGrf, aURL, *pStrm );
-                delete pStrm;
-            }
-        }
-        catch ( uno::Exception& )
-        {
-            ASSERT( false, "<SwGrfNode::MakeCopy(..)> - unhandled exception!" );
-        }
-    }
-    else
-    {
-        if ( maGrfObj.IsSwappedOut() )
-            const_cast< SwGrfNode* >( this )->SwapIn();
-        aTmpGrf = maGrfObj.GetGraphic();
-    }
-
-    const sfx2::LinkManager& rMgr = getIDocumentLinksAdministration()->GetLinkManager();
-    String sFile, sFilter;
-    if ( IsLinkedFile() )
-        rMgr.GetDisplayNames( refLink, 0, &sFile, 0, &sFilter );
-    else if ( IsLinkedDDE() )
-    {
-        String sTmp1, sTmp2;
-        rMgr.GetDisplayNames( refLink, &sTmp1, &sTmp2, &sFilter );
-        sfx2::MakeLnkName( sFile, &sTmp1, sTmp2, sFilter );
-        sFilter.AssignAscii( RTL_CONSTASCII_STRINGPARAM( "DDE" ) );
-    }
-
-    SwGrfNode* pGrfNd = pDoc->GetNodes().MakeGrfNode( rIdx, sFile, sFilter,
-        &aTmpGrf, pColl,
-        (SwAttrSet*) GetpSwAttrSet() );
-    pGrfNd->SetTitle( GetTitle() );
-    pGrfNd->SetDescription( GetDescription() );
-    pGrfNd->SetContour( HasContour(), HasAutomaticContour() );
-    return pGrfNd;
-}
-
-IMPL_LINK( SwGrfNode, SwapGraphic, GraphicObject*, pGrfObj )
-{
-    SvStream* pRet;
-
-    // #101174#: Keep graphic while in swap in. That's at least important
-    // when breaking links, because in this situation a reschedule call and
-    // a DataChanged call lead to a paint of the graphic.
-    if ( pGrfObj->IsInSwapOut() && ( IsSelected() || bInSwapIn ) )
-        pRet = GRFMGR_AUTOSWAPSTREAM_NONE;
-    else if ( refLink.Is() )
-    {
-        if ( pGrfObj->IsInSwapIn() )
-        {
-            // then make it by your self
-            if ( !bInSwapIn )
-            {
-                sal_Bool bIsModifyLocked = IsModifyLocked();
-                LockModify();
-                SwapIn( sal_False );
-                if ( !bIsModifyLocked )
-                    UnlockModify();
-            }
-            pRet = GRFMGR_AUTOSWAPSTREAM_NONE;
-        }
-        else
-            pRet = GRFMGR_AUTOSWAPSTREAM_LINK;
-    }
-    else
-    {
-        pRet = GRFMGR_AUTOSWAPSTREAM_TEMP;
-
-        if ( HasEmbeddedStreamName() )
-        {
-            try
-            {
-                String aStrmName, aPicStgName;
-                _GetStreamStorageNames( aStrmName, aPicStgName );
-                uno::Reference< embed::XStorage > refPics = _GetDocSubstorageOrRoot( aPicStgName );
-                SvStream* pStrm = _GetStreamForEmbedGrf( refPics, aStrmName );
-                if ( pStrm )
-                {
-                    if ( pGrfObj->IsInSwapOut() )
-                    {
-                        pRet = GRFMGR_AUTOSWAPSTREAM_LINK;
-                    }
-                    else
-                    {
-                        ImportGraphic( *pStrm );
-                        pRet = GRFMGR_AUTOSWAPSTREAM_LOADED;
-                    }
-                    delete pStrm;
-                }
-            }
-            catch ( uno::Exception& )
-            {
-                ASSERT( false, "<SwapGraphic> - unhandled exception!" );
-            }
-        }
-    }
-
-    return (long) pRet;
-}
-
-// alle QuickDraw-Bitmaps eines speziellen Docs loeschen
-void DelAllGrfCacheEntries(
-    SwDoc* pDoc )
-{
-    if ( pDoc )
-    {
-        // alle Graphic-Links mit dem Namen aus dem Cache loeschen
-        const sfx2::LinkManager& rLnkMgr = pDoc->GetLinkManager();
-        const ::sfx2::SvBaseLinks& rLnks = rLnkMgr.GetLinks();
-        SwGrfNode* pGrfNd;
-        String sFileNm;
-        for ( sal_uInt16 n = rLnks.Count(); n; )
-        {
-            ::sfx2::SvBaseLink* pLnk = &( *rLnks[--n] );
-            if ( pLnk && OBJECT_CLIENT_GRF == pLnk->GetObjType()
-                 && rLnkMgr.GetDisplayNames( pLnk, 0, &sFileNm )
-                 && pLnk->ISA( SwBaseLink )
-                 && 0 != ( pGrfNd = ( (SwBaseLink*) pLnk )->GetCntntNode()->GetGrfNode() ) )
-            {
-                pGrfNd->ReleaseGraphicFromCache();
-            }
-        }
-    }
-}
-
-// returns the with our graphic attributes filled Graphic-Attr-Structure
-GraphicAttr& SwGrfNode::GetGraphicAttr(
-    GraphicAttr& rGA,
-    const SwFrm* pFrm ) const
-    {
-    const SwAttrSet& rSet = GetSwAttrSet();
-
-    rGA.SetDrawMode( (GraphicDrawMode) rSet.GetDrawModeGrf().GetValue() );
-
-    const SwMirrorGrf & rMirror = rSet.GetMirrorGrf();
-    sal_uLong nMirror = BMP_MIRROR_NONE;
-    if ( rMirror.IsGrfToggle() && pFrm && !pFrm->FindPageFrm()->OnRightPage() )
-    {
-        switch (rMirror.GetValue())
-        {
-        case RES_MIRROR_GRAPH_DONT:
-            nMirror = BMP_MIRROR_HORZ;
-            break;
-        case RES_MIRROR_GRAPH_VERT:
-            nMirror = BMP_MIRROR_NONE;
-            break;
-        case RES_MIRROR_GRAPH_HOR:
-            nMirror = BMP_MIRROR_HORZ | BMP_MIRROR_VERT;
-            break;
-        default:
-            nMirror = BMP_MIRROR_VERT;
-            break;
-        }
-    }
-    else
-        switch (rMirror.GetValue())
-        {
-        case RES_MIRROR_GRAPH_BOTH:
-            nMirror = BMP_MIRROR_HORZ | BMP_MIRROR_VERT;
-            break;
-        case RES_MIRROR_GRAPH_VERT:
-            nMirror = BMP_MIRROR_HORZ;
-            break;
-        case RES_MIRROR_GRAPH_HOR:
-            nMirror = BMP_MIRROR_VERT;
-            break;
-        }
-
-    rGA.SetMirrorFlags( nMirror );
-
-    const SwCropGrf& rCrop = rSet.GetCropGrf();
-    rGA.SetCrop( TWIP_TO_MM100( rCrop.GetLeft() ),
-        TWIP_TO_MM100( rCrop.GetTop() ),
-        TWIP_TO_MM100( rCrop.GetRight() ),
-        TWIP_TO_MM100( rCrop.GetBottom() ) );
-
-    const SwRotationGrf& rRotation = rSet.GetRotationGrf();
-    rGA.SetRotation( rRotation.GetValue() );
-
-    rGA.SetLuminance( rSet.GetLuminanceGrf().GetValue() );
-    rGA.SetContrast( rSet.GetContrastGrf().GetValue() );
-    rGA.SetChannelR( rSet.GetChannelRGrf().GetValue() );
-    rGA.SetChannelG( rSet.GetChannelGGrf().GetValue() );
-    rGA.SetChannelB( rSet.GetChannelBGrf().GetValue() );
-    rGA.SetGamma( rSet.GetGammaGrf().GetValue() );
-    rGA.SetInvert( rSet.GetInvertGrf().GetValue() );
-
-    const sal_uInt16 nTrans = rSet.GetTransparencyGrf().GetValue();
-    rGA.SetTransparency( (sal_uInt8) FRound(
-        Min( nTrans, (sal_uInt16) 100 ) * 2.55 ) );
-
-    return rGA;
-}
-
-sal_Bool SwGrfNode::IsTransparent() const
-{
     sal_Bool bRet = maGrfObj.IsTransparent();
     if ( !bRet )	// ask the attribut
         bRet = 0 != GetSwAttrSet().GetTransparencyGrf().GetValue();
@@ -1276,10 +913,6 @@ sal_Bool SwGrfNode::IsSelected() const
 boost::weak_ptr< SwAsyncRetrieveInputStreamThreadConsumer > SwGrfNode::GetThreadConsumer()
 {
     return mpThreadConsumer;
-}
-
-void SwGrfNode::TriggerAsyncRetrieveInputStream()
-{
     if ( !IsLinkedFile() )
     {
         ASSERT( false,
@@ -1320,22 +953,6 @@ void SwGrfNode::ApplyInputStream(
     }
 }
 
-void SwGrfNode::UpdateLinkWithInputStream()
-{
-    // do not work on link, if a <SwapIn> has been triggered.
-    if ( !bInSwapIn && IsLinkedFile() )
-    {
-        GetLink()->setStreamToLoadFrom( mxInputStream, mbIsStreamReadOnly );
-        GetLink()->Update();
-        SwMsgPoolItem aMsgHint( RES_GRAPHIC_ARRIVED );
-        ModifyNotification( &aMsgHint, &aMsgHint );
-
-        mxInputStream.clear();
-        GetLink()->clearStreamToLoadFrom();
-        mbLinkedInputStreamReady = false;
-        mpThreadConsumer.reset();
-    }
-}
 
 
 bool SwGrfNode::IsAsyncRetrieveInputStreamPossible() const

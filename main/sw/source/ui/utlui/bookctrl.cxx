@@ -54,33 +54,6 @@ SFX_IMPL_STATUSBAR_CONTROL( SwBookmarkControl, SfxStringItem );
 
 // class BookmarkPopup_Impl --------------------------------------------------
 
-class BookmarkPopup_Impl : public PopupMenu
-{
-public:
-	BookmarkPopup_Impl();
-
-	sal_uInt16			GetCurId() const { return nCurId; }
-
-private:
-	sal_uInt16			nCurId;
-
-	virtual void    Select();
-};
-
-// -----------------------------------------------------------------------
-
-BookmarkPopup_Impl::BookmarkPopup_Impl() :
-	PopupMenu(),
-	nCurId(USHRT_MAX)
-{
-}
-
-// -----------------------------------------------------------------------
-
-void BookmarkPopup_Impl::Select()
-{
-	nCurId = GetCurItemId();
-}
 
 // class SvxZoomStatusBarControl ------------------------------------------
 

@@ -454,143 +454,9 @@ SwLayNotify::SwLayNotify( SwLayoutFrm *pLayFrm ) :
 
 /*************************************************************************/
 
-// OD 2004-05-11 #i28701# - local method to invalidate the position of all
-// frames inclusive its floating screen objects, which are lowers of the given
-// layout frame
-void lcl_InvalidatePosOfLowers( SwLayoutFrm& _rLayoutFrm )
-{
-    if( _rLayoutFrm.IsFlyFrm() && _rLayoutFrm.GetDrawObjs() )
-    {
-        _rLayoutFrm.InvalidateObjs( true, false );
-    }
-
-    SwFrm* pLowerFrm = _rLayoutFrm.Lower();
-    while ( pLowerFrm )
-    {
-        pLowerFrm->InvalidatePos();
-        if ( pLowerFrm->IsTxtFrm() )
-        {
-            static_cast<SwTxtFrm*>(pLowerFrm)->Prepare( PREP_POS_CHGD );
-        }
-        else if ( pLowerFrm->IsTabFrm() )
-        {
-            pLowerFrm->InvalidatePrt();
-        }
-
-        pLowerFrm->InvalidateObjs( true, false );
-
-        pLowerFrm = pLowerFrm->GetNext();
-    };
-}
 
 SwLayNotify::~SwLayNotify()
 {
-    // --> OD 2005-07-29 #i49383#
-    if ( mbFrmDeleted )
-    {
-        return;
-    }
-    // <--
-
-	SwLayoutFrm *pLay = GetLay();
-    SWRECTFN( pLay )
-	sal_Bool bNotify = sal_False;
-	if ( pLay->Prt().SSize() != aPrt.SSize() )
-	{
-		if ( !IsLowersComplete() )
-		{
-			sal_Bool bInvaPercent;
-
-			if ( pLay->IsRowFrm() )
-			{
-				bInvaPercent = sal_True;
-                long nNew = (pLay->Prt().*fnRect->fnGetHeight)();
-                if( nNew != (aPrt.*fnRect->fnGetHeight)() )
-                     ((SwRowFrm*)pLay)->AdjustCells( nNew, sal_True);
-                if( (pLay->Prt().*fnRect->fnGetWidth)()
-                    != (aPrt.*fnRect->fnGetWidth)() )
-					 ((SwRowFrm*)pLay)->AdjustCells( 0, sal_False );
-			}
-			else
-			{
-				//Proportionale Anpassung der innenliegenden.
-				//1. Wenn der Formatierte kein Fly ist
-				//2. Wenn er keine Spalten enthaelt
-				//3. Wenn der Fly eine feste Hoehe hat und die Spalten in der
-				//	 Hoehe danebenliegen.
-				//4. niemals bei SectionFrms.
-				sal_Bool bLow;
-				if( pLay->IsFlyFrm() )
-				{
-					if ( pLay->Lower() )
-					{
-						bLow = !pLay->Lower()->IsColumnFrm() ||
-                            (pLay->Lower()->Frm().*fnRect->fnGetHeight)()
-                             != (pLay->Prt().*fnRect->fnGetHeight)();
-					}
-					else
-						bLow = sal_False;
-				}
-				else if( pLay->IsSctFrm() )
-				{
-					if ( pLay->Lower() )
-					{
-						if( pLay->Lower()->IsColumnFrm() && pLay->Lower()->GetNext() )
-							bLow = pLay->Lower()->Frm().Height() != pLay->Prt().Height();
-						else
-							bLow = pLay->Prt().Width() != aPrt.Width();
-					}
-					else
-						bLow = sal_False;
-				}
-                else if( pLay->IsFooterFrm() && !pLay->HasFixSize() )
-                    bLow = pLay->Prt().Width() != aPrt.Width();
-                else
-					bLow = sal_True;
-				bInvaPercent = bLow;
-				if ( bLow )
-				{
-                    pLay->ChgLowersProp( aPrt.SSize() );
-                }
-				//Wenn die PrtArea gewachsen ist, so ist es moeglich, dass die
-				//Kette der Untergeordneten einen weiteren Frm aufnehmen kann,
-				//mithin muss also der 'moeglicherweise passende' Invalidiert werden.
-				//Das invalidieren lohnt nur, wenn es sich beim mir bzw. meinen
-				//Uppers um eine Moveable-Section handelt.
-				//Die PrtArea ist gewachsen, wenn die Breite oder die Hoehe groesser
-				//geworden ist.
-				if ( (pLay->Prt().Height() > aPrt.Height() ||
-					  pLay->Prt().Width()  > aPrt.Width()) &&
-					 (pLay->IsMoveable() || pLay->IsFlyFrm()) )
-				{
-                    SwFrm *pTmpFrm = pLay->Lower();
-                    if ( pTmpFrm && pTmpFrm->IsFlowFrm() )
-					{
-                        while ( pTmpFrm->GetNext() )
-                            pTmpFrm = pTmpFrm->GetNext();
-                        pTmpFrm->InvalidateNextPos();
-					}
-				}
-			}
-			bNotify = sal_True;
-			//TEUER!! aber wie macht man es geschickter?
-			if( bInvaPercent )
-                pLay->InvaPercentLowers( pLay->Prt().Height() - aPrt.Height() );
-		}
-		if ( pLay->IsTabFrm() )
-			//Damit _nur_ der Schatten bei Groessenaenderungen gemalt wird.
-			((SwTabFrm*)pLay)->SetComplete();
-        else
-        {
-            const ViewShell *pSh = pLay->getRootFrm()->GetCurrShell();
-            if( !( pSh && pSh->GetViewOptions()->getBrowseMode() ) ||
-				  !(pLay->GetType() & (FRM_BODY | FRM_PAGE)) )
-			//Damit die untergeordneten sauber retouchiert werden.
-			//Problembsp: Flys an den Henkeln packen und verkleinern.
-			//Nicht fuer Body und Page, sonst flackerts beim HTML-Laden.
-			pLay->SetCompletePaint();
-        }
-	}
 	//Lower benachrichtigen wenn sich die Position veraendert hat.
     const sal_Bool bPrtPos = POS_DIFF( aPrt, pLay->Prt() );
     const sal_Bool bPos = bPrtPos || POS_DIFF( aFrm, pLay->Frm() );
@@ -1056,126 +922,13 @@ SwCntntNotify::~SwCntntNotify()
 
 /*************************************************************************/
 
-void AppendObjs( const SwSpzFrmFmts *pTbl, sal_uLong nIndex,
-						SwFrm *pFrm, SwPageFrm *pPage )
-{
-	for ( sal_uInt16 i = 0; i < pTbl->Count(); ++i )
-	{
-		SwFrmFmt *pFmt = (SwFrmFmt*)(*pTbl)[i];
-		const SwFmtAnchor &rAnch = pFmt->GetAnchor();
-		if ( rAnch.GetCntntAnchor() &&
-			 (rAnch.GetCntntAnchor()->nNode.GetIndex() == nIndex) )
-		{
-            const bool bFlyAtFly = rAnch.GetAnchorId() == FLY_AT_FLY; // LAYER_IMPL
-            //Wird ein Rahmen oder ein SdrObject beschrieben?
-            const bool bSdrObj = RES_DRAWFRMFMT == pFmt->Which();
-            // OD 23.06.2003 #108784# - append also drawing objects anchored
-            // as character.
-            const bool bDrawObjInCntnt = bSdrObj &&
-                                         (rAnch.GetAnchorId() == FLY_AS_CHAR);
 
-            if( bFlyAtFly ||
-                (rAnch.GetAnchorId() == FLY_AT_PARA) ||
-                (rAnch.GetAnchorId() == FLY_AT_CHAR) ||
-                bDrawObjInCntnt )
-			{
-                SdrObject* pSdrObj = 0;
-                if ( bSdrObj && 0 == (pSdrObj = pFmt->FindSdrObject()) )
-				{
-					ASSERT( !bSdrObj, "DrawObject not found." );
-					pFmt->GetDoc()->DelFrmFmt( pFmt );
-					--i;
-					continue;
-				}
-				if ( pSdrObj )
-				{
-					if ( !pSdrObj->GetPage() )
-                    {
-                        pFmt->getIDocumentDrawModelAccess()->GetDrawModel()->GetPage(0)->
-								InsertObject(pSdrObj, pSdrObj->GetOrdNumDirect());
-                    }
-
-                    SwDrawContact* pNew =
-                        static_cast<SwDrawContact*>(GetUserCall( pSdrObj ));
-                    if ( !pNew->GetAnchorFrm() )
-                    {
-                        pFrm->AppendDrawObj( *(pNew->GetAnchoredObj( 0L )) );
-                    }
-                    // OD 19.06.2003 #108784# - add 'virtual' drawing object,
-                    // if necessary. But control objects have to be excluded.
-                    else if ( !::CheckControlLayer( pSdrObj ) &&
-                              pNew->GetAnchorFrm() != pFrm &&
-                              !pNew->GetDrawObjectByAnchorFrm( *pFrm ) )
-                    {
-                        SwDrawVirtObj* pDrawVirtObj = pNew->AddVirtObj();
-                        pFrm->AppendDrawObj( *(pNew->GetAnchoredObj( pDrawVirtObj )) );
-
-						// for repaint, use new ActionChanged()
-                        // pDrawVirtObj->SendRepaintBroadcast();
-                        pDrawVirtObj->ActionChanged();
-                    }
-
-				}
-				else
-				{
-					SwFlyFrm *pFly;
-					if( bFlyAtFly )
-						pFly = new SwFlyLayFrm( (SwFlyFrmFmt*)pFmt, pFrm, pFrm );
-					else
-						pFly = new SwFlyAtCntFrm( (SwFlyFrmFmt*)pFmt, pFrm, pFrm );
-					pFly->Lock();
-					pFrm->AppendFly( pFly );
-					pFly->Unlock();
-					if ( pPage )
-						::RegistFlys( pPage, pFly );
-				}
-			}
-		}
-	}
-}
-
-bool lcl_ObjConnected( SwFrmFmt *pFmt, const SwFrm* pSib )
-{
-	SwIterator<SwFlyFrm,SwFmt> aIter( *pFmt );
-	if ( RES_FLYFRMFMT == pFmt->Which() )
-    {
-        const SwRootFrm* pRoot = pSib ? pSib->getRootFrm() : 0;
-        const SwFlyFrm* pTmpFrm;
-		for( pTmpFrm = aIter.First(); pTmpFrm; pTmpFrm = aIter.Next() )
-        {
-            if(! pRoot || pRoot == pTmpFrm->getRootFrm() )
-                return true;
-        }
-    }
-	else
-	{
-		SwDrawContact *pContact = SwIterator<SwDrawContact,SwFmt>::FirstElement(*pFmt);
-		if ( pContact )
-            return pContact->GetAnchorFrm() != 0;
-	}
-	return false;
-}
 
 /** helper method to determine, if a <SwFrmFmt>, which has an object connected,
     is located in header or footer.
 
     OD 23.06.2003 #108784#
 
-    @author OD
-*/
-bool lcl_InHeaderOrFooter( SwFrmFmt& _rFmt )
-{
-    bool bRetVal = false;
-
-    const SwFmtAnchor& rAnch = _rFmt.GetAnchor();
-
-    if (rAnch.GetAnchorId() != FLY_AT_PAGE)
-    {
-        bRetVal = _rFmt.GetDoc()->IsInHeaderFooter( rAnch.GetCntntAnchor()->nNode );
-    }
-
-    return bRetVal;
-}
 
 void AppendAllObjs( const SwSpzFrmFmts *pTbl, const SwFrm* pSib )
 {
@@ -1197,27 +950,8 @@ void AppendAllObjs( const SwSpzFrmFmts *pTbl, const SwFrm* pSib )
 		{
 			SwFrmFmt *pFmt = (SwFrmFmt*)aCpy[ sal_uInt16(i) ];
 			const SwFmtAnchor &rAnch = pFmt->GetAnchor();
-			sal_Bool bRemove = sal_False;
-            if ((rAnch.GetAnchorId() == FLY_AT_PAGE) ||
-                (rAnch.GetAnchorId() == FLY_AS_CHAR))
-            {
-				//Seitengebunde sind bereits verankert, zeichengebundene
-				//will ich hier nicht.
-				bRemove = sal_True;
-            }
             else if ( sal_False == (bRemove = ::lcl_ObjConnected( pFmt, pSib )) ||
                       ::lcl_InHeaderOrFooter( *pFmt ) )
-			{
-            // OD 23.06.2003 #108784# - correction: for objects in header
-            // or footer create frames, in spite of the fact that an connected
-            // objects already exists.
-				//Fuer Flys und DrawObjs nur dann ein MakeFrms rufen wenn noch
-				//keine abhaengigen Existieren, andernfalls, oder wenn das
-				//MakeFrms keine abhaengigen erzeugt, entfernen.
-				pFmt->MakeFrms();
-				bRemove = ::lcl_ObjConnected( pFmt, pSib );
-			}
-			if ( bRemove )
 			{
 				aCpy.Remove( sal_uInt16(i) );
 				--i;
@@ -1231,20 +965,6 @@ void AppendAllObjs( const SwSpzFrmFmts *pTbl, const SwFrm* pSib )
 
     OD 12.08.2003 #i17969#
 
-    @author OD
-*/
-void lcl_SetPos( SwFrm&             _rNewFrm,
-                 const SwLayoutFrm& _rLayFrm )
-{
-    SWRECTFN( (&_rLayFrm) )
-    (_rNewFrm.Frm().*fnRect->fnSetPos)( (_rLayFrm.Frm().*fnRect->fnGetPos)() );
-    // move position by one SwTwip in text flow direction in order to get
-    // notifications for a new calculated position after its formatting.
-    if ( bVert )
-        _rNewFrm.Frm().Pos().X() -= 1;
-    else
-        _rNewFrm.Frm().Pos().Y() += 1;
-}
 
 void MA_FASTCALL _InsertCnt( SwLayoutFrm *pLay, SwDoc *pDoc,
 							 sal_uLong nIndex, sal_Bool bPages, sal_uLong nEndIndex,
@@ -1289,12 +1009,6 @@ void MA_FASTCALL _InsertCnt( SwLayoutFrm *pLay, SwDoc *pDoc,
         // page-, layout-frame etc. and may change them!
         pPageMaker = new SwLayHelper( pDoc, pFrm, pPrv, pPage, pLay,
                 pActualSection, bBreakAfter, nIndex, 0 == nEndIndex );
-        if( bStartPercent )
-        {
-            const sal_uLong nPageCount = pPageMaker->CalcPageCount();
-            if( nPageCount )
-                bObjsDirect = sal_False;
-        }
 	}
     else
         pPageMaker = NULL;
@@ -1305,311 +1019,6 @@ void MA_FASTCALL _InsertCnt( SwLayoutFrm *pLay, SwDoc *pDoc,
 			// so z.B. beim Einfuegen einer Tabelle
 	{
 		SwSectionFrm* pSct = pLay->FindSctFrm();
-		// Wenn Inhalt in eine Fussnote eingefuegt wird, die in einem spaltigen
-		// Bereich liegt, so darf der spaltige Bereich nicht aufgebrochen werden.
-		// Nur wenn im Innern der Fussnote ein Bereich liegt, ist dies ein
-		// Kandidat fuer pActualSection.
-		// Gleiches gilt fuer Bereiche in Tabellen, wenn innerhalb einer Tabelle
-		// eingefuegt wird, duerfen nur Bereiche, die ebenfalls im Innern liegen,
-		// aufgebrochen werden.
-		if( ( !pLay->IsInFtn() || pSct->IsInFtn() ) &&
-			( !pLay->IsInTab() || pSct->IsInTab() ) )
-		{
-			pActualSection = new SwActualSection( 0, pSct, 0 );
-			ASSERT( !pLay->Lower() || !pLay->Lower()->IsColumnFrm(),
-				"_InsertCnt: Wrong Call" );
-		}
-	}
-
-    //If a section is "open", the pActualSection points to an SwActualSection.
-    //If the page breaks, for "open" sections a follow will created.
-    //For nested sections (which have, however, not a nested layout),
-    //the SwActualSection class has a member, which points to an upper(section).
-    //When the "inner" section finishs, the upper will used instead.
-
-	while( sal_True )
-	{
-		SwNode *pNd = pDoc->GetNodes()[nIndex];
-		if ( pNd->IsCntntNode() )
-		{
-			SwCntntNode* pNode = (SwCntntNode*)pNd;
-			pFrm = pNode->IsTxtNode() ? new SwTxtFrm( (SwTxtNode*)pNode, pLay ) :
-										pNode->MakeFrm( pLay );
-            if( pPageMaker )
-                pPageMaker->CheckInsert( nIndex );
-
-            pFrm->InsertBehind( pLay, pPrv );
-            // --> OD 2005-12-01 #i27138#
-            // notify accessibility paragraphs objects about changed
-            // CONTENT_FLOWS_FROM/_TO relation.
-            // Relation CONTENT_FLOWS_FROM for next paragraph will change
-            // and relation CONTENT_FLOWS_TO for previous paragraph will change.
-            if ( pFrm->IsTxtFrm() )
-            {
-                ViewShell* pViewShell( pFrm->getRootFrm()->GetCurrShell() );
-                // no notification, if <ViewShell> is in construction
-                if ( pViewShell && !pViewShell->IsInConstructor() &&
-                     pViewShell->GetLayout() &&
-                     pViewShell->GetLayout()->IsAnyShellAccessible() )
-                {
-                    pViewShell->InvalidateAccessibleParaFlowRelation(
-                        dynamic_cast<SwTxtFrm*>(pFrm->FindNextCnt( true )),
-                        dynamic_cast<SwTxtFrm*>(pFrm->FindPrevCnt( true )) );
-                    // --> OD 2006-08-28 #i68958#
-                    // The information flags of the text frame are validated
-                    // in methods <FindNextCnt(..)> and <FindPrevCnt(..)>.
-                    // The information flags have to be invalidated, because
-                    // it is possible, that the one of its upper frames
-                    // isn't inserted into the layout.
-                    pFrm->InvalidateInfFlags();
-                    // <--
-                }
-            }
-            // <--
-            // OD 12.08.2003 #i17969# - consider horizontal/vertical layout
-            // for setting position at newly inserted frame
-            lcl_SetPos( *pFrm, *pLay );
-			pPrv = pFrm;
-
-			if ( pTbl->Count() && bObjsDirect && !bDontCreateObjects )
-				AppendObjs( pTbl, nIndex, pFrm, pPage );
-		}
-		else if ( pNd->IsTableNode() )
-		{	//Sollten wir auf eine Tabelle gestossen sein?
-			SwTableNode *pTblNode = (SwTableNode*)pNd;
-
-            // #108116# loading may produce table structures that GCLines
-            // needs to clean up. To keep table formulas correct, change
-            // all table formulas to internal (BOXPTR) representation.
-            SwTableFmlUpdate aMsgHnt( &pTblNode->GetTable() );
-            aMsgHnt.eFlags = TBL_BOXPTR;
-            pDoc->UpdateTblFlds( &aMsgHnt );
-            pTblNode->GetTable().GCLines();
-
-			pFrm = pTblNode->MakeFrm( pLay );
-
-            if( pPageMaker )
-                pPageMaker->CheckInsert( nIndex );
-
-			pFrm->InsertBehind( pLay, pPrv );
-            // --> OD 2005-12-01 #i27138#
-            // notify accessibility paragraphs objects about changed
-            // CONTENT_FLOWS_FROM/_TO relation.
-            // Relation CONTENT_FLOWS_FROM for next paragraph will change
-            // and relation CONTENT_FLOWS_TO for previous paragraph will change.
-            {
-                ViewShell* pViewShell( pFrm->getRootFrm()->GetCurrShell() );
-                // no notification, if <ViewShell> is in construction
-                if ( pViewShell && !pViewShell->IsInConstructor() &&
-                     pViewShell->GetLayout() &&
-                     pViewShell->GetLayout()->IsAnyShellAccessible() )
-                {
-                    pViewShell->InvalidateAccessibleParaFlowRelation(
-                            dynamic_cast<SwTxtFrm*>(pFrm->FindNextCnt( true )),
-                            dynamic_cast<SwTxtFrm*>(pFrm->FindPrevCnt( true )) );
-                }
-            }
-            // <--
-            if ( bObjsDirect && pTbl->Count() )
-				((SwTabFrm*)pFrm)->RegistFlys();
-            // OD 12.08.2003 #i17969# - consider horizontal/vertical layout
-            // for setting position at newly inserted frame
-            lcl_SetPos( *pFrm, *pLay );
-
-            pPrv = pFrm;
-			//Index auf den Endnode der Tabellensection setzen.
-			nIndex = pTblNode->EndOfSectionIndex();
-
-            SwTabFrm* pTmpFrm = (SwTabFrm*)pFrm;
-            while ( pTmpFrm )
-            {
-                pTmpFrm->CheckDirChange();
-                pTmpFrm = pTmpFrm->IsFollow() ? pTmpFrm->FindMaster() : NULL;
-            }
-
-		}
-		else if ( pNd->IsSectionNode() )
-		{
-			SwSectionNode *pNode = (SwSectionNode*)pNd;
-			if( pNode->GetSection().CalcHiddenFlag() )
-				// ist versteckt, ueberspringe den Bereich
-				nIndex = pNode->EndOfSectionIndex();
-			else
-			{
-                pFrm = pNode->MakeFrm( pLay );
-				pActualSection = new SwActualSection( pActualSection,
-												(SwSectionFrm*)pFrm, pNode );
-				if ( pActualSection->GetUpper() )
-				{
-					//Hinter den Upper einsetzen, beim EndNode wird der "Follow"
-					//des Uppers erzeugt.
-					SwSectionFrm *pTmp = pActualSection->GetUpper()->GetSectionFrm();
-					pFrm->InsertBehind( pTmp->GetUpper(), pTmp );
-                    // OD 25.03.2003 #108339# - direct initialization of section
-                    // after insertion in the layout
-                    static_cast<SwSectionFrm*>(pFrm)->Init();
-				}
-				else
-				{
-					pFrm->InsertBehind( pLay, pPrv );
-                    // OD 25.03.2003 #108339# - direct initialization of section
-                    // after insertion in the layout
-                    static_cast<SwSectionFrm*>(pFrm)->Init();
-
-                    // --> FME 2004-09-08 #i33963#
-                    // Do not trust the IsInFtn flag. If we are currently
-                    // building up a table, the upper of pPrv may be a cell
-                    // frame, but the cell frame does not have an upper yet.
-                    if( pPrv && 0 != pPrv->ImplFindFtnFrm() )
-                    // <--
-                    {
-						if( pPrv->IsSctFrm() )
-							pPrv = ((SwSectionFrm*)pPrv)->ContainsCntnt();
-						if( pPrv && pPrv->IsTxtFrm() )
-							((SwTxtFrm*)pPrv)->Prepare( PREP_QUOVADIS, 0, sal_False );
-					}
-				}
-                // --> OD 2005-12-01 #i27138#
-                // notify accessibility paragraphs objects about changed
-                // CONTENT_FLOWS_FROM/_TO relation.
-                // Relation CONTENT_FLOWS_FROM for next paragraph will change
-                // and relation CONTENT_FLOWS_TO for previous paragraph will change.
-                {
-                    ViewShell* pViewShell( pFrm->getRootFrm()->GetCurrShell() );
-                    // no notification, if <ViewShell> is in construction
-                    if ( pViewShell && !pViewShell->IsInConstructor() &&
-                         pViewShell->GetLayout() &&
-                         pViewShell->GetLayout()->IsAnyShellAccessible() )
-                    {
-                        pViewShell->InvalidateAccessibleParaFlowRelation(
-                            dynamic_cast<SwTxtFrm*>(pFrm->FindNextCnt( true )),
-                            dynamic_cast<SwTxtFrm*>(pFrm->FindPrevCnt( true )) );
-                    }
-                }
-                // <--
-                pFrm->CheckDirChange();
-
-                // OD 12.08.2003 #i17969# - consider horizontal/vertical layout
-                // for setting position at newly inserted frame
-                lcl_SetPos( *pFrm, *pLay );
-
-                // OD 20.11.2002 #105405# - no page, no invalidate.
-                if ( pPage )
-                {
-                    // OD 18.09.2002 #100522#
-                    // invalidate page in order to force format and paint of
-                    // inserted section frame
-                    pFrm->InvalidatePage( pPage );
-
-                    // FME 10.11.2003 #112243#
-                    // Invalidate fly content flag:
-                    if ( pFrm->IsInFly() )
-                        pPage->InvalidateFlyCntnt();
-
-                    // OD 14.11.2002 #104684# - invalidate page content in order to
-                    // force format and paint of section content.
-                    pPage->InvalidateCntnt();
-                }
-
-				pLay = (SwLayoutFrm*)pFrm;
-				if ( pLay->Lower() && pLay->Lower()->IsLayoutFrm() )
-					pLay = pLay->GetNextLayoutLeaf();
-				pPrv = 0;
-			}
-		}
-        else if ( pNd->IsEndNode() && pNd->StartOfSectionNode()->IsSectionNode() )
-		{
-			ASSERT( pActualSection, "Sectionende ohne Anfang?" );
-            ASSERT( pActualSection->GetSectionNode() == pNd->StartOfSectionNode(),
-							"Sectionende mit falschen Start Node?" );
-
-			//Section schliessen, ggf. die umgebende Section wieder
-			//aktivieren.
-			SwActualSection *pTmp = pActualSection->GetUpper();
-			delete pActualSection;
-			pLay = pLay->FindSctFrm();
-			if ( 0 != (pActualSection = pTmp) )
-			{
-				//Koennte noch sein, das der letzte SectionFrm leer geblieben
-				//ist. Dann ist es jetzt an der Zeit ihn zu entfernen.
-				if ( !pLay->ContainsCntnt() )
-				{
-                    SwFrm *pTmpFrm = pLay;
-                    pLay = pTmpFrm->GetUpper();
-                    pPrv = pTmpFrm->GetPrev();
-                    pTmpFrm->Remove();
-                    delete pTmpFrm;
-				}
-				else
-				{
-					pPrv = pLay;
-					pLay = pLay->GetUpper();
-				}
-
-                // new section frame
-                pFrm = pActualSection->GetSectionNode()->MakeFrm( pLay );
-                pFrm->InsertBehind( pLay, pPrv );
-                static_cast<SwSectionFrm*>(pFrm)->Init();
-
-                // OD 12.08.2003 #i17969# - consider horizontal/vertical layout
-                // for setting position at newly inserted frame
-                lcl_SetPos( *pFrm, *pLay );
-
-                SwSectionFrm* pOuterSectionFrm = pActualSection->GetSectionFrm();
-
-                // a follow has to be appended to the new section frame
-                SwSectionFrm* pFollow = pOuterSectionFrm->GetFollow();
-                if ( pFollow )
-                {
-                    pOuterSectionFrm->SetFollow( NULL );
-                    pOuterSectionFrm->InvalidateSize();
-                    ((SwSectionFrm*)pFrm)->SetFollow( pFollow );
-                }
-
-				// Wir wollen keine leeren Teile zuruecklassen
-                if( ! pOuterSectionFrm->IsColLocked() &&
-                    ! pOuterSectionFrm->ContainsCntnt() )
-				{
-                    pOuterSectionFrm->DelEmpty( sal_True );
-                    delete pOuterSectionFrm;
-				}
-				pActualSection->SetSectionFrm( (SwSectionFrm*)pFrm );
-
-				pLay = (SwLayoutFrm*)pFrm;
-				if ( pLay->Lower() && pLay->Lower()->IsLayoutFrm() )
-					pLay = pLay->GetNextLayoutLeaf();
-				pPrv = 0;
-			}
-			else
-			{
-				//Nix mehr mit Sections, es geht direkt hinter dem SectionFrame
-				//weiter.
-				pPrv = pLay;
-				pLay = pLay->GetUpper();
-			}
-		}
-		else if( pNd->IsStartNode() &&
-				 SwFlyStartNode	== ((SwStartNode*)pNd)->GetStartNodeType() )
-		{
-			if ( pTbl->Count() && bObjsDirect && !bDontCreateObjects )
-			{
-				SwFlyFrm* pFly = pLay->FindFlyFrm();
-				if( pFly )
-					AppendObjs( pTbl, nIndex, pFly, pPage );
-			}
-		}
-		else
-			// Weder Cntnt noch Tabelle noch Section,
-			// also muessen wir fertig sein.
-			break;
-
-		++nIndex;
-		// Der Endnode wird nicht mehr mitgenommen, es muss vom
-		// Aufrufenden (Section/MakeFrms()) sichergestellt sein, dass das Ende
-		// des Bereichs vor dem EndIndex liegt!
-		if ( nEndIndex && nIndex >= nEndIndex )
-			break;
-	}
 
 	if ( pActualSection )
 	{
@@ -2246,16 +1655,7 @@ SwBorderAttrAccess::SwBorderAttrAccess( SwCache &rCach, const SwFrm *pFrm ) :
 
 /*************************************************************************/
 
-SwCacheObj *SwBorderAttrAccess::NewObj()
-{
-	((SwModify*)pOwner)->SetInCache( sal_True );
-	return new SwBorderAttrs( (SwModify*)pOwner, pConstructor );
-}
 
-SwBorderAttrs *SwBorderAttrAccess::Get()
-{
-	return (SwBorderAttrs*)SwCacheAccess::Get();
-}
 
 /*************************************************************************/
 
@@ -2356,33 +1756,6 @@ const SdrObject *SwOrderIter::Next()
 
 /*************************************************************************/
 
-const SdrObject *SwOrderIter::Prev()
-{
-	const sal_uInt32 nCurOrd = pCurrent ? pCurrent->GetOrdNumDirect() : 0;
-	pCurrent = 0;
-	if ( pPage->GetSortedObjs() )
-	{
-		sal_uInt32 nOrd = 0;
-        const SwSortedObjs *pObjs = pPage->GetSortedObjs();
-		if ( pObjs->Count() )
-		{
-            (*pObjs)[0]->GetDrawObj()->GetOrdNum(); //Aktualisieren erzwingen!
-			for ( sal_uInt16 i = 0; i < pObjs->Count(); ++i )
-			{
-                const SdrObject* pObj = (*pObjs)[i]->GetDrawObj();
-				if ( bFlysOnly && !pObj->ISA(SwVirtFlyDrawObj) )
-					continue;
-				sal_uInt32 nTmp = pObj->GetOrdNumDirect();
-				if ( nTmp < nCurOrd && nTmp >= nOrd )
-				{
-					nOrd = nTmp;
-					pCurrent = pObj;
-				}
-			}
-		}
-	}
-	return pCurrent;
-}
 
 /*************************************************************************/
 
@@ -2436,136 +1809,11 @@ void MA_FASTCALL lcl_RemoveObjsFromPage( SwFrm* _pFrm )
                     ::lcl_RemoveObjsFromPage( pCnt );
                 pCnt = pCnt->GetNextCntntFrm();
             }
-            if ( pFlyFrm->IsFlyFreeFrm() )
-            {
-                // --> OD 2004-06-30 #i28701# - use new method <GetPageFrm()>
-                pFlyFrm->GetPageFrm()->RemoveFlyFromPage( pFlyFrm );
-            }
-        }
-        // <--
-        // --> OD 2004-11-29 #115759# - remove also drawing objects from page
-        else if ( pObj->ISA(SwAnchoredDrawObject) )
-        {
-            if (pObj->GetFrmFmt().GetAnchor().GetAnchorId() != FLY_AS_CHAR)
-            {
-                pObj->GetPageFrm()->RemoveDrawObjFromPage(
-                                *(static_cast<SwAnchoredDrawObject*>(pObj)) );
-            }
         }
         // <--
 	}
 }
 
-SwFrm *SaveCntnt( SwLayoutFrm *pLay, SwFrm *pStart )
-{
-	if( pLay->IsSctFrm() && pLay->Lower() && pLay->Lower()->IsColumnFrm() )
-		lcl_RemoveFtns( (SwColumnFrm*)pLay->Lower(), sal_True, sal_True );
-
-	SwFrm *pSav;
-	if ( 0 == (pSav = pLay->ContainsAny()) )
-		return 0;
-
-	if( pSav->IsInFtn() && !pLay->IsInFtn() )
-	{
-		do
-			pSav = pSav->FindNext();
-		while( pSav && pSav->IsInFtn() );
-		if( !pSav || !pLay->IsAnLower( pSav ) )
-			return NULL;
-	}
-
-    // Tables should be saved as a whole, exception:
-    // The contents of a section or a cell inside a table should be saved
-    if ( pSav->IsInTab() && !( ( pLay->IsSctFrm() || pLay->IsCellFrm() ) && pLay->IsInTab() ) )
-        while ( !pSav->IsTabFrm() )
-            pSav = pSav->GetUpper();
-
-	if( pSav->IsInSct() )
-	{ // Jetzt wird der oberste Bereich gesucht, der innerhalb von pLay ist.
-		SwFrm* pSect = pLay->FindSctFrm();
-		SwFrm *pTmp = pSav;
-		do
-		{
-			pSav = pTmp;
-			pTmp = pSav->GetUpper() ? pSav->GetUpper()->FindSctFrm() : NULL;
-		} while ( pTmp != pSect );
-	}
-
-	SwFrm *pFloat = pSav;
-	if( !pStart )
-		pStart = pSav;
-	sal_Bool bGo = pStart == pSav;
-	do
-	{
-		if( bGo )
-			pFloat->GetUpper()->pLower = 0; 	//Die Teilkette ausklinken.
-
-		//Das Ende der Teilkette suchen, unterwegs die Flys abmelden.
-		do
-		{
-			if( bGo )
-			{
-				if ( pFloat->IsCntntFrm() )
-				{
-					if ( pFloat->GetDrawObjs() )
-                        ::lcl_RemoveObjsFromPage( (SwCntntFrm*)pFloat );
-				}
-				else if ( pFloat->IsTabFrm() || pFloat->IsSctFrm() )
-				{
-					SwCntntFrm *pCnt = ((SwLayoutFrm*)pFloat)->ContainsCntnt();
-					if( pCnt )
-					{
-						do
-						{	if ( pCnt->GetDrawObjs() )
-                                ::lcl_RemoveObjsFromPage( pCnt );
-							pCnt = pCnt->GetNextCntntFrm();
-						} while ( pCnt && ((SwLayoutFrm*)pFloat)->IsAnLower( pCnt ) );
-					}
-				}
-				else {
-					ASSERT( !pFloat, "Neuer Float-Frame?" );
-                }
-			}
-			if ( pFloat->GetNext()	)
-			{
-				if( bGo )
-					pFloat->pUpper = NULL;
-				pFloat = pFloat->GetNext();
-				if( !bGo && pFloat == pStart )
-				{
-					bGo = sal_True;
-					pFloat->pPrev->pNext = NULL;
-					pFloat->pPrev = NULL;
-				}
-			}
-			else
-				break;
-
-		} while ( pFloat );
-
-		//Die naechste Teilkette suchen und die Ketten miteinander verbinden.
-		SwFrm *pTmp = pFloat->FindNext();
-		if( bGo )
-			pFloat->pUpper = NULL;
-
-		if( !pLay->IsInFtn() )
-			while( pTmp && pTmp->IsInFtn() )
-				pTmp = pTmp->FindNext();
-
-		if ( !pLay->IsAnLower( pTmp ) )
-			pTmp = 0;
-
-		if ( pTmp && bGo )
-		{
-			pFloat->pNext = pTmp;			//Die beiden Ketten verbinden.
-			pFloat->pNext->pPrev = pFloat;
-		}
-		pFloat = pTmp;
-		bGo = bGo || ( pStart == pFloat );
-	}  while ( pFloat );
-
-	return bGo ? pStart : NULL;
-}
 
 // --> OD 2004-11-29 #115759# - add also drawing objects to page and at-fly
 // anchored objects to page
@@ -2610,120 +1858,11 @@ void MA_FASTCALL lcl_AddObjsToPage( SwFrm* _pFrm, SwPageFrm* _pPage )
                 pCnt = pCnt->GetNextCntntFrm();
             }
         }
-        // <--
-        // --> OD 2004-11-29 #115759# - remove also drawing objects from page
-        else if ( pObj->ISA(SwAnchoredDrawObject) )
-        {
             if (pObj->GetFrmFmt().GetAnchor().GetAnchorId() != FLY_AS_CHAR)
             {
                 pObj->InvalidateObjPos();
                 _pPage->AppendDrawObjToPage(
                                 *(static_cast<SwAnchoredDrawObject*>(pObj)) );
-            }
-        }
-        // <--
-	}
-}
-
-void RestoreCntnt( SwFrm *pSav, SwLayoutFrm *pParent, SwFrm *pSibling, bool bGrow )
-{
-	ASSERT( pSav && pParent, "Kein Save oder Parent fuer Restore." );
-    SWRECTFN( pParent )
-
-	//Wenn es bereits FlowFrms unterhalb des neuen Parent gibt, so wird die
-	//Kette, beginnend mit pSav, hinter dem letzten angehaengt.
-	//Die Teile werden kurzerhand insertet und geeignet invalidiert.
-	//Unterwegs werden die Flys der CntntFrms bei der Seite angemeldet.
-
-	SwPageFrm *pPage = pParent->FindPageFrm();
-
-	if ( pPage )
-		pPage->InvalidatePage( pPage ); //Invalides Layout anmelden.
-
-	//Vorgaenger feststellen und die Verbindung herstellen bzw. initialisieren.
-	pSav->pPrev = pSibling;
-	SwFrm* pNxt;
-	if ( pSibling )
-	{
-		pNxt = pSibling->pNext;
-		pSibling->pNext = pSav;
-		pSibling->_InvalidatePrt();
-		((SwCntntFrm*)pSibling)->InvalidatePage( pPage );//Invaliden Cntnt anmelden.
-		if ( ((SwCntntFrm*)pSibling)->GetFollow() )
-			pSibling->Prepare( PREP_CLEAR, 0, sal_False );
-	}
-	else
-	{	pNxt = pParent->pLower;
-		pParent->pLower = pSav;
-		pSav->pUpper = pParent;		//Schon mal setzen, sonst ist fuer das
-									//invalidate der Parent (z.B. ein Fly) nicht klar.
-		//Invaliden Cntnt anmelden.
-		if ( pSav->IsCntntFrm() )
-			((SwCntntFrm*)pSav)->InvalidatePage( pPage );
-		else
-		{   // pSav koennte auch ein leerer SectFrm sein
-			SwCntntFrm* pCnt = pParent->ContainsCntnt();
-			if( pCnt )
-				pCnt->InvalidatePage( pPage );
-		}
-	}
-
-	//Der Parent muss entsprechend gegrow'ed werden.
-	SwTwips nGrowVal = 0;
-	SwFrm* pLast;
-	do
-	{	pSav->pUpper = pParent;
-		nGrowVal += (pSav->Frm().*fnRect->fnGetHeight)();
-		pSav->_InvalidateAll();
-
-        //Jetzt die Flys anmelden, fuer TxtFrms gleich geeignet invalidieren.
-		if ( pSav->IsCntntFrm() )
-		{
-			if ( pSav->IsTxtFrm() &&
-				 ((SwTxtFrm*)pSav)->GetCacheIdx() != USHRT_MAX )
-				((SwTxtFrm*)pSav)->Init();	//Ich bin sein Freund.
-
-			if ( pPage && pSav->GetDrawObjs() )
-                ::lcl_AddObjsToPage( (SwCntntFrm*)pSav, pPage );
-		}
-		else
-		{	SwCntntFrm *pBlub = ((SwLayoutFrm*)pSav)->ContainsCntnt();
-			if( pBlub )
-			{
-				do
-				{	if ( pPage && pBlub->GetDrawObjs() )
-                        ::lcl_AddObjsToPage( pBlub, pPage );
-					if( pBlub->IsTxtFrm() && ((SwTxtFrm*)pBlub)->HasFtn() &&
-				 		((SwTxtFrm*)pBlub)->GetCacheIdx() != USHRT_MAX )
-						((SwTxtFrm*)pBlub)->Init();	//Ich bin sein Freund.
-					pBlub = pBlub->GetNextCntntFrm();
-				} while ( pBlub && ((SwLayoutFrm*)pSav)->IsAnLower( pBlub ));
-			}
-		}
-		pLast = pSav;
-		pSav = pSav->GetNext();
-
-	} while ( pSav );
-
-	if( pNxt )
-	{
-		pLast->pNext = pNxt;
-		pNxt->pPrev = pLast;
-	}
-
-	if ( bGrow )
-		pParent->Grow( nGrowVal );
-}
-
-/*************************************************************************
-|*
-|*	SqRt()				Berechnung der Quadratwurzel, damit die math.lib
-|*		nicht auch noch dazugelinkt werden muss.
-|*
-|*************************************************************************/
-
-sal_uLong MA_FASTCALL SqRt( BigInt nX )
-{
 	BigInt nErg = 1;
 
 	if ( !nX.IsNeg() )
@@ -2746,15 +1885,6 @@ SwPageFrm * MA_FASTCALL InsertNewPage( SwPageDesc &rDesc, SwFrm *pUpper,
 {
 	SwPageFrm *pRet;
 	SwDoc *pDoc = ((SwLayoutFrm*)pUpper)->GetFmt()->GetDoc();
-	SwFrmFmt *pFmt = bOdd ? rDesc.GetRightFmt() : rDesc.GetLeftFmt();
-	//Wenn ich kein FrmFmt fuer die Seite gefunden habe, muss ich eben
-	//eine Leerseite einfuegen.
-	if ( !pFmt )
-	{
-		pFmt = bOdd ? rDesc.GetLeftFmt() : rDesc.GetRightFmt();
-		ASSERT( pFmt, "Descriptor without any format?!" );
-		bInsertEmpty = !bInsertEmpty;
-	}
 	if( bInsertEmpty )
 	{
 		SwPageDesc *pTmpDesc = pSibling && pSibling->GetPrev() ?
@@ -2820,15 +1950,6 @@ void MA_FASTCALL lcl_Regist( SwPageFrm *pPage, const SwFrm *pAnch )
              pObj->GetDrawObj()->GetOrdNum() < pFly->GetVirtDrawObj()->GetOrdNum() &&
              pObj->GetDrawObj()->GetPage() )
         {
-            //#i119945# set pFly's OrdNum to pObj's. So when pFly is removed by Undo, the original OrdNum will not be changed.
-            pObj->DrawObj()->GetPage()->SetObjectOrdNum( pFly->GetVirtDrawObj()->GetOrdNumDirect(),
-                                                         pObj->GetDrawObj()->GetOrdNumDirect() );
-        }
-	}
-}
-
-void RegistFlys( SwPageFrm *pPage, const SwLayoutFrm *pLay )
-{
 	if ( pLay->GetDrawObjs() )
 		::lcl_Regist( pPage, pLay );
 	const SwFrm *pFrm = pLay->Lower();
@@ -2842,91 +1963,6 @@ void RegistFlys( SwPageFrm *pPage, const SwLayoutFrm *pLay )
 	}
 }
 
-/*************************************************************************
-|*
-|*	void Notify()
-|*
-|*	Beschreibung		Benachrichtigt den Hintergrund je nach der
-|*		Veraenderung zwischen altem und neuem Rechteck.
-|*
-|*************************************************************************/
-
-void Notify( SwFlyFrm *pFly, SwPageFrm *pOld, const SwRect &rOld,
-             const SwRect* pOldPrt )
-{
-    const SwRect aFrm( pFly->GetObjRectWithSpaces() );
-	if ( rOld.Pos() != aFrm.Pos() )
-	{	//Positionsaenderung, alten und neuen Bereich invalidieren
-		if ( rOld.HasArea() &&
-			 rOld.Left()+pFly->GetFmt()->GetLRSpace().GetLeft() < WEIT_WECH )
-		{
-			pFly->NotifyBackground( pOld, rOld, PREP_FLY_LEAVE );
-		}
-		pFly->NotifyBackground( pFly->FindPageFrm(), aFrm, PREP_FLY_ARRIVE );
-	}
-	else if ( rOld.SSize() != aFrm.SSize() )
-	{	//Groessenaenderung, den Bereich der Verlassen wurde bzw. jetzt
-		//ueberdeckt wird invalidieren.
-		//Der Einfachheit halber wird hier bewusst jeweils ein Twip
-		//unnoetig invalidiert.
-
-		ViewShell *pSh = pFly->getRootFrm()->GetCurrShell();
-		if( pSh && rOld.HasArea() )
-			pSh->InvalidateWindows( rOld );
-
-        // --> OD 2005-08-19 #i51941# - consider case that fly frame isn't
-        // registered at the old page <pOld>
-        SwPageFrm* pPageFrm = pFly->FindPageFrm();
-        if ( pOld != pPageFrm )
-        {
-            pFly->NotifyBackground( pPageFrm, aFrm, PREP_FLY_ARRIVE );
-        }
-        // <--
-
-		if ( rOld.Left() != aFrm.Left() )
-        {
-            SwRect aTmp( rOld );
-			aTmp.Union( aFrm );
-			aTmp.Left(	Min(aFrm.Left(), rOld.Left()) );
-			aTmp.Right( Max(aFrm.Left(), rOld.Left()) );
-			pFly->NotifyBackground( pOld, aTmp, PREP_FLY_CHGD );
-		}
-		SwTwips nOld = rOld.Right();
-		SwTwips nNew = aFrm.Right();
-		if ( nOld != nNew )
-        {
-            SwRect aTmp( rOld );
-			aTmp.Union( aFrm );
-			aTmp.Left(	Min(nNew, nOld) );
-			aTmp.Right( Max(nNew, nOld) );
-			pFly->NotifyBackground( pOld, aTmp, PREP_FLY_CHGD );
-		}
-		if ( rOld.Top() != aFrm.Top() )
-        {
-            SwRect aTmp( rOld );
-			aTmp.Union( aFrm );
-			aTmp.Top(	 Min(aFrm.Top(), rOld.Top()) );
-			aTmp.Bottom( Max(aFrm.Top(), rOld.Top()) );
-			pFly->NotifyBackground( pOld, aTmp, PREP_FLY_CHGD );
-		}
-		nOld = rOld.Bottom();
-		nNew = aFrm.Bottom();
-		if ( nOld != nNew )
-        {
-            SwRect aTmp( rOld );
-			aTmp.Union( aFrm );
-			aTmp.Top(	 Min(nNew, nOld) );
-			aTmp.Bottom( Max(nNew, nOld) );
-			pFly->NotifyBackground( pOld, aTmp, PREP_FLY_CHGD );
-		}
-	}
-    else if ( pOldPrt && *pOldPrt != pFly->Prt() &&
-              pFly->GetFmt()->GetSurround().IsContour() )
-    {
-        // #i24097#
-        pFly->NotifyBackground( pFly->FindPageFrm(), aFrm, PREP_FLY_ARRIVE );
-    }
-}
 
 /*************************************************************************/
 
@@ -2995,181 +2031,6 @@ void MA_FASTCALL lcl_NotifyCntnt( const SdrObject *pThis, SwCntntFrm *pCnt,
 	}
 }
 
-void Notify_Background( const SdrObject* pObj,
-                        SwPageFrm* pPage,
-                        const SwRect& rRect,
-                        const PrepareHint eHint,
-                        const sal_Bool bInva )
-{
-
-	//Wenn der Frm gerade erstmalig sinnvoll positioniert wurde, braucht der
-	//alte Bereich nicht benachrichtigt werden.
-	if ( eHint == PREP_FLY_LEAVE && rRect.Top() == WEIT_WECH )
-		 return;
-
-    SwLayoutFrm* pArea;
-	SwFlyFrm *pFlyFrm = 0;
-	SwFrm* pAnchor;
-	if( pObj->ISA(SwVirtFlyDrawObj) )
-	{
-		pFlyFrm = ((SwVirtFlyDrawObj*)pObj)->GetFlyFrm();
-        pAnchor = pFlyFrm->AnchorFrm();
-	}
-	else
-	{
-		pFlyFrm = NULL;
-        pAnchor = const_cast<SwFrm*>(
-                    GetUserCall(pObj)->GetAnchoredObj( pObj )->GetAnchorFrm() );
-	}
-	if( PREP_FLY_LEAVE != eHint && pAnchor->IsInFly() )
-		pArea = pAnchor->FindFlyFrm();
-	else
-        pArea = pPage;
-	SwCntntFrm *pCnt = 0;
-	if ( pArea )
-	{
-        if( PREP_FLY_ARRIVE != eHint )
-            lcl_CheckFlowBack( pArea, rRect );
-
-		//Es reagieren sowieso nur die auf den Anker folgenden auf den Fly, also
-		//brauchen diese nicht abgeklappert werden.
-		//Ausnahme sind ist natuerlich das LEAVE, denn der Fly koennte ja von
-		//"oben" kommen.
-		// Wenn der Anker auf der vorhergehenden Seite liegt, muss ebenfalls
-		// die gesamte Seite abgearbeitet werden. (47722)
-        // OD 2004-05-13 #i28701# - If the wrapping style has to be considered
-        // on the object positioning, the complete area has to be processed,
-        // because content frames before the anchor frame also have to consider
-        // the object for the text wrapping.
-        // --> OD 2004-08-25 #i3317# - The complete area has always been
-        // processed.
-        {
-			pCnt = pArea->ContainsCntnt();
-        }
-        // <--
-	}
-	SwFrm *pLastTab = 0;
-
-    while ( pCnt && pArea && pArea->IsAnLower( pCnt ) )
-	{
-		::lcl_NotifyCntnt( pObj, pCnt, rRect, eHint );
-		if ( pCnt->IsInTab() )
-		{
-			SwLayoutFrm* pCell = pCnt->GetUpper();
-            // --> OD 2005-01-14 #i40606# - use <GetLastBoundRect()>
-            // instead of <GetCurrentBoundRect()>, because a recalculation
-            // of the bounding rectangle isn't intended here.
-            if ( pCell->IsCellFrm() &&
-                 ( pCell->Frm().IsOver( pObj->GetLastBoundRect() ) ||
-                   pCell->Frm().IsOver( rRect ) ) )
-            // <--
-			{
-				const SwFmtVertOrient &rOri = pCell->GetFmt()->GetVertOrient();
-                if ( text::VertOrientation::NONE != rOri.GetVertOrient() )
-					pCell->InvalidatePrt();
-			}
-			SwTabFrm *pTab = pCnt->FindTabFrm();
-			if ( pTab != pLastTab )
-			{
-				pLastTab = pTab;
-                // --> OD 2005-01-14 #i40606# - use <GetLastBoundRect()>
-                // instead of <GetCurrentBoundRect()>, because a recalculation
-                // of the bounding rectangle isn't intended here.
-                if ( pTab->Frm().IsOver( pObj->GetLastBoundRect() ) ||
-                     pTab->Frm().IsOver( rRect ) )
-                // <--
-				{
-                    if ( !pFlyFrm || !pFlyFrm->IsLowerOf( pTab ) )
-						pTab->InvalidatePrt();
-				}
-			}
-		}
-		pCnt = pCnt->GetNextCntntFrm();
-	}
-// #108745# Sorry, but this causes nothing but trouble. I remove these lines
-// taking the risk that the footer frame will have a wrong height
-//  if( pPage->Lower() )
-//  {
-//      SwFrm* pFrm = pPage->Lower();
-//      while( pFrm->GetNext() )
-//          pFrm = pFrm->GetNext();
-//      if( pFrm->IsFooterFrm() &&
-//          ( ( pFrm->Frm().IsOver( pObj->GetBoundRect() ) ||
-//              pFrm->Frm().IsOver( rRect ) ) ) )
-//           pFrm->InvalidateSize();
-//  }
-    // --> OD 2007-07-24 #128702# - make code robust
-    if ( pPage && pPage->GetSortedObjs() )
-    // <--
-	{
-		pObj->GetOrdNum();
-        const SwSortedObjs &rObjs = *pPage->GetSortedObjs();
-		for ( sal_uInt16 i = 0; i < rObjs.Count(); ++i )
-		{
-            SwAnchoredObject* pAnchoredObj = rObjs[i];
-            if ( pAnchoredObj->ISA(SwFlyFrm) )
-			{
-                if( pAnchoredObj->GetDrawObj() == pObj )
-					continue;
-                SwFlyFrm *pFly = static_cast<SwFlyFrm*>(pAnchoredObj);
-				if ( pFly->Frm().Top() == WEIT_WECH )
-					continue;
-
-				if ( !pFlyFrm ||
-                        (!pFly->IsLowerOf( pFlyFrm ) &&
-						pFly->GetVirtDrawObj()->GetOrdNumDirect() < pObj->GetOrdNumDirect()))
-				{
-					pCnt = pFly->ContainsCntnt();
-					while ( pCnt )
-					{
-						::lcl_NotifyCntnt( pObj, pCnt, rRect, eHint );
-						pCnt = pCnt->GetNextCntntFrm();
-					}
-				}
-				if( pFly->IsFlyLayFrm() )
-				{
-					if( pFly->Lower() && pFly->Lower()->IsColumnFrm() &&
-						pFly->Frm().Bottom() >= rRect.Top() &&
-						pFly->Frm().Top() <= rRect.Bottom() &&
-						pFly->Frm().Right() >= rRect.Left() &&
-						pFly->Frm().Left() <= rRect.Right() )
-					 {
-                        pFly->InvalidateSize();
-					 }
-				}
-				//Flys, die ueber mir liegen muessen/mussten evtl.
-				//ausweichen, wenn sie eine automatische Ausrichtung haben.
-				//das ist unabhaengig von meinem Attribut, weil dies sich
-				//gerade geaendert haben kann und eben deshalb
-				//umformatiert wurde.
-				else if ( pFly->IsFlyAtCntFrm() &&
-						pObj->GetOrdNumDirect() <
-						pFly->GetVirtDrawObj()->GetOrdNumDirect() &&
-                        pFlyFrm && !pFly->IsLowerOf( pFlyFrm ) )
-				{
-					const SwFmtHoriOrient &rH = pFly->GetFmt()->GetHoriOrient();
-                    if ( text::HoriOrientation::NONE != rH.GetHoriOrient() &&
-                            text::HoriOrientation::CENTER != rH.GetHoriOrient() &&
-                            ( !pFly->IsAutoPos() || text::RelOrientation::CHAR != rH.GetRelationOrient() ) &&
-							(pFly->Frm().Bottom() >= rRect.Top() &&
-							pFly->Frm().Top() <= rRect.Bottom()) )
-						pFly->InvalidatePos();
-				}
-			}
-		}
-	}
-	if ( pFlyFrm && pAnchor->GetUpper() && pAnchor->IsInTab() )//MA_FLY_HEIGHT
-		pAnchor->GetUpper()->InvalidateSize();
-
-    // --> OD 2008-01-30 #i82258# - make code robust
-    ViewShell* pSh = 0;
-    if ( bInva && pPage &&
-        0 != (pSh = pPage->getRootFrm()->GetCurrShell()) )
-    {
-        pSh->InvalidateWindows( rRect );
-    }
-    // <--
-}
 
 /*************************************************************************
 |*
@@ -3181,33 +2042,6 @@ void Notify_Background( const SdrObject* pObj,
 
 const SwFrm* GetVirtualUpper( const SwFrm* pFrm, const Point& rPos )
 {
-	if( pFrm->IsTxtFrm() )
-	{
-		pFrm = pFrm->GetUpper();
-		if( !pFrm->Frm().IsInside( rPos ) )
-		{
-			if( pFrm->IsFtnFrm() )
-			{
-				const SwFtnFrm* pTmp = ((SwFtnFrm*)pFrm)->GetFollow();
-				while( pTmp )
-				{
-					if( pTmp->Frm().IsInside( rPos ) )
-						return pTmp;
-					pTmp = pTmp->GetFollow();
-				}
-			}
-			else
-			{
-				SwFlyFrm* pTmp = (SwFlyFrm*)pFrm->FindFlyFrm();
-				while( pTmp )
-				{
-					if( pTmp->Frm().IsInside( rPos ) )
-						return pTmp;
-					pTmp = pTmp->GetNextLink();
-				}
-			}
-		}
-	}
 	return pFrm;
 }
 
@@ -3346,32 +2180,8 @@ SwTwips MA_FASTCALL CalcRowRstHeight( SwLayoutFrm *pRow )
 	return nRstHeight;
 }
 
-const SwFrm* MA_FASTCALL FindPage( const SwRect &rRect, const SwFrm *pPage )
-{
-	if ( !rRect.IsOver( pPage->Frm() ) )
-	{
-        const SwRootFrm* pRootFrm = static_cast<const SwRootFrm*>(pPage->GetUpper());
-        const SwFrm* pTmpPage = pRootFrm ? pRootFrm->GetPageAtPos( rRect.TopLeft(), &rRect.SSize(), true ) : 0;
-        if ( pTmpPage )
-            pPage = pTmpPage;
-    }
-
-    return pPage;
-}
 
 #include <svl/smplhint.hxx>
-class SwFrmHolder : private SfxListener
-{
-    SwFrm* pFrm;
-    bool bSet;
-    virtual void Notify( SfxBroadcaster& rBC, const SfxHint& rHint );
-public:
-    SwFrmHolder() : pFrm(0), bSet(false) {}
-    void SetFrm( SwFrm* pHold );
-    SwFrm* GetFrm() { return pFrm; }
-    void Reset();
-    bool IsSet() { return bSet; }
-};
 
 void SwFrmHolder::SetFrm( SwFrm* pHold )
 {
@@ -3380,13 +2190,6 @@ void SwFrmHolder::SetFrm( SwFrm* pHold )
     StartListening(*pHold);
 }
 
-void SwFrmHolder::Reset()
-{
-    if (pFrm)
-        EndListening(*pFrm);
-    bSet = false;
-    pFrm = 0;
-}
 
 void SwFrmHolder::Notify( SfxBroadcaster& rBC, const SfxHint& rHint )
 {
@@ -3397,114 +2200,7 @@ void SwFrmHolder::Notify( SfxBroadcaster& rBC, const SfxHint& rHint )
     }
 }
 
-SwFrm* GetFrmOfModify( const SwRootFrm* pLayout, SwModify const& rMod, sal_uInt16 const nFrmType,
-        const Point* pPoint, const SwPosition *pPos, const sal_Bool bCalcFrm )
-{
-	SwFrm *pMinFrm = 0, *pTmpFrm;
-    SwFrmHolder aHolder;
-	SwRect aCalcRect;
-    bool bClientIterChanged = false;
 
-	SwIterator<SwFrm,SwModify> aIter( rMod );
-	do {
-		pMinFrm = 0;
-        aHolder.Reset();
-        sal_uInt64 nMinDist = 0;
-        bClientIterChanged = false;
-
-		for( pTmpFrm = aIter.First(); pTmpFrm; pTmpFrm = aIter.Next() )
-        {
-			if( pTmpFrm->GetType() & nFrmType &&
-                ( !pLayout || pLayout == pTmpFrm->getRootFrm() ) &&
-				(!pTmpFrm->IsFlowFrm() ||
-				 !SwFlowFrm::CastFlowFrm( pTmpFrm )->IsFollow() ))
-			{
-				if( pPoint )
-				{
-                    // watch for Frm being deleted
-                    if ( pMinFrm )
-                        aHolder.SetFrm( pMinFrm );
-                    else
-                        aHolder.Reset();
-
-					if( bCalcFrm )
-                    {
-                        // --> OD 2005-03-04 #b6234250# - format parent Writer
-                        // fly frame, if it isn't been formatted yet.
-                        // Note: The Writer fly frame could be the frame itself.
-                        SwFlyFrm* pFlyFrm( pTmpFrm->FindFlyFrm() );
-                        if ( pFlyFrm &&
-                             pFlyFrm->Frm().Pos().X() == WEIT_WECH &&
-                             pFlyFrm->Frm().Pos().Y() == WEIT_WECH )
-                        {
-                            SwObjectFormatter::FormatObj( *pFlyFrm );
-                        }
-                        // <--
-                        pTmpFrm->Calc();
-                    }
-
-                    // #127369#
-                    // aIter.IsChanged checks if the current pTmpFrm has been deleted while
-                    // it is the current iterator
-                    // FrmHolder watches for deletion of the current pMinFrm
-                    if( aIter.IsChanged() || ( aHolder.IsSet() && !aHolder.GetFrm() ) )
-                    {
-                        // restart iteration
-                        bClientIterChanged = true;
-                        break;
-                    }
-
-					// bei Flys ggfs. ueber den Parent gehen wenn sie selbst
-					// nocht nicht "formatiert" sind
-					if( !bCalcFrm && nFrmType & FRM_FLY &&
-                        ((SwFlyFrm*)pTmpFrm)->GetAnchorFrm() &&
-						WEIT_WECH == pTmpFrm->Frm().Pos().X() &&
-						WEIT_WECH == pTmpFrm->Frm().Pos().Y() )
-                        aCalcRect = ((SwFlyFrm*)pTmpFrm)->GetAnchorFrm()->Frm();
-					else
-						aCalcRect = pTmpFrm->Frm();
-
-                    if ( aCalcRect.IsInside( *pPoint ) )
-                    {
-					    pMinFrm = pTmpFrm;
-						break;
-                    }
-
-                    // Point not in rectangle. Compare distances:
-                    const Point aCalcRectCenter = aCalcRect.Center();
-                    const Point aDiff = aCalcRectCenter - *pPoint;
-                    const sal_uInt64 nCurrentDist = aDiff.X() * aDiff.X() + aDiff.Y() * aDiff.Y(); // opt: no sqrt
-                    if ( !pMinFrm || nCurrentDist < nMinDist )
-                    {
-        				pMinFrm = pTmpFrm;
-	        			nMinDist = nCurrentDist;
-                    }
-				}
-				else
-				{
-					// Wenn kein pPoint angegeben ist, dann reichen
-					// wir irgendeinen raus: den ersten!
-					pMinFrm = pTmpFrm;
-					break;
-				}
-			}
-        }
-	} while( bClientIterChanged );
-
-	if( pPos && pMinFrm && pMinFrm->IsTxtFrm() )
-		return ((SwTxtFrm*)pMinFrm)->GetFrmAtPos( *pPos );
-
-	return pMinFrm;
-}
-
-sal_Bool IsExtraData( const SwDoc *pDoc )
-{
-	const SwLineNumberInfo &rInf = pDoc->GetLineNumberInfo();
-	return rInf.IsPaintLineNumbers() ||
-		   rInf.IsCountInFlys() ||
-           ((sal_Int16)SW_MOD()->GetRedlineMarkPos() != text::HoriOrientation::NONE &&
-			pDoc->GetRedlineTbl().Count());
-}
 
 // OD 22.09.2003 #110978#
 const SwRect SwPageFrm::PrtWithoutHeaderAndFooter() const
@@ -3572,29 +2268,6 @@ void GetSpacingValuesOfFrm( const SwFrm& rFrm,
     }
 }
 
-/** method to get the content of the table cell, skipping content from nested tables
-*/
-const SwCntntFrm* GetCellCntnt( const SwLayoutFrm& rCell )
-{
-    const SwCntntFrm* pCntnt = rCell.ContainsCntnt();
-    const SwTabFrm* pTab = rCell.FindTabFrm();
-
-    while ( pCntnt && rCell.IsAnLower( pCntnt ) )
-    {
-        const SwTabFrm* pTmpTab = pCntnt->FindTabFrm();
-        if ( pTmpTab != pTab )
-        {
-            pCntnt = pTmpTab->FindLastCntnt();
-            if ( pCntnt )
-
-                pCntnt = pCntnt->FindNextCnt();
-
-		}
-		else
-			break;
-	}
-	return pCntnt;
-}
 
 /** Can be used to check if a frame has been deleted
  */

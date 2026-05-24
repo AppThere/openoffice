@@ -47,47 +47,6 @@
 #include <comcore.hrc>
 #include <docsh.hxx>
 
-class SwRedlineSaveData: public SwUndRng, public SwRedlineData, private SwUndoSaveSection
-{
-public:
-    SwRedlineSaveData(
-        SwComparePosition eCmpPos,
-        const SwPosition& rSttPos,
-        const SwPosition& rEndPos,
-        SwRedline& rRedl,
-        sal_Bool bCopyNext );
-
-    ~SwRedlineSaveData();
-
-    void RedlineToDoc( SwPaM& rPam );
-
-    SwNodeIndex* GetMvSttIdx() const
-    {
-        return SwUndoSaveSection::GetMvSttIdx();
-    }
-
-#ifdef DBG_UTIL
-    sal_uInt16 nRedlineCount;
-#endif
-};
-
-SV_IMPL_PTRARR( SwRedlineSaveDatas, SwRedlineSaveDataPtr )
-
-
-//------------------------------------------------------------
-
-// Diese Klasse speichert den Pam als sal_uInt16's und kann diese wieder zu
-
-// einem PaM zusammensetzen
-SwUndRng::SwUndRng()
-	: nSttNode( 0 ), nEndNode( 0 ), nSttCntnt( 0 ), nEndCntnt( 0 )
-{
-}
-
-SwUndRng::SwUndRng( const SwPaM& rPam )
-{
-	SetValues( rPam );
-}
 
 void SwUndRng::SetValues( const SwPaM& rPam )
 {
@@ -136,13 +95,6 @@ void SwUndRng::SetPaM( SwPaM & rPam, sal_Bool bCorrToCntnt ) const
 		rPam.GetPoint()->nContent.Assign( 0, 0 );
 }
 
-SwPaM & SwUndRng::AddUndoRedoPaM(
-        ::sw::UndoRedoContext & rContext, bool const bCorrToCntnt) const
-{
-    SwPaM & rPaM( rContext.GetCursorSupplier().CreateNewShellCursor() );
-    SetPaM( rPaM, bCorrToCntnt );
-    return rPaM;
-}
 
 
 //------------------------------------------------------------
@@ -166,18 +118,6 @@ void SwUndo::RemoveIdxFromRange( SwPaM& rPam, sal_Bool bMoveNext )
 		if( pEnd != rPam.GetPoint() )
 			rPam.Exchange();
 
-		SwNodeIndex aStt( rPam.GetMark()->nNode );
-		SwNodeIndex aEnd( rPam.GetPoint()->nNode );
-
-		if( !rPam.Move( fnMoveForward ) )
-		{
-			rPam.Exchange();
-			if( !rPam.Move( fnMoveBackward ) )
-			{
-				rPam.GetPoint()->nNode = rPam.GetDoc()->GetNodes().GetEndOfPostIts();
-				rPam.GetPoint()->nContent.Assign( 0, 0 );
-			}
-		}
 
 		rPam.GetDoc()->CorrAbs( aStt, aEnd, *rPam.GetPoint(), sal_True );
 	}
@@ -193,12 +133,6 @@ void SwUndo::RemoveIdxRel( sal_uLong nIdx, const SwPosition& rPos )
 	::PaMCorrRel( aIdx, rPos );
 }
 
-SwUndo::SwUndo(SwUndoId const nId)
-    : m_nId(nId), nOrigRedlineMode(nsRedlineMode_t::REDLINE_NONE),
-      bCacheComment(true), pComment(NULL)
-{
-}
-
 bool SwUndo::IsDelBox() const
 {
     return GetId() == UNDO_COL_DELETE || GetId() == UNDO_ROW_DELETE ||
@@ -211,31 +145,6 @@ SwUndo::~SwUndo()
 }
 
 
-class UndoRedoRedlineGuard
-{
-public:
-    UndoRedoRedlineGuard(::sw::UndoRedoContext & rContext, SwUndo & rUndo)
-        : m_rRedlineAccess(rContext.GetDoc())
-        , m_eMode(m_rRedlineAccess.GetRedlineMode())
-    {
-        RedlineMode_t const eTmpMode =
-            static_cast<RedlineMode_t>(rUndo.GetRedlineMode());
-        if ((nsRedlineMode_t::REDLINE_SHOW_MASK & eTmpMode) !=
-            (nsRedlineMode_t::REDLINE_SHOW_MASK & m_eMode))
-        {
-            m_rRedlineAccess.SetRedlineMode( eTmpMode );
-        }
-        m_rRedlineAccess.SetRedlineMode_intern( static_cast<RedlineMode_t>(
-                eTmpMode | nsRedlineMode_t::REDLINE_IGNORE) );
-    }
-    ~UndoRedoRedlineGuard()
-    {
-        m_rRedlineAccess.SetRedlineMode(m_eMode);
-    }
-private:
-    IDocumentRedlineAccess & m_rRedlineAccess;
-    RedlineMode_t const m_eMode;
-};
 
 void SwUndo::Undo()
 {
@@ -267,15 +176,6 @@ void SwUndo::RedoWithContext(SfxUndoContext & rContext)
     RedoImpl(*pContext);
 }
 
-void SwUndo::Repeat(SfxRepeatTarget & rContext)
-{
-    ::sw::RepeatContext *const pRepeatContext(
-            dynamic_cast< ::sw::RepeatContext * >(& rContext));
-    OSL_ASSERT(pRepeatContext);
-    if (!pRepeatContext) { return; }
-    RepeatImpl(*pRepeatContext);
-}
-
 sal_Bool SwUndo::CanRepeat(SfxRepeatTarget & rContext) const
 {
     ::sw::RepeatContext *const pRepeatContext(
@@ -299,37 +199,7 @@ String SwUndo::GetComment() const
 {
     String aResult;
 
-    if (bCacheComment)
-    {
-        if (! pComment)
-        {
-            pComment = new String(SW_RES(UNDO_BASE + GetId()));
 
-            SwRewriter aRewriter = GetRewriter();
-
-            *pComment = aRewriter.Apply(*pComment);
-        }
-
-        aResult = *pComment;
-    }
-    else
-    {
-        aResult = String(SW_RES(UNDO_BASE + GetId()));
-
-        SwRewriter aRewriter = GetRewriter();
-
-        aResult = aRewriter.Apply(aResult);
-    }
-
-    return aResult;
-}
-
-SwRewriter SwUndo::GetRewriter() const
-{
-    SwRewriter aResult;
-
-    return aResult;
-}
 
 
 //------------------------------------------------------------
@@ -385,13 +255,6 @@ void SwUndoSaveCntnt::MoveToUndoNds( SwPaM& rPaM, SwNodeIndex* pNodeIdx,
 	sal_uLong nTmpMvNode = aPos.nNode.GetIndex();
 	xub_StrLen nTmpMvCntnt = aPos.nContent.GetIndex();
 
-	if( pCpyNd || pEndNdIdx )
-	{
-		SwNodeRange aRg( pStt->nNode, 0, pEnd->nNode, 1 );
-		rDoc.GetNodes()._MoveNodes( aRg, rNds, aPos.nNode, sal_False );
-		aPos.nContent = 0;
-		aPos.nNode--;
-	}
 	else
     {
         rDoc.GetNodes().MoveRange( rPaM, aPos, rNds );
@@ -425,19 +288,6 @@ void SwUndoSaveCntnt::MoveToUndoNds( SwPaM& rPaM, SwNodeIndex* pNodeIdx,
 	if( pEndCntIdx )
 		*pEndCntIdx = aPos.nContent.GetIndex();
 
-	// alte Position
-	aPos.nNode = nTmpMvNode;
-	if( pNodeIdx )
-		*pNodeIdx = aPos.nNode;
-
-	if( pCntIdx )
-	{
-		SwCntntNode* pCNd = aPos.nNode.GetNode().GetCntntNode();
-		if( pCNd )
-			pCntIdx->Assign( pCNd, nTmpMvCntnt );
-		else
-			pCntIdx->Assign( 0, 0 );
-	}
 }
 
 void SwUndoSaveCntnt::MoveFromUndoNds( SwDoc& rDoc, sal_uLong nNodeIdx,

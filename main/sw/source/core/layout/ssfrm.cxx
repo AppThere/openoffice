@@ -415,38 +415,6 @@ const SwFrmFmt * SwLayoutFrm::GetFmt() const
     return static_cast< const SwFlyFrmFmt * >( GetDep() );
 }
 
-SwFrmFmt * SwLayoutFrm::GetFmt()
-{
-    return static_cast< SwFlyFrmFmt * >( GetDep() );
-}
-
-
-/*************************************************************************
-|*
-|*	  SwLayoutFrm::SetFrmFmt()
-|*
-|*************************************************************************/
-
-
-void SwLayoutFrm::SetFrmFmt( SwFrmFmt *pNew )
-{
-	if ( pNew != GetFmt() )
-	{
-		SwFmtChg aOldFmt( GetFmt() );
-		pNew->Add( this );
-		SwFmtChg aNewFmt( pNew );
-		ModifyNotification( &aOldFmt, &aNewFmt );
-	}
-}
-
-/*************************************************************************
-|*                  SwCntntFrm::SwCntntFrm()
-|*************************************************************************/
-SwCntntFrm::SwCntntFrm( SwCntntNode * const pCntnt, SwFrm* pSib ) :
-	SwFrm( pCntnt, pSib ),
-	SwFlowFrm( (SwFrm&)*this )
-{
-}
 
 /*************************************************************************
 |*                  SwCntntFrm::~SwCntntFrm()

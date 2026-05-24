@@ -53,22 +53,6 @@ SwDropDownFieldType::~SwDropDownFieldType()
 {
 }
 
-SwFieldType * SwDropDownFieldType::Copy() const
-{
-    return new SwDropDownFieldType;
-}
-
-SwDropDownField::SwDropDownField(SwFieldType * pTyp)
-    : SwField(pTyp, 0, LANGUAGE_SYSTEM)
-{
-}
-
-SwDropDownField::SwDropDownField(const SwDropDownField & rSrc)
-    : SwField(rSrc.GetTyp(), rSrc.GetFormat(), rSrc.GetLanguage()),
-      aValues(rSrc.aValues), aSelectedItem(rSrc.aSelectedItem),
-      aName(rSrc.aName), aHelp(rSrc.aHelp), aToolTip(rSrc.aToolTip)
-{
-}
 
 SwDropDownField::~SwDropDownField()
 {
@@ -89,27 +73,14 @@ String SwDropDownField::Expand() const
     return sSelect;
 }
 
-SwField * SwDropDownField::Copy() const
-{
-    return new SwDropDownField(*this);
-}
 
 const String & SwDropDownField::GetPar1() const
 {
     return GetSelectedItem();
-}
-
-String SwDropDownField::GetPar2() const
-{
     return GetName();
 }
 
 void SwDropDownField::SetPar1(const String & rStr)
-{
-    SetSelectedItem(rStr);
-}
-
-void SwDropDownField::SetPar2(const String & rName)
 {
     SetName(rName);
 }

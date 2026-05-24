@@ -163,40 +163,6 @@ IMPL_LINK_INLINE_END( SwJavaEditDialog, PrevHdl, Button *, EMPTYARG )
 
 
 
-IMPL_LINK_INLINE_START( SwJavaEditDialog, NextHdl, Button *, EMPTYARG )
-{
-	SetFld();
-	pMgr->GoNext();
-	pFld = (SwScriptField*)pMgr->GetCurFld();
-	CheckTravel();
-	RadioButtonHdl(NULL);
-
-	return 0;
-}
-IMPL_LINK_INLINE_END( SwJavaEditDialog, NextHdl, Button *, EMPTYARG )
-
-/*------------------------------------------------------------------------
- Beschreibung:
-------------------------------------------------------------------------*/
-
-
-
-IMPL_LINK( SwJavaEditDialog, OKHdl, Button *, EMPTYARG )
-{
-	SetFld();
-	EndDialog( RET_OK );
-	return 0;
-}
-
-/*------------------------------------------------------------------------
- Beschreibung:
-------------------------------------------------------------------------*/
-
-
-
-void SwJavaEditDialog::Apply()
-{
-}
 
 /*------------------------------------------------------------------------
  Beschreibung:
@@ -343,19 +309,3 @@ IMPL_LINK( SwJavaEditDialog, InsertFileHdl, PushButton *, pBtn )
     return 0;
 }
 
-IMPL_LINK( SwJavaEditDialog, DlgClosedHdl, sfx2::FileDialogHelper *, EMPTYARG )
-{
-    if ( pFileDlg->GetError() == ERRCODE_NONE )
-    {
-        String sFileName = pFileDlg->GetPath();
-        if ( sFileName.Len() > 0 )
-        {
-            INetURLObject aINetURL( sFileName );
-            if ( INET_PROT_FILE == aINetURL.GetProtocol() )
-                sFileName = aINetURL.PathToFileName();
-        }
-        aUrlED.SetText( sFileName );
-    }
-
-    return 0;
-}

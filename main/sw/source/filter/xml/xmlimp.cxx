@@ -80,66 +80,9 @@ using namespace ::com::sun::star::xforms;
 using namespace ::xmloff::token;
 using namespace ::std;
 
-struct OUStringEquals
-{
-	sal_Bool operator()( const rtl::OUString &r1,
-				    	 const rtl::OUString &r2) const
-	{
-		return r1 == r2;
-	}
-};
-
-//----------------------------------------------------------------------------
-
-enum SwXMLDocTokens
-{
-	XML_TOK_DOC_FONTDECLS,
-	XML_TOK_DOC_STYLES,
-	XML_TOK_DOC_AUTOSTYLES,
-	XML_TOK_DOC_MASTERSTYLES,
-	XML_TOK_DOC_META,
-	XML_TOK_DOC_BODY,
-	XML_TOK_DOC_SCRIPT,
-	XML_TOK_DOC_SETTINGS,
-    XML_TOK_DOC_XFORMS,
-	XML_TOK_OFFICE_END=XML_TOK_UNKNOWN
-};
-
-static __FAR_DATA SvXMLTokenMapEntry aDocTokenMap[] =
-{
-	{ XML_NAMESPACE_OFFICE, XML_FONT_FACE_DECLS,     XML_TOK_DOC_FONTDECLS	},
-	{ XML_NAMESPACE_OFFICE, XML_STYLES,	        XML_TOK_DOC_STYLES		},
-	{ XML_NAMESPACE_OFFICE, XML_AUTOMATIC_STYLES, XML_TOK_DOC_AUTOSTYLES	},
-	{ XML_NAMESPACE_OFFICE, XML_MASTER_STYLES,	 XML_TOK_DOC_MASTERSTYLES	},
-	{ XML_NAMESPACE_OFFICE, XML_META, 		    XML_TOK_DOC_META		},
-	{ XML_NAMESPACE_OFFICE, XML_BODY, 		    XML_TOK_DOC_BODY		},
-	{ XML_NAMESPACE_OFFICE, XML_SCRIPTS,	    XML_TOK_DOC_SCRIPT		},
-	{ XML_NAMESPACE_OFFICE, XML_SETTINGS,	    XML_TOK_DOC_SETTINGS	},
-    { XML_NAMESPACE_XFORMS, XML_MODEL,          XML_TOK_DOC_XFORMS      },
-	XML_TOKEN_MAP_END
-};
 
 // ----------------------------------------------------------------------------
 
-class SwXMLBodyContext_Impl : public SvXMLImportContext
-{
-	const SwXMLImport& GetSwImport() const
-		{ return (const SwXMLImport&)GetImport(); }
-	SwXMLImport& GetSwImport() { return (SwXMLImport&)GetImport(); }
-
-public:
-
-	SwXMLBodyContext_Impl( SwXMLImport& rImport, sal_uInt16 nPrfx,
-				const OUString& rLName,
-				const Reference< xml::sax::XAttributeList > & xAttrList );
-	virtual ~SwXMLBodyContext_Impl();
-
-	TYPEINFO();
-
-	virtual SvXMLImportContext *CreateChildContext( sal_uInt16 nPrefix,
-				const OUString& rLocalName,
-				const Reference< xml::sax::XAttributeList > & xAttrList );
-};
 
 SwXMLBodyContext_Impl::SwXMLBodyContext_Impl( SwXMLImport& rImport,
 				sal_uInt16 nPrfx, const OUString& rLName,
@@ -148,19 +91,7 @@ SwXMLBodyContext_Impl::SwXMLBodyContext_Impl( SwXMLImport& rImport,
 {
 }
 
-SwXMLBodyContext_Impl::~SwXMLBodyContext_Impl()
-{
-}
 
-TYPEINIT1( SwXMLBodyContext_Impl, SvXMLImportContext );
-
-SvXMLImportContext *SwXMLBodyContext_Impl::CreateChildContext(
-		sal_uInt16 /*nPrefix*/,
-		const OUString& rLocalName,
-		const Reference< xml::sax::XAttributeList > & /*xAttrList*/ )
-{
-	return GetSwImport().CreateBodyContentContext( rLocalName );
-}
 
 // ----------------------------------------------------------------------------
 
@@ -175,118 +106,11 @@ protected:
 // <--
 	const SwXMLImport& GetSwImport() const
 		{ return (const SwXMLImport&)GetImport(); }
-	SwXMLImport& GetSwImport() { return (SwXMLImport&)GetImport(); }
 
-public:
-
-	SwXMLDocContext_Impl( SwXMLImport& rImport, sal_uInt16 nPrfx,
-				const OUString& rLName,
-				const Reference< xml::sax::XAttributeList > & xAttrList );
-	virtual ~SwXMLDocContext_Impl();
-
-	TYPEINFO();
-
-	virtual SvXMLImportContext *CreateChildContext( sal_uInt16 nPrefix,
-				const OUString& rLocalName,
-				const Reference< xml::sax::XAttributeList > & xAttrList );
-};
-
-SwXMLDocContext_Impl::SwXMLDocContext_Impl( SwXMLImport& rImport,
-				sal_uInt16 nPrfx, const OUString& rLName,
-				const Reference< xml::sax::XAttributeList > & /*xAttrList*/ ) :
-	SvXMLImportContext( rImport, nPrfx, rLName )
-{
-}
-
-SwXMLDocContext_Impl::~SwXMLDocContext_Impl()
-{
 }
 
 TYPEINIT1( SwXMLDocContext_Impl, SvXMLImportContext );
 
-SvXMLImportContext *SwXMLDocContext_Impl::CreateChildContext(
-		sal_uInt16 nPrefix,
-		const OUString& rLocalName,
-		const Reference< xml::sax::XAttributeList > & xAttrList )
-{
-	SvXMLImportContext *pContext = 0;
-
-	const SvXMLTokenMap& rTokenMap = GetSwImport().GetDocElemTokenMap();
-	switch( rTokenMap.Get( nPrefix, rLocalName ) )
-	{
-	case XML_TOK_DOC_FONTDECLS:
-		pContext = GetSwImport().CreateFontDeclsContext( rLocalName,
-															 xAttrList );
-		break;
-	case XML_TOK_DOC_STYLES:
-		GetSwImport().GetProgressBarHelper()->Increment( PROGRESS_BAR_STEP );
-		pContext = GetSwImport().CreateStylesContext( rLocalName, xAttrList,
-													  sal_False );
-		break;
-	case XML_TOK_DOC_AUTOSTYLES:
-		// don't use the autostyles from the styles-document for the progress
-		if ( ! IsXMLToken( GetLocalName(), XML_DOCUMENT_STYLES ) )
-            GetSwImport().GetProgressBarHelper()->Increment
-                ( PROGRESS_BAR_STEP );
-		pContext = GetSwImport().CreateStylesContext( rLocalName, xAttrList,
-													  sal_True );
-		break;
-//	case XML_TOK_DOC_USESTYLES:
-//		pContext = GetSwImport().CreateUseStylesContext( rLocalName,
-//														 xAttrList );
-//		break;
-	case XML_TOK_DOC_MASTERSTYLES:
-		pContext = GetSwImport().CreateMasterStylesContext( rLocalName,
-														    xAttrList );
-		break;
-	case XML_TOK_DOC_META:
-        DBG_WARNING("XML_TOK_DOC_META: should not have come here, maybe document is invalid?");
-		break;
-	case XML_TOK_DOC_SCRIPT:
-		pContext = GetSwImport().CreateScriptContext( rLocalName );
-		break;
-	case XML_TOK_DOC_BODY:
-		GetSwImport().GetProgressBarHelper()->Increment( PROGRESS_BAR_STEP );
-		pContext = new SwXMLBodyContext_Impl( GetSwImport(), nPrefix,
-											  rLocalName, xAttrList );
-		break;
-	case XML_TOK_DOC_SETTINGS:
-		pContext = new XMLDocumentSettingsContext( GetImport(), nPrefix, rLocalName, xAttrList );
-		break;
-    case XML_TOK_DOC_XFORMS:
-        pContext = createXFormsModelContext(GetImport(), nPrefix, rLocalName);
-        break;
-	}
-
-	if( !pContext )
-		pContext = new SvXMLImportContext( GetImport(), nPrefix, rLocalName );
-
-
-	return pContext;
-}
-
-// --> OD 2006-10-11 #i69629#
-// new subclass <SwXMLOfficeDocContext_Impl> of class <SwXMLDocContext_Impl>
-class SwXMLOfficeDocContext_Impl :
-         public SwXMLDocContext_Impl, public SvXMLMetaDocumentContext
-{
-public:
-
-    SwXMLOfficeDocContext_Impl( SwXMLImport& rImport,
-                sal_uInt16 nPrfx,
-                const OUString& rLName,
-                const Reference< xml::sax::XAttributeList > & xAttrList,
-                const Reference< document::XDocumentProperties >& xDocProps,
-                const Reference< xml::sax::XDocumentHandler >& xDocBuilder);
-    virtual ~SwXMLOfficeDocContext_Impl();
-
-    TYPEINFO();
-
-    virtual SvXMLImportContext *CreateChildContext(
-                sal_uInt16 nPrefix,
-                const OUString& rLocalName,
-                const Reference< xml::sax::XAttributeList > & xAttrList );
-};
 
 SwXMLOfficeDocContext_Impl::SwXMLOfficeDocContext_Impl(
                 SwXMLImport& rImport,
@@ -314,43 +138,9 @@ SvXMLImportContext* SwXMLOfficeDocContext_Impl::CreateChildContext(
 {
     const SvXMLTokenMap& rTokenMap = GetSwImport().GetDocElemTokenMap();
 
-    // assign paragraph styles to list levels of outline style after all styles
-    // are imported and finished. This is the case, when <office:body> starts
-    // in flat OpenDocument file format.
-    {
-        if ( rTokenMap.Get( nPrefix, rLocalName ) == XML_TOK_DOC_BODY )
-        {
-            GetImport().GetTextImport()->SetOutlineStyles( sal_True );
-        }
-    }
-
-    // behave like meta base class iff we encounter office:meta
-	if ( XML_TOK_DOC_META == rTokenMap.Get( nPrefix, rLocalName ) ) {
-        return SvXMLMetaDocumentContext::CreateChildContext(
-                    nPrefix, rLocalName, xAttrList );
-    } else {
-        return SwXMLDocContext_Impl::CreateChildContext(
-                    nPrefix, rLocalName, xAttrList );
-    }
 }
 // <--
 
-// --> OD 2006-10-11 #i69629#
-// new subclass <SwXMLDocStylesContext_Impl> of class <SwXMLDocContext_Impl>
-class SwXMLDocStylesContext_Impl : public SwXMLDocContext_Impl
-{
-public:
-
-    SwXMLDocStylesContext_Impl( SwXMLImport& rImport,
-                                sal_uInt16 nPrfx,
-                                const OUString& rLName,
-                                const Reference< xml::sax::XAttributeList > & xAttrList );
-    virtual ~SwXMLDocStylesContext_Impl();
-
-    TYPEINFO();
-
-    virtual void EndElement();
-};
 
 SwXMLDocStylesContext_Impl::SwXMLDocStylesContext_Impl(
                     SwXMLImport& rImport,
@@ -380,13 +170,6 @@ void SwXMLDocStylesContext_Impl::EndElement()
 // <--
 //----------------------------------------------------------------------------
 
-const SvXMLTokenMap& SwXMLImport::GetDocElemTokenMap()
-{
-	if( !pDocElemTokenMap )
-		pDocElemTokenMap = new SvXMLTokenMap( aDocTokenMap );
-
-	return *pDocElemTokenMap;
-}
 
 SvXMLImportContext *SwXMLImport::CreateContext(
 		sal_uInt16 nPrefix,
@@ -411,12 +194,6 @@ SvXMLImportContext *SwXMLImport::CreateContext(
         pContext = CreateMetaContext(rLocalName);
     }
     else if ( XML_NAMESPACE_OFFICE==nPrefix &&
-              IsXMLToken( rLocalName, XML_DOCUMENT_STYLES ) )
-    {
-        pContext = new SwXMLDocStylesContext_Impl( *this, nPrefix, rLocalName,
-                                                   xAttrList );
-    }
-    else if ( XML_NAMESPACE_OFFICE==nPrefix &&
               IsXMLToken( rLocalName, XML_DOCUMENT ) )
     {
         uno::Reference<xml::sax::XDocumentHandler> xDocBuilder(
@@ -436,65 +213,8 @@ SvXMLImportContext *SwXMLImport::CreateContext(
 	return pContext;
 }
 
-// #110680#
-SwXMLImport::SwXMLImport(
-    const uno::Reference< lang::XMultiServiceFactory > xServiceFactory,
-	sal_uInt16 nImportFlags)
-:	SvXMLImport( xServiceFactory, nImportFlags ),
-	pSttNdIdx( 0 ),
-	pTableItemMapper( 0 ),
-	pDocElemTokenMap( 0 ),
-	pTableElemTokenMap( 0 ),
-	pTableCellAttrTokenMap( 0 ),
-	pGraphicResolver( 0 ),
-	pEmbeddedResolver( 0 ),
-	nStyleFamilyMask( SFX_STYLE_FAMILY_ALL ),
-	bLoadDoc( sal_True ),
-	bInsert( sal_False ),
-	bBlock( sal_False ),
-	bShowProgress( sal_True ),
-	bOrganizerMode( sal_False ),
-    bInititedXForms( sal_False ),
-	bPreserveRedlineMode( sal_True )
-{
-	_InitItemImport();
-
-}
 
 #ifdef XML_CORE_API
-// #110680#
-SwXMLImport::SwXMLImport(
-    const uno::Reference< lang::XMultiServiceFactory > xServiceFactory,
-	SwDoc& rDoc,
-	const SwPaM& rPaM,
-	sal_Bool bLDoc,
-	sal_Bool bInsertMode,
-	sal_uInt16 nStyleFamMask,
-    const uno::Reference<   frame::XModel > & rModel,
-    const uno::Reference<   document::XGraphicObjectResolver > & rEGO,
-	SvStorage *pPkg )
-:	SvXMLImport( xServiceFactory, rModel, rEGO ),
-	bLoadDoc( bLDoc ),
-	bInsert( bInsertMode ),
-	nStyleFamilyMask( nStyleFamMask ),
-	pDocElemTokenMap( 0 ),
-	pTableElemTokenMap( 0 ),
-	pTableCellAttrTokenMap( 0 ),
-	pTableItemMapper( 0 ),
-	pSttNdIdx( 0 ),
-	bShowProgress( sal_True ),
-	bPreserveRedlineMode( sal_True ),
-	xPackage( pPkg )
-{
-	_InitItemImport();
-
-	Reference < XTextRange > xTextRange =
-		SwXTextRange::CreateTextRangeFromPosition( &rDoc, *rPaM.GetPoint(), 0 );
-	Reference < XText > xText = xTextRange->getText();
-	Reference < XTextCursor > xTextCursor =
-		xText->createTextCursorByRange( xTextRange );
-	GetTextImport()->SetCursor( xTextCursor );
-}
 #endif
 
 SwXMLImport::~SwXMLImport() throw ()
@@ -538,11 +258,6 @@ const Sequence< sal_Int8 > & SwXMLImport::getUnoTunnelId() throw()
 {
     static uno::Sequence< sal_Int8 > aSeq = ::CreateUnoTunnelId();
 	return aSeq;
-}
-
-sal_Int64 SAL_CALL SwXMLImport::getSomething( const Sequence< sal_Int8 >& rId )
-	throw(RuntimeException)
-{
     if( rId.getLength() == 16
         && 0 == rtl_compareMemory( getUnoTunnelId().getConstArray(),
 										rId.getConstArray(), 16 ) )
@@ -552,17 +267,6 @@ sal_Int64 SAL_CALL SwXMLImport::getSomething( const Sequence< sal_Int8 >& rId )
 	return SvXMLImport::getSomething( rId );
 }
 
-OTextCursorHelper *lcl_xml_GetSwXTextCursor( const Reference < XTextCursor >& rTextCursor )
-{
-	Reference<XUnoTunnel> xCrsrTunnel( rTextCursor, UNO_QUERY );
-	ASSERT( xCrsrTunnel.is(), "missing XUnoTunnel for Cursor" );
-	if( !xCrsrTunnel.is() )
-		return 0;
-	OTextCursorHelper *pTxtCrsr = reinterpret_cast< OTextCursorHelper *>(
-			sal::static_int_cast< sal_IntPtr >( xCrsrTunnel->getSomething(	OTextCursorHelper::getUnoTunnelId() )));
-	ASSERT( pTxtCrsr, "SwXTextCursor missing" );
-	return pTxtCrsr;
-}
 
 void SwXMLImport::startDocument( void )
 	throw( xml::sax::SAXException, uno::RuntimeException )
@@ -592,56 +296,11 @@ void SwXMLImport::startDocument( void )
 		{
 			aAny = xImportInfo->getPropertyValue(sStyleInsertModeFamilies);
 			Sequence< OUString> aFamiliesSeq;
-			if( aAny >>= aFamiliesSeq )
-			{
-				OUString sFrameStyles( RTL_CONSTASCII_USTRINGPARAM ( "FrameStyles" ) );
-				OUString sPageStyles( RTL_CONSTASCII_USTRINGPARAM ( "PageStyles" ) );
-				OUString sCharacterStyles( RTL_CONSTASCII_USTRINGPARAM ( "CharacterStyles" ) );
-				OUString sParagraphStyles( RTL_CONSTASCII_USTRINGPARAM ( "ParagraphStyles" ) );
-				OUString sNumberingStyles( RTL_CONSTASCII_USTRINGPARAM ( "NumberingStyles" ) );
-				sal_uInt16 nFamilyMask = 0U;
-				sal_Int32 nCount = aFamiliesSeq.getLength();
-				const OUString *pSeq = aFamiliesSeq.getConstArray();
-				for( sal_Int32 i=0; i < nCount; i++ )
-				{
-					const OUString& rFamily = pSeq[i];
-        			if( rFamily==sFrameStyles )
-						nFamilyMask |= SFX_STYLE_FAMILY_FRAME;
-					else if( rFamily==sPageStyles )
-						nFamilyMask |= SFX_STYLE_FAMILY_PAGE;
-					else if( rFamily==sCharacterStyles )
-						nFamilyMask |= SFX_STYLE_FAMILY_CHAR;
-					else if( rFamily==sParagraphStyles )
-						nFamilyMask |= SFX_STYLE_FAMILY_PARA;
-					else if( rFamily==sNumberingStyles )
-						nFamilyMask |= SFX_STYLE_FAMILY_PSEUDO;
-				}
-
-				sal_Bool bOverwrite = sal_False;
-				OUString sStyleInsertModeOverwrite(
-					RTL_CONSTASCII_USTRINGPARAM("StyleInsertModeOverwrite"));
-				if( xPropertySetInfo->hasPropertyByName(sStyleInsertModeOverwrite) )
-				{
-					aAny = xImportInfo->getPropertyValue(sStyleInsertModeOverwrite);
-					if( aAny.getValueType() == ::getBooleanCppuType() &&
-						*static_cast<const sal_Bool*>(aAny.getValue()) )
-						bOverwrite = sal_True;
-				}
-
-				setStyleInsertMode( nFamilyMask, bOverwrite );
-			}
 		}
 
 		// text insert mode?
 		OUString sTextInsertModeRange(
 				RTL_CONSTASCII_USTRINGPARAM("TextInsertModeRange"));
-		if( xPropertySetInfo->hasPropertyByName(sTextInsertModeRange) )
-		{
-			aAny = xImportInfo->getPropertyValue(sTextInsertModeRange);
-			Reference<XTextRange> xInsertTextRange;
-			if( aAny >>= xInsertTextRange )
-				setTextInsertMode( xInsertTextRange );
-		}
 
 		// auto text mode
 		OUString sAutoTextMode(
@@ -771,18 +430,6 @@ void SwXMLImport::startDocument( void )
         SfxObjectShell *pPersist = pDoc->GetPersist();
 		if( pPersist )
 		{
-			pEmbeddedResolver = SvXMLEmbeddedObjectHelper::Create(
-											*pPersist,
-											EMBEDDEDOBJECTHELPER_MODE_READ );
-			Reference< document::XEmbeddedObjectResolver > xEmbeddedResolver( pEmbeddedResolver );
-			SetEmbeddedResolver( xEmbeddedResolver );
-		}
-	}
-}
-
-void SwXMLImport::endDocument( void )
-	throw( xml::sax::SAXException, uno::RuntimeException )
-{
 	DBG_ASSERT( GetModel().is(), "model missing; maybe startDocument wasn't called?" );
 	if( !GetModel().is() )
 		return;
@@ -999,27 +646,6 @@ void SwXMLImport::endDocument( void )
 }
 
 
-// Locally derive XMLTextShapeImportHelper, so we can take care of the
-// form import This is Writer, but not text specific, so it should go
-// here!
-class SvTextShapeImportHelper : public XMLTextShapeImportHelper
-{
-	// hold own reference form import helper, because the SvxImport
-	// stored in the superclass, from whom we originally got the
-	// reference, is already destroyed when we want to use it in the
-	// destructor
-	UniReference< ::xmloff::OFormLayerXMLImport > rFormImport;
-
-    // hold reference to the one page (if it exists) for calling startPage()
-    // and endPage. If !xPage.is(), then this document doesn't have a
-    // XDrawPage.
-    Reference<drawing::XDrawPage> xPage;
-
-public:
-
-	SvTextShapeImportHelper(SvXMLImport& rImp);
-	virtual ~SvTextShapeImportHelper();
-};
 
 SvTextShapeImportHelper::SvTextShapeImportHelper(SvXMLImport& rImp) :
 	XMLTextShapeImportHelper(rImp)
@@ -1051,22 +677,7 @@ SvTextShapeImportHelper::~SvTextShapeImportHelper()
 }
 
 
-XMLShapeImportHelper* SwXMLImport::CreateShapeImport()
-{
-	return new SvTextShapeImportHelper( *this );
-}
 
-SvXMLImportContext *SwXMLImport::CreateFontDeclsContext(
-		const OUString& rLocalName,
-		const Reference< xml::sax::XAttributeList > & xAttrList )
-{
-	XMLFontStylesContext *pFSContext =
-			new XMLFontStylesContext( *this, XML_NAMESPACE_OFFICE,
-									  rLocalName, xAttrList,
-									  gsl_getSystemTextEncoding() );
-	SetFontDecls( pFSContext );
-	return pFSContext;
-}
 void SwXMLImport::SetViewSettings(const Sequence < PropertyValue > & aViewProps)
 {
 	if (IsInsertMode() || IsStylesOnlyMode() || IsBlockMode() || IsOrganizerMode() || !GetModel().is() )
@@ -1122,11 +733,6 @@ void SwXMLImport::SetViewSettings(const Sequence < PropertyValue > & aViewProps)
         {
             pValue->Value >>= nTmp;
 			Size aSize( aRect.GetSize() );
-            aSize.Width() = static_cast< long >(bTwip ? MM100_TO_TWIP ( nTmp ) : nTmp);
-            aRect.SetSize( aSize );
-        }
-        else if (pValue->Name.equalsAsciiL( RTL_CONSTASCII_STRINGPARAM ( "ViewAreaHeight" ) ) )
-        {
             pValue->Value >>= nTmp;
 			Size aSize( aRect.GetSize() );
             aSize.Height() = static_cast< long >(bTwip ? MM100_TO_TWIP ( nTmp ) : nTmp);
@@ -1171,177 +777,6 @@ void SwXMLImport::SetConfigurationSettings(const Sequence < PropertyValue > & aC
         return;
 
     Reference< XPropertySetInfo > xInfo( xProps->getPropertySetInfo() );
-    if( !xInfo.is() )
-        return;
-
-    hash_set< String, StringHashRef, StringEqRef > aSet;
-    aSet.insert(String("ForbiddenCharacters", RTL_TEXTENCODING_ASCII_US));
-    aSet.insert(String("IsKernAsianPunctuation", RTL_TEXTENCODING_ASCII_US));
-    aSet.insert(String("CharacterCompressionType", RTL_TEXTENCODING_ASCII_US));
-    aSet.insert(String("LinkUpdateMode", RTL_TEXTENCODING_ASCII_US));
-    aSet.insert(String("FieldAutoUpdate", RTL_TEXTENCODING_ASCII_US));
-    aSet.insert(String("ChartAutoUpdate", RTL_TEXTENCODING_ASCII_US));
-    aSet.insert(String("AddParaTableSpacing", RTL_TEXTENCODING_ASCII_US));
-    aSet.insert(String("AddParaTableSpacingAtStart", RTL_TEXTENCODING_ASCII_US));
-    aSet.insert(String("PrintAnnotationMode", RTL_TEXTENCODING_ASCII_US));
-    aSet.insert(String("PrintBlackFonts", RTL_TEXTENCODING_ASCII_US));
-    aSet.insert(String("PrintControls", RTL_TEXTENCODING_ASCII_US));
-    aSet.insert(String("PrintDrawings", RTL_TEXTENCODING_ASCII_US));
-    aSet.insert(String("PrintGraphics", RTL_TEXTENCODING_ASCII_US));
-    aSet.insert(String("PrintLeftPages", RTL_TEXTENCODING_ASCII_US));
-    aSet.insert(String("PrintPageBackground", RTL_TEXTENCODING_ASCII_US));
-    aSet.insert(String("PrintProspect", RTL_TEXTENCODING_ASCII_US));
-    aSet.insert(String("PrintReversed", RTL_TEXTENCODING_ASCII_US));
-    aSet.insert(String("PrintRightPages", RTL_TEXTENCODING_ASCII_US));
-    aSet.insert(String("PrintFaxName", RTL_TEXTENCODING_ASCII_US));
-    aSet.insert(String("PrintPaperFromSetup", RTL_TEXTENCODING_ASCII_US));
-    aSet.insert(String("PrintTables", RTL_TEXTENCODING_ASCII_US));
-    aSet.insert(String("PrintSingleJobs", RTL_TEXTENCODING_ASCII_US));
-    aSet.insert(String("UpdateFromTemplate", RTL_TEXTENCODING_ASCII_US));
-    aSet.insert(String("PrinterIndependentLayout", RTL_TEXTENCODING_ASCII_US));
-    aSet.insert(String("PrintEmptyPages", RTL_TEXTENCODING_ASCII_US));
-
-    sal_Int32 nCount = aConfigProps.getLength();
-    const PropertyValue* pValues = aConfigProps.getConstArray();
-
-    SvtSaveOptions aSaveOpt;
-    sal_Bool bIsUserSetting = aSaveOpt.IsLoadUserSettings();
-    sal_Bool bSet = bIsUserSetting;
-
-    // for some properties we don't want to use the application
-    // default if they're missing. So we watch for them in the loop
-    // below, and set them if not found
-    bool bPrinterIndependentLayout = false;
-    bool bUseOldNumbering = false; // #111955#
-    bool bOutlineLevelYieldsOutlineRule = false;
-    bool bAddExternalLeading = false;
-    bool bAddParaSpacingToTableCells = false;
-    bool bUseFormerLineSpacing = false;
-    bool bUseFormerObjectPositioning = false;
-    bool bUseFormerTextWrapping = false;
-    bool bConsiderWrapOnObjPos = false;
-    bool bIgnoreFirstLineIndentInNumbering = false;
-    bool bDoNotJustifyLinesWithManualBreak = false;
-    bool bDoNotResetParaAttrsForNumFont    = false;
-    bool bLoadReadonly = false;
-    bool bDoNotCaptureDrawObjsOnPage( false );
-    bool bClipAsCharacterAnchoredWriterFlyFrames( false );
-    bool bUnixForceZeroExtLeading = false;
-    bool bUseOldPrinterMetrics = false;
-
-    static const OUString sRedlineProtectionKey( RTL_CONSTASCII_USTRINGPARAM( "RedlineProtectionKey" ) );
-
-    // Set current database properties in certain order
-    // Thus, keep these properties during loop and set them afterwards in valid order
-    static const OUString sCurrentDatabaseDataSource( RTL_CONSTASCII_USTRINGPARAM( "CurrentDatabaseDataSource" ) );
-    uno::Any aCurrentDatabaseDataSource;
-    static const OUString sCurrentDatabaseCommand( RTL_CONSTASCII_USTRINGPARAM( "CurrentDatabaseCommand" ) );
-    uno::Any aCurrentDatabaseCommand;
-    static const OUString sCurrentDatabaseCommandType( RTL_CONSTASCII_USTRINGPARAM( "CurrentDatabaseCommandType" ) );
-    uno::Any aCurrentDatabaseCommandType;
-
-    while( nCount-- )
-    {
-        if( !bIsUserSetting )
-        {
-            // test over the hash value if the entry is in the table.
-            String aStr(pValues->Name);
-
-            bSet = aSet.find(aStr) == aSet.end();
-        }
-
-        if( bSet )
-        {
-            try
-            {
-                if( xInfo->hasPropertyByName( pValues->Name ) )
-                {
-                    if( pValues->Name.equals( sRedlineProtectionKey ) )
-                    {
-                        Sequence<sal_Int8> aKey;
-                        pValues->Value >>= aKey;
-                        GetTextImport()->SetChangesProtectionKey( aKey );
-                    }
-                    else if ( !aCurrentDatabaseDataSource.hasValue()
-                              && pValues->Name.equals( sCurrentDatabaseDataSource ) )
-                    {
-                        aCurrentDatabaseDataSource = pValues->Value;
-                    }
-                    else if ( !aCurrentDatabaseCommand.hasValue()
-                              && pValues->Name.equals( sCurrentDatabaseCommand ) )
-                    {
-                        aCurrentDatabaseCommand = pValues->Value;
-                    }
-                    else if ( !aCurrentDatabaseCommandType.hasValue()
-                              && pValues->Name.equals( sCurrentDatabaseCommandType ) )
-                    {
-                        aCurrentDatabaseCommandType = pValues->Value;
-                    }
-                    else
-                    {
-                        xProps->setPropertyValue( pValues->Name, pValues->Value );
-                    }
-                }
-
-                // did we find any of the non-default cases?
-                if( pValues->Name.equalsAsciiL(RTL_CONSTASCII_STRINGPARAM("PrinterIndependentLayout")) )
-                    bPrinterIndependentLayout = true;
-                else if( pValues->Name.equalsAsciiL(RTL_CONSTASCII_STRINGPARAM("AddExternalLeading")) )
-                    bAddExternalLeading = true;
-                else if( pValues->Name.equalsAsciiL(RTL_CONSTASCII_STRINGPARAM("AddParaSpacingToTableCells")) )
-                    bAddParaSpacingToTableCells = true;
-                else if( pValues->Name.equalsAsciiL(RTL_CONSTASCII_STRINGPARAM("UseFormerLineSpacing")) )
-                    bUseFormerLineSpacing = true;
-                else if( pValues->Name.equalsAsciiL(RTL_CONSTASCII_STRINGPARAM("UseFormerObjectPositioning")) )
-                    bUseFormerObjectPositioning = true;
-                else if( pValues->Name.equalsAsciiL(RTL_CONSTASCII_STRINGPARAM("UseFormerTextWrapping")) )
-                    bUseFormerTextWrapping = true;
-                else if( pValues->Name.equalsAsciiL(RTL_CONSTASCII_STRINGPARAM("UseOldNumbering")) )
-                    bUseOldNumbering = true;
-                else if( pValues->Name.equalsAsciiL(RTL_CONSTASCII_STRINGPARAM("OutlineLevelYieldsNumbering")) )
-                    bOutlineLevelYieldsOutlineRule = true;
-                else if( pValues->Name.equalsAsciiL(RTL_CONSTASCII_STRINGPARAM("ConsiderTextWrapOnObjPos")) )
-                    bConsiderWrapOnObjPos = true;
-                else if( pValues->Name.equalsAsciiL(RTL_CONSTASCII_STRINGPARAM("IgnoreFirstLineIndentInNumbering")) )
-                    bIgnoreFirstLineIndentInNumbering = true;
-                else if( pValues->Name.equalsAsciiL(RTL_CONSTASCII_STRINGPARAM("DoNotJustifyLinesWithManualBreak")) )
-                    bDoNotJustifyLinesWithManualBreak = true;
-                else if( pValues->Name.equalsAsciiL(RTL_CONSTASCII_STRINGPARAM("DoNotResetParaAttrsForNumFont")) )
-                    bDoNotResetParaAttrsForNumFont = true;
-                else if( pValues->Name.equalsAsciiL(RTL_CONSTASCII_STRINGPARAM("LoadReadonly")) )
-                    bLoadReadonly = true;
-                else if( pValues->Name.equalsAsciiL(RTL_CONSTASCII_STRINGPARAM("DoNotCaptureDrawObjsOnPage")) )
-                    bDoNotCaptureDrawObjsOnPage = true;
-                else if( pValues->Name.equalsAsciiL(RTL_CONSTASCII_STRINGPARAM("ClipAsCharacterAnchoredWriterFlyFrames")) )
-                    bClipAsCharacterAnchoredWriterFlyFrames = true;
-                else if( pValues->Name.equalsAsciiL(RTL_CONSTASCII_STRINGPARAM("UnxForceZeroExtLeading")) )
-                    bUnixForceZeroExtLeading = true;
-                else if( pValues->Name.equalsAsciiL(RTL_CONSTASCII_STRINGPARAM("UseOldPrinterMetrics")) )
-                    bUseOldPrinterMetrics = true;
-            }
-            catch( Exception& )
-            {
-                DBG_ERROR( "SwXMLImport::SetConfigurationSettings: Exception!" );
-            }
-        }
-        pValues++;
-    }
-
-    // apply current database properties
-    {
-        if ( aCurrentDatabaseDataSource.hasValue() )
-        {
-            xProps->setPropertyValue( sCurrentDatabaseDataSource, aCurrentDatabaseDataSource );
-        }
-        if ( aCurrentDatabaseCommand.hasValue() )
-        {
-            xProps->setPropertyValue( sCurrentDatabaseCommand, aCurrentDatabaseCommand );
-        }
-        if ( aCurrentDatabaseCommandType.hasValue() )
-        {
-            xProps->setPropertyValue( sCurrentDatabaseCommandType, aCurrentDatabaseCommandType );
-        }
-    }
 
     // finally, treat the non-default cases
 
@@ -1434,14 +869,6 @@ void SwXMLImport::SetConfigurationSettings(const Sequence < PropertyValue > & aC
     if ( !bDoNotJustifyLinesWithManualBreak && bDocumentPriorSO8 )
     {
         xProps->setPropertyValue(
-            OUString( RTL_CONSTASCII_USTRINGPARAM("DoNotJustifyLinesWithManualBreak")), makeAny( true ) );
-    }
-    // <--
-
-    // This flag has to be set for all documents < SO8
-    if ( !bDoNotResetParaAttrsForNumFont && bDocumentPriorSO8 )
-    {
-        xProps->setPropertyValue(
             OUString( RTL_CONSTASCII_USTRINGPARAM("DoNotResetParaAttrsForNumFont")), makeAny( true ) );
     }
 
@@ -1481,37 +908,6 @@ void SwXMLImport::SetConfigurationSettings(const Sequence < PropertyValue > & aC
     Reference < XText > xText = xTextDoc->getText();
     Reference<XUnoTunnel> xTextTunnel( xText, UNO_QUERY);
     ASSERT( xTextTunnel.is(), "missing XUnoTunnel for Cursor" );
-    if( xTextTunnel.is() )
-    {
-        SwXText *pText = reinterpret_cast< SwXText *>(
-            sal::static_int_cast< sal_IntPtr >( xTextTunnel->getSomething( SwXText::getUnoTunnelId() )));
-        ASSERT( pText, "SwXText missing" );
-        if( pText )
-        {
-            SwDoc *pDoc = pText->GetDoc();
-            if( pDoc )
-            {
-                SfxPrinter *pPrinter = pDoc->getPrinter( false );
-                if( pPrinter )
-                {
-                    // If the printer is known, then the OLE objects will
-                    // already have correct sizes, and we don't have to call
-                    // PrtOLENotify again. Otherwise we have to call it.
-                    // The flag might be set from setting the printer, so it
-                    // it is required to clear it.
-                    pDoc->SetOLEPrtNotifyPending( !pPrinter->IsKnown() );
-
-                    // FME 2007-05-14 #147385# old printer metrics compatibility
-                    if (  pDoc->get(IDocumentSettingAccess::USE_OLD_PRINTER_METRICS ) &&
-                         !pDoc->get(IDocumentSettingAccess::USE_VIRTUAL_DEVICE ) )
-                    {
-                        pPrinter->Compat_OldPrinterMetrics( true );
-                        pDoc->GetDocShell()->UpdateFontList();
-                    }
-                }
-            }
-        }
-    }
 }
 
 
@@ -1598,14 +994,6 @@ uno::Sequence< OUString > SAL_CALL SwXMLImport_getSupportedServiceNames()
 	return aSeq;
 }
 
-uno::Reference< uno::XInterface > SAL_CALL SwXMLImport_createInstance(
-		const uno::Reference< lang::XMultiServiceFactory > & rSMgr)
-	throw( uno::Exception )
-{
-	// #110680#
-	// return (cppu::OWeakObject*)new SwXMLImport(IMPORT_ALL);
-	return (cppu::OWeakObject*)new SwXMLImport( rSMgr, IMPORT_ALL );
-}
 
 OUString SAL_CALL SwXMLImportStyles_getImplementationName() throw()
 {
@@ -1621,19 +1009,6 @@ uno::Sequence< OUString > SAL_CALL SwXMLImportStyles_getSupportedServiceNames()
 	return aSeq;
 }
 
-uno::Reference< uno::XInterface > SAL_CALL SwXMLImportStyles_createInstance(
-		const uno::Reference< lang::XMultiServiceFactory > & rSMgr)
-	throw( uno::Exception )
-{
-	// #110680#
-	//return (cppu::OWeakObject*)new SwXMLImport(
-	//	IMPORT_STYLES | IMPORT_MASTERSTYLES | IMPORT_AUTOSTYLES |
-	//	IMPORT_FONTDECLS );
-	return (cppu::OWeakObject*)new SwXMLImport(
-		rSMgr,
-		IMPORT_STYLES | IMPORT_MASTERSTYLES | IMPORT_AUTOSTYLES |
-		IMPORT_FONTDECLS );
-}
 
 OUString SAL_CALL SwXMLImportContent_getImplementationName() throw()
 {
@@ -1649,19 +1024,6 @@ uno::Sequence< OUString > SAL_CALL SwXMLImportContent_getSupportedServiceNames()
 	return aSeq;
 }
 
-uno::Reference< uno::XInterface > SAL_CALL SwXMLImportContent_createInstance(
-		const uno::Reference< lang::XMultiServiceFactory > & rSMgr)
-	throw( uno::Exception )
-{
-	// #110680#
-	//return (cppu::OWeakObject*)new SwXMLImport(
-	//	IMPORT_AUTOSTYLES |	IMPORT_CONTENT | IMPORT_SCRIPTS |
-	//	IMPORT_FONTDECLS );
-	return (cppu::OWeakObject*)new SwXMLImport(
-		rSMgr,
-		IMPORT_AUTOSTYLES |	IMPORT_CONTENT | IMPORT_SCRIPTS |
-		IMPORT_FONTDECLS );
-}
 
 OUString SAL_CALL SwXMLImportMeta_getImplementationName() throw()
 {
@@ -1677,14 +1039,6 @@ uno::Sequence< OUString > SAL_CALL SwXMLImportMeta_getSupportedServiceNames()
 	return aSeq;
 }
 
-uno::Reference< uno::XInterface > SAL_CALL SwXMLImportMeta_createInstance(
-		const uno::Reference< lang::XMultiServiceFactory > & rSMgr)
-	throw( uno::Exception )
-{
-	// #110680#
-	// return (cppu::OWeakObject*)new SwXMLImport( IMPORT_META );
-	return (cppu::OWeakObject*)new SwXMLImport( rSMgr, IMPORT_META );
-}
 
 OUString SAL_CALL SwXMLImportSettings_getImplementationName() throw()
 {
@@ -1700,14 +1054,6 @@ uno::Sequence< OUString > SAL_CALL SwXMLImportSettings_getSupportedServiceNames(
 	return aSeq;
 }
 
-uno::Reference< uno::XInterface > SAL_CALL SwXMLImportSettings_createInstance(
-		const uno::Reference< lang::XMultiServiceFactory > & rSMgr)
-	throw( uno::Exception )
-{
-	// #110680#
-	// return (cppu::OWeakObject*)new SwXMLImport( IMPORT_SETTINGS );
-	return (cppu::OWeakObject*)new SwXMLImport( rSMgr, IMPORT_SETTINGS );
-}
 
 
 // XServiceInfo
@@ -1734,17 +1080,6 @@ OUString SAL_CALL SwXMLImport::getImplementationName()
     }
 }
 
-SwDoc* SwImport::GetDocFromXMLImport( SvXMLImport& rImport )
-{
-	uno::Reference<lang::XUnoTunnel> xModelTunnel( rImport.GetModel(), uno::UNO_QUERY );
-    SwXTextDocument *pTxtDoc = reinterpret_cast< SwXTextDocument *>(
-            sal::static_int_cast< sal_IntPtr >(  xModelTunnel->getSomething(SwXTextDocument::getUnoTunnelId() )));
-	ASSERT( pTxtDoc, "Where is my model?" )
-	ASSERT( pTxtDoc->GetDocShell(), "Where is my shell?" )
-	SwDoc* pDoc = pTxtDoc->GetDocShell()->GetDoc();
-	ASSERT( pDoc, "Where is my document?" )
-	return pDoc;
-}
 
 
 void SwXMLImport::initXForms()

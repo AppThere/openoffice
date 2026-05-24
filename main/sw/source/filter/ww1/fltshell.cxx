@@ -406,297 +406,8 @@ static void MakePoint(SwFltStackEntry* pEntry, SwDoc* pDoc, SwPaM& rRegion)
 	rRegion.GetPoint()->nContent.Assign(pCNd, pEntry->nMkCntnt);
 }
 
-// MakeBookRegionOrPoint() ist wie MakeRegionOrPoint, aber die besonderen
-// Beschraenkungen von Bookmarks in Tabellen werden beachtet.
-// ( Anfang und Ende muessen in selber Zelle sein )
-static void MakeBookRegionOrPoint(SwFltStackEntry* pEntry, SwDoc* pDoc,
-					SwPaM& rRegion, sal_Bool bCheck )
-{
-	if (pEntry->MakeRegion(pDoc, rRegion, bCheck )){
-//		sal_Bool b1 = rNds[rRegion.GetPoint()->nNode]->FindTableNode() != 0;
-//		const SwStartNode* p1 =	rNds[rRegion.GetPoint()->nNode]->FindTableBoxStartNode();
-//		const SwStartNode* p2 = rNds[rRegion.GetMark()->nNode]->FindTableBoxStartNode();
-        if (rRegion.GetPoint()->nNode.GetNode().FindTableBoxStartNode()
-              != rRegion.GetMark()->nNode.GetNode().FindTableBoxStartNode())
-        {
-			rRegion.Exchange();			// Ungueltiger Bereich
-			rRegion.DeleteMark();		// -> beide auf Mark
-		}
-	}else{
-		MakePoint(pEntry, pDoc, rRegion);
-	}
-}
 
 #if OSL_DEBUG_LEVEL > 1
-extern sal_Bool CheckNodesRange( const SwNodeIndex& rStt,
-					const SwNodeIndex& rEnd, sal_Bool bChkSection );
-#endif
-
-// IterateNumrulePiece() sucht von rTmpStart bis rEnd den ersten
-// fuer Numrules gueltigen Bereich heraus.
-//
-// rNds sind die Doc-Nodes
-// rEnd ist Bereichs-Ende,
-// rTmpStart ist ReinRaus-Parameter: Anfang des zu untersuchenden Bereiches rein,
-//									 Anfang des gueltigen Bereichs raus
-// rTmpEnd ist raus-Parameter
-// Return-Bool ist sal_True fuer gueltigen Bereich
-static sal_Bool IterateNumrulePiece( const SwNodeIndex& rEnd,
-								SwNodeIndex& rTmpStart, SwNodeIndex& rTmpEnd )
-{
-	while( ( rTmpStart <= rEnd )
-		   && !( rTmpStart.GetNode().IsTxtNode() ) )	// suche gueltigen Anfang
-		rTmpStart++;
-
-	rTmpEnd = rTmpStart;
-	while( ( rTmpEnd <= rEnd )
-		   && ( rTmpEnd.GetNode().IsTxtNode() ) )		// suche gueltiges Ende + 1
-		rTmpEnd++;
-
-	rTmpEnd--;										// gueltiges Ende
-
-	return rTmpStart <= rTmpEnd;					// gueltig ?
-}
-//Modify for #119405 by chengjh, 2012-08-16
-//***This function will check whether there is existing individual attribute positon for 0x0D***/
-//The check will happen only once for a paragraph during loading
-bool SwFltControlStack::HasSdOD()
-{
-	sal_uInt16 nCnt = static_cast< sal_uInt16 >(Count());
-
-	SwFltStackEntry* pEntry = 0;
-
-	bool bRet = false;
-
-	for (sal_uInt16 i=0; i < nCnt; i++)
-	{
-		pEntry = (*this)[ i ];
-		if ( pEntry && pEntry->mnStartCP == pEntry->mnEndCP )
-		{
-			if ( CheckSdOD(pEntry->mnStartCP,pEntry->mnEndCP) )
-			{
-				bRet = true;
-				break;
-			}
-		}
-	}
-
-	return bRet;
-}
-//End
-void SwFltControlStack::SetAttrInDoc(const SwPosition& rTmpPos, SwFltStackEntry* pEntry)
-{
-    SwPaM aRegion( rTmpPos );
-
-    switch(pEntry->pAttr->Which())
-    {
-    case RES_FLTR_ANCHOR:
-        {
-            SwFrmFmt* pFmt = ((SwFltAnchor*)pEntry->pAttr)->GetFrmFmt();
-            if (pFmt != NULL)
-            {
-                MakePoint(pEntry, pDoc, aRegion);
-                SwFmtAnchor aAnchor(pFmt->GetAnchor());
-                aAnchor.SetAnchor(aRegion.GetPoint());
-                pFmt->SetFmtAttr(aAnchor);
-                // Damit die Frames bei Einfuegen in existierendes Doc
-                //  erzeugt werden (erst nach Setzen des Ankers!):
-                if(pDoc->GetCurrentViewShell()	//swmod 071108//swmod 071225
-                   && (FLY_AT_PARA == pFmt->GetAnchor().GetAnchorId()))
-                {
-                    pFmt->MakeFrms();
-                }
-            }
-        }
-        break;
-    case RES_FLTR_STYLESHEET:
-        break;
-
-    case RES_TXTATR_FIELD:
-    case RES_TXTATR_ANNOTATION:
-    case RES_TXTATR_INPUTFIELD:
-        break;
-
-    case RES_TXTATR_TOXMARK:
-        break;
-
-    case RES_FLTR_NUMRULE:			// Numrule 'reinsetzen
-    {
-        const String& rNumNm = ( (SfxStringItem*) pEntry->pAttr )->GetValue();
-        SwNumRule* pNumRule = pDoc->FindNumRulePtr( rNumNm );
-        if ( pNumRule )
-        {
-            if ( pEntry->MakeRegion( pDoc, aRegion, sal_True ) )
-            {
-                SwNodeIndex aTmpStart( aRegion.Start()->nNode );
-                SwNodeIndex aTmpEnd( aTmpStart );
-                SwNodeIndex& rRegEndNd = aRegion.End()->nNode;
-                while (IterateNumrulePiece( rRegEndNd, aTmpStart, aTmpEnd ))
-                {
-                    SwPaM aTmpPam( aTmpStart, aTmpEnd );
-                    pDoc->SetNumRule( aTmpPam, *pNumRule, false );
-
-                    aTmpStart = aTmpEnd;    // Start fuer naechstes Teilstueck
-                    aTmpStart++;
-                }
-            }
-            else
-                pDoc->DelNumRule( rNumNm );
-        }
-    }
-        break;
-
-	case RES_FLTR_NUMRULE_NUM:
-        break;
-    case RES_FLTR_BOOKMARK:
-        {
-            SwFltBookmark* pB = (SwFltBookmark*)pEntry->pAttr;
-            const String& rName = ((SwFltBookmark*)pEntry->pAttr)->GetName();
-
-            if (IsFlagSet(BOOK_TO_VAR_REF))
-            {
-                SwFieldType* pFT = pDoc->GetFldType(RES_SETEXPFLD, rName, false);
-                if (!pFT)
-                {
-                    SwSetExpFieldType aS(pDoc, rName, nsSwGetSetExpType::GSE_STRING);
-                    pFT = pDoc->InsertFldType(aS);
-                }
-                SwSetExpField aFld((SwSetExpFieldType*)pFT, pB->GetValSys());
-                aFld.SetSubType( nsSwExtendedSubType::SUB_INVISIBLE );
-                MakePoint(pEntry, pDoc, aRegion);
-                pDoc->InsertPoolItem(aRegion, SwFmtFld(aFld), 0);
-                MoveAttrs( *(aRegion.GetPoint()) );
-            }
-            if ( ( !IsFlagSet(HYPO) || IsFlagSet(BOOK_AND_REF) ) &&
-                 !pEntry->bConsumedByField )
-            {
-                MakeBookRegionOrPoint(pEntry, pDoc, aRegion, sal_True);
-                // #120879# - create a cross reference heading bookmark if appropriate.
-                const IDocumentMarkAccess::MarkType eBookmarkType =
-                    ( pB->IsTOCBookmark() &&
-                      IDocumentMarkAccess::IsLegalPaMForCrossRefHeadingBookmark( aRegion ) )
-                    ? IDocumentMarkAccess::CROSSREF_HEADING_BOOKMARK
-                    : IDocumentMarkAccess::BOOKMARK;
-                pDoc->getIDocumentMarkAccess()->makeMark( aRegion, rName, eBookmarkType );
-            }
-        }
-        break;
-	case RES_FLTR_TOX:
-		{
-			MakePoint(pEntry, pDoc, aRegion);
-
-			SwPosition* pPoint = aRegion.GetPoint();
-
-			SwFltTOX* pTOXAttr = (SwFltTOX*)pEntry->pAttr;
-
-			// test if on this node there had been a pagebreak BEFORE the
-			//     tox attribut was put on the stack
-			SfxItemSet aBkSet( pDoc->GetAttrPool(), RES_PAGEDESC, RES_BREAK );
-			SwCntntNode* pNd = 0;
-			if( !pTOXAttr->HadBreakItem() || !pTOXAttr->HadPageDescItem() )
-			{
-				pNd = pPoint->nNode.GetNode().GetCntntNode();
-				if( pNd )
-				{
-					const SfxItemSet* pSet = pNd->GetpSwAttrSet();
-					const SfxPoolItem* pItem;
-					if( pSet )
-					{
-						if(    !pTOXAttr->HadBreakItem()
-							&& SFX_ITEM_SET == pSet->GetItemState( RES_BREAK, sal_False, &pItem ) )
-						{
-							aBkSet.Put( *pItem );
-							pNd->ResetAttr( RES_BREAK );
-						}
-						if(    !pTOXAttr->HadPageDescItem()
-							&& SFX_ITEM_SET == pSet->GetItemState( RES_PAGEDESC, sal_False, &pItem ) )
-						{
-							aBkSet.Put( *pItem );
-							pNd->ResetAttr( RES_PAGEDESC );
-						}
-					}
-				}
-			}
-
-			delete pTOXAttr->GetBase();
-
-			// set (aboved saved and removed) the break item at the node following the TOX
-			if( aBkSet.Count() )
-				pNd->SetAttr( aBkSet );
-		}
-		break;
-	case RES_FLTR_SECTION:
-		MakePoint(pEntry, pDoc, aRegion);	// bislang immer Point==Mark
-        pDoc->InsertSwSection(aRegion,
-                *(static_cast<SwFltSection*>(pEntry->pAttr))->GetSectionData(),
-                0, 0, false);
-        delete (((SwFltSection*)pEntry->pAttr)->GetSectionData());
-		break;
-	case RES_FLTR_REDLINE:
-		{
-			if (pEntry->MakeRegion(pDoc, aRegion, sal_True))
-			{
-			  pDoc->SetRedlineMode((RedlineMode_t)(   nsRedlineMode_t::REDLINE_ON
-											  | nsRedlineMode_t::REDLINE_SHOW_INSERT
-											  | nsRedlineMode_t::REDLINE_SHOW_DELETE ));
-				SwFltRedline& rFltRedline = *((SwFltRedline*)pEntry->pAttr);
-
-				if( USHRT_MAX != rFltRedline.nAutorNoPrev )
-				{
-					SwRedlineData aData(rFltRedline.eTypePrev,
-										rFltRedline.nAutorNoPrev,
-										rFltRedline.aStampPrev,
-										aEmptyStr,
-										0
-										);
-					pDoc->AppendRedline(new SwRedline(aData, aRegion), true);
-				}
-				SwRedlineData aData(rFltRedline.eType,
-									rFltRedline.nAutorNo,
-									rFltRedline.aStamp,
-									aEmptyStr,
-									0
-									);
-				pDoc->AppendRedline( new SwRedline(aData, aRegion), true );
-                pDoc->SetRedlineMode((RedlineMode_t)( nsRedlineMode_t::REDLINE_NONE
-												| nsRedlineMode_t::REDLINE_SHOW_INSERT
-												| nsRedlineMode_t::REDLINE_SHOW_DELETE ));
-			}
-		}
-		break;
-	default:
-		{
-			//Modify here for #119405, by chengjh, 2012-08-16
-			//Revised for more complex situations should be considered
-			if ( !bSdODChecked )
-			{
-				bHasSdOD = HasSdOD();
-				bSdODChecked = true;
-			}
-				sal_Int32 nStart = pEntry->GetStartCP();
-				sal_Int32 nEnd = pEntry->GetEndCP();
-				if (nStart != -1 && nEnd != -1 && nEnd >= nStart )
-				{
-					pEntry->SetIsParaEnd( IsParaEndInCPs(nStart,nEnd,bHasSdOD) );
-				}
-			//End
-			if (pEntry->MakeRegion(pDoc, aRegion, sal_False))
-	        {
-				//Modify here for #119405, by easyfan, 2012-05-24
-				//Refined 2012-08-16
-				if (pEntry->IsParaEnd())
-				{
-					pDoc->InsertPoolItem(aRegion, *pEntry->pAttr, 0,true);
-				}else
-				{
-					pDoc->InsertPoolItem(aRegion, *pEntry->pAttr, 0);
-				}
-				//End
-	        }
-		}
-		break;
-	}
-}
 
 SfxPoolItem* SwFltControlStack::GetFmtStackAttr(sal_uInt16 nWhich, sal_uInt16 * pPos)
 {
@@ -725,17 +436,6 @@ const SfxPoolItem* SwFltControlStack::GetOpenStackAttr(const SwPosition& rPos, s
 	SwNodeIndex aAktNode( rPos.nNode, -1 );
 	sal_uInt16 nAktIdx = rPos.nContent.GetIndex();
 
-	while (nSize)
-	{
-		pEntry = (*this)[ --nSize ];
-		if(    pEntry->bLocked
-			&& (pEntry->pAttr->Which() == nWhich)
-			&& (pEntry->nMkNode  == aAktNode)
-			&& (pEntry->nMkCntnt == nAktIdx ))
-		{
-			return (SfxPoolItem*)pEntry->pAttr;
-		}
-	}
 	return 0;
 }
 
@@ -1291,11 +991,6 @@ SwFltShell& SwFltShell::EndItem( sal_uInt16 nAttrId )
 	return *this;
 }
 
-SwFltShell& SwFltShell::operator << (const SwField& rField)
-{
-    GetDoc().InsertPoolItem(*pPaM, SwFmtFld(rField), 0);
-	return *this;
-}
 
 /*virtual*/ SwFltOutBase& SwFltOutDoc::operator << (const SfxPoolItem& rItem)
 {
@@ -1303,12 +998,6 @@ SwFltShell& SwFltShell::operator << (const SwField& rField)
 	return *this;
 }
 
-/*virtual*/ SwFltOutBase& SwFltFormatCollection::operator <<
-								(const SfxPoolItem& rItem)
-{
-    pColl->SetFmtAttr(rItem);
-	return *this;
-}
 
 const SfxPoolItem& SwFltOutDoc::GetAttr(sal_uInt16 nWhich)
 {
@@ -1347,26 +1036,14 @@ const SfxPoolItem& SwFltShell::GetNodeOrStyAttr(sal_uInt16 nWhich)
 const SfxPoolItem& SwFltShell::GetAttr(sal_uInt16 nWhich)
 {
     return pOut->GetAttr( nWhich );
-}
-
-const SfxPoolItem& SwFltShell::GetFlyFrmAttr(sal_uInt16 nWhich)
-{
     return pOut->GetFlyFrmAttr( nWhich );
 }
 
-SwFieldType* SwFltShell::GetSysFldType(sal_uInt16 eWhich)
-{
-    return GetDoc().GetSysFldType(eWhich);
-}
 
 sal_Bool SwFltShell::GetWeightBold()
 {
 	return ((SvxWeightItem&)GetNodeOrStyAttr(RES_CHRATR_WEIGHT)).GetWeight()
 								!= WEIGHT_NORMAL;
-}
-
-sal_Bool SwFltShell::GetPostureItalic()
-{
 	return ((SvxPostureItem&)GetNodeOrStyAttr(RES_CHRATR_POSTURE)).GetPosture()
 								!= ITALIC_NONE;
 }
@@ -1413,11 +1090,6 @@ const SfxPoolItem& SwFltOutBase::GetCellAttr(sal_uInt16 nWhich)
 	return GetDoc().GetAttrPool().GetDefaultItem(nWhich);
 }
 
-sal_Bool SwFltOutBase::BeginTable()
-{
-	ASSERT(sal_False, "BeginTable ausserhalb von normalem Text");
-	return sal_False;
-}
 
 void SwFltOutBase::NextTableCell()
 {
@@ -1503,44 +1175,6 @@ sal_Bool SwFltOutDoc::BeginTable()
 	return sal_True;
 }
 
-SwTableBox* SwFltOutDoc::GetBox(sal_uInt16 ny, sal_uInt16 nx /*= USHRT_MAX */)
-{
-	if(!pTable){
-		ASSERT(pTable, "GetBox ohne Tabelle");
-		return 0;
-	}
-	if( nx == USHRT_MAX )	// aktuelle Zelle
-		nx = usTableX;
-
-// get structs to table cells
-	const SwTableLines* pTableLines = &pTable->GetTabLines();
-	if(!pTableLines){
-		ASSERT(sal_False, "SwFltOutDoc:GetBox:pTableLines");
-		return 0;
-	}
-	if( ny >= pTableLines->Count() ){	// Notbremse
-		ASSERT( sal_False, "SwFltOutDoc:GetBox:ny >= Count()");
-		ny = pTableLines->Count() - 1;
-	}
-	SwTableLine* pTableLine = (*pTableLines)[ny];
-	if(!pTableLine){
-		ASSERT(sal_False, "SwFltOutDoc:GetBox:pTableLine");
-		return 0;
-	}
-	SwTableBoxes* pTableBoxes = &pTableLine->GetTabBoxes();
-	if(!pTableBoxes){
-		ASSERT(sal_False, "SwFltOutDoc:GetBox:pTableBoxes");
-		return 0;
-	}
-	if( nx >= pTableBoxes->Count() ){	// Notbremse
-		ASSERT(sal_False, "SwFltOutDoc:GetBox:nx >= Count()");
-		nx = pTableBoxes->Count() - 1;
-	}
-	SwTableBox* pTableBox = (*pTableBoxes)[nx];
-
-	ASSERT(pTableBox != 0, "SwFltOutDoc:GetBox:pTableBox");
-	return pTableBox;
-}
 
 void SwFltOutDoc::NextTableCell()
 {
@@ -1601,10 +1235,6 @@ void SwFltOutDoc::SetTableWidth(SwTwips nSwWidth)
         pTable->GetFrmFmt()->SetFmtAttr( SwFmtFrmSize(ATT_VAR_SIZE, nSwWidth));
 		nTableWidth = nSwWidth;
 	}
-}
-
-void SwFltOutDoc::SetTableOrient(sal_Int16 eOri)
-{
 	if(!pTable){
 		ASSERT(pTable, "SetTableOrient ohne Tabelle");
 		return;
@@ -1646,26 +1276,6 @@ void SwFltOutDoc::SetCellHeight(SwTwips nHeight)
     pTableLine->GetFrmFmt()->SetFmtAttr(aFmtFrmSize);
 }
 
-const SfxPoolItem& SwFltOutDoc::GetCellAttr(sal_uInt16 nWhich)
-{
-	if (!pTable){
-		ASSERT(pTable, "GetCellAttr ohne Table");
-		return GetDoc().GetAttrPool().GetDefaultItem(nWhich);
-	}
-
-	SwTableBox* pTableBox = GetBox(usTableY, usTableX);
-	if(!pTableBox)
-		return GetDoc().GetAttrPool().GetDefaultItem(nWhich);
-    return pTableBox->GetFrmFmt()->GetFmtAttr( nWhich );
-}
-
-void SwFltOutDoc::SetCellBorder(const SvxBoxItem& rFmtBox,
-							   sal_uInt16 nCell /* = USHRT_MAX */ )
-{
-	SwTableBox* pTableBox = GetBox(usTableY, nCell);
-	if(pTableBox)
-        pTableBox->GetFrmFmt()->SetFmtAttr(rFmtBox);
-}
 
 // nicht aktiviert !!!
 void SwFltOutDoc::SetCellSpace(sal_uInt16 nDist)
@@ -1709,15 +1319,6 @@ void SwFltOutDoc::SplitTable()
 		ASSERT(pTable, "SplitTable ohne Tabelle");
 		return;
 	}
-	SwTableBox* pAktBox = GetBox(usTableY, usTableX);
-	SwTableBox* pSplitBox = GetBox(usTableY - 1, 0);
-	GetDoc().GetNodes().SplitTable(SwNodeIndex(*pSplitBox->GetSttNd()), false);
-	pTable = &pAktBox->GetSttNd()->FindTableNode()->GetTable();
-	usTableY = 0;
-}
-
-void SwFltOutDoc::EndTable()
-{
 	if (!pTable){
 		ASSERT(pTable, "EndTable ohne Table");
 		return;
@@ -1785,20 +1386,6 @@ sal_Bool SwFltOutDoc::SeekCell(short nRow, short nCol, sal_Bool bPam)
 // Flys in SwFltOutBase
 //-----------------------------------------------------------------------------
 
-SfxItemSet* SwFltOutBase::NewFlyDefaults()
-{
-// Unbedingt noetige Standardwerte setzen ( falls diese Werte nicht
-// spaeter explizit gesetzt werden )
-
-	SfxItemSet* p = new SfxItemSet( GetDoc().GetAttrPool(),
-									RES_FRMATR_BEGIN, RES_FRMATR_END-1 );
-	SwFmtFrmSize aSz( ATT_VAR_SIZE, MINFLY, MINFLY );
-										// Default: Breite 100% ( = PMW:Auto )
-	aSz.SetWidthPercent( 100 );			// Hoehe: Auto
-	p->Put( aSz );
-    p->Put( SwFmtHoriOrient( 0, text::HoriOrientation::NONE, text::RelOrientation::FRAME ));
-	return p;
-}
 
 sal_Bool SwFltOutBase::BeginFly( RndStdIds eAnchor /*= FLY_AT_PARA*/,
 						   sal_Bool bAbsolutePos /*= sal_False*/,
@@ -1845,12 +1432,6 @@ void SwFltOutBase::EndFly()
 	return pFly != 0;
 };
 
-SwFrmFmt* SwFltOutDoc::MakeFly( RndStdIds eAnchor, SfxItemSet* pSet )
-{
-	pFly = (SwFlyFrmFmt*)GetDoc().MakeFlySection( eAnchor, pPaM->GetPoint(),
-													pSet );
-	return pFly;
-}
 
 sal_Bool SwFltOutDoc::BeginFly( RndStdIds eAnchor /*= FLY_AT_PARA*/,
 						   sal_Bool bAbsolutePos /*= sal_False*/,
@@ -1876,37 +1457,12 @@ sal_Bool SwFltOutDoc::BeginFly( RndStdIds eAnchor /*= FLY_AT_PARA*/,
 	if (pMoreAttrs)
 		pSet->Put(*pMoreAttrs);
 
-//  dieses NICHT bei Seitengebundenem Fly mit Seiten-NUMMER !
-	aAnchor.SetAnchor(pPaM->GetPoint());	// braucht erstaunlicherweise
-											// den Stack nicht
-//	aStack.NewAttr( *pPaM->GetPoint(), SwFltAnchor( pFly ) );
-
-	pSet->Put( aAnchor );
-	SwFrmFmt* pF = MakeFly( eAnchor, pSet );
-	delete pSet;
-
-// set pam in Fly
-	const SwFmtCntnt& rCntnt = pF->GetCntnt();
-	ASSERT( rCntnt.GetCntntIdx(), "Kein Inhalt vorbereitet." );
-	pPaM->GetPoint()->nNode = rCntnt.GetCntntIdx()->GetIndex() + 1;
-	SwCntntNode *pNode = pPaM->GetCntntNode();
-	pPaM->GetPoint()->nContent.Assign( pNode, 0 );
-
-	return sal_True;
-}
-
-/*virtual*/ void SwFltOutDoc::SetFlyFrmAttr(const SfxPoolItem& rAttr)
-{
 	if (pFly){
         pFly->SetFmtAttr( rAttr );
     }else{
 		ASSERT(pFly, "SetFlyAttr ohne Doc-Fly");
         return;
     }
-}
-
-/*virtual*/ const SfxPoolItem& SwFltOutDoc::GetFlyFrmAttr(sal_uInt16 nWhich)
-{
 	if (pFly){
         return pFly->GetFmtAttr( nWhich );
 	}else{
@@ -1949,14 +1505,6 @@ void SwFltOutDoc::EndFly()
 	pFlyAttrs->Put( rAttr );
 }
 
-/*virtual*/ const SfxPoolItem& SwFltFormatCollection::GetFlyFrmAttr(sal_uInt16 nWhich)
-{
-//	ASSERT( pFlyAttrs, "GetFlyFrmAttr ohne Coll-FlyAttrs" );
-	if( pFlyAttrs )
-		return pFlyAttrs->Get( nWhich, sal_False );
-	else
-		return GetDoc().GetAttrPool().GetDefaultItem(nWhich);
-}
 
 sal_Bool SwFltFormatCollection::BeginFly( RndStdIds eAnchor /*= FLY_AT_PARA*/,
 						   sal_Bool bAbsolutePos /*= sal_False*/,
@@ -1970,16 +1518,6 @@ sal_Bool SwFltFormatCollection::BeginFly( RndStdIds eAnchor /*= FLY_AT_PARA*/,
 
 void SwFltFormatCollection::EndFly()	// Wird nie aufgerufen
 {
-}
-
-sal_Bool SwFltFormatCollection::BeginStyleFly( SwFltOutDoc* pOutDoc )
-{
-	ASSERT( pOutDoc, "BeginStyleFly ohne pOutDoc" );
-	ASSERT( pOutDoc && !pOutDoc->IsInFly(), "BeginStyleFly in Fly" );
-	if( pOutDoc && !pOutDoc->IsInFly() )
-		return pOutDoc->BeginFly( eFlyAnchor, bFlyAbsPos, pFlyAttrs );
-	else
-		return sal_False;
 }
 
 //-----------------------------------------------------------------------------
@@ -2075,20 +1613,6 @@ void SwFltShell::EndFootnote()
 {
 	if(!pSavedPos)
 		return;
-						// Alle Attribute schliessen, da sonst Attribute
-						// entstehen koennen, die aus Fussnoten rausragen
-	aStack.SetAttr( *pPaM->GetPoint(), 0, sal_False );
-//	aEndStack.SetAttr( *pPaM->GetPoint(), 0, sal_False );
-//	EndStack erstmal nicht zwangs-Schliessen, damit Bookmarks ueber
-//  Fussnoten im PMW uebernommen werden
-
-	*pPaM->GetPoint() = *pSavedPos;				// restore Cursor
-	delete pSavedPos;
-	pSavedPos = 0;
-}
-
-void SwFltShell::BeginHeader(SwPageDesc* /*pPD*/)
-{
 	SwFrmFmt* pFmt = &pCurrentPageDesc->GetMaster(
 	 ); //(bUseLeft) ?  &pCurrentPageDesc->GetLeft() :
 	SwFrmFmt* pHdFtFmt;
@@ -2128,38 +1652,6 @@ void SwFltShell::EndHeaderFooter()
 	pSavedPos = 0;
 }
 
-SwPageDesc* SwFltShell::MakePageDesc(SwPageDesc* pFirstPageDesc)
-{
-	if(bStdPD)						// keine Neuen PageDescs
-		return pCurrentPageDesc;
-
-	sal_Bool bFollow = (pFirstPageDesc != 0);
-	SwPageDesc* pNewPD;
-	sal_uInt16 nPos;
-	if (bFollow && pFirstPageDesc->GetFollow() != pFirstPageDesc)
-		return pFirstPageDesc;		// Fehler: hat schon Follow
-// Erkennung doppelter Namen fehlt noch (Wahrscheinlichkeit
-// fuer dopp. Namen ist gering)
-
-	nPos = GetDoc().MakePageDesc( ViewShell::GetShellRes()->GetPageDescName(
-						   		GetDoc().GetPageDescCnt(), sal_False, bFollow ),
-								pFirstPageDesc, sal_False );
-
-	pNewPD =  &((SwPageDesc&)const_cast<const SwDoc &>(GetDoc()).
-                GetPageDesc(nPos));
-	if (bFollow)
-	{				// Dieser ist der folgende von pPageDesc
-		pFirstPageDesc->SetFollow(pNewPD);
-		pNewPD->SetFollow(pNewPD);
-	}
-	else
-    {
-        GetDoc().InsertPoolItem( *pPaM, SwFmtPageDesc( pNewPD ), 0 );
-    }
-	pNewPD->WriteUseOn( // alle Seiten
-	 (UseOnPage)(nsUseOnPage::PD_ALL | nsUseOnPage::PD_HEADERSHARE | nsUseOnPage::PD_FOOTERSHARE));
-	return pNewPD;
-}
 
 ///////////////////////////////////////////////// SwFltFormatCollection
 SwFltFormatCollection::SwFltFormatCollection(

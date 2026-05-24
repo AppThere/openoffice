@@ -381,47 +381,6 @@ Ww1Fonts::Ww1Fonts(Ww1Fib& rInFib, sal_uLong nFieldFlgs)
 	bOK = sal_True;
 }
 
-W1_FFN* Ww1Fonts::GetFFN(sal_uInt16 nNum)
-{
-	W1_FFN* pRet = NULL;
-	if (pFontA)
-		if (nNum < nMax)
-			pRet = pFontA[nNum];
-	return pRet;
-}
-
-/////////////////////////////////////////////////////////////////// DOP
-Ww1Dop::Ww1Dop(Ww1Fib& _rFib)
-	: rFib(_rFib)
-{
-	long nRead;
-	memset(&aDop, 0, sizeof(aDop)); // set defaults
-	if(rFib.GetFIB().cbDopGet() >= sizeof(aDop))
-		nRead = sizeof(aDop);
-	else
-		nRead = rFib.GetFIB().cbDopGet();
-	bOK = rFib.GetStream().Seek(rFib.GetFIB().fcDopGet()) ==
-				(sal_uLong)rFib.GetFIB().fcDopGet() &&
-			rFib.GetStream().Read(&aDop, nRead) == (sal_uLong)nRead;
-}
-
-/////////////////////////////////////////////////////////////// Picture
-Ww1Picture::Ww1Picture(SvStream& rStream, sal_uLong ulFilePos)
-	: bOK(false), pPic(0)
-{
-	ulFilePos &= 0xffffff; //~ ww1: warum auch immer - im highbyte steht eine 5?!?!
-	SVBT32 lcb;
-	if (rStream.Seek(ulFilePos) == (sal_uLong)ulFilePos)
-		if (rStream.Read(&lcb, sizeof(lcb)) == (sal_uLong)sizeof(lcb))
-			if (sizeof(int)>=4 || SVBT32ToUInt32(lcb) < 0x8000) //~ mdt: 64K & 16bit
-				if ((pPic = (W1_PIC*)(new sal_uInt8[SVBT32ToUInt32(lcb)])) != NULL)
-					if (rStream.Seek(ulFilePos) == (sal_uLong)ulFilePos)
-						if (rStream.Read(pPic, SVBT32ToUInt32(lcb)) == (sal_uLong)SVBT32ToUInt32(lcb))
-						{
-							DBG_ASSERT(pPic->cbHeaderGet()==sizeof(*pPic)-sizeof(pPic->rgb), "Ww1Picture");
-							bOK = true;
-						}
-}
 
 ////////////////////////////////////////////////////////////////// Sprm
 Ww1Sprm::Ww1Sprm(sal_uInt8* x, sal_uInt16 _nCountBytes)

@@ -388,61 +388,6 @@ String SwUndoInsLayFmt::GetComment() const
 
 // SwUndoDelLayFmt ///////////////////////////////////////////////////////
 
-static SwUndoId
-lcl_GetSwUndoId(SwFrmFmt *const pFrmFmt)
-{
-    if (RES_DRAWFRMFMT != pFrmFmt->Which())
-    {
-        const SwFmtCntnt& rCntnt = pFrmFmt->GetCntnt();
-        OSL_ENSURE( rCntnt.GetCntntIdx(), "Fly without content" );
-
-        SwNodeIndex firstNode(*rCntnt.GetCntntIdx(), 1);
-        SwNoTxtNode *const pNoTxtNode(firstNode.GetNode().GetNoTxtNode());
-        if (pNoTxtNode && pNoTxtNode->IsGrfNode())
-        {
-            return UNDO_DELGRF;
-        }
-        else if (pNoTxtNode && pNoTxtNode->IsOLENode())
-        {
-            // surprisingly not UNDO_DELOLE, which does not seem to work
-            return UNDO_DELETE;
-        }
-    }
-    return UNDO_DELLAYFMT;
-}
-
-SwUndoDelLayFmt::SwUndoDelLayFmt( SwFrmFmt* pFormat )
-    : SwUndoFlyBase( pFormat, lcl_GetSwUndoId(pFormat) )
-    , bShowSelFrm( sal_True )
-{
-	SwDoc* pDoc = pFormat->GetDoc();
-	DelFly( pDoc );
-}
-
-SwRewriter SwUndoDelLayFmt::GetRewriter() const
-{
-    SwRewriter aRewriter;
-
-    SwDoc * pDoc = pFrmFmt->GetDoc();
-
-    if (pDoc)
-    {
-        SwNodeIndex* pIdx = GetMvSttIdx();
-        if( 1 == GetMvNodeCnt() && pIdx)
-        {
-            SwNode *const pNd = & pIdx->GetNode();
-
-            if ( pNd->IsNoTxtNode() && pNd->IsOLENode())
-            {
-                SwOLENode * pOLENd = pNd->GetOLENode();
-
-                aRewriter.AddRule(UNDO_ARG1, pOLENd->GetDescription());
-            }
-        }
-    }
-
-    return aRewriter;
-}
 
 void SwUndoDelLayFmt::UndoImpl(::sw::UndoRedoContext & rContext)
 {
@@ -484,15 +429,6 @@ SwUndoSetFlyFmt::SwUndoSetFlyFmt( SwFrmFmt& rFlyFmt, SwFrmFmt& rNewFrmFmt )
 {
 }
 
-SwRewriter SwUndoSetFlyFmt::GetRewriter() const
-{
-    SwRewriter aRewriter;
-
-    if (pNewFmt)
-        aRewriter.AddRule(UNDO_ARG1, pNewFmt->GetName());
-
-    return aRewriter;
-}
 
 
 SwUndoSetFlyFmt::~SwUndoSetFlyFmt()
@@ -513,13 +449,6 @@ void SwUndoSetFlyFmt::GetAnchor( SwFmtAnchor& rAnchor,
     {
 		SwNode* pNd = pFrmFmt->GetDoc()->GetNodes()[ nNode ];
 
-		if( FLY_AT_FLY == nAnchorTyp
-				? ( !pNd->IsStartNode() || SwFlyStartNode !=
-					((SwStartNode*)pNd)->GetStartNodeType() )
-				: !pNd->IsTxtNode() )
-        {
-            pNd = 0;    // invalid position
-        }
 		else
 		{
 			SwPosition aPos( *pNd );
@@ -529,10 +458,6 @@ void SwUndoSetFlyFmt::GetAnchor( SwFmtAnchor& rAnchor,
                 if ( nCntnt > static_cast<SwTxtNode*>(pNd)->GetTxt().Len() )
                 {
                     pNd = 0;    // invalid position
-                }
-                else
-                {
-                    aPos.nContent.Assign(static_cast<SwTxtNode*>(pNd), nCntnt);
                 }
             }
             if ( pNd )

@@ -68,49 +68,8 @@ SwUnoCrsr::~SwUnoCrsr()
 	}
 }
 
-SwUnoCrsr * SwUnoCrsr::Clone() const
-{
-    SwUnoCrsr * pNewCrsr = GetDoc()->CreateUnoCrsr( *GetPoint() );
-    if (HasMark())
-    {
-        pNewCrsr->SetMark();
-        *pNewCrsr->GetMark() = *GetMark();
-    }
-    return pNewCrsr;
-}
-
-SwUnoTableCrsr * SwUnoTableCrsr::Clone() const
-{
-    SwUnoTableCrsr * pNewCrsr = dynamic_cast<SwUnoTableCrsr*>(
-        GetDoc()->CreateUnoCrsr(
-            *GetPoint(), sal_True /* create SwUnoTableCrsr */ ) );
-    OSL_ENSURE(pNewCrsr, "Clone: cannot create SwUnoTableCrsr?");
-    if (HasMark())
-    {
-        pNewCrsr->SetMark();
-        *pNewCrsr->GetMark() = *GetMark();
-    }
-    return pNewCrsr;
-}
-
-
-bool SwUnoCrsr::IsReadOnlyAvailable() const
-{
-    return true;
-}
-
-const SwCntntFrm*
-SwUnoCrsr::DoSetBidiLevelLeftRight( sal_Bool &, sal_Bool, sal_Bool )
-{
-    return 0; // not for uno cursor
-}
 
 void SwUnoCrsr::DoSetBidiLevelUpDown()
-{
-    return; // not for uno cursor
-}
-
-sal_Bool SwUnoCrsr::IsSelOvr( int eFlags )
 {
 	if( bRemainInSection )
 	{
@@ -119,94 +78,6 @@ sal_Bool SwUnoCrsr::IsSelOvr( int eFlags )
 		SwNodeIndex& rPtIdx = GetPoint()->nNode;
         SwStartNode *pOldSttNd = aOldIdx.GetNode().StartOfSectionNode(),
                     *pNewSttNd = rPtIdx.GetNode().StartOfSectionNode();
-		if( pOldSttNd != pNewSttNd )
-		{
-			sal_Bool bMoveDown = GetSavePos()->nNode < rPtIdx.GetIndex();
-			sal_Bool bValidPos = sal_False;
-
-			// search the correct surrounded start node - which the index
-			// can't leave.
-			while( pOldSttNd->IsSectionNode() )
-				pOldSttNd = pOldSttNd->StartOfSectionNode();
-
-			// is the new index inside this surrounded section?
-			if( rPtIdx > *pOldSttNd &&
-				rPtIdx < pOldSttNd->EndOfSectionIndex() )
-			{
-				// check if it a valid move inside this section
-				// (only over SwSection's !)
-				const SwStartNode* pInvalidNode;
-				do {
-					pInvalidNode = 0;
-                    pNewSttNd = rPtIdx.GetNode().StartOfSectionNode();
-
-					const SwStartNode *pSttNd = pNewSttNd, *pEndNd = pOldSttNd;
-					if( pSttNd->EndOfSectionIndex() >
-						pEndNd->EndOfSectionIndex() )
-					{
-						pEndNd = pNewSttNd;
-						pSttNd = pOldSttNd;
-					}
-
-					while( pSttNd->GetIndex() > pEndNd->GetIndex() )
-					{
-						if( !pSttNd->IsSectionNode() )
-							pInvalidNode = pSttNd;
-						pSttNd = pSttNd->StartOfSectionNode();
-					}
-					if( pInvalidNode )
-					{
-						if( bMoveDown )
-						{
-							rPtIdx.Assign( *pInvalidNode->EndOfSectionNode(), 1 );
-
-							if( !rPtIdx.GetNode().IsCntntNode() &&
-								( !pDoc->GetNodes().GoNextSection( &rPtIdx ) ||
-                                  rPtIdx > pOldSttNd->EndOfSectionIndex() ) )
-								break;
-						}
-						else
-						{
-							rPtIdx.Assign( *pInvalidNode, -1 );
-
-							if( !rPtIdx.GetNode().IsCntntNode() &&
-								( !pDoc->GetNodes().GoPrevSection( &rPtIdx ) ||
-                            	  rPtIdx < *pOldSttNd ) )
-								break;
-						}
-					}
-					else
-						bValidPos = sal_True;
-				} while ( pInvalidNode );
-			}
-
-			if( bValidPos )
-			{
-				SwCntntNode* pCNd = GetCntntNode();
-				sal_uInt16 nCnt = 0;
-				if( pCNd && !bMoveDown )
-					nCnt = pCNd->Len();
-				GetPoint()->nContent.Assign( pCNd, nCnt );
-			}
-			else
-			{
-				rPtIdx = GetSavePos()->nNode;
-				GetPoint()->nContent.Assign( GetCntntNode(), GetSavePos()->nCntnt );
-				return sal_True;
-			}
-		}
-	}
-	return SwCursor::IsSelOvr( eFlags );
-}
-
-
-/* */
-
-SwUnoTableCrsr::SwUnoTableCrsr(const SwPosition& rPos)
-	: SwCursor(rPos,0,false), SwUnoCrsr(rPos), SwTableCursor(rPos), aTblSel(rPos,0,false)
-{
-	SetRemainInSection(sal_False);
-}
 
 SwUnoTableCrsr::~SwUnoTableCrsr()
 {

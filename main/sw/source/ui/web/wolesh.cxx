@@ -43,20 +43,3 @@
 #define SwWebOleShell
 #include "swslots.hxx"
 
-SFX_IMPL_INTERFACE(SwWebOleShell, SwOleShell, SW_RES(STR_SHELLNAME_OBJECT))
-{
-	SFX_POPUPMENU_REGISTRATION(SW_RES(MN_OLE_POPUPMENU));
-	SFX_OBJECTBAR_REGISTRATION(SFX_OBJECTBAR_OBJECT, SW_RES(RID_WEBOLE_TOOLBOX));
-}
-
-SwWebOleShell::SwWebOleShell(SwView &_rView) :
-    SwOleShell(_rView)
-
-{
-	SetName(String::CreateFromAscii("Object"));
-	SetHelpId(SW_OLESHELL);
-}
-
-__EXPORT SwWebOleShell::~SwWebOleShell()
-{
-}

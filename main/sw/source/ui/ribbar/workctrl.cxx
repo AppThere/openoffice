@@ -316,88 +316,6 @@ SfxPopupWindow* SwTbxAutoTextCtrl::CreatePopupWindow()
 **********************************************************************/
 
 
-SfxPopupWindowType SwTbxAutoTextCtrl::GetPopupWindowType() const
-{
-	return SFX_POPUPWINDOW_ONTIMEOUT;
-}
-
-/**********************************************************************
-
-**********************************************************************/
-
-
-void SwTbxAutoTextCtrl::StateChanged( sal_uInt16 nSID,
-											  SfxItemState eState,
-											  const SfxPoolItem* pState )
-{
-	GetToolBox().EnableItem( GetId(), (GetItemState(pState) != SFX_ITEM_DISABLED) );
-	if(FN_INSERT_FIELD_CTRL == nSID && eState >= SFX_ITEM_DEFAULT)
-	{
-		GetToolBox().CheckItem( GetId(), ((SfxBoolItem*)pState)->GetValue() );
-	}
-}
-
-/**********************************************************************
-
-**********************************************************************/
-
-
-IMPL_LINK(SwTbxAutoTextCtrl, PopupHdl, PopupMenu*, pMenu)
-{
-    sal_uInt16 nId = pMenu->GetCurItemId();
-
-	if ( GetSlotId() == FN_INSERT_FIELD_CTRL)
-	{
-		Sequence< PropertyValue > aArgs;
-        const char* pChar = 0;
-        switch(nId)
-        {
-            case FN_INSERT_FLD_DATE:
-                pChar = ".uno:InsertDateField";
-            break;
-            case FN_INSERT_FLD_TIME:
-                pChar = ".uno:InsertTimeField";
-            break;
-            case FN_INSERT_FLD_PGNUMBER:
-                pChar = ".uno:InsertPageNumberField";
-            break;
-            case FN_INSERT_FLD_PGCOUNT:
-                pChar = ".uno:InsertPageCountField";
-            break;
-            case FN_INSERT_FLD_TOPIC:
-                pChar = ".uno:InsertTopicField";
-            break;
-            case FN_INSERT_FLD_TITLE:
-                pChar = ".uno:InsertTitleField";
-            break;
-            case FN_INSERT_FLD_AUTHOR:
-                pChar = ".uno:InsertAuthorField";
-            break;
-            default:
-                pChar = ".uno:InsertFieldCtrl";
-        }
-        Dispatch( rtl::OUString::createFromAscii( pChar ),aArgs );
-	}
-	else
-	{
-        sal_uInt16 nBlock = nId / 100;
-
-		SwGlossaryList* pGlossaryList = ::GetGlossaryList();
-		String sShortName;
-		String sGroup = pGlossaryList->GetGroupName(nBlock - 1, sal_False);
-		String sLongName(pGlossaryList->GetBlockName(nBlock - 1, nId - (100 * nBlock) - 1, sShortName));
-
-		SwGlossaryHdl* pGlosHdl = pView->GetGlosHdl();
-		SwAbstractDialogFactory* pFact = SwAbstractDialogFactory::Create();
-		DBG_ASSERT(pFact, "Dialogdiet fail!");
-		::GlossarySetActGroup fnSetActGroup = pFact->SetGlossaryActGroupFunc( DLG_RENAME_GLOS );
-		if ( fnSetActGroup )
-			(*fnSetActGroup)( sGroup );
-		pGlosHdl->SetCurGroup(sGroup, sal_True);
-		pGlosHdl->InsertGlossary(sShortName);
-	}
-	return 0;
-}
 
 /**********************************************************************
 
@@ -583,45 +501,9 @@ void SwScrollNaviPopup::ApplyImageList()
 
 --------------------------------------------------*/
 
-SfxPopupWindow* SwScrollNaviPopup::Clone() const
-{
-    return new SwScrollNaviPopup( GetId(), GetFrame() );
-}
 
 /*-----------------19.02.97 14.10-------------------
 
---------------------------------------------------*/
-
-IMPL_LINK(SwScrollNaviPopup, SelectHdl, ToolBox*, pSet)
-{
-    sal_uInt16 nSet = pSet->GetCurItemId();
-	if( nSet != NID_PREV && nSet != NID_NEXT )
-	{
-		SwView::SetMoveType(nSet);
-        aToolBox.SetItemText(NID_NEXT, sQuickHelp[nSet - NID_START]);
-        aToolBox.SetItemText(NID_PREV, sQuickHelp[nSet - NID_START + NID_COUNT]);
-        aInfoField.SetText(aToolBox.GetItemText(nSet));
-        //check the current button only
-        for(sal_uInt16 i = 0; i < NID_COUNT; i++)
-        {
-            sal_uInt16 nItemId = aToolBox.GetItemId( i );
-            aToolBox.CheckItem( nItemId, nItemId == nSet );
-        }
-    }
-	else
-	{
-        SfxBoolItem aNext(FN_SCROLL_NEXT_PREV, NID_NEXT == nSet);
-        Any a;
-        Sequence< PropertyValue > aArgs( 1 );
-        aArgs[0].Name = rtl::OUString( RTL_CONSTASCII_USTRINGPARAM( "ScrollNextPrev" ));
-        aNext.QueryValue( a );
-        aArgs[0].Value = a;
-        SfxToolBoxControl::Dispatch( Reference< XDispatchProvider >( GetFrame()->getController(), UNO_QUERY ),
-                                     rtl::OUString( RTL_CONSTASCII_USTRINGPARAM( ".uno:ScrollNextPrev" )),
-                                     aArgs );
-    }
-	return 0;
-}
 /*-----------------23.02.97 18.21-------------------
 
 --------------------------------------------------*/
@@ -639,16 +521,6 @@ void SwScrollNaviToolBox::MouseButtonUp( const MouseEvent& rMEvt )
 void  SwScrollNaviToolBox::RequestHelp( const HelpEvent& rHEvt )
 {
 	SetItemText(NID_NEXT, SwScrollNaviPopup::GetQuickHelpText(sal_True));
-	SetItemText(NID_PREV, SwScrollNaviPopup::GetQuickHelpText(sal_False));
-    ToolBox::RequestHelp( rHEvt );
-
-}
-
-/*-----------------20.06.97 13:41-------------------
-
---------------------------------------------------*/
-String	SwScrollNaviPopup::GetQuickHelpText(sal_Bool bNext)
-{
 	sal_uInt16 nResId = STR_IMGBTN_START;
 	nResId += SwView::GetMoveType() - NID_START;
 	if(!bNext)
@@ -703,16 +575,6 @@ IMPL_LINK( SwNaviImageButton, PopupModeEndHdl, void *, EMPTYARG )
     return 1;
 }
 
-//--------------------------------------------------------------------
-IMPL_LINK( SwNaviImageButton, ClosePopupWindow, SfxPopupWindow *, pWindow )
-{
-    if ( pWindow == pFloatingWindow )
-        pFloatingWindow = 0;
-    else
-        pPopupWindow = 0;
-
-    return 1;
-}
 
 /*-----------------21.02.97 09:41-------------------
 
@@ -722,26 +584,6 @@ void SwHlpImageButton::RequestHelp( const HelpEvent& rHEvt )
 {
 
 	SetQuickHelpText(SwScrollNaviPopup::GetQuickHelpText(!bUp));
-
-	ImageButton::RequestHelp(rHEvt);
-}
-
-/*-----------------25.02.97 12:38-------------------
-
---------------------------------------------------*/
-
-SwNaviImageButton::SwNaviImageButton(
-    Window* pParent,
-    const Reference< XFrame >& rFrame ) :
-    ImageButton(pParent, SW_RES(BTN_NAVI)),
-        pPopup(0),
-        aImage(SW_RES(IMG_BTN)),
-        aImageH(SW_RES(IMG_BTN_H)),
-        sQuickText(SW_RES(ST_QUICK)),
-        pPopupWindow(0),
-        pFloatingWindow(0),
-        m_xFrame( rFrame )
-{
 	FreeResource();
 	SetStyle(GetStyle()|WB_NOPOINTERFOCUS);
 	SetQuickHelpText(sQuickText);
@@ -758,29 +600,6 @@ void SwNaviImageButton::DataChanged( const DataChangedEvent& rDCEvt )
 
     Window::DataChanged( rDCEvt );
 }
-/* -----------------26.11.2002 09:28-----------------
- *
- * --------------------------------------------------*/
-class SwZoomBox_Impl : public ComboBox
-{
-    sal_uInt16          nSlotId;
-    sal_Bool            bRelease;
-    uno::Reference< frame::XDispatchProvider > m_xDispatchProvider;
-
-public:
-    SwZoomBox_Impl(
-        Window* pParent,
-        sal_uInt16 nSlot,
-        const Reference< XDispatchProvider >& rDispatchProvider );
-    ~SwZoomBox_Impl();
-
-protected:
-    virtual void    Select();
-    virtual long    Notify( NotifyEvent& rNEvt );
-
-    void ReleaseFocus();
-
-};
 /* -----------------26.11.2002 09:29-----------------
  *
  * --------------------------------------------------*/
@@ -802,12 +621,6 @@ SwZoomBox_Impl::SwZoomBox_Impl(
         sEntry.AppendAscii( " %" );
         InsertEntry(sEntry);
     }
-}
-/* -----------------26.11.2002 09:29-----------------
- *
- * --------------------------------------------------*/
-SwZoomBox_Impl::~SwZoomBox_Impl()
-{}
 /* -----------------26.11.2002 09:34-----------------
  *
  * --------------------------------------------------*/
@@ -818,24 +631,6 @@ void    SwZoomBox_Impl::Select()
         String sEntry(GetText());
         sEntry.EraseAllChars( '%' );
         sal_Int32 nZoom = sEntry.ToInt32();
-        if(nZoom < MINZOOM)
-            nZoom = MINZOOM;
-        if(nZoom > MAXZOOM)
-            nZoom = MAXZOOM;
-
-        SfxUInt16Item aItem( nSlotId, (sal_uInt16)nZoom );
-        if ( FN_PREVIEW_ZOOM == nSlotId )
-        {
-            Any a;
-            Sequence< PropertyValue > aArgs( 1 );
-            aArgs[0].Name = rtl::OUString( RTL_CONSTASCII_USTRINGPARAM( "PreviewZoom" ));
-            aItem.QueryValue( a );
-            aArgs[0].Value = a;
-            SfxToolBoxControl::Dispatch(
-                m_xDispatchProvider,
-                rtl::OUString( RTL_CONSTASCII_USTRINGPARAM( ".uno:PreviewZoom" )),
-                aArgs );
-        }
 
         ReleaseFocus();
     }
@@ -876,14 +671,6 @@ long SwZoomBox_Impl::Notify( NotifyEvent& rNEvt )
         if ( !HasFocus() && GetSubEdit() != pFocusWin )
             SetText( GetSavedValue() );
     }
-
-    return nHandled ? nHandled : ComboBox::Notify( rNEvt );
-}
-/* -----------------02.12.2002 07:51-----------------
- *
- * --------------------------------------------------*/
-void SwZoomBox_Impl::ReleaseFocus()
-{
     if ( !bRelease )
     {
         bRelease = sal_True;
@@ -935,12 +722,4 @@ void SwPreviewZoomControl::StateChanged( sal_uInt16 /*nSID*/,
         pBox->SetText(sZoom);
         pBox->SaveValue();
     }
-}
-/* -----------------26.11.2002 09:29-----------------
- *
- * --------------------------------------------------*/
-Window* SwPreviewZoomControl::CreateItemWindow( Window *pParent )
-{
-    SwZoomBox_Impl* pRet = new SwZoomBox_Impl( pParent, GetSlotId(), Reference< XDispatchProvider >( m_xFrame->getController(), UNO_QUERY ));
-    return pRet;
 }

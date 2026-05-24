@@ -65,56 +65,6 @@
  --------------------------------------------------------------------*/
 
 
-SfxTabPage *  SwDocStatPage::Create(Window *pParent, const SfxItemSet &rSet)
-{
-	return new SwDocStatPage(pParent, rSet);
-}
-
-/*--------------------------------------------------------------------
-	Beschreibung:	Ctor
- --------------------------------------------------------------------*/
-
-
-SwDocStatPage::SwDocStatPage(Window *pParent, const SfxItemSet &rSet) :
-
-	SfxTabPage	(pParent, SW_RES(TP_DOC_STAT), rSet),
-    aPageLbl	(this, SW_RES( FT_PAGE		 )),
-	aPageNo		(this, SW_RES( FT_PAGE_COUNT )),
-    aTableLbl	(this, SW_RES( FT_TABLE		 )),
-    aTableNo    (this, SW_RES( FT_TABLE_COUNT)),
-    aGrfLbl		(this, SW_RES( FT_GRF		 )),
-	aGrfNo		(this, SW_RES( FT_GRF_COUNT  )),
-    aOLELbl		(this, SW_RES( FT_OLE		 )),
-	aOLENo		(this, SW_RES( FT_OLE_COUNT  )),
-    aParaLbl	(this, SW_RES( FT_PARA		 )),
-	aParaNo		(this, SW_RES( FT_PARA_COUNT )),
-    aWordLbl	(this, SW_RES( FT_WORD		 )),
-	aWordNo		(this, SW_RES( FT_WORD_COUNT )),
-    aCharLbl	(this, SW_RES( FT_CHAR 	     )),
-   	aCharNo		(this, SW_RES( FT_CHAR_COUNT )),
-    aLineLbl    (this, SW_RES( FT_LINE       )),
-	aLineNo		(this, SW_RES( FT_LINE_COUNT )),
-	aUpdatePB	(this, SW_RES( PB_PDATE      ))
-{
-    Update();
-	FreeResource();
-	aUpdatePB.SetClickHdl(LINK(this, SwDocStatPage, UpdateHdl));
-    //#111684# is the current view a page preview no SwFEShell can be found -> hide the update button
-    SwDocShell* pDocShell = (SwDocShell*) SfxObjectShell::Current();
-    SwFEShell* pFEShell = pDocShell->GetFEShell();
-    if(!pFEShell)
-    {
-        aUpdatePB.Show(sal_False);
-        aLineLbl.Show(sal_False);
-        aLineNo .Show(sal_False);
-    }
-
-}
-
-
- SwDocStatPage::~SwDocStatPage()
-{
-}
 
 /*--------------------------------------------------------------------
 	Beschreibung:	ItemSet fuellen bei Aenderung
@@ -175,16 +125,3 @@ void SwDocStatPage::Update()
 	SetData(aDocStat);
 }
 
-/*-----------------19.06.97 16.37-------------------
-	Zeilennummer aktualisieren
---------------------------------------------------*/
-IMPL_LINK( SwDocStatPage, UpdateHdl, PushButton*, EMPTYARG)
-{
-	Update();
-	SwDocShell* pDocShell = (SwDocShell*) SfxObjectShell::Current();
-	SwFEShell* pFEShell = pDocShell->GetFEShell();
-    if(pFEShell)
-        aLineNo.SetText( String::CreateFromInt32( pFEShell->GetLineCount(sal_False)));
-	//pButton->Disable();
-	return 0;
-}

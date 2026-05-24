@@ -293,58 +293,7 @@ void SwFtnIdxs::UpdateAllFtn()
 		std::for_each( aAllLayouts.begin(), aAllLayouts.end(),std::mem_fun(&SwRootFrm::UpdateFtnNums));//swmod 0
 }
 
-SwTxtFtn* SwFtnIdxs::SeekEntry( const SwNodeIndex& rPos, sal_uInt16* pFndPos ) const
-{
-	sal_uLong nIdx = rPos.GetIndex();
 
-	sal_uInt16 nO = Count(), nM, nU = 0;
-	if( nO > 0 )
-	{
-		nO--;
-		while( nU <= nO )
-		{
-			nM = nU + ( nO - nU ) / 2;
-			sal_uLong nNdIdx = _SwTxtFtn_GetIndex( (*this)[ nM ] );
-			if( nNdIdx == nIdx )
-			{
-				if( pFndPos )
-					*pFndPos = nM;
-				return (*this)[ nM ];
-			}
-			else if( nNdIdx < nIdx )
-				nU = nM + 1;
-			else if( nM == 0 )
-			{
-				if( pFndPos )
-					*pFndPos = nU;
-				return 0;
-			}
-			else
-				nO = nM - 1;
-		}
-	}
-	if( pFndPos )
-		*pFndPos = nU;
-	return 0;
-}
-
-/* */
-
-const SwSectionNode* SwUpdFtnEndNtAtEnd::FindSectNdWithEndAttr(
-				const SwTxtFtn& rTxtFtn )
-{
-	sal_uInt16 nWh = static_cast<sal_uInt16>( rTxtFtn.GetFtn().IsEndNote() ?
-                        RES_END_AT_TXTEND :	RES_FTN_AT_TXTEND );
-	sal_uInt16 nVal;
-	const SwSectionNode* pNd = rTxtFtn.GetTxtNode().FindSectionNode();
-	while( pNd && FTNEND_ATTXTEND_OWNNUMSEQ != ( nVal =
-			((const SwFmtFtnAtTxtEnd&)pNd->GetSection().GetFmt()->
-            GetFmtAttr( nWh, sal_True )).GetValue() ) &&
-			FTNEND_ATTXTEND_OWNNUMANDFMT != nVal )
-        pNd = pNd->StartOfSectionNode()->FindSectionNode();
-
-	return pNd;
-}
 
 sal_uInt16 SwUpdFtnEndNtAtEnd::GetNumber( const SwTxtFtn& rTxtFtn,
 									const SwSectionNode& rNd )
@@ -379,13 +328,5 @@ sal_uInt16 SwUpdFtnEndNtAtEnd::GetNumber( const SwTxtFtn& rTxtFtn,
 		nRet = ((SwFmtFtnEndAtTxtEnd&)rNd.GetSection().GetFmt()->
                                 GetFmtAttr( nWh )).GetOffset();
 		++nRet;
-		pNum->Insert( nRet, pNum->Count() );
-	}
-	return nRet;
-}
-
-sal_uInt16 SwUpdFtnEndNtAtEnd::ChkNumber( const SwTxtFtn& rTxtFtn )
-{
 	const SwSectionNode* pSectNd = FindSectNdWithEndAttr( rTxtFtn );
-	return pSectNd ? GetNumber( rTxtFtn, *pSectNd ) : 0;
 }

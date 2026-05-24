@@ -96,100 +96,7 @@ sal_Bool ConvertTableToText( const SwTableNode *pConstTableNode, sal_Unicode cCh
 	ConvertNestedTablesToText( pTableNode->GetTable().GetTabLines(), cCh );
 	return pTableNode->GetDoc()->TableToText( pTableNode, cCh );
 }
-//End for bug 119954
-const SwTable& SwEditShell::InsertTable( const SwInsertTableOptions& rInsTblOpts,
-                                         sal_uInt16 nRows, sal_uInt16 nCols,
-                                         sal_Int16 eAdj,
-                                         const SwTableAutoFmt* pTAFmt )
-{
-	StartAllAction();
-	SwPosition* pPos = GetCrsr()->GetPoint();
 
-	sal_Bool bEndUndo = 0 != pPos->nContent.GetIndex();
-	if( bEndUndo )
-	{
-		StartUndo( UNDO_START );
-		GetDoc()->SplitNode( *pPos, false );
-	}
-
-    /* #109161# If called from a shell the adjust item is propagated
-        from pPos to the new content nodes in the table.
-     */
-    const SwTable *pTable = GetDoc()->InsertTable( rInsTblOpts, *pPos,
-                                                   nRows, nCols,
-                                                   eAdj, pTAFmt,
-                                                   0, sal_True );
-	if( bEndUndo )
-		EndUndo( UNDO_END );
-
-	EndAllAction();
-	return *pTable;
-}
-
-sal_Bool SwEditShell::TextToTable( const SwInsertTableOptions& rInsTblOpts,
-                               sal_Unicode cCh,
-                               sal_Int16 eAdj,
-                               const SwTableAutoFmt* pTAFmt )
-{
-	SwWait aWait( *GetDoc()->GetDocShell(), true );
-	sal_Bool bRet = sal_False;
-	StartAllAction();
-	FOREACHPAM_START(this)
-		if( PCURCRSR->HasMark() )
-            bRet |= 0 != GetDoc()->TextToTable( rInsTblOpts, *PCURCRSR, cCh,
-                                                eAdj, pTAFmt );
-	FOREACHPAM_END()
-	EndAllAction();
-	return bRet;
-}
-
-sal_Bool SwEditShell::TableToText( sal_Unicode cCh )
-{
-	SwWait aWait( *GetDoc()->GetDocShell(), true );
-	sal_Bool bRet = sal_False;
-	SwPaM* pCrsr = GetCrsr();
-	const SwTableNode* pTblNd =
-			GetDoc()->IsIdxInTbl( pCrsr->GetPoint()->nNode );
-	if( IsTableMode() )
-	{
-		ClearMark();
-		pCrsr = GetCrsr();
-	}
-	else if( !pTblNd || pCrsr->GetNext() != pCrsr )
-		return bRet;
-
-    // TL_CHART2:
-    // tell the charts about the table to be deleted and have them use their own data
-    GetDoc()->CreateChartInternalDataProviders( &pTblNd->GetTable() );
-
-	StartAllAction();
-
-	// verschiebe den akt. Cursor aus dem Tabellen Bereich
-	// angemeldet ist
-	SwNodeIndex aTabIdx( *pTblNd );
-	pCrsr->DeleteMark();
-	pCrsr->GetPoint()->nNode = *pTblNd->EndOfSectionNode();
-	pCrsr->GetPoint()->nContent.Assign( 0, 0 );
-	// SPoint und Mark aus dem Bereich verschieben !!!
-	pCrsr->SetMark();
-	pCrsr->DeleteMark();
-
-	//Modified for bug 119954:Application crashed if undo/redo covert nest table to text
-	StartUndo();//UNDO_START
-	bRet = ConvertTableToText( pTblNd, cCh );
-	EndUndo();//UNDO_END
-	//End  for bug 119954
-	pCrsr->GetPoint()->nNode = aTabIdx;
-
-	SwCntntNode* pCNd = pCrsr->GetCntntNode();
-	if( !pCNd )
-		pCrsr->Move( fnMoveForward, fnGoCntnt );
-	else
-		pCrsr->GetPoint()->nContent.Assign( pCNd, 0 );
-
-	EndAllAction();
-	return bRet;
-}
 
 sal_Bool SwEditShell::IsTextToTableAvailable() const
 {
@@ -273,17 +180,6 @@ void SwEditShell::UpdateTable()
 	}
 }
 
-	// Change Modus erfragen/setzen
-TblChgMode SwEditShell::GetTblChgMode() const
-{
-    TblChgMode eMode;
-	const SwTableNode* pTblNd = IsCrsrInTbl();
-	if( pTblNd )
-        eMode = pTblNd->GetTable().GetTblChgMode();
-	else
-        eMode = GetTblChgDefaultMode();
-    return eMode;
-}
 
 void SwEditShell::SetTblChgMode( TblChgMode eMode )
 {
@@ -313,11 +209,6 @@ sal_Bool SwEditShell::GetTblBoxFormulaAttrs( SfxItemSet& rSet ) const
 			do {
 				pFrm = pFrm->GetUpper();
 			} while ( pFrm && !pFrm->IsCellFrm() );
-			if ( pFrm )
-			{
-				SwTableBox *pBox = (SwTableBox*)((SwCellFrm*)pFrm)->GetTabBox();
-				aBoxes.Insert( pBox );
-			}
         } while( sal_False );
     }
 
@@ -335,15 +226,6 @@ sal_Bool SwEditShell::GetTblBoxFormulaAttrs( SfxItemSet& rSet ) const
 			((SwDoc*)GetDoc())->UpdateTblFlds( &aTblUpdate );
 
 			rSet.Put( pTblFmt->GetAttrSet() );
-		}
-		else
-			rSet.MergeValues( pTblFmt->GetAttrSet() );
-	}
-	return 0 != rSet.Count();
-}
-
-void SwEditShell::SetTblBoxFormulaAttrs( const SfxItemSet& rSet )
-{
 	SET_CURR_SHELL( this );
 	SwSelBoxes aBoxes;
 	if( IsTableMode() )

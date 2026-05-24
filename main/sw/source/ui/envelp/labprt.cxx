@@ -105,67 +105,6 @@ SwLabPrtPage::~SwLabPrtPage()
 
 
 
-IMPL_LINK( SwLabPrtPage, CountHdl, Button *, pButton )
-{
-	if (pButton == &aPrtSetup)
-	{
-		// Druck-Setup aufrufen
-		if (!pPrinter)
-			pPrinter = new Printer;
-
-		PrinterSetupDialog* pDlg = new PrinterSetupDialog(this );
-		pDlg->SetPrinter(pPrinter);
-		pDlg->Execute();
-		delete pDlg;
-		GrabFocus();
-		aPrinterInfo.SetText(pPrinter->GetName());
-		return 0;
-	}
-	const sal_Bool bEnable = pButton == &aSingleButton;
-	aColText .Enable(bEnable);
-	aColField.Enable(bEnable);
-	aRowText .Enable(bEnable);
-	aRowField.Enable(bEnable);
-	aSynchronCB.Enable(!bEnable);
-
-	if ( bEnable )
-		aColField.GrabFocus();
-#ifdef DBG_UTIL
-	else
-		ASSERT( pButton == &aPageButton, "NewButton?" );
-#endif
-	return 0;
-}
-
-// --------------------------------------------------------------------------
-
-
-
-SfxTabPage* SwLabPrtPage::Create(Window* pParent, const SfxItemSet& rSet)
-{
-	return new SwLabPrtPage( pParent, rSet );
-}
-
-// --------------------------------------------------------------------------
-
-
-
-void SwLabPrtPage::ActivatePage( const SfxItemSet& rSet )
-{
-	Reset(rSet);
-}
-
-// --------------------------------------------------------------------------
-
-
-
-int SwLabPrtPage::DeactivatePage(SfxItemSet* _pSet)
-{
-    if ( _pSet )
-        FillItemSet(*_pSet);
-
-	return sal_True;
-}
 
 // --------------------------------------------------------------------------
 
@@ -176,15 +115,6 @@ void SwLabPrtPage::FillItem(SwLabItem& rItem)
 	rItem.bPage = aPageButton.IsChecked();
 	rItem.nCol	= (sal_uInt16) aColField.GetValue();
 	rItem.nRow	= (sal_uInt16) aRowField.GetValue();
-	rItem.bSynchron = aSynchronCB.IsChecked() && aSynchronCB.IsEnabled();
-}
-
-// --------------------------------------------------------------------------
-
-
-
-sal_Bool SwLabPrtPage::FillItemSet(SfxItemSet& rSet)
-{
 	SwLabItem aItem;
 	GetParent()->GetLabItem(aItem);
 	FillItem(aItem);
@@ -199,17 +129,6 @@ sal_Bool SwLabPrtPage::FillItemSet(SfxItemSet& rSet)
 
 void SwLabPrtPage::Reset(const SfxItemSet& )
 {
-	SwLabItem aItem;
-	GetParent()->GetLabItem(aItem);
-
-	aColField.SetValue	 (aItem.nCol);
-	aRowField.SetValue	 (aItem.nRow);
-
-	if (aItem.bPage)
-	{
-		aPageButton.Check();
-		aPageButton.GetClickHdl().Call(&aPageButton);
-	}
 	else
 	{
 		aSingleButton.GetClickHdl().Call(&aSingleButton);

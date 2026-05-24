@@ -126,9 +126,3 @@ void sw::DropDownFieldDialog::Apply()
 }
 /* -----------------17.06.2003 10:50-----------------
 
- --------------------------------------------------*/
-IMPL_LINK(sw::DropDownFieldDialog, ButtonHdl, PushButton*, pButton)
-{
-    EndDialog(&aNextPB == pButton ? RET_OK : RET_YES );
-	return 0;
-}

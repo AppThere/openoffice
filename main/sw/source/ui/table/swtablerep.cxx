@@ -77,59 +77,6 @@
 
 #ifdef DEBUG_TBLDLG
 
-void DbgTColumn(TColumn* pTColumn, sal_uInt16 nCount)
-{
-	for(sal_uInt16 i = 0; i < nCount; i++)
-	{
-		String sMsg(i);
-		sMsg += pTColumn[i].bVisible ? " v " : " h ";
-		sMsg += pTColumn[i].nWidth;
-		DBG_ERROR(sMsg)
-	}
-}
-#endif
-
-
-/*-----------------20.08.96 09.43-------------------
---------------------------------------------------*/
-SwTableRep::SwTableRep( const SwTabCols& rTabCol, sal_Bool bCplx )
-    :
-    nTblWidth(0),
-	nSpace(0),
-	nLeftSpace(0),
-	nRightSpace(0),
-	nAlign(0),
-    nWidthPercent(0),
-    bComplex(bCplx),
-    bLineSelected(sal_False),
-    bWidthChanged(sal_False),
-    bColsChanged(sal_False)
-{
-	nAllCols = nColCount = rTabCol.Count();
-	pTColumns = new TColumn[ nColCount + 1 ];
-	SwTwips nStart = 0,
-			nEnd;
-	for( sal_uInt16 i = 0; i < nAllCols; ++i )
-	{
-		nEnd  = rTabCol[ i ] - rTabCol.GetLeft();
-		pTColumns[ i ].nWidth = nEnd - nStart;
-		pTColumns[ i ].bVisible = !rTabCol.IsHidden(i);
-		if(!pTColumns[ i ].bVisible)
-			nColCount --;
-		nStart = nEnd;
-	}
-	pTColumns[ nAllCols ].nWidth = rTabCol.GetRight() - rTabCol.GetLeft() - nStart;
-	pTColumns[ nAllCols ].bVisible = sal_True;
-	nColCount++;
-	nAllCols++;
-}
-
-/*-----------------20.08.96 09.43-------------------
---------------------------------------------------*/
-SwTableRep::~SwTableRep()
-{
-    delete[] pTColumns;
-}
 
 /*-----------------20.08.96 13.33-------------------
 --------------------------------------------------*/

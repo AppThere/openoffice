@@ -548,83 +548,9 @@ bool SwPaM::DoSearch( const SearchOptions& rSearchOpt, utl::TextSearch& rSTxt,
 	return bFound;
 }
 
-// Parameter fuers Suchen und Ersetzen von Text
-struct SwFindParaText : public SwFindParas
-{
-	const SearchOptions& rSearchOpt;
-	SwCursor& rCursor;
-	utl::TextSearch aSTxt;
-	sal_Bool bReplace;
-	sal_Bool bSearchInNotes;
-
-	SwFindParaText( const SearchOptions& rOpt, sal_Bool bSearchNotes, int bRepl, SwCursor& rCrsr )
-		: rSearchOpt( rOpt ), rCursor( rCrsr ), aSTxt( rOpt ), bReplace( 0 != bRepl ), bSearchInNotes( bSearchNotes )
-	{}
-	virtual int Find( SwPaM* , SwMoveFn , const SwPaM*, sal_Bool bInReadOnly );
-	virtual int IsReplaceMode() const;
-    virtual ~SwFindParaText();
-};
-
-SwFindParaText::~SwFindParaText()
-{
-}
-
-int SwFindParaText::Find( SwPaM* pCrsr, SwMoveFn fnMove,
-							const SwPaM* pRegion, sal_Bool bInReadOnly )
-{
-	if( bInReadOnly && bReplace )
-		bInReadOnly = sal_False;
-
-	sal_Bool bFnd = (sal_Bool)pCrsr->Find( rSearchOpt, bSearchInNotes, aSTxt, fnMove, pRegion, bInReadOnly );
-
-	/*	 #i80135# if we found something in a note, Mark and Point is the same
-	if( bFnd && *pCrsr->GetMark() == *pCrsr->GetPoint() )
-		return FIND_NOT_FOUND;
-	*/
-
-	if( bFnd && bReplace )			// String ersetzen ??
-	{
-		// Replace-Methode vom SwDoc benutzen
-        const bool bRegExp(SearchAlgorithms_REGEXP == rSearchOpt.algorithmType);
-		SwIndex& rSttCntIdx = pCrsr->Start()->nContent;
-		xub_StrLen nSttCnt = rSttCntIdx.GetIndex();
-		// damit die Region auch verschoben wird, in den Shell-Cursr-Ring
-		// mit aufnehmen !!
-		Ring *pPrev(0);
-		if( bRegExp )
-		{
-			pPrev = pRegion->GetPrev();
-			((Ring*)pRegion)->MoveRingTo( &rCursor );
-		}
-
-        ::std::auto_ptr<String> pRepl( (bRegExp)
-                ? ReplaceBackReferences( rSearchOpt, pCrsr ) : 0 );
-        rCursor.GetDoc()->ReplaceRange( *pCrsr,
-            (pRepl.get()) ? *pRepl : String(rSearchOpt.replaceString),
-            bRegExp );
-		rCursor.SaveTblBoxCntnt( pCrsr->GetPoint() );
-
-		if( bRegExp )
-		{
-			// und die Region wieder herausnehmen:
-			Ring *p, *pNext = (Ring*)pRegion;
-			do {
-				p = pNext;
-				pNext = p->GetNext();
-				p->MoveTo( (Ring*)pRegion );
-			} while( p != pPrev );
-		}
-		pCrsr->Start()->nContent = nSttCnt;
-		return FIND_NO_RING;
-	}
-	return bFnd ? FIND_FOUND : FIND_NOT_FOUND;
-}
 
 
-int SwFindParaText::IsReplaceMode() const
-{
-	return bReplace;
-}
+
 
 
 sal_uLong SwCursor::Find( const SearchOptions& rSearchOpt, sal_Bool bSearchInNotes,

@@ -48,53 +48,6 @@ SwObjectFormatterLayFrm::~SwObjectFormatterLayFrm()
 {
 }
 
-SwObjectFormatterLayFrm* SwObjectFormatterLayFrm::CreateObjFormatter(
-                                                SwLayoutFrm& _rAnchorLayFrm,
-                                                const SwPageFrm& _rPageFrm,
-                                                SwLayAction* _pLayAction )
-{
-    if ( !_rAnchorLayFrm.IsPageFrm() &&
-         !_rAnchorLayFrm.IsFlyFrm() )
-    {
-        ASSERT( false,
-                "<SwObjectFormatterLayFrm::CreateObjFormatter(..)> - unexcepted type of anchor frame " );
-        return 0L;
-    }
-
-    SwObjectFormatterLayFrm* pObjFormatter = 0L;
-
-    // create object formatter, if floating screen objects are registered at
-    // given anchor layout frame.
-    if ( _rAnchorLayFrm.GetDrawObjs() ||
-         ( _rAnchorLayFrm.IsPageFrm() &&
-            static_cast<SwPageFrm&>(_rAnchorLayFrm).GetSortedObjs() ) )
-    {
-        pObjFormatter =
-            new SwObjectFormatterLayFrm( _rAnchorLayFrm, _rPageFrm, _pLayAction );
-    }
-
-    return pObjFormatter;
-}
-
-SwFrm& SwObjectFormatterLayFrm::GetAnchorFrm()
-{
-    return mrAnchorLayFrm;
-}
-
-// --> OD 2005-01-10 #i40147# - add parameter <_bCheckForMovedFwd>.
-// Not relevant for objects anchored at layout frame.
-bool SwObjectFormatterLayFrm::DoFormatObj( SwAnchoredObject& _rAnchoredObj,
-                                           const bool )
-// <--
-{
-    _FormatObj( _rAnchoredObj );
-
-    // --> OD 2005-07-13 #124218# - consider that the layout action has to be
-    // restarted due to a deleted page frame.
-    return GetLayAction() ? !GetLayAction()->IsAgain() : true;
-    // <--
-}
-
 bool SwObjectFormatterLayFrm::DoFormatObjs()
 {
     bool bSuccess( true );
@@ -103,26 +56,6 @@ bool SwObjectFormatterLayFrm::DoFormatObjs()
 
     if ( bSuccess && GetAnchorFrm().IsPageFrm() )
     {
-        // anchor layout frame is a page frame.
-        // Thus, format also all anchored objects, which are registered at
-        // this page frame, whose 'anchor' isn't on this page frame and whose
-        // anchor frame is valid.
-        bSuccess = _AdditionalFormatObjsOnPage();
-    }
-
-    return bSuccess;
-}
-
-/** method to format all anchored objects, which are registered at
-    the page frame, whose 'anchor' isn't on this page frame and whose
-    anchor frame is valid.
-
-    OD 2004-07-02 #i28701#
-
-    @author
-*/
-bool SwObjectFormatterLayFrm::_AdditionalFormatObjsOnPage()
-{
     if ( !GetAnchorFrm().IsPageFrm() )
     {
         ASSERT( false,
@@ -141,11 +74,6 @@ bool SwObjectFormatterLayFrm::_AdditionalFormatObjsOnPage()
 
     SwPageFrm& rPageFrm = static_cast<SwPageFrm&>(GetAnchorFrm());
 
-    if ( !rPageFrm.GetSortedObjs() )
-    {
-        // nothing to do, if no floating screen object is registered at the anchor frame.
-        return true;
-    }
 
     bool bSuccess( true );
 

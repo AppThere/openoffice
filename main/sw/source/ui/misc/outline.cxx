@@ -100,63 +100,6 @@ DBG_NAME(outlinehdl)
 
 ---------------------------------------------------------------------*/
 
-class SwNumNamesDlg: public ModalDialog
-{
-    FixedLine    aFormFL;
-	Edit         aFormEdit;
-	ListBox      aFormBox;
-	OKButton     aOKBtn;
-	CancelButton aCancelBtn;
-	HelpButton   aHelpBtn;
-
-	DECL_LINK( ModifyHdl, Edit * );
-	DECL_LINK( SelectHdl, ListBox * );
-	DECL_LINK( DoubleClickHdl, ListBox * );
-
-public:
-	SwNumNamesDlg(Window *pParent);
-	~SwNumNamesDlg();
-	void SetUserNames(const String *pList[]);
-	String GetName() const { return aFormEdit.GetText(); }
-	sal_uInt16 GetCurEntryPos() const { return aFormBox.GetSelectEntryPos(); }
-};
-
-/*------------------------------------------------------------------------
- Beschreibung:  selektierten Eintrag merken
-------------------------------------------------------------------------*/
-
-
-IMPL_LINK_INLINE_START( SwNumNamesDlg, SelectHdl, ListBox *, pBox )
-{
-	aFormEdit.SetText(pBox->GetSelectEntry());
-	aFormEdit.SetSelection(Selection(0, SELECTION_MAX));
-	return 0;
-}
-IMPL_LINK_INLINE_END( SwNumNamesDlg, SelectHdl, ListBox *, pBox )
-
-/*------------------------------------------------------------------------
- Beschreibung:  Setzen der vom Benutzer vergebenen Namen
- Parameter:     Liste der vom Benutzer vergebenen Namen;
-				nicht vom Benutzer benannte Positionen sind 0.
-------------------------------------------------------------------------*/
-
-
-void SwNumNamesDlg::SetUserNames(const String *pList[])
-{
-	sal_uInt16 nSelect = 0;
-	for(sal_uInt16 i = 0; i < SwBaseNumRules::nMaxRules; ++i)
-	{
-		if(pList[i])
-		{
-			aFormBox.RemoveEntry(i);
-			aFormBox.InsertEntry(*pList[i], i);
-			if(i == nSelect && nSelect < SwBaseNumRules::nMaxRules)
-				nSelect++;
-		}
-	}
-	aFormBox.SelectEntryPos(nSelect);
-	SelectHdl(&aFormBox);
-}
 /*------------------------------------------------------------------------
  Beschreibung:  OK-Button freischalten, wenn Text im Edit steht.
 ------------------------------------------------------------------------*/
@@ -173,11 +116,6 @@ IMPL_LINK_INLINE_END( SwNumNamesDlg, ModifyHdl, Edit *, pBox )
 ------------------------------------------------------------------------*/
 
 
-IMPL_LINK_INLINE_START( SwNumNamesDlg, DoubleClickHdl, ListBox *, EMPTYARG )
-{
-	EndDialog(RET_OK);
-	return 0;
-}
 IMPL_LINK_INLINE_END( SwNumNamesDlg, DoubleClickHdl, ListBox *, EMPTYARG )
 
 /*--------------------------------------------------
@@ -198,20 +136,6 @@ SwNumNamesDlg::SwNumNamesDlg(Window *pParent)
 	aFormBox.SetSelectHdl(LINK(this, SwNumNamesDlg, SelectHdl));
 	aFormBox.SetDoubleClickHdl(LINK(this, SwNumNamesDlg, DoubleClickHdl));
 	SelectHdl(&aFormBox);
-}
-
-/*--------------------------------------------------
-
---------------------------------------------------*/
-
-__EXPORT SwNumNamesDlg::~SwNumNamesDlg() {}
-
-
-/* -----------------08.07.98 08:46-------------------
- *
- * --------------------------------------------------*/
-sal_uInt16 lcl_BitToLevel(sal_uInt16 nActLevel)
-{
 	sal_uInt16 nTmp = nActLevel;
 	sal_uInt16 nTmpLevel = 0;
 	while( 0 != (nTmp >>= 1) )
@@ -223,72 +147,7 @@ sal_uInt16 lcl_BitToLevel(sal_uInt16 nActLevel)
  *
  * --------------------------------------------------*/
 sal_uInt16 SwOutlineTabDialog::nNumLevel = 1;
-SwOutlineTabDialog::SwOutlineTabDialog(Window* pParent,
-					const SfxItemSet* pSwItemSet,
-					SwWrtShell &rSh) :
-									//der UserString wird danach richtig gesetzt
-		SfxTabDialog(pParent, SW_RES(DLG_TAB_OUTLINE), pSwItemSet, sal_False, &aEmptyStr),
-        aNullStr(C2S("____")),
-		aFormMenu(SW_RES(MN_FORM)),
-        rWrtSh(rSh),
-		pChapterNumRules(SW_MOD()->GetChapterNumRules()),
-        bModified(rWrtSh.IsModified())
-{
-    // --> OD 2008-04-14 #outlinelevel#
-    SetText( SW_RES( STR_OUTLINE_NUMBERING ) );
-    // <--
-    PushButton* pUserButton = GetUserButton();
-    pUserButton->SetText(SW_RES(ST_FORM));
-    pUserButton->SetHelpId(HID_OUTLINE_FORM);
-    pUserButton->SetClickHdl(LINK(this, SwOutlineTabDialog, FormHdl));
-	pUserButton->SetAccessibleRole( com::sun::star::accessibility::AccessibleRole::BUTTON_MENU );
 
-	FreeResource();
-	pNumRule = new SwNumRule( *rSh.GetOutlineNumRule() );
-	GetCancelButton().SetClickHdl(LINK(this, SwOutlineTabDialog, CancelHdl));
-
-	AddTabPage(TP_NUM_POSITION	 , &SwNumPositionTabPage::Create, 0);
-	AddTabPage(TP_OUTLINE_NUM	 , &SwOutlineSettingsTabPage::Create, 0);
-
-	String sHeadline;
-	sal_uInt16 i;
-
-	for( i = 0; i < MAXLEVEL; ++i )
-	{
-		// wurde die Vorlage noch nicht angelegt, dann ist sie noch an dieserPosition
-		if( !rWrtSh.GetParaStyle( sHeadline =
-            SwStyleNameMapper::GetUIName( static_cast< sal_uInt16 >(RES_POOLCOLL_HEADLINE1 + i),
-                                          sHeadline )) )
-			aCollNames[i] = sHeadline;
-	}
-
-	// Erfragen der Gliederungsebenen der Textvorlagen
-	const sal_uInt16 nCount = rWrtSh.GetTxtFmtCollCount();
-	for(i = 0; i < nCount; ++i )
-	{
-		SwTxtFmtColl &rTxtColl = rWrtSh.GetTxtFmtColl(i);
-		if(!rTxtColl.IsDefault())
-		{
-			//sal_uInt8 nOutLevel = rTxtColl.GetOutlineLevel();	//<-#outline level, removed out by zhaojianwei
-			//if(nOutLevel != NO_NUMBERING)
-			//->added by zhaojianwei
-			if(rTxtColl.IsAssignedToListLevelOfOutlineStyle())
-			{
-				int nOutLevel = rTxtColl.GetAssignedOutlineStyleLevel();
-				aCollNames[ nOutLevel ] = rTxtColl.GetName();
-			}
-			//<-end
-		}
-	}
-}
-
-/* -----------------07.07.98 14:13-------------------
- *
- * --------------------------------------------------*/
-SwOutlineTabDialog::~SwOutlineTabDialog()
-{
-	delete pNumRule;
-}
 
 /* -----------------07.07.98 14:13-------------------
  *
@@ -313,14 +172,6 @@ IMPL_LINK( SwOutlineTabDialog, CancelHdl, Button *, EMPTYARG )
 {
 	if (!bModified)
 		rWrtSh.ResetModified();
-	EndDialog(RET_CANCEL);
-	return 0;
-}
-/* -----------------08.07.98 12:14-------------------
- *
- * --------------------------------------------------*/
-IMPL_LINK( SwOutlineTabDialog, FormHdl, Button *, pBtn )
-{
 	//PopupMenu auffuellen
 	for( sal_uInt16 i = 0; i < SwChapterNumRules::nMaxRules; ++i )
 	{
@@ -856,55 +707,6 @@ IMPL_LINK( SwOutlineSettingsTabPage, StartModified, NumericField *, pFld )
     SetModified();
 	return 0;
 }
-/* -----------------21.09.98 12:21-------------------
- *
- * --------------------------------------------------*/
-IMPL_LINK( SwOutlineSettingsTabPage, CharFmtHdl, ListBox *, EMPTYARG )
-{
-//	bAutomaticCharStyles = sal_False;
-	String sEntry = aCharFmtLB.GetSelectEntry();
-	sal_uInt16 nMask = 1;
-	sal_Bool bFormatNone = sEntry == ViewShell::GetShellRes()->aStrNone;
-	SwCharFmt* pFmt = 0;
-	if(!bFormatNone)
-	{
-		sal_uInt16 nChCount = pSh->GetCharFmtCount();
-		for(sal_uInt16 i = 0; i < nChCount; i++)
-		{
-			SwCharFmt& rChFmt = pSh->GetCharFmt(i);
-			if(rChFmt.GetName() == sEntry)
-			{
-				pFmt = &rChFmt;
-				break;
-			}
-		}
-		if(!pFmt)
-		{
-			SfxStyleSheetBasePool* pPool = pSh->GetView().GetDocShell()->GetStyleSheetPool();
-			SfxStyleSheetBase* pBase;
-			pBase = pPool->Find(sEntry, SFX_STYLE_FAMILY_CHAR);
-			if(!pBase)
-				pBase = &pPool->Make(sEntry, SFX_STYLE_FAMILY_PAGE);
-			pFmt = ((SwDocStyleSheet*)pBase)->GetCharFmt();
-
-		}
-	}
-
-	for(sal_uInt16 i = 0; i < MAXLEVEL; i++)
-	{
-		if(nActLevel & nMask)
-		{
-			SwNumFmt aNumFmt(pNumRule->Get(i));
-			if(bFormatNone)
-				aNumFmt.SetCharFmt(0);
-			else
-				aNumFmt.SetCharFmt(pFmt);
-			pNumRule->Set(i, aNumFmt);
-		}
-		nMask <<= 1;
-	}
-	return RET_OK;
-}
 /* -----------------07.07.98 14:19-------------------
  *
  * --------------------------------------------------*/
@@ -933,12 +735,6 @@ void SwOutlineSettingsTabPage::SetWrtShell(SwWrtShell* pShell)
 	// Poolformate fuer Ueberschriften anlegen
 	String sStr;
 	sal_uInt16 i;
-	for( i = 0; i < MAXLEVEL; ++i )
-	{
-		aCollBox.InsertEntry( SwStyleNameMapper::GetUIName(
-                                    static_cast< sal_uInt16 >(RES_POOLCOLL_HEADLINE1 + i), aEmptyStr ));
-		aLevelLB.InsertEntry( String::CreateFromInt32(i + 1) );
-	}
 	sStr.AssignAscii( RTL_CONSTASCII_STRINGPARAM( "1 - " ));
 	sStr += String::CreateFromInt32(MAXLEVEL);
 	aLevelLB.InsertEntry( sStr );
@@ -1008,14 +804,6 @@ void 	SwOutlineSettingsTabPage::Reset( const SfxItemSet& rSet )
 {
 	ActivatePage(rSet);
 }
-/* -----------------07.07.98 14:19-------------------
- *
- * --------------------------------------------------*/
-SfxTabPage*	SwOutlineSettingsTabPage::Create( Window* pParent,
-								const SfxItemSet& rAttrSet)
-{
-	return new SwOutlineSettingsTabPage(pParent, rAttrSet);
-}
 /* -----------------07.11.2002 15:13-----------------
  *
  * --------------------------------------------------*/
@@ -1031,308 +819,6 @@ void SwOutlineSettingsTabPage::CheckForStartValue_Impl(sal_uInt16 nNumberingType
 }
 /*-----------------09.12.97 11:54-------------------
 
---------------------------------------------------*/
-sal_uInt16 lcl_DrawBullet(VirtualDevice* pVDev,
-			const SwNumFmt& rFmt, sal_uInt16 nXStart,
-			sal_uInt16 nYStart, const Size& rSize)
-{
-	Font aTmpFont(pVDev->GetFont());
-
-	Font aFont(*rFmt.GetBulletFont());
-	aFont.SetSize(rSize);
-	aFont.SetTransparent(sal_True);
-	pVDev->SetFont( aFont );
-	String aText(rFmt.GetBulletChar());
-	pVDev->DrawText( Point(nXStart, nYStart), aText );
-	sal_uInt16 nRet = (sal_uInt16)pVDev->GetTextWidth(aText);
-
-	pVDev->SetFont(aTmpFont);
-	return nRet;
-}
-/*-----------------09.12.97 11:49-------------------
-
---------------------------------------------------*/
-sal_uInt16 lcl_DrawGraphic(VirtualDevice* pVDev, const SwNumFmt &rFmt, sal_uInt16 nXStart,
-						sal_uInt16 nYStart, sal_uInt16 nDivision)
-{
-	const SvxBrushItem* pBrushItem = rFmt.GetBrush();
-	sal_uInt16 nRet = 0;
-	if(pBrushItem)
-	{
-		const Graphic* pGrf = pBrushItem->GetGraphic();
-		if(pGrf)
-		{
-			Size aGSize( rFmt.GetGraphicSize());
-			aGSize.Width() /= nDivision;
-			nRet = (sal_uInt16)aGSize.Width();
-			aGSize.Height() /= nDivision;
-			pGrf->Draw( pVDev, Point(nXStart,nYStart),
-					pVDev->PixelToLogic( aGSize ) );
-		}
-	}
-	return nRet;
-
-}
-/*-----------------02.12.97 10:34-------------------
-	Vorschau der Numerierung painten
---------------------------------------------------*/
-void    NumberingPreview::Paint( const Rectangle& /*rRect*/ )
-{
-	Size aSize(PixelToLogic(GetOutputSizePixel()));
-	Rectangle aRect(Point(0,0), aSize);
-
-	VirtualDevice* pVDev = new VirtualDevice(*this);
-	pVDev->SetMapMode(GetMapMode());
-	pVDev->SetOutputSize( aSize );
-
-	// #101524# OJ
-	pVDev->SetFillColor( GetSettings().GetStyleSettings().GetWindowColor() );
-	pVDev->SetLineColor( GetSettings().GetStyleSettings().GetButtonTextColor() );
-	pVDev->DrawRect(aRect);
-
-	if(pActNum)
-	{
-		sal_uInt16 nWidthRelation;
-		if(nPageWidth)
-		{
-			nWidthRelation = sal_uInt16 (nPageWidth / aSize.Width());
-			if(bPosition)
-				nWidthRelation = nWidthRelation * 2 / 3;
-			else
-				nWidthRelation = nWidthRelation / 4;
-		}
-		else
-			nWidthRelation = 30; // Kapiteldialog
-
-		//Hoehe pro Ebene
-        sal_uInt16 nXStep = sal_uInt16(aSize.Width() / (3 * MAXLEVEL));
-		if(MAXLEVEL < 10)
-			nXStep /= 2;
-		sal_uInt16 nYStart = 4;
-        sal_uInt16 nYStep = sal_uInt16((aSize.Height() - 6)/ MAXLEVEL);
-        aStdFont = OutputDevice::GetDefaultFont(
-                                    DEFAULTFONT_UI_SANS, (LanguageType)GetAppLanguage(),
-									DEFAULTFONT_FLAGS_ONLYONE, this );
-		// #101524# OJ
-        aStdFont.SetColor( SwViewOption::GetFontColor() );
-
-		//
-		sal_uInt16 nFontHeight = nYStep * 6 / 10;
-		if(bPosition)
-			nFontHeight = nYStep * 15 / 10;
-		aStdFont.SetSize(Size( 0, nFontHeight ));
-
-		sal_uInt16 nPreNum = pActNum->Get(0).GetStart();
-
-		if(bPosition)
-		{
-			sal_uInt16 nLineHeight = nFontHeight * 8 / 7;
-			sal_uInt8 nStart = 0;
-			while( !(nActLevel & (1<<nStart)) )
-			{
-				nStart++;
-			}
-			if(nStart) // damit moeglichs Vorgaenger und Nachfolger gezeigt werden
-				nStart--;
-
-            SwNumberTree::tNumberVector aNumVector;
-			sal_uInt8 nEnd = Min( (sal_uInt8)(nStart + 3), MAXLEVEL );
-			for( sal_uInt8 nLevel = nStart; nLevel < nEnd; ++nLevel )
-			{
-				const SwNumFmt &rFmt = pActNum->Get(nLevel);
-				aNumVector.push_back(rFmt.GetStart());
-
-                // --> OD 2008-02-01 #newlistlevelattrs#
-                sal_uInt16 nXStart( 0 );
-                short nTextOffset( 0 );
-                sal_uInt16 nNumberXPos( 0 );
-                if ( rFmt.GetPositionAndSpaceMode() == SvxNumberFormat::LABEL_WIDTH_AND_POSITION )
-                {
-                    nXStart = rFmt.GetAbsLSpace() / nWidthRelation;
-                    nTextOffset = rFmt.GetCharTextDistance() / nWidthRelation;
-                    nNumberXPos = nXStart;
-                    sal_uInt16 nFirstLineOffset = (-rFmt.GetFirstLineOffset()) / nWidthRelation;
-
-                    if(nFirstLineOffset <= nNumberXPos)
-                        nNumberXPos = nNumberXPos - nFirstLineOffset;
-                    else
-                        nNumberXPos = 0;
-                }
-                else if ( rFmt.GetPositionAndSpaceMode() == SvxNumberFormat::LABEL_ALIGNMENT )
-                {
-                    const long nTmpNumberXPos( ( rFmt.GetIndentAt() +
-                                                 rFmt.GetFirstLineIndent() ) /
-                                               nWidthRelation );
-                    if ( nTmpNumberXPos < 0 )
-                    {
-                        nNumberXPos = 0;
-                    }
-                    else
-                    {
-                        nNumberXPos = static_cast<sal_uInt16>(nTmpNumberXPos);
-                    }
-                }
-                // <--
-
-				sal_uInt16 nBulletWidth = 0;
-				if( SVX_NUM_BITMAP == rFmt.GetNumberingType() )
-				{
-					nBulletWidth = lcl_DrawGraphic(pVDev, rFmt,
-										nNumberXPos,
-											nYStart, nWidthRelation);
-				}
-				else if( SVX_NUM_CHAR_SPECIAL == rFmt.GetNumberingType() )
-				{
-					nBulletWidth =  lcl_DrawBullet(pVDev, rFmt, nNumberXPos, nYStart, aStdFont.GetSize());
-				}
-				else
-				{
-					pVDev->SetFont(aStdFont);
-					if(pActNum->IsContinusNum())
-						aNumVector[nLevel] = nPreNum;
-                    // --> OD 2005-11-17 #128041#
-                    String aText(pActNum->MakeNumString( aNumVector ));
-                    // <--
-					pVDev->DrawText( Point(nNumberXPos, nYStart), aText );
-					nBulletWidth = (sal_uInt16)pVDev->GetTextWidth(aText);
-					nPreNum++;
-				}
-                // --> OD 2008-02-01 #newlistlevelattrs#
-                if ( rFmt.GetPositionAndSpaceMode() == SvxNumberFormat::LABEL_ALIGNMENT &&
-                     rFmt.GetLabelFollowedBy() == SvxNumberFormat::SPACE )
-                {
-                    pVDev->SetFont(aStdFont);
-                    String aText(' ');
-                    pVDev->DrawText( Point(nNumberXPos, nYStart), aText );
-                    nBulletWidth = nBulletWidth + (sal_uInt16)pVDev->GetTextWidth(aText);
-                }
-                // <--
-
-                // --> OD 2008-02-01 #newlistlevelattrs#
-                sal_uInt16 nTextXPos( 0 );
-                if ( rFmt.GetPositionAndSpaceMode() == SvxNumberFormat::LABEL_WIDTH_AND_POSITION )
-                {
-                    nTextXPos = nXStart;
-                    if(nTextOffset < 0)
-                         nTextXPos = nTextXPos + nTextOffset;
-                    if(nNumberXPos + nBulletWidth + nTextOffset > nTextXPos )
-                        nTextXPos = nNumberXPos + nBulletWidth + nTextOffset;
-                }
-                else if ( rFmt.GetPositionAndSpaceMode() == SvxNumberFormat::LABEL_ALIGNMENT )
-                {
-                    switch ( rFmt.GetLabelFollowedBy() )
-                    {
-                        case SvxNumberFormat::LISTTAB:
-                        {
-                            nTextXPos = static_cast<sal_uInt16>(
-                                            rFmt.GetListtabPos() / nWidthRelation );
-                            if ( nTextXPos < nNumberXPos + nBulletWidth )
-                            {
-                                nTextXPos = nNumberXPos + nBulletWidth;
-                            }
-                        }
-                        break;
-                        case SvxNumberFormat::SPACE:
-                        case SvxNumberFormat::NOTHING:
-                        {
-                            nTextXPos = nNumberXPos + nBulletWidth;
-                        }
-                        break;
-                    }
-
-                    nXStart = static_cast<sal_uInt16>( rFmt.GetIndentAt() / nWidthRelation );
-                }
-                // <--
-
-
-                Rectangle aRect1(Point(nTextXPos, nYStart + nFontHeight / 2), Size(aSize.Width() / 2, 2));
-				pVDev->SetFillColor( GetSettings().GetStyleSettings().GetWindowColor() ); // Color( COL_BLACK ) );
-				pVDev->DrawRect( aRect1 );
-
-				Rectangle aRect2(Point(nXStart, nYStart + nLineHeight + nFontHeight / 2 ), Size(aSize.Width() / 2, 2));
-				pVDev->DrawRect( aRect2 );
-				nYStart += 2 * nLineHeight;
-			}
-		}
-		else
-		{
-            SwNumberTree::tNumberVector aNumVector;
-			sal_uInt16 nLineHeight = nFontHeight * 3 / 2;
-			for( sal_uInt8 nLevel = 0; nLevel < MAXLEVEL;
-                            ++nLevel, nYStart = nYStart + nYStep )
-			{
-				const SwNumFmt &rFmt = pActNum->Get(nLevel);
-				aNumVector.push_back(rFmt.GetStart());
-                // --> OD 2008-02-01 #newlistlevelattrs#
-                sal_uInt16 nXStart( 0 );
-                if ( rFmt.GetPositionAndSpaceMode() == SvxNumberFormat::LABEL_WIDTH_AND_POSITION )
-                {
-                    nXStart = rFmt.GetAbsLSpace() / nWidthRelation;
-                }
-                else if ( rFmt.GetPositionAndSpaceMode() == SvxNumberFormat::LABEL_ALIGNMENT )
-                {
-                    const long nTmpXStart( ( rFmt.GetIndentAt() +
-                                             rFmt.GetFirstLineIndent() ) /
-                                           nWidthRelation );
-                    if ( nTmpXStart < 0 )
-                    {
-                        nXStart = 0;
-                    }
-                    else
-                    {
-                        nXStart = static_cast<sal_uInt16>(nTmpXStart);
-                    }
-                }
-                nXStart /= 2;
-                nXStart += 2;
-                // <--
-				sal_uInt16 nTextOffset = 2 * nXStep;
-				if( SVX_NUM_BITMAP == rFmt.GetNumberingType() )
-				{
-					lcl_DrawGraphic(pVDev, rFmt, nXStart, nYStart, nWidthRelation);
-					nTextOffset = nLineHeight + nXStep;
-				}
-				else if( SVX_NUM_CHAR_SPECIAL == rFmt.GetNumberingType() )
-				{
-					nTextOffset =  lcl_DrawBullet(pVDev, rFmt, nXStart, nYStart, aStdFont.GetSize());
-                    nTextOffset = nTextOffset + nXStep;
-				}
-				else
-				{
-					pVDev->SetFont(aStdFont);
-					if(pActNum->IsContinusNum())
-						aNumVector[nLevel] = nPreNum;
-                    // --> OD 2005-11-17 #128041#
-                    String aText(pActNum->MakeNumString( aNumVector ));
-                    // <--
-					pVDev->DrawText( Point(nXStart, nYStart), aText );
-					nTextOffset = (sal_uInt16)pVDev->GetTextWidth(aText);
-                    nTextOffset = nTextOffset + nXStep;
-					nPreNum++;
-				}
-				pVDev->SetFont(aStdFont);
-
-				// Changed as per BugID 79541 Branding/Configuration
-                uno::Any MyAny = ::utl::ConfigManager::GetConfigManager()->
-                        GetDirectConfigProperty( ::utl::ConfigManager::PRODUCTNAME );
-                ::rtl::OUString aProductName;
-
-				MyAny >>= aProductName;
-				String sMsg(C2S("%PRODUCTNAME"));
-				sMsg.SearchAndReplaceAscii( "%PRODUCTNAME" , aProductName );
-
-				if(pOutlineNames)
-					sMsg = pOutlineNames[nLevel];
-				pVDev->DrawText( Point(nXStart + nTextOffset, nYStart), sMsg );
-			}
-		}
-	}
-	DrawOutDev(	Point(0,0), aSize,
-				Point(0,0), aSize,
-						*pVDev );
-	delete pVDev;
-
-}
 
 /*-----------------02.12.97 10:34-------------------
 

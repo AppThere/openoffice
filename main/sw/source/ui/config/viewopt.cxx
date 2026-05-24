@@ -305,68 +305,6 @@ SwViewOption::SwViewOption(const SwViewOption& rVOpt)
 }
 
 
-SwViewOption& SwViewOption::operator=( const SwViewOption &rVOpt )
-{
-    // --> DVO FME 2004-06-29 #114856# Formular view
-    mbFormView       = rVOpt.mbFormView   ;
-    // <--
-	nZoom   		= rVOpt.nZoom   	;
-	aSnapSize   	= rVOpt.aSnapSize   ;
-    mnViewLayoutColumns = rVOpt.mnViewLayoutColumns ;
-	nDivisionX  	= rVOpt.nDivisionX  ;
-	nDivisionY  	= rVOpt.nDivisionY  ;
-	nPagePrevRow	= rVOpt.nPagePrevRow;
-	nPagePrevCol	= rVOpt.nPagePrevCol;
-    bIsPagePreview  = rVOpt.bIsPagePreview;
-	eZoom      		= rVOpt.eZoom       ;
-	nTblDest    	= rVOpt.nTblDest    ;
-	nUIOptions		= rVOpt.nUIOptions  ;
-	nCoreOptions	= rVOpt.nCoreOptions;
-	nCore2Options	= rVOpt.nCore2Options;
-	aRetoucheColor	= rVOpt.GetRetoucheColor();
-	sSymbolFont 	= rVOpt.sSymbolFont;
-	nShdwCrsrFillMode = rVOpt.nShdwCrsrFillMode;
-	bStarOneSetting = rVOpt.bStarOneSetting;
-	mbBookView	    = rVOpt.mbBookView;
-	mbBrowseMode	= rVOpt.mbBrowseMode;
-    mbViewLayoutBookMode = rVOpt.mbViewLayoutBookMode;
-    bShowPlaceHolderFields = rVOpt.bShowPlaceHolderFields;
-    bIdle           = rVOpt.bIdle;
-
-#ifdef DBG_UTIL
-	bTest1          = rVOpt.bTest1      ;
-	bTest2          = rVOpt.bTest2      ;
-	bTest3          = rVOpt.bTest3      ;
-	bTest4          = rVOpt.bTest4      ;
-	bTest5          = rVOpt.bTest5      ;
-	bTest6          = rVOpt.bTest6      ;
-	bTest7          = rVOpt.bTest7      ;
-	bTest8          = rVOpt.bTest8      ;
-	bTest10         = rVOpt.bTest10     ;
-#endif
-	return *this;
-}
-
-
-SwViewOption::~SwViewOption()
-{
-}
-
-/*************************************************************************
-|*
-|*	ViewOption::Init()
-|*
-|*	Letzte Aenderung	MA 04. Aug. 93
-|*
-|*************************************************************************/
-
-void SwViewOption::Init( Window *pWin )
-{
-	if( !nPixelTwips && pWin )
-	{
-		nPixelTwips = (sal_uInt16)pWin->PixelToLogic( Size(1,1) ).Height();
-	}
-}
 
 sal_Bool SwViewOption::IsAutoCompleteWords() const
 {
@@ -613,11 +551,6 @@ void SwViewOption::SetAppearanceFlag(sal_Int32 nFlag, sal_Bool bSet, sal_Bool bS
     {
         //create an editable svtools::ColorConfig and store the change
         svtools::EditableColorConfig aEditableConfig;
-        struct FlagToConfig_Impl
-        {
-            sal_Int32               nFlag;
-            svtools::ColorConfigEntry   eEntry;
-        };
         static const FlagToConfig_Impl aFlags[] =
         {
             { VIEWOPT_DOC_BOUNDARIES     ,   svtools::DOCBOUNDARIES },

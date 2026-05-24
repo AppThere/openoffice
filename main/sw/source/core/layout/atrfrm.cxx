@@ -168,103 +168,6 @@ sal_Int16 lcl_IntToRelation(const uno::Any& rVal)
 	return eRet;
 }
 
-void DelHFFormat( SwClient *pToRemove, SwFrmFmt *pFmt )
-{
-	//Wenn der Client der letzte ist der das Format benutzt, so muss dieses
-	//vernichtet werden. Zuvor muss jedoch ggf. die Inhaltssection vernichtet
-	//werden.
-	SwDoc* pDoc = pFmt->GetDoc();
-	pFmt->Remove( pToRemove );
-	if( pDoc->IsInDtor() )
-	{
-		delete pFmt;
-		return;
-	}
-
-	//Nur noch Frms angemeldet?
-	sal_Bool bDel = sal_True;
-	{
-		// Klammer, weil im DTOR SwClientIter das Flag bTreeChg zurueck
-		// gesetzt wird. Unguenstig, wenn das Format vorher zerstoert wird.
-		SwClientIter aIter( *pFmt );        // TODO
-		SwClient *pLast = aIter.GoStart();
-		if( pLast )
-			do {
-                bDel = pLast->IsA( TYPE(SwFrm) )
-                    || SwXHeadFootText::IsXHeadFootText(pLast);
-			} while( bDel && 0 != ( pLast = ++aIter ));
-	}
-
-	if ( bDel )
-	{
-		//Wenn in einem der Nodes noch ein Crsr angemeldet ist, muss das
-		//ParkCrsr einer (beliebigen) Shell gerufen werden.
-		SwFmtCntnt& rCnt = (SwFmtCntnt&)pFmt->GetCntnt();
-		if ( rCnt.GetCntntIdx() )
-		{
-			SwNode *pNode = 0;
-			{
-                // --> OD 2008-10-07 #i92993#
-                // Begin with start node of page header/footer to assure that
-                // complete content is checked for cursors and the complete content
-                // is deleted on below made method call <pDoc->DeleteSection(pNode)>
-//                SwNodeIndex aIdx( *rCnt.GetCntntIdx(), 1 );
-                SwNodeIndex aIdx( *rCnt.GetCntntIdx(), 0 );
-                // <--
-				//Wenn in einem der Nodes noch ein Crsr angemeldet ist, muss das
-				//ParkCrsr einer (beliebigen) Shell gerufen werden.
-                pNode = & aIdx.GetNode();
-				sal_uInt32 nEnd = pNode->EndOfSectionIndex();
-				while ( aIdx < nEnd )
-				{
-					if ( pNode->IsCntntNode() &&
-						 ((SwCntntNode*)pNode)->GetDepends() )
-					{
-						SwCrsrShell *pShell = SwIterator<SwCrsrShell,SwCntntNode>::FirstElement( *(SwCntntNode*)pNode );
-						if( pShell )
-						{
-							pShell->ParkCrsr( aIdx );
-								aIdx = nEnd-1;
-						}
-					}
-					aIdx++;
-                    pNode = & aIdx.GetNode();
-                }
-            }
-            rCnt.SetNewCntntIdx( (const SwNodeIndex*)0 );
-
-			// beim Loeschen von Header/Footer-Formaten IMMER das Undo
-			// abschalten! (Bug 31069)
-            ::sw::UndoGuard const undoGuard(pDoc->GetIDocumentUndoRedo());
-
-			ASSERT( pNode, "Ein grosses Problem." );
-			pDoc->DeleteSection( pNode );
-		}
-		delete pFmt;
-	}
-}
-
-//	class SwFmtFrmSize
-//	Implementierung teilweise inline im hxx
-
-SwFmtFrmSize::SwFmtFrmSize( SwFrmSize eSize, SwTwips nWidth, SwTwips nHeight )
-	: SfxPoolItem( RES_FRM_SIZE ),
-	aSize( nWidth, nHeight ),
-    eFrmHeightType( eSize ),
-    eFrmWidthType( ATT_FIX_SIZE )
-{
-	nWidthPercent = nHeightPercent = 0;
-}
-
-SwFmtFrmSize& SwFmtFrmSize::operator=( const SwFmtFrmSize& rCpy )
-{
-	aSize = rCpy.GetSize();
-    eFrmHeightType = rCpy.GetHeightSizeType();
-    eFrmWidthType = rCpy.GetWidthSizeType();
-	nHeightPercent = rCpy.GetHeightPercent();
-	nWidthPercent  = rCpy.GetWidthPercent();
-	return *this;
-}
 
 int  SwFmtFrmSize::operator==( const SfxPoolItem& rAttr ) const
 {
@@ -840,25 +743,6 @@ SwFmtCol::SwFmtCol( const SwFmtCol& rCpy )
 
 SwFmtCol::~SwFmtCol() {}
 
-SwFmtCol& SwFmtCol::operator=( const SwFmtCol& rCpy )
-{
-	nLineWidth  = rCpy.nLineWidth;
-	aLineColor  = rCpy.aLineColor;
-	nLineHeight	= rCpy.GetLineHeight();
-	eAdj		= rCpy.GetLineAdj();
-	nWidth		= rCpy.GetWishWidth();
-	bOrtho		= rCpy.IsOrtho();
-	aWidthAdjustValue = rCpy.aWidthAdjustValue;
-
-	if ( aColumns.Count() )
-		aColumns.DeleteAndDestroy( 0, aColumns.Count() );
-	for ( sal_uInt16 i = 0; i < rCpy.GetNumCols(); ++i )
-	{
-		SwColumn *pCol = new SwColumn( *rCpy.GetColumns()[i] );
-		aColumns.Insert( pCol, aColumns.Count() );
-	}
-	return *this;
-}
 
 SwFmtCol::SwFmtCol()
 	: SfxPoolItem( RES_COL ),
@@ -934,16 +818,6 @@ void SwFmtCol::SetGutterWidth( sal_uInt16 nNew, sal_uInt16 nAct )
 		Calc( nNew, nAct );
 	else
 	{
-		sal_uInt16 nHalf = nNew / 2;
-		for ( sal_uInt16 i = 0; i < aColumns.Count(); ++i )
-		{	SwColumn *pCol = aColumns[i];
-			pCol->SetLeft ( nHalf );
-			pCol->SetRight( nHalf );
-			if ( i == 0 )
-				pCol->SetLeft( 0 );
-			else if ( i == (aColumns.Count() - 1) )
-				pCol->SetRight( 0 );
-		}
 	}
 }
 
@@ -956,16 +830,6 @@ void SwFmtCol::Init( sal_uInt16 nNumCols, sal_uInt16 nGutterWidth, sal_uInt16 nA
 		aColumns.DeleteAndDestroy( 0, aColumns.Count() );
 	for ( sal_uInt16 i = 0; i < nNumCols; ++i )
 	{	SwColumn *pCol = new SwColumn;
-		aColumns.Insert( pCol, i );
-	}
-	bOrtho = sal_True;
-	nWidth = USHRT_MAX;
-	if( nNumCols )
-		Calc( nGutterWidth, nAct );
-}
-
-void SwFmtCol::SetOrtho( sal_Bool bNew, sal_uInt16 nGutterWidth, sal_uInt16 nAct )
-{
 	bOrtho = bNew;
 	if ( bNew && aColumns.Count() )
 		Calc( nGutterWidth, nAct );
@@ -1891,16 +1755,6 @@ sal_uInt16 SwFmtFtnEndAtTxtEnd::GetValueCount() const
 	return sal_uInt16( FTNEND_ATTXTEND_END );
 }
 
-SwFmtFtnEndAtTxtEnd& SwFmtFtnEndAtTxtEnd::operator=(
-						const SwFmtFtnEndAtTxtEnd& rAttr )
-{
-	SfxEnumItem::SetValue( rAttr.GetValue() );
-	aFmt = rAttr.aFmt;
-	nOffset = rAttr.nOffset;
-	sPrefix = rAttr.sPrefix;
-	sSuffix = rAttr.sSuffix;
-	return *this;
-}
 
 int SwFmtFtnEndAtTxtEnd::operator==( const SfxPoolItem& rItem ) const
 {
@@ -1991,17 +1845,6 @@ sal_Bool SwFmtFtnEndAtTxtEnd::PutValue( const uno::Any& rVal, sal_uInt8 nMemberI
 		{
 			sal_Int16 nVal = 0;
 			rVal >>= nVal;
-			if(nVal >= 0 &&
-				(nVal <= SVX_NUM_ARABIC ||
-					SVX_NUM_CHARS_UPPER_LETTER_N == nVal ||
-						SVX_NUM_CHARS_LOWER_LETTER_N == nVal ))
-				aFmt.SetNumberingType(nVal);
-			else
-				bRet = sal_False;
-		}
-		break;
-		case MID_PREFIX      :
-		{
 			OUString sVal; rVal >>= sVal;
 			sPrefix = sVal;
 		}
@@ -2027,14 +1870,6 @@ SfxPoolItem* SwFmtFtnAtTxtEnd::Clone( SfxItemPool* ) const
 	return pNew;
 }
 
-// class SwFmtEndAtTxtEnd
-
-SfxPoolItem* SwFmtEndAtTxtEnd::Clone( SfxItemPool* ) const
-{
-	SwFmtEndAtTxtEnd* pNew = new SwFmtEndAtTxtEnd;
-	*pNew = *this;
-	return pNew;
-}
 
 //class SwFmtChain
 
@@ -2225,22 +2060,6 @@ SfxPoolItem* SwTextGridItem::Clone( SfxItemPool* ) const
     return new SwTextGridItem( *this );
 }
 
-SwTextGridItem& SwTextGridItem::operator=( const SwTextGridItem& rCpy )
-{
-    aColor = rCpy.GetColor();
-    nLines = rCpy.GetLines();
-    nBaseHeight = rCpy.GetBaseHeight();
-    nRubyHeight = rCpy.GetRubyHeight();
-    eGridType = rCpy.GetGridType();
-    bRubyTextBelow = rCpy.GetRubyTextBelow();
-    bPrintGrid = rCpy.GetPrintGrid();
-    bDisplayGrid = rCpy.GetDisplayGrid();
-    nBaseWidth = rCpy.GetBaseWidth();
-    bSnapToChars = rCpy.GetSnapToChars();
-    bSquaredMode = rCpy.GetSquaredMode();
-
-	return *this;
-}
 
 sal_Bool SwTextGridItem::QueryValue( uno::Any& rVal, sal_uInt8 nMemberId ) const
 {
@@ -2345,26 +2164,6 @@ sal_Bool SwTextGridItem::PutValue( const uno::Any& rVal, sal_uInt8 nMemberId )
             break;
         case MID_GRID_DISPLAY:
             SetDisplayGrid( *(sal_Bool*)rVal.getValue() );
-            break;
-        case MID_GRID_BASEHEIGHT:
-        case MID_GRID_BASEWIDTH:
-        case MID_GRID_RUBYHEIGHT:
-        {
-            DBG_ASSERT( (nMemberId & CONVERT_TWIPS) != 0,
-                        "This value needs TWIPS-MM100 conversion" );
-            sal_Int32 nTmp = 0;
-            bRet = (rVal >>= nTmp);
-            nTmp = MM100_TO_TWIP( nTmp );
-            if( bRet && (nTmp >= 0) && ( nTmp <= USHRT_MAX) )
-                if( (nMemberId & ~CONVERT_TWIPS) == MID_GRID_BASEHEIGHT )
-                    SetBaseHeight( (sal_uInt16)nTmp );
-                else if( (nMemberId & ~CONVERT_TWIPS) == MID_GRID_BASEWIDTH )
-                    SetBaseWidth( (sal_uInt16)nTmp );
-                else
-                    SetRubyHeight( (sal_uInt16)nTmp );
-            else
-                bRet = sal_False;
-        }
         break;
         case MID_GRID_TYPE:
         {
@@ -2398,17 +2197,6 @@ sal_Bool SwTextGridItem::PutValue( const uno::Any& rVal, sal_uInt8 nMemberId )
 			sal_Bool bStandard = *(sal_Bool*)rVal.getValue();
            	SetSquaredMode( !bStandard );
         	break;
-		}
-        default:
-            DBG_ERROR("Unknown SwTextGridItem member");
-            bRet = sal_False;
-    }
-
-    return bRet;
-}
-
-void SwTextGridItem::SwitchPaperMode(sal_Bool bNew)
-{
 	if( bNew == bSquaredMode )
 	{
 		//same paper mode, not switch
@@ -2478,10 +2266,6 @@ void SwTextGridItem::Init()
 }
 // class SwHeaderAndFooterEatSpacingItem
 
-SfxPoolItem* SwHeaderAndFooterEatSpacingItem::Clone( SfxItemPool* ) const
-{
-    return new SwHeaderAndFooterEatSpacingItem( Which(), GetValue() );
-}
 
 //////////////////////////////////////////////////////////////////////////////
 //  class SwFrmFmt
@@ -2602,12 +2386,6 @@ void SwFrmFmt::DelFrms()
 	if( pLast )
 		do {
 				pLast->Cut();
-				delete pLast;
-		} while( 0 != ( pLast = aIter.Next() ));
-}
-
-void SwFrmFmt::MakeFrms()
-{
 	ASSERT( sal_False, "Sorry not implemented." );
 }
 
@@ -2661,15 +2439,6 @@ SwRect SwFrmFmt::FindLayoutRect( const sal_Bool bPrtArea, const Point* pPoint,
 			aRet = pFrm->Frm();
 	}
 	return aRet;
-}
-
-SwContact* SwFrmFmt::FindContactObj()
-{
-	return SwIterator<SwContact,SwFmt>::FirstElement( *this );
-}
-
-SdrObject* SwFrmFmt::FindSdrObject()
-{
     // --> OD 2005-01-06 #i30669# - use method <FindContactObj()> instead of
     // duplicated code.
     SwContact* pFoundContact = FindContactObj();
@@ -2677,17 +2446,6 @@ SdrObject* SwFrmFmt::FindSdrObject()
     // <--
 }
 
-SdrObject* SwFrmFmt::FindRealSdrObject()
-{
-	if( RES_FLYFRMFMT == Which() )
-	{
-		Point aNullPt;
-		SwFlyFrm* pFly = (SwFlyFrm*)::GetFrmOfModify( 0, *this, FRM_FLY,
-													&aNullPt, 0, sal_False );
-		return pFly ? pFly->GetVirtDrawObj() : 0;
-	}
-	return FindSdrObject();
-}
 
 
 sal_Bool SwFrmFmt::IsLowerOf( const SwFrmFmt& rFmt ) const
@@ -2800,101 +2558,6 @@ SwFlyFrmFmt::~SwFlyFrmFmt()
 
 void SwFlyFrmFmt::MakeFrms()
 {
-	// gibts ueberhaupt ein Layout ??
-	if( !GetDoc()->GetCurrentViewShell() )
-		return;	//swmod 071108//swmod 071225
-
-	SwModify *pModify = 0;
-    // OD 24.07.2003 #111032# - create local copy of anchor attribute for possible changes.
-    SwFmtAnchor aAnchorAttr( GetAnchor() );
-    switch( aAnchorAttr.GetAnchorId() )
-    {
-    case FLY_AS_CHAR:
-    case FLY_AT_PARA:
-    case FLY_AT_CHAR:
-        if( aAnchorAttr.GetCntntAnchor() )
-        {
-            pModify = aAnchorAttr.GetCntntAnchor()->nNode.GetNode().GetCntntNode();
-        }
-		break;
-
-	case FLY_AT_FLY:
-        if( aAnchorAttr.GetCntntAnchor() )
-		{
-			//Erst einmal ueber den Inhalt suchen, weil konstant schnell. Kann
-			//Bei verketteten Rahmen aber auch schief gehen, weil dann evtl.
-            //niemals ein frame::Frame zu dem Inhalt existiert. Dann muss leider noch
-			//die Suche vom StartNode zum FrameFormat sein.
-            SwNodeIndex aIdx( aAnchorAttr.GetCntntAnchor()->nNode );
-			SwCntntNode *pCNd = GetDoc()->GetNodes().GoNext( &aIdx );
-            // --> OD 2009-12-28 #i105535#
-            if ( pCNd == 0 )
-            {
-                pCNd = aAnchorAttr.GetCntntAnchor()->nNode.GetNode().GetCntntNode();
-            }
-            if ( pCNd )
-            // <--
-            {
-                if( SwIterator<SwFrm,SwCntntNode>::FirstElement( *pCNd ) )
-                {
-                    pModify = pCNd;
-                }
-            }
-            // --> OD 2009-12-28 #i105535#
-            if ( pModify == 0 )
-            // <--
-            {
-                const SwNodeIndex &rIdx = aAnchorAttr.GetCntntAnchor()->nNode;
-				SwSpzFrmFmts& rFmts = *GetDoc()->GetSpzFrmFmts();
-				for( sal_uInt16 i = 0; i < rFmts.Count(); ++i )
-				{
-					SwFrmFmt* pFlyFmt = rFmts[i];
-					if( pFlyFmt->GetCntnt().GetCntntIdx() &&
-						rIdx == *pFlyFmt->GetCntnt().GetCntntIdx() )
-					{
-						pModify = pFlyFmt;
-						break;
-					}
-				}
-			}
-		}
-		break;
-
-    case FLY_AT_PAGE:
-        {
-            sal_uInt16 nPgNum = aAnchorAttr.GetPageNum();
-            SwPageFrm *pPage = (SwPageFrm*)GetDoc()->GetCurrentLayout()->Lower();	//swmod 080218
-            if( nPgNum == 0 && aAnchorAttr.GetCntntAnchor() )
-            {
-                SwCntntNode *pCNd = aAnchorAttr.GetCntntAnchor()->nNode.GetNode().GetCntntNode();
-                SwIterator<SwFrm,SwCntntNode> aIter( *pCNd );
-                for ( SwFrm* pFrm = aIter.First(); pFrm != NULL; pFrm = aIter.Next() )
-                {
-                    pPage = pFrm->FindPageFrm();
-                    if( pPage )
-                    {
-                        nPgNum = pPage->GetPhyPageNum();
-                        aAnchorAttr.SetPageNum( nPgNum );
-                        aAnchorAttr.SetAnchor( 0 );
-                        SetFmtAttr( aAnchorAttr );
-                        break;
-                    }
-                }
-            }
-            while ( pPage )
-            {
-                if ( pPage->GetPhyPageNum() == nPgNum )
-                {
-                    pPage->PlaceFly( 0, this );
-                    break;
-                }
-                pPage = (SwPageFrm*)pPage->GetNext();
-            }
-        }
-        break;
-    default:
-        break;
-	}
 
 	if( pModify )
 	{
@@ -2956,47 +2619,6 @@ void SwFlyFrmFmt::MakeFrms()
 					pFly = new SwFlyAtCntFrm( this, pFrm, pFrm );
 					break;
 
-                case FLY_AS_CHAR:
-					pFly = new SwFlyInCntFrm( this, pFrm, pFrm );
-					break;
-                default:
-                    ASSERT( sal_False, "New anchor type" )
-                    break;
-                }
-				pFrm->AppendFly( pFly );
-				SwPageFrm *pPage = pFly->FindPageFrm();
-				if( pPage )
-					::RegistFlys( pPage, pFly );
-            }
-		}
-	}
-}
-
-SwFlyFrm* SwFlyFrmFmt::GetFrm( const Point* pPoint, const sal_Bool bCalcFrm ) const
-{
-	return (SwFlyFrm*)::GetFrmOfModify( 0, *(SwModify*)this, FRM_FLY,
-											pPoint, 0, bCalcFrm );
-}
-
-SwAnchoredObject* SwFlyFrmFmt::GetAnchoredObj( const Point* pPoint, const sal_Bool bCalcFrm ) const
-{
-    SwFlyFrm* pFlyFrm( GetFrm( pPoint, bCalcFrm ) );
-    if ( pFlyFrm )
-    {
-        return dynamic_cast<SwAnchoredObject*>(pFlyFrm);
-    }
-    else
-    {
-        return 0L;
-    }
-}
-
-
-sal_Bool SwFlyFrmFmt::GetInfo( SfxPoolItem& rInfo ) const
-{
-    sal_Bool bRet = sal_True;
-    switch( rInfo.Which() )
-    {
     case RES_CONTENT_VISIBLE:
         {
             ((SwPtrMsgPoolItem&)rInfo).pObject = SwIterator<SwFrm,SwFmt>::FirstElement( *this );
@@ -3128,89 +2750,6 @@ sal_Bool SwFlyFrmFmt::IsBackgroundTransparent() const
     return sal_False;
 }
 
-/** SwFlyFrmFmt::IsBackgroundBrushInherited - for #103898#
-
-    OD 08.10.2002 - method to determine, if the brush for drawing the
-    background is "inherited" from its parent/grandparent.
-    This is the case, if no background graphic is set and the background
-    color is "no fill"/"auto fill"
-    NOTE: condition is "copied" from method <SwFrm::GetBackgroundBrush(..).
-
-    @author OD
-
-    @return true, if background brush is "inherited" from parent/grandparent
-*/
-sal_Bool SwFlyFrmFmt::IsBackgroundBrushInherited() const
-{
-    //UUUU
-    if(supportsFullDrawingLayerFillAttributeSet() && getSdrAllFillAttributesHelper())
-    {
-        return !getSdrAllFillAttributesHelper()->isUsed();
-    }
-    else if ( (GetBackground().GetColor() == COL_TRANSPARENT) &&
-         !(GetBackground().GetGraphicObject()) )
-    {
-        return sal_True;
-    }
-
-    return sal_False;
-}
-
-// --> OD 2006-02-28 #125892#
-SwHandleAnchorNodeChg::SwHandleAnchorNodeChg( SwFlyFrmFmt& _rFlyFrmFmt,
-                                              const SwFmtAnchor& _rNewAnchorFmt,
-                                              SwFlyFrm* _pKeepThisFlyFrm )
-    : mrFlyFrmFmt( _rFlyFrmFmt ),
-      mbAnchorNodeChanged( false )
-{
-    const RndStdIds nNewAnchorType( _rNewAnchorFmt.GetAnchorId() );
-    if ( ((nNewAnchorType == FLY_AT_PARA) ||
-          (nNewAnchorType == FLY_AT_CHAR)) &&
-         _rNewAnchorFmt.GetCntntAnchor() &&
-         _rNewAnchorFmt.GetCntntAnchor()->nNode.GetNode().GetCntntNode() )
-    {
-        const SwFmtAnchor& aOldAnchorFmt( _rFlyFrmFmt.GetAnchor() );
-        if ( aOldAnchorFmt.GetAnchorId() == nNewAnchorType &&
-             aOldAnchorFmt.GetCntntAnchor() &&
-             aOldAnchorFmt.GetCntntAnchor()->nNode.GetNode().GetCntntNode() &&
-             aOldAnchorFmt.GetCntntAnchor()->nNode !=
-                                    _rNewAnchorFmt.GetCntntAnchor()->nNode )
-        {
-            // determine 'old' number of anchor frames
-            sal_uInt32 nOldNumOfAnchFrm( 0L );
-            SwIterator<SwFrm,SwCntntNode> aOldIter( *(aOldAnchorFmt.GetCntntAnchor()->nNode.GetNode().GetCntntNode()) );
-            for( SwFrm* pOld = aOldIter.First(); pOld; pOld = aOldIter.Next() )
-            {
-                ++nOldNumOfAnchFrm;
-            }
-            // determine 'new' number of anchor frames
-            sal_uInt32 nNewNumOfAnchFrm( 0L );
-            SwIterator<SwFrm,SwCntntNode> aNewIter( *(_rNewAnchorFmt.GetCntntAnchor()->nNode.GetNode().GetCntntNode()) );
-            for( SwFrm* pNew = aNewIter.First(); pNew; pNew = aNewIter.Next() )
-            {
-                ++nNewNumOfAnchFrm;
-            }
-            if ( nOldNumOfAnchFrm != nNewNumOfAnchFrm )
-            {
-                // delete existing fly frames except <_pKeepThisFlyFrm>
-                SwIterator<SwFrm,SwFmt> aIter( mrFlyFrmFmt );
-                SwFrm* pFrm = aIter.First();
-                if ( pFrm )
-                {
-                    do {
-                        if ( pFrm != _pKeepThisFlyFrm )
-                        {
-                            pFrm->Cut();
-                            delete pFrm;
-                        }
-                    } while( 0 != ( pFrm = aIter.Next() ));
-                }
-                // indicate, that re-creation of fly frames necessary
-                mbAnchorNodeChanged = true;
-            }
-        }
-    }
-}
 
 SwHandleAnchorNodeChg::~SwHandleAnchorNodeChg()
 {
@@ -3308,67 +2847,6 @@ String SwDrawFrmFmt::GetDescription() const
     return aResult;
 }
 
-IMapObject* SwFrmFmt::GetIMapObject( const Point& rPoint,
-										const SwFlyFrm *pFly ) const
-{
-	const SwFmtURL &rURL = GetURL();
-	if( !rURL.GetMap() )
-		return 0;
-
-	if( !pFly )
-	{
-		pFly = SwIterator<SwFlyFrm,SwFmt>::FirstElement( *this );
-		if( !pFly )
-			return 0;
-	}
-
-	//Orignialgroesse fuer OLE und Grafik ist die TwipSize,
-	//ansonsten die Groesse vom FrmFmt des Fly.
-	const SwFrm *pRef;
-    SwNoTxtNode *pNd = 0;
-	Size aOrigSz;
-	if( pFly->Lower() && pFly->Lower()->IsNoTxtFrm() )
-	{
-		pRef = pFly->Lower();
-		pNd = ((SwCntntFrm*)pRef)->GetNode()->GetNoTxtNode();
-		aOrigSz = pNd->GetTwipSize();
-	}
-	else
-	{
-		pRef = pFly;
-		aOrigSz = pFly->GetFmt()->GetFrmSize().GetSize();
-	}
-
-	if( aOrigSz.Width() != 0 && aOrigSz.Height() != 0 )
-	{
-		Point aPos( rPoint );
-		Size aActSz ( pRef == pFly ? pFly->Frm().SSize() : pRef->Prt().SSize() );
-		const MapMode aSrc ( MAP_TWIP );
-		const MapMode aDest( MAP_100TH_MM );
-		aOrigSz = OutputDevice::LogicToLogic( aOrigSz, aSrc, aDest );
-		aActSz  = OutputDevice::LogicToLogic( aActSz,  aSrc, aDest );
-		aPos -= pRef->Frm().Pos();
-		aPos -= pRef->Prt().Pos();
-		aPos    = OutputDevice::LogicToLogic( aPos, aSrc, aDest );
-		sal_uInt32 nFlags = 0;
-		if ( pFly != pRef && pNd->IsGrfNode() )
-		{
-			const sal_uInt16 nMirror = pNd->GetSwAttrSet().
-										GetMirrorGrf().GetValue();
-            if ( RES_MIRROR_GRAPH_BOTH == nMirror )
-				nFlags = IMAP_MIRROR_HORZ | IMAP_MIRROR_VERT;
-            else if ( RES_MIRROR_GRAPH_VERT == nMirror )
-				nFlags = IMAP_MIRROR_VERT;
-            else if ( RES_MIRROR_GRAPH_HOR == nMirror )
-				nFlags = IMAP_MIRROR_HORZ;
-
-		}
-		return ((ImageMap*)rURL.GetMap())->GetHitIMapObject( aOrigSz,
-												aActSz, aPos, nFlags );
-	}
-
-	return 0;
-}
 
 sal_Bool SwFrmFmt::HasCaption() const
 {
@@ -3382,10 +2860,6 @@ void SwFrmFmt::SetCaptionFmt(SwFrmFmt * pFmt)
 	pCaptionFmt = pFmt;
 }
 
-SwFrmFmt* SwFrmFmt::GetCaptionFmt() const
-{
-	return pCaptionFmt;
-}
 
 //UUUU
 drawinglayer::attribute::SdrAllFillAttributesHelperPtr SwFrmFmt::getSdrAllFillAttributesHelper() const

@@ -73,158 +73,8 @@ using ::rtl::OUString;
 
 extern void InsertSort( SvUShorts& rArr, sal_uInt16 nIdx, sal_uInt16* pInsPos = 0 );
 
-void lcl_GetLayTree( const SwFrm* pFrm, SvPtrarr& rArr )
-{
-	while( pFrm )
-	{
-		if( pFrm->IsBodyFrm() )		// soll uns nicht weiter interessieren
-			pFrm = pFrm->GetUpper();
-		else
-		{
-			void* p = (void*)pFrm;
-			rArr.Insert( p, rArr.Count() );
-
-			// bei der Seite ist schluss
-			if( pFrm->IsPageFrm() )
-				break;
-
-			if( pFrm->IsFlyFrm() )
-                pFrm = ((SwFlyFrm*)pFrm)->GetAnchorFrm();
-			else
-				pFrm = pFrm->GetUpper();
-		}
-	}
-}
-
-
-sal_Bool IsFrameBehind( const SwTxtNode& rMyNd, sal_uInt16 nMySttPos,
-					const SwTxtNode& rBehindNd, sal_uInt16 nSttPos )
-{
-	const SwTxtFrm *pMyFrm = (SwTxtFrm*)rMyNd.getLayoutFrm( rMyNd.GetDoc()->GetCurrentLayout(), 0,0,sal_False),
-				   *pFrm = (SwTxtFrm*)rBehindNd.getLayoutFrm( rBehindNd.GetDoc()->GetCurrentLayout(), 0,0,sal_False);
-
-	while( pFrm && !pFrm->IsInside( nSttPos ) )
-		pFrm = (SwTxtFrm*)pFrm->GetFollow();
-	while( pMyFrm && !pMyFrm->IsInside( nMySttPos ) )
-		pMyFrm = (SwTxtFrm*)pMyFrm->GetFollow();
-
-	if( !pFrm || !pMyFrm || pFrm == pMyFrm )
-		return sal_False;
-
-	SvPtrarr aRefArr( 10, 10 ), aArr( 10, 10 );
-	::lcl_GetLayTree( pFrm, aRefArr );
-	::lcl_GetLayTree( pMyFrm, aArr );
-
-	sal_uInt16 nRefCnt = aRefArr.Count() - 1, nCnt = aArr.Count() - 1;
-    sal_Bool bVert = sal_False;
-    sal_Bool bR2L = sal_False;
-
-	// solange bis ein Frame ungleich ist ?
-	while( nRefCnt && nCnt && aRefArr[ nRefCnt ] == aArr[ nCnt ] )
-    {
-        const SwFrm* pTmpFrm = (const SwFrm*)aArr[ nCnt ];
-        bVert = pTmpFrm->IsVertical();
-        bR2L = pTmpFrm->IsRightToLeft();
-        --nCnt, --nRefCnt;
-    }
-
-	// sollte einer der Counter ueberlaeufen?
-	if( aRefArr[ nRefCnt ] == aArr[ nCnt ] )
-	{
-		if( nCnt )
-			--nCnt;
-		else
-			--nRefCnt;
-	}
-
-	const SwFrm* pRefFrm = (const SwFrm*)aRefArr[ nRefCnt ];
-	const SwFrm* pFldFrm = (const SwFrm*)aArr[ nCnt ];
-
-	// unterschiedliche Frames, dann ueberpruefe deren Y-/X-Position
-	sal_Bool bRefIsLower = sal_False;
-	if( ( FRM_COLUMN | FRM_CELL ) & pFldFrm->GetType() ||
-		( FRM_COLUMN | FRM_CELL ) & pRefFrm->GetType() )
-	{
-		if( pFldFrm->GetType() == pRefFrm->GetType() )
-		{
-			// hier ist die X-Pos wichtiger!
-            if( bVert )
-            {
-                if( bR2L )
-                    bRefIsLower = pRefFrm->Frm().Top() < pFldFrm->Frm().Top() ||
-                            ( pRefFrm->Frm().Top() == pFldFrm->Frm().Top() &&
-                              pRefFrm->Frm().Left() < pFldFrm->Frm().Left() );
-                else
-                    bRefIsLower = pRefFrm->Frm().Top() < pFldFrm->Frm().Top() ||
-                            ( pRefFrm->Frm().Top() == pFldFrm->Frm().Top() &&
-                              pRefFrm->Frm().Left() > pFldFrm->Frm().Left() );
-            }
-            else if( bR2L )
-                bRefIsLower = pRefFrm->Frm().Left() > pFldFrm->Frm().Left() ||
-                            ( pRefFrm->Frm().Left() == pFldFrm->Frm().Left() &&
-                              pRefFrm->Frm().Top() < pFldFrm->Frm().Top() );
-            else
-                bRefIsLower = pRefFrm->Frm().Left() < pFldFrm->Frm().Left() ||
-                            ( pRefFrm->Frm().Left() == pFldFrm->Frm().Left() &&
-                              pRefFrm->Frm().Top() < pFldFrm->Frm().Top() );
-            pRefFrm = 0;
-		}
-		else if( ( FRM_COLUMN | FRM_CELL ) & pFldFrm->GetType() )
-			pFldFrm = (const SwFrm*)aArr[ nCnt - 1 ];
-		else
-			pRefFrm = (const SwFrm*)aRefArr[ nRefCnt - 1 ];
-	}
-
-	if( pRefFrm ) 				// als Flag missbrauchen
-    {
-        if( bVert )
-        {
-            if( bR2L )
-                bRefIsLower = pRefFrm->Frm().Left() < pFldFrm->Frm().Left() ||
-                            ( pRefFrm->Frm().Left() == pFldFrm->Frm().Left() &&
-                                pRefFrm->Frm().Top() < pFldFrm->Frm().Top() );
-            else
-                bRefIsLower = pRefFrm->Frm().Left() > pFldFrm->Frm().Left() ||
-                            ( pRefFrm->Frm().Left() == pFldFrm->Frm().Left() &&
-                                pRefFrm->Frm().Top() < pFldFrm->Frm().Top() );
-        }
-        else if( bR2L )
-            bRefIsLower = pRefFrm->Frm().Top() < pFldFrm->Frm().Top() ||
-                        ( pRefFrm->Frm().Top() == pFldFrm->Frm().Top() &&
-                            pRefFrm->Frm().Left() > pFldFrm->Frm().Left() );
-        else
-            bRefIsLower = pRefFrm->Frm().Top() < pFldFrm->Frm().Top() ||
-                        ( pRefFrm->Frm().Top() == pFldFrm->Frm().Top() &&
-                            pRefFrm->Frm().Left() < pFldFrm->Frm().Left() );
-    }
-    return bRefIsLower;
-}
-
-/*--------------------------------------------------------------------
-	Beschreibung: Referenzen holen
- --------------------------------------------------------------------*/
-
-
-SwGetRefField::SwGetRefField( SwGetRefFieldType* pFldType,
-							  const String& rSetRef, sal_uInt16 nSubTyp,
-							  sal_uInt16 nSeqenceNo, sal_uLong nFmt )
-    : SwField( pFldType, nFmt ),
-      sSetRefName( rSetRef ),
-      nSubType( nSubTyp ),
-      nSeqNo( nSeqenceNo )
-{
-}
-
-SwGetRefField::~SwGetRefField()
-{
-}
 
 String SwGetRefField::GetDescription() const
-{
-    return SW_RES(STR_REFERENCE);
-}
-
-sal_uInt16 SwGetRefField::GetSubType() const
 {
 	return nSubType;
 }
@@ -242,12 +92,6 @@ bool SwGetRefField::IsRefToHeadingCrossRefBookmark() const
 }
 
 bool SwGetRefField::IsRefToNumItemCrossRefBookmark() const
-{
-    return GetSubType() == REF_BOOKMARK &&
-        ::sw::mark::CrossRefNumItemBookmark::IsLegalName(sSetRefName);
-}
-
-const SwTxtNode* SwGetRefField::GetReferencedTxtNode() const
 {
     SwDoc* pDoc = dynamic_cast<SwGetRefFieldType*>(GetTyp())->GetDoc();
     sal_uInt16 nDummy = USHRT_MAX;
@@ -534,14 +378,6 @@ String SwGetRefField::MakeRefNumStr( const SwTxtNode& rTxtNodeOfField,
 }
 // <--
 
-SwField* SwGetRefField::Copy() const
-{
-	SwGetRefField* pFld = new SwGetRefField( (SwGetRefFieldType*)GetTyp(),
-												sSetRefName, nSubType,
-												nSeqNo, GetFormat() );
-	pFld->sTxt = sTxt;
-	return pFld;
-}
 
 /*--------------------------------------------------------------------
 	Beschreibung: ReferenzName holen
@@ -666,26 +502,6 @@ sal_Bool SwGetRefField::PutValue( const uno::Any& rAny, sal_uInt16 nWhichId )
 			SetFormat(nPart);
 		}
 		break;
-	case FIELD_PROP_USHORT2:
-		{
-			sal_Int16 nSource = 0;
-			rAny >>= nSource;
-			switch(nSource)
-			{
-			case ReferenceFieldSource::REFERENCE_MARK : nSubType = REF_SETREFATTR ; break;
-            case ReferenceFieldSource::SEQUENCE_FIELD :
-            {
-                if(REF_SEQUENCEFLD == nSubType)
-                    break;
-                nSubType = REF_SEQUENCEFLD;
-                ConvertProgrammaticToUIName();
-            }
-            break;
-			case ReferenceFieldSource::BOOKMARK		  : nSubType = REF_BOOKMARK   ; break;
-			case ReferenceFieldSource::FOOTNOTE		  : nSubType = REF_FOOTNOTE   ; break;
-			case ReferenceFieldSource::ENDNOTE		  : nSubType = REF_ENDNOTE    ; break;
-			}
-		}
 		break;
 	case FIELD_PROP_PAR1:
     {
@@ -708,12 +524,6 @@ sal_Bool SwGetRefField::PutValue( const uno::Any& rAny, sal_uInt16 nWhichId )
 		break;
 	default:
 		DBG_ERROR("illegal property");
-	}
-	return sal_True;
-}
-
-void SwGetRefField::ConvertProgrammaticToUIName()
-{
     if(GetTyp() && REF_SEQUENCEFLD == nSubType)
     {
         SwDoc* pDoc = ((SwGetRefFieldType*)GetTyp())->GetDoc();
@@ -749,10 +559,6 @@ SwGetRefFieldType::SwGetRefFieldType( SwDoc* pDc )
 {}
 
 
-SwFieldType* SwGetRefFieldType::Copy() const
-{
-	return new SwGetRefFieldType( pDoc );
-}
 
 
 void SwGetRefFieldType::Modify( const SfxPoolItem* pOld, const SfxPoolItem* pNew )
@@ -782,234 +588,9 @@ void SwGetRefFieldType::Modify( const SfxPoolItem* pOld, const SfxPoolItem* pNew
     NotifyClients( pOld, pNew );
 }
 
-SwTxtNode* SwGetRefFieldType::FindAnchor( SwDoc* pDoc, const String& rRefMark,
-										sal_uInt16 nSubType, sal_uInt16 nSeqNo,
-										sal_uInt16* pStt, sal_uInt16* pEnd )
-{
-	ASSERT( pStt, "warum wird keine StartPos abgefragt?" );
-
-	SwTxtNode* pTxtNd = 0;
-	switch( nSubType )
-	{
-	case REF_SETREFATTR:
-		{
-			const SwFmtRefMark *pRef = pDoc->GetRefMark( rRefMark );
-			if( pRef && pRef->GetTxtRefMark() )
-			{
-				pTxtNd = (SwTxtNode*)&pRef->GetTxtRefMark()->GetTxtNode();
-				*pStt = *pRef->GetTxtRefMark()->GetStart();
-				if( pEnd )
-					*pEnd = *pRef->GetTxtRefMark()->GetAnyEnd();
-			}
-		}
-		break;
-
-	case REF_SEQUENCEFLD:
-		{
-			SwFieldType* pFldType = pDoc->GetFldType( RES_SETEXPFLD, rRefMark, false );
-			if( pFldType && pFldType->GetDepends() &&
-				nsSwGetSetExpType::GSE_SEQ & ((SwSetExpFieldType*)pFldType)->GetType() )
-			{
-				SwIterator<SwFmtFld,SwFieldType> aIter( *pFldType );
-				for( SwFmtFld* pFmtFld = aIter.First(); pFmtFld; pFmtFld = aIter.Next() )
-				{
-					if( pFmtFld->GetTxtFld() && nSeqNo ==
-						((SwSetExpField*)pFmtFld->GetField())->GetSeqNumber() )
-					{
-						SwTxtFld* pTxtFld = pFmtFld->GetTxtFld();
-						pTxtNd = (SwTxtNode*)pTxtFld->GetpTxtNode();
-						*pStt = *pTxtFld->GetStart();
-						if( pEnd )
-							*pEnd = (*pStt) + 1;
-						break;
-					}
-				}
-			}
-		}
-		break;
-
-    case REF_BOOKMARK:
-        {
-            IDocumentMarkAccess::const_iterator_t ppMark = pDoc->getIDocumentMarkAccess()->findMark(rRefMark);
-            if(ppMark != pDoc->getIDocumentMarkAccess()->getAllMarksEnd())
-            {
-                const ::sw::mark::IMark* pBkmk = ppMark->get();
-                const SwPosition* pPos = &pBkmk->GetMarkStart();
-
-                pTxtNd = pPos->nNode.GetNode().GetTxtNode();
-                *pStt = pPos->nContent.GetIndex();
-                if(pEnd)
-                {
-                    if(!pBkmk->IsExpanded())
-                    {
-                        *pEnd = *pStt;
-                        // --> OD 2007-10-18 #i81002#
-                        if(dynamic_cast< ::sw::mark::CrossRefBookmark const *>(pBkmk))
-                        {
-                            ASSERT( pTxtNd,
-                                    "<SwGetRefFieldType::FindAnchor(..)> - node marked by cross-reference bookmark isn't a text node --> crash" );
-                            *pEnd = pTxtNd->Len();
-                        }
-                        // <--
-                    }
-                    else if(pBkmk->GetOtherMarkPos().nNode == pBkmk->GetMarkPos().nNode)
-                        *pEnd = pBkmk->GetMarkEnd().nContent.GetIndex();
-                    else
-                        *pEnd = USHRT_MAX;
-                }
-            }
-        }
-        break;
-
-	case REF_OUTLINE:
-		break;
-
-	case REF_FOOTNOTE:
-	case REF_ENDNOTE:
-		{
-			sal_uInt16 n, nFtnCnt = pDoc->GetFtnIdxs().Count();
-			SwTxtFtn* pFtnIdx;
-			for( n = 0; n < nFtnCnt; ++n )
-				if( nSeqNo == (pFtnIdx = pDoc->GetFtnIdxs()[ n ])->GetSeqRefNo() )
-				{
-					SwNodeIndex* pIdx = pFtnIdx->GetStartNode();
-					if( pIdx )
-					{
-						SwNodeIndex aIdx( *pIdx, 1 );
-						if( 0 == ( pTxtNd = aIdx.GetNode().GetTxtNode()))
-							pTxtNd = (SwTxtNode*)pDoc->GetNodes().GoNext( &aIdx );
-					}
-					*pStt = 0;
-					if( pEnd )
-						*pEnd = 0;
-					break;
-				}
-		}
-		break;
-	}
-
-	return pTxtNd;
-}
 
 
-struct _RefIdsMap
-{
-	String aName;
-	SvUShortsSort aIds, aDstIds, aIdsMap;
-	SvUShorts aMap;
-	sal_Bool bInit;
 
-	_RefIdsMap( const String& rName )
-		: aName( rName ), aIds( 16, 16 ), aIdsMap( 16, 16 ), aMap( 16, 16 ),
-		bInit( sal_False )
-	{}
-
-	void Check( SwDoc& rDoc, SwDoc& rDestDoc, SwGetRefField& rFld,
-					sal_Bool bField = sal_True );
-
-	sal_Bool IsInit() const { return bInit; }
-};
-
-SV_DECL_PTRARR_DEL( _RefIdsMaps, _RefIdsMap*, 5, 5 )
-SV_IMPL_PTRARR( _RefIdsMaps, _RefIdsMap* )
-
-void _RefIdsMap::Check( SwDoc& rDoc, SwDoc& rDestDoc, SwGetRefField& rFld,
-						sal_Bool bField )
-{
-
-	if( !bInit )
-	{
-		if( bField )
-		{
-			const SwTxtNode* pNd;
-			SwFieldType* pType;
-			if( 0 != ( pType = rDestDoc.GetFldType( RES_SETEXPFLD, aName, false ) ))
-			{
-				SwIterator<SwFmtFld,SwFieldType> aIter( *pType );
-				for( SwFmtFld* pF = aIter.First(); pF; pF = aIter.Next() )
-					if( pF->GetTxtFld() &&
-						0 != ( pNd = pF->GetTxtFld()->GetpTxtNode() ) &&
-						pNd->GetNodes().IsDocNodes() )
-						aIds.Insert( ((SwSetExpField*)pF->GetField())->GetSeqNumber() );
-			}
-			if( 0 != ( pType = rDoc.GetFldType( RES_SETEXPFLD, aName, false ) ))
-			{
-				SwIterator<SwFmtFld,SwFieldType> aIter( *pType );
-				for( SwFmtFld* pF = aIter.First(); pF; pF = aIter.Next() )
-					if( pF->GetTxtFld() &&
-						0 != ( pNd = pF->GetTxtFld()->GetpTxtNode() ) &&
-						pNd->GetNodes().IsDocNodes() )
-						aDstIds.Insert( ((SwSetExpField*)pF->GetField())->GetSeqNumber() );
-			}
-		}
-		else
-		{
-			sal_uInt16 n;
-
-			for( n = rDestDoc.GetFtnIdxs().Count(); n; )
-				aIds.Insert( rDestDoc.GetFtnIdxs()[ --n ]->GetSeqRefNo() );
-			for( n = rDoc.GetFtnIdxs().Count(); n; )
-				aDstIds.Insert( rDoc.GetFtnIdxs()[ --n ]->GetSeqRefNo() );
-		}
-		bInit = sal_True;
-	}
-
-	// dann teste mal, ob die Nummer schon vergeben ist
-	// oder ob eine neue bestimmt werden muss.
-	sal_uInt16 nPos, nSeqNo = rFld.GetSeqNo();
-	if( aIds.Seek_Entry( nSeqNo ) && aDstIds.Seek_Entry( nSeqNo ))
-	{
-		// ist schon vergeben, also muss eine neue
-		// erzeugt werden.
-		if( aIdsMap.Seek_Entry( nSeqNo, &nPos ))
-			rFld.SetSeqNo( aMap[ nPos ] );
-		else
-		{
-			sal_uInt16 n;
-
-			for( n = 0; n < aIds.Count(); ++n )
-				if( n != aIds[ n ] )
-					break;
-
-			// die neue SeqNo eintragen, damit die "belegt" ist
-			aIds.Insert( n );
-			aIdsMap.Insert( nSeqNo, nPos );
-			aMap.Insert( n, nPos );
-			rFld.SetSeqNo( n );
-
-			// und noch die Felder oder Fuss-/EndNote auf die neue
-			// Id umsetzen
-			if( bField )
-			{
-				SwFieldType* pType = rDoc.GetFldType( RES_SETEXPFLD, aName, false );
-				if( pType )
-				{
-				    SwIterator<SwFmtFld,SwFieldType> aIter( *pType );
-				    for( SwFmtFld* pF = aIter.First(); pF; pF = aIter.Next() )
-						if( pF->GetTxtFld() && nSeqNo ==
-							((SwSetExpField*)pF->GetField())->GetSeqNumber() )
-							((SwSetExpField*)pF->GetField())->SetSeqNumber( n );
-				}
-			}
-			else
-			{
-				SwTxtFtn* pFtnIdx;
-				for( sal_uInt16 i = 0, nCnt = rDoc.GetFtnIdxs().Count(); i < nCnt; ++i )
-					if( nSeqNo == (pFtnIdx = rDoc.GetFtnIdxs()[ i ])->GetSeqRefNo() )
-					{
-						pFtnIdx->SetSeqNo( n );
-						break;
-					}
-			}
-		}
-	}
-	else
-	{
-		aIds.Insert( nSeqNo );
-		aIdsMap.Insert( nSeqNo, nPos );
-		aMap.Insert( nSeqNo, nPos );
-	}
-}
 
 
 void SwGetRefFieldType::MergeWithOtherDoc( SwDoc& rDestDoc )

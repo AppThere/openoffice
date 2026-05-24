@@ -503,197 +503,13 @@ void SwTxtFrm::HideFootnotes( xub_StrLen nStart, xub_StrLen nEnd )
     }
 }
 
-// --> OD 2005-03-30 #120729# - hotfix: WW8 documents contain at its end hidden,
-// as-character anchored graphics, which are used for a graphic bullet list.
-// As long as these graphic bullet list aren't imported, do not hide a
-// at-character anchored object, if
-// (a) the document is an imported WW8 document -
-//     checked by checking certain compatibility options -,
-// (b) the paragraph is the last content in the document and
-// (c) the anchor character is an as-character anchored graphic.
-bool lcl_HideObj( const SwTxtFrm& _rFrm,
-                  const RndStdIds _eAnchorType,
-                  const xub_StrLen _nObjAnchorPos,
-                  SwAnchoredObject* _pAnchoredObj )
-{
-    bool bRet( true );
-
-    if (_eAnchorType == FLY_AT_CHAR)
-    {
-        const IDocumentSettingAccess* pIDSA = _rFrm.GetTxtNode()->getIDocumentSettingAccess();
-        if ( !pIDSA->get(IDocumentSettingAccess::USE_FORMER_TEXT_WRAPPING) &&
-             !pIDSA->get(IDocumentSettingAccess::OLD_LINE_SPACING) &&
-             !pIDSA->get(IDocumentSettingAccess::USE_FORMER_OBJECT_POS) &&
-              pIDSA->get(IDocumentSettingAccess::CONSIDER_WRAP_ON_OBJECT_POSITION) &&
-             _rFrm.IsInDocBody() && !_rFrm.FindNextCnt() )
-        {
-            const xub_Unicode cAnchorChar =
-                        _rFrm.GetTxtNode()->GetTxt().GetChar( _nObjAnchorPos );
-            if ( cAnchorChar == CH_TXTATR_BREAKWORD )
-            {
-                const SwTxtAttr* const pHint(
-                    _rFrm.GetTxtNode()->GetTxtAttrForCharAt(_nObjAnchorPos,
-                        RES_TXTATR_FLYCNT) );
-                if ( pHint )
-                {
-                    const SwFrmFmt* pFrmFmt =
-                        static_cast<const SwTxtFlyCnt*>(pHint)->GetFlyCnt().GetFrmFmt();
-                    if ( pFrmFmt->Which() == RES_FLYFRMFMT )
-                    {
-                        SwNodeIndex nCntntIndex = *(pFrmFmt->GetCntnt().GetCntntIdx());
-                        nCntntIndex++;
-                        if ( nCntntIndex.GetNode().IsNoTxtNode() )
-                        {
-                            bRet = false;
-                            // set needed data structure values for object positioning
-                            SWRECTFN( (&_rFrm) );
-                            SwRect aLastCharRect( _rFrm.Frm() );
-                            (aLastCharRect.*fnRect->fnSetWidth)( 1 );
-                            _pAnchoredObj->maLastCharRect = aLastCharRect;
-                            _pAnchoredObj->mnLastTopOfLine = (aLastCharRect.*fnRect->fnGetTop)();
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    return bRet;
-}
 // <--
 /*************************************************************************
  *                        SwTxtFrm::HideAndShowObjects()
  *************************************************************************/
 /** method to hide/show objects
 
-    OD 2004-01-15 #110582#
-    method hides respectively shows objects, which are anchored at paragraph,
-    at/as a character of the paragraph, corresponding to the paragraph and
-    paragraph portion visibility.
 
-    - is called from HideHidden() - should hide objects in hidden paragraphs and
-    - from _Format() - should hide/show objects in partly visible paragraphs
-
-    @author OD
-*/
-void SwTxtFrm::HideAndShowObjects()
-{
-    if ( GetDrawObjs() )
-    {
-        if ( IsHiddenNow() )
-        {
-            // complete paragraph is hidden. Thus, hide all objects
-            for ( sal_uInt32 i = 0; i < GetDrawObjs()->Count(); ++i )
-            {
-                SdrObject* pObj = (*GetDrawObjs())[i]->DrawObj();
-                SwContact* pContact = static_cast<SwContact*>(pObj->GetUserCall());
-                // --> OD 2005-03-30 #120729# - hotfix: do not hide object
-                // under certain conditions
-                const RndStdIds eAnchorType( pContact->GetAnchorId() );
-                const xub_StrLen nObjAnchorPos = pContact->GetCntntAnchorIndex().GetIndex();
-                if ((eAnchorType != FLY_AT_CHAR) ||
-                    lcl_HideObj( *this, eAnchorType, nObjAnchorPos,
-                                 (*GetDrawObjs())[i] ))
-                {
-                    pContact->MoveObjToInvisibleLayer( pObj );
-                }
-                // <--
-            }
-        }
-        else
-        {
-            // paragraph is visible, but can contain hidden text portion.
-            // first we check if objects are allowed to be hidden:
-            const SwTxtNode& rNode = *GetTxtNode();
-            const ViewShell* pVsh = getRootFrm()->GetCurrShell();
-            const bool bShouldBeHidden = !pVsh || !pVsh->GetWin() ||
-                                         !pVsh->GetViewOptions()->IsShowHiddenChar();
-
-            // Thus, show all objects, which are anchored at paragraph and
-            // hide/show objects, which are anchored at/as character, according
-            // to the visibility of the anchor character.
-            for ( sal_uInt32 i = 0; i < GetDrawObjs()->Count(); ++i )
-            {
-                SdrObject* pObj = (*GetDrawObjs())[i]->DrawObj();
-                SwContact* pContact = static_cast<SwContact*>(pObj->GetUserCall());
-                // --> OD 2005-03-30 #120729# - determine anchor type only once
-                const RndStdIds eAnchorType( pContact->GetAnchorId() );
-                // <--
-
-                if (eAnchorType == FLY_AT_PARA)
-                {
-                    pContact->MoveObjToVisibleLayer( pObj );
-                }
-                else if ((eAnchorType == FLY_AT_CHAR) ||
-                         (eAnchorType == FLY_AS_CHAR))
-                {
-                    xub_StrLen nHiddenStart;
-                    xub_StrLen nHiddenEnd;
-                    xub_StrLen nObjAnchorPos = pContact->GetCntntAnchorIndex().GetIndex();
-                    SwScriptInfo::GetBoundsOfHiddenRange( rNode, nObjAnchorPos, nHiddenStart, nHiddenEnd, 0 );
-                    // --> OD 2005-03-30 #120729# - hotfix: do not hide object
-                    // under certain conditions
-                    if ( nHiddenStart != STRING_LEN && bShouldBeHidden &&
-                         lcl_HideObj( *this, eAnchorType, nObjAnchorPos, (*GetDrawObjs())[i] ) )
-                    // <--
-                        pContact->MoveObjToInvisibleLayer( pObj );
-                    else
-                        pContact->MoveObjToVisibleLayer( pObj );
-                }
-                else
-                {
-                    ASSERT( false,
-                            "<SwTxtFrm::HideAndShowObjects()> - object not anchored at/inside paragraph!?" );
-                }
-            }
-        }
-    }
-
-    if ( IsFollow() )
-    {
-        FindMaster()->HideAndShowObjects();
-    }
-}
-
-/*************************************************************************
- *						SwTxtFrm::FindBrk()
- *
- * Liefert die erste Trennmoeglichkeit in der aktuellen Zeile zurueck.
- * Die Methode wird in SwTxtFrm::Format() benutzt, um festzustellen, ob
- * die Vorgaengerzeile mitformatiert werden muss.
- * nFound ist <= nEndLine.
- *************************************************************************/
-
-xub_StrLen SwTxtFrm::FindBrk( const XubString &rTxt,
-                              const xub_StrLen nStart,
-                              const xub_StrLen nEnd ) const
-{
-    // --> OD 2009-12-28 #i104291# - applying patch to avoid overflow.
-    unsigned long nFound = nStart;
-	const xub_StrLen nEndLine = Min( nEnd, rTxt.Len() );
-
-	// Wir ueberlesen erst alle Blanks am Anfang der Zeile (vgl. Bug 2235).
-    while( nFound <= nEndLine &&
-           ' ' == rTxt.GetChar( static_cast<xub_StrLen>(nFound) ) )
-    {
-         nFound++;
-    }
-
-	// Eine knifflige Sache mit den TxtAttr-Dummy-Zeichen (hier "$"):
-	// "Dr.$Meyer" am Anfang der zweiten Zeile. Dahinter ein Blank eingegeben
-	// und das Wort rutscht nicht in die erste Zeile, obwohl es ginge.
-	// Aus diesem Grund nehmen wir das Dummy-Zeichen noch mit.
-    while( nFound <= nEndLine &&
-           ' ' != rTxt.GetChar( static_cast<xub_StrLen>(nFound) ) )
-    {
-        nFound++;
-    }
-
-    return nFound <= STRING_LEN
-           ? static_cast<xub_StrLen>(nFound)
-           : STRING_LEN;
-    // <--
-}
 
 /*************************************************************************
  *						SwTxtFrm::IsIdxInside()
@@ -847,71 +663,6 @@ void SwTxtFrm::CalcLineSpace()
     lcl_SetWrong( *this, nPos, nCnt, bMove ); \
 }
 
-void lcl_SetWrong( SwTxtFrm& rFrm, xub_StrLen nPos, long nCnt, bool bMove )
-{
-    if ( !rFrm.IsFollow() )
-    {
-        SwTxtNode* pTxtNode = rFrm.GetTxtNode();
-        IGrammarContact* pGrammarContact = getGrammarContact( *pTxtNode );
-        SwGrammarMarkUp* pWrongGrammar = pGrammarContact ?
-            pGrammarContact->getGrammarCheck( *pTxtNode, false ) :
-            pTxtNode->GetGrammarCheck();
-        bool bGrammarProxy = pWrongGrammar != pTxtNode->GetGrammarCheck();
-        if( bMove )
-        {
-            if( pTxtNode->GetWrong() )
-                pTxtNode->GetWrong()->Move( nPos, nCnt );
-            if( pWrongGrammar )
-                pWrongGrammar->MoveGrammar( nPos, nCnt );
-            if( bGrammarProxy && pTxtNode->GetGrammarCheck() )
-                pTxtNode->GetGrammarCheck()->MoveGrammar( nPos, nCnt );
-            if( pTxtNode->GetSmartTags() )
-                pTxtNode->GetSmartTags()->Move( nPos, nCnt );
-        }
-        else
-        {
-            xub_StrLen nLen = (xub_StrLen)nCnt;
-            if( pTxtNode->GetWrong() )
-                pTxtNode->GetWrong()->Invalidate( nPos, nLen );
-            if( pWrongGrammar )
-                pWrongGrammar->Invalidate( nPos, nLen );
-            if( pTxtNode->GetSmartTags() )
-                pTxtNode->GetSmartTags()->Invalidate( nPos, nLen );
-        }
-        if ( !pTxtNode->GetWrong() && !pTxtNode->IsWrongDirty() )
-        {
-            pTxtNode->SetWrong( new SwWrongList( WRONGLIST_SPELL ) );
-            pTxtNode->GetWrong()->SetInvalid( nPos, nPos + (sal_uInt16)( nCnt > 0 ? nCnt : 1 ) );
-        }
-        if ( !pTxtNode->GetSmartTags() && !pTxtNode->IsSmartTagDirty() )
-        {
-            // SMARTTAGS
-            pTxtNode->SetSmartTags( new SwWrongList( WRONGLIST_SMARTTAG ) );
-            pTxtNode->GetSmartTags()->SetInvalid( nPos, nPos + (sal_uInt16)( nCnt > 0 ? nCnt : 1 ) );
-        }
-        pTxtNode->SetWrongDirty( true );
-        pTxtNode->SetGrammarCheckDirty( true );
-        pTxtNode->SetWordCountDirty( true );
-        pTxtNode->SetAutoCompleteWordDirty( true );
-        // SMARTTAGS
-        pTxtNode->SetSmartTagDirty( true );
-    }
-
-    SwRootFrm *pRootFrm = rFrm.getRootFrm();
-    if (pRootFrm)
-    {
-        pRootFrm->SetNeedGrammarCheck( sal_True );
-    }
-
-    SwPageFrm *pPage = rFrm.FindPageFrm();
-    if( pPage )
-    {
-        pPage->InvalidateSpelling();
-        pPage->InvalidateAutoCompleteWords();
-        pPage->InvalidateWordCount();
-        pPage->InvalidateSmartTags();
-    }
-}
 
 //
 // SET_SCRIPT_INVAL( nPos )
@@ -920,22 +671,7 @@ void lcl_SetWrong( SwTxtFrm& rFrm, xub_StrLen nPos, long nCnt, bool bMove )
 #define SET_SCRIPT_INVAL( nPos )\
     lcl_SetScriptInval( *this, nPos );
 
-void lcl_SetScriptInval( SwTxtFrm& rFrm, xub_StrLen nPos )
-{
-    if( rFrm.GetPara() )
-        rFrm.GetPara()->GetScriptInfo().SetInvalidity( nPos );
-}
 
-void lcl_ModifyOfst( SwTxtFrm* pFrm, xub_StrLen nPos, xub_StrLen nLen )
-{
-    while( pFrm && pFrm->GetOfst() <= nPos )
-		pFrm = pFrm->GetFollow();
-	while( pFrm )
-	{
-		pFrm->ManipOfst( pFrm->GetOfst() + nLen );
-		pFrm = pFrm->GetFollow();
-	}
-}
 
 /*************************************************************************
  *						SwTxtFrm::Modify()
@@ -983,29 +719,6 @@ void SwTxtFrm::Modify( const SfxPoolItem* pOld, const SfxPoolItem *pNew )
 			InvalidateLineNum();
 		}
 		break;
-		case RES_INS_TXT:
-		{
-			nPos = ((SwInsTxt*)pNew)->nPos;
-			nLen = ((SwInsTxt*)pNew)->nLen;
-			if( IsIdxInside( nPos, nLen ) )
-			{
-				if( !nLen )
-				{
-					// 6969: Aktualisierung der NumPortions auch bei leeren Zeilen!
-					if( nPos )
-						InvalidateSize();
-					else
-						Prepare( PREP_CLEAR );
-				}
-				else
-					_InvalidateRange( SwCharRange( nPos, nLen ), nLen );
-			}
-			SET_WRONG( nPos, nLen, true )
-			SET_SCRIPT_INVAL( nPos )
-            bSetFldsDirty = sal_True;
-			if( HasFollow() )
-				lcl_ModifyOfst( this, nPos, nLen );
-		}
 		break;
 		case RES_DEL_CHR:
 		{
@@ -1056,20 +769,7 @@ void SwTxtFrm::Modify( const SfxPoolItem* pOld, const SfxPoolItem *pNew )
 				_InvalidateRange( SwCharRange( nPos, nLen) );
 				MSHORT nTmp = ((SwUpdateAttr*)pNew)->getWhichAttr();
 
-                if( ! nTmp || RES_TXTATR_CHARFMT == nTmp || RES_TXTATR_AUTOFMT == nTmp ||
-                    RES_FMT_CHG == nTmp || RES_ATTRSET_CHG == nTmp )
-                {
-                    SET_WRONG( nPos, nPos + nLen, false )
-                    SET_SCRIPT_INVAL( nPos )
-                }
 			}
-
-            // --> OD 2010-02-16 #i104008#
-            ViewShell* pViewSh = getRootFrm() ? getRootFrm()->GetCurrShell() : 0;
-            if ( pViewSh  )
-            {
-                pViewSh->InvalidateAccessibleParaAttrs( *this );
-            }
             // <--
         }
 		break;
@@ -1106,23 +806,6 @@ void SwTxtFrm::Modify( const SfxPoolItem* pOld, const SfxPoolItem *pNew )
                 {
                     if( pNew == pOld )
                     {
-                        // Nur repainten
-                        // opt: invalidate aufs Window ?
-                        InvalidatePage();
-                        SetCompletePaint();
-                    }
-                    else
-                        _InvalidateRange( SwCharRange( nPos, 1 ) );
-                }
-                bSetFldsDirty = sal_True;
-                // ST2
-                if ( SwSmartTagMgr::Get().IsSmartTagsEnabled() )
-                    SET_WRONG( nPos, nPos + 1, false )
-            }
-            break;
-
-		case RES_TXTATR_FTN :
-		{
 			nPos = *((SwFmtFtn*)pNew)->GetTxtFtn()->GetStart();
 			if( IsInFtn() || IsIdxInside( nPos, 1 ) )
 				Prepare( PREP_FTN, ((SwFmtFtn*)pNew)->GetTxtFtn() );
@@ -1181,19 +864,6 @@ void SwTxtFrm::Modify( const SfxPoolItem* pOld, const SfxPoolItem *pNew )
                 //  (2) Skip empty sections and hidden paragraphs
                 //  Thus, use method <InvalidateNextPrtArea()>
                 InvalidateNextPrtArea();
-
-				SetCompletePaint();
-				nClear |= 0x04;
-				if ( bLineSpace )
-				{
-					--nCount;
-					if( IsInSct() && !GetPrev() )
-					{
-						SwSectionFrm *pSect = FindSctFrm();
-						if( pSect->ContainsAny() == this )
-							pSect->InvalidatePrt();
-					}
-				}
 				if ( bRegister )
 					--nCount;
 			}
@@ -1477,28 +1147,6 @@ void SwTxtFrm::PrepWidows( const MSHORT nNeed, sal_Bool bNotify )
  *						SwTxtFrm::Prepare
  *************************************************************************/
 
-sal_Bool lcl_ErgoVadis( SwTxtFrm* pFrm, xub_StrLen &rPos, const PrepareHint ePrep )
-{
-	const SwFtnInfo &rFtnInfo = pFrm->GetNode()->GetDoc()->GetFtnInfo();
-	if( ePrep == PREP_ERGOSUM )
-	{
-		if( !rFtnInfo.aErgoSum.Len() )
-			return sal_False;
-		rPos = pFrm->GetOfst();
-	}
-	else
-	{
-		if( !rFtnInfo.aQuoVadis.Len() )
-			return sal_False;
-		if( pFrm->HasFollow() )
-			rPos = pFrm->GetFollow()->GetOfst();
-		else
-			rPos = pFrm->GetTxt().Len();
-		if( rPos )
-			--rPos; // unser letztes Zeichen
-	}
-	return sal_True;
-}
 
 void SwTxtFrm::Prepare( const PrepareHint ePrep, const void* pVoid,
 						sal_Bool bNotify )
@@ -1636,9 +1284,6 @@ void SwTxtFrm::Prepare( const PrepareHint ePrep, const void* pVoid,
 				InvalidateRange( SwCharRange( nPos, 1 ), 1);
 			}
 			break;
-		}
-		case PREP_BOSS_CHGD :
-		{
     // Test
             {
                 SetInvalidVert( sal_False );
@@ -1763,11 +1408,6 @@ void SwTxtFrm::Prepare( const PrepareHint ePrep, const void* pVoid,
 						SetCompletePaint();
 					Init();
 					pPara = 0;
-					_InvalidateSize();
-				}
-			}
-			else
-			{
 				if( GetTxtNode()->GetSwAttrSet().GetRegister().GetValue() )
 					Prepare( PREP_REGISTER, 0, bNotify );
 				// Durch Positionsverschiebungen mit Ftns muessen die
@@ -1874,15 +1514,6 @@ void SwTxtFrm::Prepare( const PrepareHint ePrep, const void* pVoid,
  *
  * --------------------------------------------------*/
 
-class SwTestFormat
-{
-	SwTxtFrm *pFrm;
-	SwParaPortion *pOldPara;
-	SwRect aOldFrm, aOldPrt;
-public:
-	SwTestFormat( SwTxtFrm* pTxtFrm, const SwFrm* pPrv, SwTwips nMaxHeight );
-	~SwTestFormat();
-};
 
 SwTestFormat::SwTestFormat( SwTxtFrm* pTxtFrm, const SwFrm* pPre, SwTwips nMaxHeight )
 	: pFrm( pTxtFrm )
@@ -2042,24 +1673,6 @@ sal_Bool SwTxtFrm::WouldFit( SwTwips &rMaxHeight, sal_Bool &bSplit, sal_Bool bTs
 			}
 			else
 				return sal_False;
-		}
-	}
-
-    SWAP_IF_NOT_SWAPPED( this );
-
-    SwTxtSizeInfo aInf( this );
-	SwTxtMargin aLine( this, &aInf );
-
-	WidowsAndOrphans aFrmBreak( this, rMaxHeight, bSplit );
-
-	sal_Bool bRet = sal_True;
-
-	aLine.Bottom();
-	// Ist Aufspalten ueberhaupt notwendig?
-	if ( 0 != ( bSplit = !aFrmBreak.IsInside( aLine ) ) )
-        bRet = !aFrmBreak.IsKeepAlways() && aFrmBreak.WouldFit( aLine, rMaxHeight, bTst );
-	else
-	{
 		//Wir brauchen die Gesamthoehe inklusive der aktuellen Zeile
 		aLine.Top();
 		do
@@ -2117,32 +1730,6 @@ KSHORT SwTxtFrm::GetParHeight() const
  *						SwTxtFrm::GetFormatted()
  *************************************************************************/
 
-// returnt this _immer_ im formatierten Zustand!
-SwTxtFrm* SwTxtFrm::GetFormatted( bool bForceQuickFormat )
-{
-    SWAP_IF_SWAPPED( this )
-
-	//Kann gut sein, dass mir der IdleCollector mir die gecachten
-	//Informationen entzogen hat. Calc() ruft unser Format.
-					  //Nicht bei leeren Absaetzen!
-	if( !HasPara() && !(IsValid() && IsEmpty()) )
-	{
-        // Calc() muss gerufen werden, weil unsere Frameposition
-		// nicht stimmen muss.
-		const sal_Bool bFormat = GetValidSizeFlag();
-		Calc();
-		// Es kann durchaus sein, dass Calc() das Format()
-		// nicht anstiess (weil wir einst vom Idle-Zerstoerer
-		// aufgefordert wurden unsere Formatinformationen wegzuschmeissen).
-		// 6995: Optimierung mit FormatQuick()
-        if( bFormat && !FormatQuick( bForceQuickFormat ) )
-			Format();
-	}
-
-    UNDO_SWAP( this )
-
-    return this;
-}
 
 /*************************************************************************
  *						SwTxtFrm::CalcFitToContent()
@@ -2210,71 +1797,6 @@ SwTwips SwTxtFrm::CalcFitToContent()
 
     OD 2008-01-31 #newlistlevelattrs#
 
-    @author OD
-*/
-void SwTxtFrm::CalcAdditionalFirstLineOffset()
-{
-    if ( IsLocked() )
-        return;
-
-    // reset additional first line offset
-    mnAdditionalFirstLineOffset = 0;
-
-    const SwTxtNode* pTxtNode( GetTxtNode() );
-    if ( pTxtNode && pTxtNode->IsNumbered() && pTxtNode->IsCountedInList() &&
-         pTxtNode->GetNumRule() )
-    {
-        const SwNumFmt& rNumFmt =
-                pTxtNode->GetNumRule()->Get( static_cast<sal_uInt16>(pTxtNode->GetActualListLevel()) );
-        if ( rNumFmt.GetPositionAndSpaceMode() == SvxNumberFormat::LABEL_ALIGNMENT )
-        {
-            // keep current paragraph portion and apply dummy paragraph portion
-            SwParaPortion* pOldPara = GetPara();
-            SwParaPortion *pDummy = new SwParaPortion();
-            SetPara( pDummy, false );
-
-            // lock paragraph
-            SwTxtFrmLocker aLock( this );
-
-            // simulate text formatting
-            SwTxtFormatInfo aInf( this, sal_False, sal_True, sal_True );
-            aInf.SetIgnoreFly( sal_True );
-            SwTxtFormatter aLine( this, &aInf );
-            SwHookOut aHook( aInf );
-            aLine._CalcFitToContent();
-
-            // determine additional first line offset
-            const SwLinePortion* pFirstPortion = aLine.GetCurr()->GetFirstPortion();
-            if ( pFirstPortion->InNumberGrp() && !pFirstPortion->IsFtnNumPortion() )
-            {
-                SwTwips nNumberPortionWidth( pFirstPortion->Width() );
-
-                const SwLinePortion* pPortion = pFirstPortion->GetPortion();
-                while ( pPortion &&
-                        pPortion->InNumberGrp() && !pPortion->IsFtnNumPortion())
-                {
-                    nNumberPortionWidth += pPortion->Width();
-                    pPortion = pPortion->GetPortion();
-                }
-
-                if ( ( IsRightToLeft() &&
-                       rNumFmt.GetNumAdjust() == SVX_ADJUST_LEFT ) ||
-                     ( !IsRightToLeft() &&
-                       rNumFmt.GetNumAdjust() == SVX_ADJUST_RIGHT ) )
-                {
-                    mnAdditionalFirstLineOffset = -nNumberPortionWidth;
-                }
-                else if ( rNumFmt.GetNumAdjust() == SVX_ADJUST_CENTER )
-                {
-                    mnAdditionalFirstLineOffset = -(nNumberPortionWidth/2);
-                }
-            }
-
-            // restore paragraph portion
-            SetPara( pOldPara );
-        }
-    }
-}
 
 /** determine height of last line for the calculation of the proportional line
     spacing
@@ -2312,11 +1834,6 @@ void SwTxtFrm::_CalcHeightOfLastLine( const bool _bUseFont )
           pVsh->GetViewOptions()->IsPrtFormat() )
     {
         pOut = GetTxtNode()->getIDocumentDeviceAccess()->getReferenceDevice( true );
-    }
-    ASSERT( pOut, "<SwTxtFrm::_GetHeightOfLastLineForPropLineSpacing()> - no OutputDevice" );
-    // --> OD 2007-07-02 #i78921# - make code robust, according to provided patch
-    if ( !pOut )
-    {
         return;
     }
     // <--
@@ -2462,15 +1979,6 @@ long SwTxtFrm::GetLineSpace( const bool _bNoPropLineSpace ) const
             long nTmp = nRet;
             nTmp *= rSpace.GetPropLineSpace();
             nTmp /= 100;
-            nTmp -= nRet;
-            if ( nTmp > 0 )
-                nRet = nTmp;
-            else
-                nRet = 0;
-		}
-			break;
-		case SVX_INTER_LINE_SPACE_FIX:
-        {
 			if ( rSpace.GetInterLineSpace() > 0 )
                 nRet = rSpace.GetInterLineSpace();
         }
@@ -2485,41 +1993,7 @@ long SwTxtFrm::GetLineSpace( const bool _bNoPropLineSpace ) const
  *						SwTxtFrm::FirstLineHeight()
  *************************************************************************/
 
-KSHORT SwTxtFrm::FirstLineHeight() const
-{
-	if ( !HasPara() )
-	{
-		if( IsEmpty() && IsValid() )
-            return IsVertical() ? (KSHORT)Prt().Width() : (KSHORT)Prt().Height();
-		return KSHRT_MAX;
-	}
-	const SwParaPortion *pPara = GetPara();
-	if ( !pPara )
-		return KSHRT_MAX;
 
-	return pPara->Height();
-}
-
-MSHORT SwTxtFrm::GetLineCount( xub_StrLen nPos )
-{
-	MSHORT nRet = 0;
-    SwTxtFrm *pFrm = this;
-    do
-    {
-        pFrm->GetFormatted();
-        if( !pFrm->HasPara() )
-            break;
-        SwTxtSizeInfo aInf( pFrm );
-        SwTxtMargin aLine( pFrm, &aInf );
-        if( STRING_LEN == nPos )
-            aLine.Bottom();
-        else
-            aLine.CharToLine( nPos );
-        nRet = nRet + aLine.GetLineNr();
-        pFrm = pFrm->GetFollow();
-    } while ( pFrm && pFrm->GetOfst() <= nPos );
-	return nRet;
-}
 
 void SwTxtFrm::ChgThisLines()
 {
@@ -2673,62 +2147,12 @@ void SwTxtFrm::VisitPortions( SwPortionHandler& rPH ) const
  *                      SwTxtFrm::GetScriptInfo()
  *************************************************************************/
 
-const SwScriptInfo* SwTxtFrm::GetScriptInfo() const
-{
-    const SwParaPortion* pPara = GetPara();
-    return pPara ? &pPara->GetScriptInfo() : 0;
-}
 
 /*************************************************************************
  *                      lcl_CalcFlyBasePos()
  * Helper function for SwTxtFrm::CalcBasePosForFly()
  *************************************************************************/
 
-SwTwips lcl_CalcFlyBasePos( const SwTxtFrm& rFrm, SwRect aFlyRect,
-                            SwTxtFly& rTxtFly )
-{
-    SWRECTFN( (&rFrm) )
-    SwTwips nRet = rFrm.IsRightToLeft() ?
-                   (rFrm.Frm().*fnRect->fnGetRight)() :
-                   (rFrm.Frm().*fnRect->fnGetLeft)();
-
-    do
-    {
-        SwRect aRect = rTxtFly.GetFrm( aFlyRect );
-        if ( 0 != (aRect.*fnRect->fnGetWidth)() )
-        {
-            if ( rFrm.IsRightToLeft() )
-            {
-                if ( (aRect.*fnRect->fnGetRight)() -
-                     (aFlyRect.*fnRect->fnGetRight)() >= 0 )
-                {
-                    (aFlyRect.*fnRect->fnSetRight)(
-                        (aRect.*fnRect->fnGetLeft)() );
-                    nRet = (aRect.*fnRect->fnGetLeft)();
-                }
-                else
-                    break;
-            }
-            else
-            {
-                if ( (aFlyRect.*fnRect->fnGetLeft)() -
-                     (aRect.*fnRect->fnGetLeft)() >= 0 )
-                {
-                    (aFlyRect.*fnRect->fnSetLeft)(
-                        (aRect.*fnRect->fnGetRight)() + 1 );
-                    nRet = (aRect.*fnRect->fnGetRight)();
-                }
-                else
-                    break;
-            }
-        }
-        else
-            break;
-    }
-    while ( (aFlyRect.*fnRect->fnGetWidth)() > 0 );
-
-    return nRet;
-}
 
 /*************************************************************************
  *                      SwTxtFrm::CalcBasePosForFly()
@@ -2763,35 +2187,6 @@ void SwTxtFrm::CalcBaseOfstForFly()
         {
             nLineHeight = pLay->Height();
         }
-        (aFlyRect.*fnRect->fnSetTopAndHeight)( nTop, nLineHeight );
-    }
-
-    SwTxtFly aTxtFly( this );
-    aTxtFly.SetIgnoreCurrentFrame( sal_True );
-    aTxtFly.SetIgnoreContour( sal_True );
-    // --> OD 2004-12-17 #118809# - ignore objects in page header|footer for
-    // text frames not in page header|footer
-    aTxtFly.SetIgnoreObjsInHeaderFooter( sal_True );
-    // <--
-    SwTwips nRet1 = lcl_CalcFlyBasePos( *this, aFlyRect, aTxtFly );
-    aTxtFly.SetIgnoreCurrentFrame( sal_False );
-    SwTwips nRet2 = lcl_CalcFlyBasePos( *this, aFlyRect, aTxtFly );
-
-    // make values relative to frame start position
-    SwTwips nLeft = IsRightToLeft() ?
-                    (Frm().*fnRect->fnGetRight)() :
-                    (Frm().*fnRect->fnGetLeft)();
-
-    mnFlyAnchorOfst = nRet1 - nLeft;
-    mnFlyAnchorOfstNoWrap = nRet2 - nLeft;
-}
-
-/* repaint all text frames of the given text node */
-void SwTxtFrm::repaintTextFrames( const SwTxtNode& rNode )
-{
-    SwIterator<SwTxtFrm,SwTxtNode> aIter( rNode );
-    for( const SwTxtFrm *pFrm = aIter.First(); pFrm; pFrm = aIter.Next() )
-    {
         SwRect aRec( pFrm->PaintArea() );
         const SwRootFrm *pRootFrm = pFrm->getRootFrm();
         ViewShell *pCurShell = pRootFrm ? pRootFrm->GetCurrShell() : NULL;

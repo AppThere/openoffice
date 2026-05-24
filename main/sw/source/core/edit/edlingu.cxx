@@ -86,10 +86,6 @@ public:
 	SwLinguIter();
 
 	inline SwEditShell *GetSh() 			{ return pSh; }
-	inline const SwEditShell *GetSh() const { return pSh; }
-
-	inline const SwPosition *GetEnd() const { return pEnd; }
-	inline void SetEnd( SwPosition* pNew ){ delete pEnd; pEnd = pNew; }
 
 	inline const SwPosition *GetStart() const { return pStart; }
 	inline void SetStart( SwPosition* pNew ){ delete pStart; pStart = pNew; }
@@ -112,91 +108,16 @@ public:
  *					   class SwSpellIter
  *************************************************************************/
 
-// #i18881# to be able to identify the positions of the changed words
-// the content positions of each portion need to be saved
-struct SpellContentPosition
-{
-    sal_uInt16 nLeft;
-    sal_uInt16 nRight;
-};
 typedef std::vector<SpellContentPosition>  SpellContentPositions;
-class SwSpellIter : public SwLinguIter
-{
-	uno::Reference< XSpellChecker1 > 	xSpeller;
-    ::svx::SpellPortions                aLastPortions;
 
-    SpellContentPositions               aLastPositions;
-    bool                                bBackToStartOfSentence;
-    bool                                bMoveToEndOfSentence;
-
-
-    void    CreatePortion(uno::Reference< XSpellAlternatives > xAlt,
-                linguistic2::ProofreadingResult* pGrammarResult,
-                bool bIsField, bool bIsHidden);
-
-    void    AddPortion(uno::Reference< XSpellAlternatives > xAlt,
-                       linguistic2::ProofreadingResult* pGrammarResult,
-                       const SpellContentPositions& rDeletedRedlines);
-public:
-    SwSpellIter() :
-        bBackToStartOfSentence(false), bMoveToEndOfSentence(false) {}
-
-	void Start( SwEditShell *pSh, SwDocPositions eStart, SwDocPositions eEnd );
-
-    uno::Any    Continue( sal_uInt16* pPageCnt, sal_uInt16* pPageSt );
-
-    bool                                SpellSentence(::svx::SpellPortions& rPortions, bool bIsGrammarCheck);
-    void                                ToSentenceStart();
-    const ::svx::SpellPortions          GetLastPortions(){ return aLastPortions;}
-    SpellContentPositions               GetLastPositions() {return aLastPositions;}
-    void                                ContinueAfterThisSentence() { bMoveToEndOfSentence = true; }
-};
-
-/*************************************************************************
- *                     class SwConvIter
  * used for text conversion
  *************************************************************************/
 
-class SwConvIter : public SwLinguIter
-{
-    SwConversionArgs &rArgs;
-public:
-    SwConvIter( SwConversionArgs &rConvArgs ) :
-        rArgs( rConvArgs )
-    {}
-
-    void Start( SwEditShell *pSh, SwDocPositions eStart, SwDocPositions eEnd );
-
-    uno::Any    Continue( sal_uInt16* pPageCnt, sal_uInt16* pPageSt );
-};
-
-/*************************************************************************
- *					   class SwHyphIter
  *************************************************************************/
 
-class SwHyphIter : public SwLinguIter
-{
-	sal_Bool bOldIdle;
-	void DelSoftHyph( SwPaM &rPam );
-
-public:
-	SwHyphIter() : bOldIdle(sal_False) {}
-
-	void Start( SwEditShell *pSh, SwDocPositions eStart, SwDocPositions eEnd );
-	void End();
-
-	void Ignore();
-
-    uno::Any    Continue( sal_uInt16* pPageCnt, sal_uInt16* pPageSt );
-
-	sal_Bool IsAuto();
-	void InsertSoftHyph( const xub_StrLen nHyphPos );
-	void ShowSelection();
-};
 
 static SwSpellIter*	pSpellIter = 0;
 static SwConvIter*  pConvIter = 0;
-static SwHyphIter*	pHyphIter = 0;
 
 // Wir ersparen uns in Hyphenate ein GetFrm()
 // Achtung: in txtedt.cxx stehen extern-Deklarationen auf diese Pointer!
@@ -207,20 +128,12 @@ const SwTxtNode *pLinguNode;
  *						SwLinguIter::SwLinguIter
  *************************************************************************/
 
-SwLinguIter::SwLinguIter()
-	: pSh( 0 ), pStart( 0 ), pEnd( 0 ), pCurr( 0 ), pCurrX( 0 )
-{
-	// @@@ es fehlt: Sicherstellen der Reentrance, ASSERTs etc.
-}
 
 /*************************************************************************
  *						SwLinguIter::Start
  *************************************************************************/
 
 
-
-void SwLinguIter::_Start( SwEditShell *pShell, SwDocPositions eStart,
-                            SwDocPositions eEnd )
 {
 	// es fehlt: Sicherstellen der Reentrance, Locking
 	if( pSh )
@@ -228,255 +141,6 @@ void SwLinguIter::_Start( SwEditShell *pShell, SwDocPositions eStart,
 
 	sal_Bool bSetCurr;
 
-	pSh = pShell;
-
-	SET_CURR_SHELL( pSh );
-
-	ASSERT( !pEnd, "LinguStart ohne End?");
-
-	SwPaM *pCrsr = pSh->GetCrsr();
-
-	// pStk->SetCurCrsr();
-//	if( pCrsr->HasMark() || pCrsr != pCrsr->GetNext() )
-	if( pShell->HasSelection() || pCrsr != pCrsr->GetNext() )
-	{
-		bSetCurr = 0 != GetCurr();
-		nCrsrCnt = pSh->GetCrsrCnt();
-		if( pSh->IsTableMode() )
-			pSh->TblCrsrToCursor();
-
-		pSh->Push();
-		sal_uInt16 n;
-		for( n = 0; n < nCrsrCnt; ++n )
-		{
-			pSh->Push();
-			pSh->DestroyCrsr();
-		}
-		pSh->Pop( sal_False );
-	}
-	else
-	{
-		bSetCurr = sal_False;
-		nCrsrCnt = 1;
-		pSh->Push();
-		pSh->SetLinguRange( eStart, eEnd );
-	}
-
-	pCrsr = pSh->GetCrsr();
-	if ( *pCrsr->GetPoint() > *pCrsr->GetMark() )
-		pCrsr->Exchange();
-
-	pStart = new SwPosition( *pCrsr->GetPoint() );
-	pEnd = new SwPosition( *pCrsr->GetMark() );
-	if( bSetCurr )
-	{
-        SwPosition* pNew = new SwPosition( *GetStart() );
-		SetCurr( pNew );
-		pNew = new SwPosition( *pNew );
-		SetCurrX( pNew );
-	}
-
-	pCrsr->SetMark();
-
-	pLinguFrm = 0;
-	pLinguNode = 0;
-}
-
-/*************************************************************************
- *						SwLinguIter::End
- *************************************************************************/
-
-
-
-void SwLinguIter::_End(bool bRestoreSelection)
-{
-	if( !pSh )
-		return;
-
-	ASSERT( pEnd, "SwEditShell::SpellEnd() ohne Start?");
-    if(bRestoreSelection)
-    {
-        while( nCrsrCnt-- )
-		    pSh->Pop( sal_False );
-
-	    pSh->KillPams();
-	    pSh->ClearMark();
-    }
-	DELETEZ(pStart);
-	DELETEZ(pEnd);
-	DELETEZ(pCurr);
-	DELETEZ(pCurrX);
-
-	pSh = 0;
-
-#ifdef LINGU_STATISTIK
-	aSwLinguStat.Flush();
-#endif
-}
-
-/*************************************************************************
- *				 virtual SwSpellIter::Start()
- *************************************************************************/
-
-
-
-void SwSpellIter::Start( SwEditShell *pShell, SwDocPositions eStart,
-						SwDocPositions eEnd )
-{
-	if( GetSh() )
-		return;
-
- 	uno::Reference< beans::XPropertySet >  xProp( ::GetLinguPropertySet() );
-	xSpeller = ::GetSpellChecker();
-	if ( xSpeller.is() )
-        _Start( pShell, eStart, eEnd );
-    aLastPortions.clear();
-    aLastPositions.clear();
-}
-
-/*************************************************************************
- *					 SwSpellIter::Continue
- *************************************************************************/
-
-// SwSpellIter::Continue ist das alte Original von
-// SwEditShell::SpellContinue()
-
-uno::Any SwSpellIter::Continue( sal_uInt16* pPageCnt, sal_uInt16* pPageSt )
-{
-    //!!
-    //!! Please check SwConvIter also when modifying this
-    //!!
-
-    uno::Any    aSpellRet;
-    SwEditShell *pMySh = GetSh();
-    if( !pMySh )
-        return aSpellRet;
-
-//	const SwPosition *pEnd = GetEnd();
-
-	ASSERT( GetEnd(), "SwEditShell::SpellContinue() ohne Start?");
-
-    uno::Reference< uno::XInterface >  xSpellRet;
-	sal_Bool bGoOn = sal_True;
-	do {
-        SwPaM *pCrsr = pMySh->GetCrsr();
-		if ( !pCrsr->HasMark() )
-			pCrsr->SetMark();
-
-		uno::Reference< beans::XPropertySet >  xProp( GetLinguPropertySet() );
-        *pMySh->GetCrsr()->GetPoint() = *GetCurr();
-        *pMySh->GetCrsr()->GetMark() = *GetEnd();
-        pMySh->GetDoc()->Spell(*pMySh->GetCrsr(),
-                    xSpeller, pPageCnt, pPageSt, false ) >>= xSpellRet;
-		bGoOn = GetCrsrCnt() > 1;
-		if( xSpellRet.is() )
-		{
-			bGoOn = sal_False;
-			SwPosition* pNewPoint = new SwPosition( *pCrsr->GetPoint() );
-			SwPosition* pNewMark = new SwPosition( *pCrsr->GetMark() );
-            SetCurr( pNewPoint );
-            SetCurrX( pNewMark );
-		}
-		if( bGoOn )
-		{
-            pMySh->Pop( sal_False );
-            pCrsr = pMySh->GetCrsr();
-			if ( *pCrsr->GetPoint() > *pCrsr->GetMark() )
-				pCrsr->Exchange();
-			SwPosition* pNew = new SwPosition( *pCrsr->GetPoint() );
-			SetStart( pNew );
-			pNew = new SwPosition( *pCrsr->GetMark() );
-			SetEnd( pNew );
-            pNew = new SwPosition( *GetStart() );
-			SetCurr( pNew );
-			pNew = new SwPosition( *pNew );
-			SetCurrX( pNew );
-			pCrsr->SetMark();
-			--GetCrsrCnt();
-		}
-	}while ( bGoOn );
-    aSpellRet <<= xSpellRet;
-    return aSpellRet;
-}
-
-/*************************************************************************
- *               virtual SwConvIter::Start()
- *************************************************************************/
-
-
-
-void SwConvIter::Start( SwEditShell *pShell, SwDocPositions eStart,
-                        SwDocPositions eEnd )
-{
-    if( GetSh() )
-        return;
-    _Start( pShell, eStart, eEnd );
-}
-
-/*************************************************************************
- *                   SwConvIter::Continue
- *************************************************************************/
-
-uno::Any SwConvIter::Continue( sal_uInt16* pPageCnt, sal_uInt16* pPageSt )
-{
-    //!!
-    //!! Please check SwSpellIter also when modifying this
-    //!!
-
-    uno::Any    aConvRet( makeAny( rtl::OUString() ) );
-    SwEditShell *pMySh = GetSh();
-    if( !pMySh )
-        return aConvRet;
-
-//  const SwPosition *pEnd = GetEnd();
-
-    ASSERT( GetEnd(), "SwConvIter::Continue() ohne Start?");
-
-    rtl::OUString aConvText;
-    sal_Bool bGoOn = sal_True;
-    do {
-        SwPaM *pCrsr = pMySh->GetCrsr();
-        if ( !pCrsr->HasMark() )
-            pCrsr->SetMark();
-
-        *pMySh->GetCrsr()->GetPoint() = *GetCurr();
-        *pMySh->GetCrsr()->GetMark() = *GetEnd();
-
-        // call function to find next text portion to be converted
-        uno::Reference< linguistic2::XSpellChecker1 > xEmpty;
-        pMySh->GetDoc()->Spell( *pMySh->GetCrsr(),
-                    xEmpty, pPageCnt, pPageSt, false, &rArgs ) >>= aConvText;
-
-        bGoOn = GetCrsrCnt() > 1;
-        if( aConvText.getLength() )
-        {
-            bGoOn = sal_False;
-            SwPosition* pNewPoint = new SwPosition( *pCrsr->GetPoint() );
-            SwPosition* pNewMark = new SwPosition( *pCrsr->GetMark() );
-
-            SetCurr( pNewPoint );
-            SetCurrX( pNewMark );
-        }
-        if( bGoOn )
-        {
-            pMySh->Pop( sal_False );
-            pCrsr = pMySh->GetCrsr();
-            if ( *pCrsr->GetPoint() > *pCrsr->GetMark() )
-                pCrsr->Exchange();
-            SwPosition* pNew = new SwPosition( *pCrsr->GetPoint() );
-            SetStart( pNew );
-            pNew = new SwPosition( *pCrsr->GetMark() );
-            SetEnd( pNew );
-            pNew = new SwPosition( *GetStart() );
-            SetCurr( pNew );
-            pNew = new SwPosition( *pNew );
-            SetCurrX( pNew );
-            pCrsr->SetMark();
-            --GetCrsrCnt();
-        }
-    }while ( bGoOn );
-    return makeAny( aConvText );
-}
 
 
 /*************************************************************************
@@ -1278,19 +942,6 @@ void SwEditShell::PutSpellingToSentenceStart()
 }
 /*-- 02.02.2005 14:34:41---------------------------------------------------
 
-  -----------------------------------------------------------------------*/
-sal_uInt32 lcl_CountRedlines(
-                            const ::svx::SpellPortions& rLastPortions)
-{
-    sal_uInt32 nRet = 0;
-    SpellPortions::const_iterator aIter = rLastPortions.begin();
-    for( ; aIter != rLastPortions.end(); ++aIter)
-    {
-        if( aIter->bIsHidden )
-            ++nRet;
-    }
-    return nRet;
-}
 /*-- 18.09.2003 15:08:20---------------------------------------------------
 
   -----------------------------------------------------------------------*/
@@ -1362,17 +1013,6 @@ void SwEditShell::ApplyChangedSentence(const ::svx::SpellPortions& rNewPortions,
                     else
                     {
                         DBG_ASSERT( 0, "ApplyChangedSentence: iterator positions broken" );
-                        break;
-                    }
-                }
-				if ( !pCrsr->HasMark() )
-					pCrsr->SetMark();
-                pCrsr->GetPoint()->nContent = aCurrentOldPosition->nLeft;
-                pCrsr->GetMark()->nContent = aCurrentOldPosition->nRight;
-                sal_uInt16 nScriptType = GetI18NScriptTypeOfLanguage( aCurrentNewPortion->eLanguage );
-                sal_uInt16 nLangWhichId = RES_CHRATR_LANGUAGE;
-                switch(nScriptType)
-                {
                     case SCRIPTTYPE_ASIAN : nLangWhichId = RES_CHRATR_CJK_LANGUAGE; break;
                     case SCRIPTTYPE_COMPLEX : nLangWhichId = RES_CHRATR_CTL_LANGUAGE; break;
                 }
@@ -1458,85 +1098,8 @@ void SwEditShell::ApplyChangedSentence(const ::svx::SpellPortions& rNewPortions,
         EndAction();
     }
 }
-/*-- 02.02.2005 10:46:45---------------------------------------------------
-    collect all deleted redlines of the current text node beginning at the
-    start of the cursor position
-  -----------------------------------------------------------------------*/
-SpellContentPositions lcl_CollectDeletedRedlines(SwEditShell* pSh)
-{
-    SpellContentPositions aRedlines;
-    SwDoc* pDoc = pSh->GetDoc();
-    const bool bShowChg = IDocumentRedlineAccess::IsShowChanges( pDoc->GetRedlineMode() );
-    if ( bShowChg )
-    {
-        SwPaM *pCrsr = pSh->GetCrsr();
-        const SwPosition* pStartPos = pCrsr->Start();
-        const SwTxtNode* pTxtNode = pCrsr->GetNode()->GetTxtNode();
-
-        sal_uInt16 nAct = pDoc->GetRedlinePos( *pTxtNode, USHRT_MAX );
-        const xub_StrLen nStartIndex = pStartPos->nContent.GetIndex();
-        for ( ; nAct < pDoc->GetRedlineTbl().Count(); nAct++ )
-        {
-            const SwRedline* pRed = pDoc->GetRedlineTbl()[ nAct ];
-
-            if ( pRed->Start()->nNode > pTxtNode->GetIndex() )
-                break;
-
-            if( nsRedlineType_t::REDLINE_DELETE == pRed->GetType() )
-            {
-                xub_StrLen nStart, nEnd;
-                pRed->CalcStartEnd( pTxtNode->GetIndex(), nStart, nEnd );
-                if(nStart >= nStartIndex || nEnd >= nStartIndex)
-                {
-                    SpellContentPosition aAdd;
-                    aAdd.nLeft = nStart;
-                    aAdd.nRight = nEnd;
-                    aRedlines.push_back(aAdd);
-                }
-            }
-        }
-    }
-    return aRedlines;
-}
-/*-- 02.02.2005 11:06:12---------------------------------------------------
-    remove the redline positions after the current selection
-  -----------------------------------------------------------------------*/
-void lcl_CutRedlines( SpellContentPositions& aDeletedRedlines, SwEditShell* pSh )
-{
-    if(!aDeletedRedlines.empty())
-    {
-        SwPaM *pCrsr = pSh->GetCrsr();
-        const SwPosition* pEndPos = pCrsr->End();
-        xub_StrLen nEnd = pEndPos->nContent.GetIndex();
-        while(!aDeletedRedlines.empty() &&
-                aDeletedRedlines.back().nLeft > nEnd)
-        {
-            aDeletedRedlines.pop_back();
-        }
-    }
-}
 /*-- 02.02.2005 11:43:00---------------------------------------------------
 
-  -----------------------------------------------------------------------*/
-SpellContentPosition  lcl_FindNextDeletedRedline(
-        const SpellContentPositions& rDeletedRedlines,
-        xub_StrLen nSearchFrom )
-{
-    SpellContentPosition aRet;
-    aRet.nLeft = aRet.nRight = STRING_MAXLEN;
-    if(!rDeletedRedlines.empty())
-    {
-        SpellContentPositions::const_iterator aIter = rDeletedRedlines.begin();
-        for( ; aIter != rDeletedRedlines.end(); ++aIter)
-        {
-            if(aIter->nLeft < nSearchFrom)
-                continue;
-            aRet = *aIter;
-            break;
-        }
-    }
-    return aRet;
-}
 /*-- 18.09.2003 15:08:20---------------------------------------------------
 
   -----------------------------------------------------------------------*/
@@ -1547,62 +1110,6 @@ bool SwSpellIter::SpellSentence(::svx::SpellPortions& rPortions, bool bIsGrammar
     aLastPositions.clear();
 
     SwEditShell *pMySh = GetSh();
-    if( !pMySh )
-        return false;
-
-    ASSERT( GetEnd(), "SwEditShell::SpellSentence() ohne Start?");
-
-    uno::Reference< XSpellAlternatives >  xSpellRet;
-    linguistic2::ProofreadingResult aGrammarResult;
-    sal_Bool bGoOn = sal_True;
-    bool bGrammarErrorFound = false;
-    do {
-        SwPaM *pCrsr = pMySh->GetCrsr();
-        if ( !pCrsr->HasMark() )
-            pCrsr->SetMark();
-
-        *pCrsr->GetPoint() = *GetCurr();
-        *pCrsr->GetMark() = *GetEnd();
-
-        if( bBackToStartOfSentence )
-        {
-            pMySh->GoStartSentence();
-            bBackToStartOfSentence = false;
-        }
-        uno::Any aSpellRet =
-        pMySh->GetDoc()->Spell(*pCrsr,
-                    xSpeller, 0, 0, bIsGrammarCheck );
-        aSpellRet >>= xSpellRet;
-        aSpellRet >>= aGrammarResult;
-        bGoOn = GetCrsrCnt() > 1;
-        bGrammarErrorFound = aGrammarResult.aErrors.getLength() > 0;
-        if( xSpellRet.is() || bGrammarErrorFound )
-        {
-            bGoOn = sal_False;
-            SwPosition* pNewPoint = new SwPosition( *pCrsr->GetPoint() );
-            SwPosition* pNewMark = new SwPosition( *pCrsr->GetMark() );
-
-            SetCurr( pNewPoint );
-            SetCurrX( pNewMark );
-        }
-        if( bGoOn )
-        {
-            pMySh->Pop( sal_False );
-            pCrsr = pMySh->GetCrsr();
-            if ( *pCrsr->GetPoint() > *pCrsr->GetMark() )
-                pCrsr->Exchange();
-            SwPosition* pNew = new SwPosition( *pCrsr->GetPoint() );
-            SetStart( pNew );
-            pNew = new SwPosition( *pCrsr->GetMark() );
-            SetEnd( pNew );
-            pNew = new SwPosition( *GetStart() );
-            SetCurr( pNew );
-            pNew = new SwPosition( *pNew );
-            SetCurrX( pNew );
-            pCrsr->SetMark();
-            --GetCrsrCnt();
-        }
-    }
     while ( bGoOn );
     if(xSpellRet.is() || bGrammarErrorFound)
     {
@@ -1622,36 +1129,6 @@ bool SwSpellIter::SpellSentence(::svx::SpellPortions& rPortions, bool bIsGrammar
             //create a portion from the start part
             AddPortion(0, 0, aDeletedRedlines);
         }
-        //Set the cursor to the error already found
-        *pCrsr->GetPoint() = *GetCurrX();
-        *pCrsr->GetMark() = *GetCurr();
-        AddPortion(xSpellRet, &aGrammarResult, aDeletedRedlines);
-
-
-        //save the end position of the error to continue from here
-        SwPosition aSaveStartPos = *pCrsr->End();
-        //determine the end of the current sentence
-        if ( *pCrsr->GetPoint() < *pCrsr->GetMark() )
-            pCrsr->Exchange();
-        //again collapse to start marking after the end of the error
-        pCrsr->DeleteMark();
-        pCrsr->SetMark();
-
-        pMySh->GoEndSentence();
-        if( bGrammarErrorFound )
-        {
-            rtl::OUString aExpandText;
-            const ModelToViewHelper::ConversionMap* pConversionMap = ((SwTxtNode*)pCrsr->GetNode())->BuildConversionMap( aExpandText );
-            xub_StrLen nSentenceEnd = (xub_StrLen)ModelToViewHelper::ConvertToViewPosition( pConversionMap, aGrammarResult.nBehindEndOfSentencePosition );
-            // remove trailing space
-            if( aExpandText[nSentenceEnd - 1] == ' ' )
-                --nSentenceEnd;
-            if( pCrsr->End()->nContent.GetIndex() < nSentenceEnd )
-            {
-                pCrsr->End()->nContent.Assign(
-                    pCrsr->End()->nNode.GetNode().GetCntntNode(), nSentenceEnd);
-            }
-        }
 
         lcl_CutRedlines( aDeletedRedlines, pMySh );
         //save the 'global' end of the spellchecking
@@ -1661,50 +1138,6 @@ bool SwSpellIter::SpellSentence(::svx::SpellPortions& rPortions, bool bIsGrammar
 
         *pCrsr->GetPoint() = aSaveStartPos;
         *pCrsr->GetMark() = *GetEnd();
-        //now the rest of the sentence has to be searched for errors
-        // for each error the non-error text between the current and the last error has
-        // to be added to the portions - if necessary broken into same-language-portions
-        if( !bGrammarErrorFound ) //in grammar check there's only one error returned
-        {
-            do
-            {
-                xSpellRet = 0;
-                // don't search for grammar errors here anymore!
-                pMySh->GetDoc()->Spell(*pCrsr,
-                            xSpeller, 0, 0, false ) >>= xSpellRet;
-                if ( *pCrsr->GetPoint() > *pCrsr->GetMark() )
-                    pCrsr->Exchange();
-                SetCurr( new SwPosition( *pCrsr->GetPoint() ));
-                SetCurrX( new SwPosition( *pCrsr->GetMark() ));
-
-                //if an error has been found go back to the text
-                //preceding the error
-                if(xSpellRet.is())
-                {
-                    *pCrsr->GetPoint() = aSaveStartPos;
-                    *pCrsr->GetMark() = *GetCurr();
-                }
-                //add the portion
-                AddPortion(0, 0, aDeletedRedlines);
-
-                if(xSpellRet.is())
-                {
-                    *pCrsr->GetPoint() = *GetCurr();
-                    *pCrsr->GetMark() = *GetCurrX();
-                    AddPortion(xSpellRet, 0, aDeletedRedlines);
-                    //move the cursor to the end of the error string
-                    *pCrsr->GetPoint() = *GetCurrX();
-                    //and save the end of the error as new start position
-                    aSaveStartPos = *GetCurrX();
-                    //and the end of the sentence
-                    *pCrsr->GetMark() = *GetEnd();
-                }
-                // if the end of the sentence has already been reached then break here
-                if(*GetCurrX() >= *GetEnd())
-                    break;
-            }
-            while(xSpellRet.is());
-        }
         else
         {
             //go to the end of sentence as the grammar check returned it
@@ -1751,22 +1184,6 @@ void SwSpellIter::ToSentenceStart()
 }
 /*-- 08.10.2003 08:49:56---------------------------------------------------
 
-  -----------------------------------------------------------------------*/
-LanguageType lcl_GetLanguage(SwEditShell& rSh)
-{
-    sal_uInt16 nScriptType = rSh.GetScriptType();
-    sal_uInt16 nLangWhichId = RES_CHRATR_LANGUAGE;
-
-    switch(nScriptType)
-    {
-        case SCRIPTTYPE_ASIAN : nLangWhichId = RES_CHRATR_CJK_LANGUAGE; break;
-        case SCRIPTTYPE_COMPLEX : nLangWhichId = RES_CHRATR_CTL_LANGUAGE; break;
-    }
-    SfxItemSet aSet(rSh.GetAttrPool(), nLangWhichId, nLangWhichId, 0);
-    rSh.GetCurAttr( aSet );
-    const SvxLanguageItem& rLang = static_cast<const SvxLanguageItem& >(aSet.Get(nLangWhichId));
-    return rLang.GetLanguage();
-}
 /*-- 08.10.2003 08:53:27---------------------------------------------------
     create a text portion at the given position
   -----------------------------------------------------------------------*/
@@ -1818,10 +1235,6 @@ void SwSpellIter::CreatePortion(uno::Reference< XSpellAlternatives > xAlt,
 }
 /*-- 19.09.2003 13:05:43---------------------------------------------------
 
-  -----------------------------------------------------------------------*/
-void    SwSpellIter::AddPortion(uno::Reference< XSpellAlternatives > xAlt,
-                                linguistic2::ProofreadingResult* pGrammarResult,
-                                const SpellContentPositions& rDeletedRedlines)
 {
     SwEditShell *pMySh = GetSh();
     String sText;
@@ -1859,8 +1272,6 @@ void    SwSpellIter::AddPortion(uno::Reference< XSpellAlternatives > xAlt,
                 aNextRedline = lcl_FindNextDeletedRedline(
                             rDeletedRedlines, aStart.nContent.GetIndex() );
             }
-            while(*pCrsr->GetPoint() < aEnd)
-            {
                 //#125786 in table cell with fixed row height the cursor might not move forward
                 if(!GetSh()->Right(1, CRSR_SKIP_CELLS))
                     break;
@@ -1877,23 +1288,6 @@ void    SwSpellIter::AddPortion(uno::Reference< XSpellAlternatives > xAlt,
                         : static_cast<sal_uInt16>(RES_TXTATR_END);
                     switch (nWhich)
                     {
-                        case RES_TXTATR_FIELD:
-                        case RES_TXTATR_ANNOTATION:
-                        case RES_TXTATR_FTN:
-                        case RES_TXTATR_FLYCNT:
-                            bField = true;
-                            break;
-                    }
-                }
-
-                LanguageType eCurLanguage = lcl_GetLanguage(*GetSh());
-                bool bRedline = aNextRedline.nLeft == pCrsr->GetPoint()->nContent.GetIndex();
-                // create a portion if the next character
-                //  - is a field,
-                //  - is at the beginning of a deleted redline
-                //  - has a different language
-                if(bField || bRedline || eCurLanguage != eStartLanguage)
-                {
                     eStartLanguage = eCurLanguage;
                     //go one step back - the cursor currently selects the first character
                     //with a different language
@@ -1926,23 +1320,6 @@ void    SwSpellIter::AddPortion(uno::Reference< XSpellAlternatives > xAlt,
                     pCrsr->GetPoint()->nContent.Assign( pTxtNode, nEnd );
                     CreatePortion(xAlt, pGrammarResult, false, true);
                     aStart = *pCrsr->End();
-                    //search for next redline
-                    aNextRedline = lcl_FindNextDeletedRedline(
-                                rDeletedRedlines, aStart.nContent.GetIndex() );
-                }
-                *pCrsr->GetMark() = *pCrsr->GetPoint();
-            }
-            pCrsr->SetMark();
-            *pCrsr->GetMark() = aStart;
-            CreatePortion(xAlt, pGrammarResult, false, false);
-        }
-    }
-}
-/*-- 07.08.2008 15:01:25---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-void SwEditShell::IgnoreGrammarErrorAt( SwPaM& rErrorPosition )
-{
     SwTxtNode *pNode;
     SwWrongList *pWrong;
     SwNodeIndex aIdx = rErrorPosition.Start()->nNode;

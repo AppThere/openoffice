@@ -61,49 +61,6 @@ SwTxtLine::~SwTxtLine()
 |*
 |*************************************************************************/
 
-SwCacheObj *SwTxtLineAccess::NewObj()
-{
-	return new SwTxtLine( (SwTxtFrm*)pOwner );
-}
-
-/*************************************************************************
-|*
-|*	SwTxtLineAccess::GetPara()
-|*
-|*	Ersterstellung		MA 16. Mar. 94
-|*	Letzte Aenderung	MA 16. Mar. 94
-|*
-|*************************************************************************/
-
-SwParaPortion *SwTxtLineAccess::GetPara()
-{
-	SwTxtLine *pRet;
-	if ( pObj )
-		pRet = (SwTxtLine*)pObj;
-	else
-	{
-		pRet = (SwTxtLine*)Get();
-		((SwTxtFrm*)pOwner)->SetCacheIdx( pRet->GetCachePos() );
-	}
-	if ( !pRet->GetPara() )
-		pRet->SetPara( new SwParaPortion );
-	return pRet->GetPara();
-}
-
-
-/*************************************************************************
-|*
-|*	SwTxtLineAccess::SwTxtLineAccess()
-|*
-|*	Ersterstellung		MA 16. Mar. 94
-|*	Letzte Aenderung	MA 16. Mar. 94
-|*
-|*************************************************************************/
-
-SwTxtLineAccess::SwTxtLineAccess( const SwTxtFrm *pOwn ) :
-    SwCacheAccess( *SwTxtFrm::GetTxtCache(), pOwn, pOwn->GetCacheIdx() )
-{
-}
 
 /*************************************************************************
 |*
@@ -154,45 +111,8 @@ sal_Bool SwTxtFrm::_HasPara() const
 |*
 |*************************************************************************/
 
-SwParaPortion *SwTxtFrm::GetPara()
-{
-	if ( GetCacheIdx() != MSHRT_MAX )
-	{	SwTxtLine *pLine = (SwTxtLine*)SwTxtFrm::GetTxtCache()->
-										Get( this, GetCacheIdx(), sal_False );
-		if ( pLine )
-			return pLine->GetPara();
-		else
-			nCacheIdx = MSHRT_MAX;
-	}
-	return 0;
-}
 
 
-/*************************************************************************
-|*
-|*	SwTxtFrm::ClearPara()
-|*
-|*	Ersterstellung		MA 16. Mar. 94
-|*	Letzte Aenderung	MA 22. Aug. 94
-|*
-|*************************************************************************/
-
-void SwTxtFrm::ClearPara()
-{
-	ASSERT( !IsLocked(), "+SwTxtFrm::ClearPara: this is locked." );
-	if ( !IsLocked() && GetCacheIdx() != MSHRT_MAX )
-	{
-		SwTxtLine *pTxtLine = (SwTxtLine*)SwTxtFrm::GetTxtCache()->
-										Get( this, GetCacheIdx(), sal_False );
-		if ( pTxtLine )
-		{
-			delete pTxtLine->GetPara();
-			pTxtLine->SetPara( 0 );
-		}
-		else
-			nCacheIdx = MSHRT_MAX;
-	}
-}
 
 /*************************************************************************
 |*
@@ -219,11 +139,6 @@ void SwTxtFrm::SetPara( SwParaPortion *pNew, sal_Bool bDelete )
 		else
 		{
 			ASSERT( !pNew, "+SetPara: Losing SwParaPortion" );
-			nCacheIdx = MSHRT_MAX;
-		}
-	}
-	else if ( pNew )
-	{	//Einen neuen einfuegen.
 		SwTxtLine *pTxtLine = new SwTxtLine( this, pNew );
 		if ( SwTxtFrm::GetTxtCache()->Insert( pTxtLine ) )
 			nCacheIdx = pTxtLine->GetCachePos();

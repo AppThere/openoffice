@@ -698,75 +698,10 @@ void DocxAttributeOutput::EndRunProperties( const SwRedlineData* /*pRedlineData*
 
 /** Output sal_Unicode* as a run text (<t>the text</t>).
 
-    When bMove is true, update rBegin to point _after_ the end of the text +
-    1, meaning that it skips one character after the text. This is to make
-    the switch in DocxAttributeOutput::RunText() nicer ;-)
- */
-static void impl_WriteRunText( FSHelperPtr pSerializer, sal_Int32 nTextToken,
-        const sal_Unicode* &rBegin, const sal_Unicode* pEnd, bool bMove = true )
-{
-    const sal_Unicode *pBegin = rBegin;
-
-    // skip one character after the end
-    if ( bMove )
-        rBegin = pEnd + 1;
-
-    if ( pBegin >= pEnd )
-        return; // we want to write at least one character
-
-    // we have to add 'preserve' when starting/ending with space
-    if ( *pBegin == sal_Unicode( ' ' ) || *( pEnd - 1 ) == sal_Unicode( ' ' ) )
-    {
-        pSerializer->startElementNS( XML_w, nTextToken, FSNS( XML_xml, XML_space ), "preserve", FSEND );
-    }
-    else
-        pSerializer->startElementNS( XML_w, nTextToken, FSEND );
-
-    pSerializer->writeEscaped( OUString( pBegin, pEnd - pBegin ) );
-
-    pSerializer->endElementNS( XML_w, nTextToken );
-}
 
 void DocxAttributeOutput::RunText( const String& rText, rtl_TextEncoding /*eCharSet*/ )
 {
     OUString aText( rText );
-
-    // one text can be split into more <w:t>blah</w:t>'s by line breaks etc.
-    const sal_Unicode *pBegin = aText.getStr();
-    const sal_Unicode *pEnd = pBegin + aText.getLength();
-
-    // the text run is usually XML_t, with the exception of the deleted text
-    sal_Int32 nTextToken = XML_t;
-    if ( m_pRedlineData && m_pRedlineData->GetType() == nsRedlineType_t::REDLINE_DELETE )
-        nTextToken = XML_delText;
-
-    for ( const sal_Unicode *pIt = pBegin; pIt < pEnd; ++pIt )
-    {
-        switch ( *pIt )
-        {
-            case 0x09: // tab
-                impl_WriteRunText( m_pSerializer, nTextToken, pBegin, pIt );
-                m_pSerializer->singleElementNS( XML_w, XML_tab, FSEND );
-                break;
-            case 0x0b: // line break
-                impl_WriteRunText( m_pSerializer, nTextToken, pBegin, pIt );
-                m_pSerializer->singleElementNS( XML_w, XML_br, FSEND );
-                break;
-            default:
-                if ( *pIt < 0x0020 ) // filter out the control codes
-                {
-                    impl_WriteRunText( m_pSerializer, nTextToken, pBegin, pIt );
-                    OSL_TRACE( "Ignored control code %x in a text run.", *pIt );
-                }
-                break;
-        }
-    }
-
-    impl_WriteRunText( m_pSerializer, nTextToken, pBegin, pEnd, false );
-}
-
-void DocxAttributeOutput::RawText( const String& /*rText*/, bool /*bForceUnicode*/, rtl_TextEncoding /*eCharSet*/ )
-{
     OSL_TRACE("TODO DocxAttributeOutput::RawText( const String& rText, bool bForceUnicode, rtl_TextEncoding eCharSet )\n" );
 }
 
@@ -886,35 +821,6 @@ static void impl_AppendTwoDigits( OStringBuffer &rBuffer, sal_Int32 nNum )
 
 /** Convert DateTime to xsd::dateTime string.
 
-I guess there must be an implementation of this somewhere in AOO, but I failed
-to find it, unfortunately :-(
-*/
-static OString impl_DateTimeToOString( const DateTime& rDateTime )
-{
-    DateTime aInUTC( rDateTime );
-    aInUTC.ConvertToUTC();
-
-    OStringBuffer aBuffer( 25 );
-    aBuffer.append( sal_Int32( aInUTC.GetYear() ) );
-    aBuffer.append( '-' );
-
-    impl_AppendTwoDigits( aBuffer, aInUTC.GetMonth() );
-    aBuffer.append( '-' );
-
-    impl_AppendTwoDigits( aBuffer, aInUTC.GetDay() );
-    aBuffer.append( 'T' );
-
-    impl_AppendTwoDigits( aBuffer, aInUTC.GetHour() );
-    aBuffer.append( ':' );
-
-    impl_AppendTwoDigits( aBuffer, aInUTC.GetMin() );
-    aBuffer.append( ':' );
-
-    impl_AppendTwoDigits( aBuffer, aInUTC.GetSec() );
-    aBuffer.append( 'Z' ); // we are in UTC
-
-    return aBuffer.makeStringAndClear();
-}
 
 void DocxAttributeOutput::StartRedline( const SwRedlineData* pRedlineData )
 {
@@ -942,23 +848,6 @@ void DocxAttributeOutput::StartRedline( const SwRedlineData* pRedlineData )
                     FSEND );
             break;
 
-        case nsRedlineType_t::REDLINE_DELETE:
-            m_pSerializer->startElementNS( XML_w, XML_del,
-                    FSNS( XML_w, XML_id ), aId.getStr(),
-                    FSNS( XML_w, XML_author ), aAuthor.getStr(),
-                    FSNS( XML_w, XML_date ), aDate.getStr(),
-                    FSEND );
-            break;
-
-        case nsRedlineType_t::REDLINE_FORMAT:
-            OSL_TRACE( "TODO DocxAttributeOutput::StartRedline()\n" );
-        default:
-            break;
-    }
-}
-
-void DocxAttributeOutput::EndRedline()
-{
     if ( !m_pRedlineData )
         return;
 
@@ -993,14 +882,6 @@ void DocxAttributeOutput::ParagraphStyle( sal_uInt16 nStyle )
     aStyleId += OString::valueOf( sal_Int32( nStyle ) );
 
     m_pSerializer->singleElementNS( XML_w, XML_pStyle, FSNS( XML_w, XML_val ), aStyleId.getStr(), FSEND );
-}
-
-#if 0
-void DocxAttributeOutput::InTable()
-{
-#if OSL_DEBUG_LEVEL > 0
-    OSL_TRACE( "TODO DocxAttributeOutput::InTable()\n" );
-#endif
 }
 
 
@@ -1089,25 +970,6 @@ static void impl_borderLine( FSHelperPtr pSerializer, sal_Int32 elementToken, co
     pSerializer->singleElementNS( XML_w, elementToken, xAttrs );
 }
 
-static void impl_pageBorders( FSHelperPtr pSerializer, const SvxBoxItem& rBox )
-{
-    static const sal_uInt16 aBorders[] =
-    {
-        BOX_LINE_TOP, BOX_LINE_LEFT, BOX_LINE_BOTTOM, BOX_LINE_RIGHT
-    };
-
-    static const sal_uInt16 aXmlElements[] =
-    {
-        XML_top, XML_left, XML_bottom, XML_right
-    };
-    const sal_uInt16* pBrd = aBorders;
-    for( int i = 0; i < 4; ++i, ++pBrd )
-    {
-        const SvxBorderLine* pLn = rBox.GetLine( *pBrd );
-        if ( pLn )
-            impl_borderLine( pSerializer, aXmlElements[i], pLn, 0 );
-    }
-}
 
 void DocxAttributeOutput::TableCellProperties( ww8::WW8TableNodeInfoInner::Pointer_t pTableTextNodeInfoInner )
 {
@@ -1164,10 +1026,6 @@ void DocxAttributeOutput::TableCellProperties( ww8::WW8TableNodeInfoInner::Point
         BOX_LINE_TOP, BOX_LINE_LEFT, BOX_LINE_BOTTOM, BOX_LINE_RIGHT
     };
 
-    static const sal_uInt16 aXmlElements[] =
-    {
-        XML_top, XML_left, XML_bottom, XML_right
-    };
     const sal_uInt16* pBrd = aBorders;
     for( int i = 0; i < 4; ++i, ++pBrd )
     {
@@ -1217,19 +1075,6 @@ void DocxAttributeOutput::EndTable()
 {
     m_pSerializer->endElementNS( XML_w, XML_tbl );
 
-    if ( m_nTableDepth > 0 )
-        --m_nTableDepth;
-
-    // We closed the table; if it is a nested table, the cell that contains it
-    // still continues
-    m_bTableCellOpen = true;
-
-    // Cleans the table helper
-    delete m_pTableWrt, m_pTableWrt = NULL;
-}
-
-void DocxAttributeOutput::StartTableRow( ww8::WW8TableNodeInfoInner::Pointer_t pTableTextNodeInfoInner )
-{
     m_pSerializer->startElementNS( XML_w, XML_tr, FSEND );
 
     // Output the row properties
@@ -1931,29 +1776,6 @@ void DocxAttributeOutput::SectionBiDi( bool bBiDi )
         m_pSerializer->singleElementNS( XML_w, XML_bidi, FSEND );
 }
 
-static OString impl_NumberingType( sal_uInt16 nNumberingType )
-{
-    OString aType;
-
-    switch ( nNumberingType )
-    {
-        case SVX_NUM_CHARS_UPPER_LETTER:
-        case SVX_NUM_CHARS_UPPER_LETTER_N:  aType = "upperLetter"; break;
-        case SVX_NUM_CHARS_LOWER_LETTER:
-        case SVX_NUM_CHARS_LOWER_LETTER_N:  aType = "lowerLetter"; break;
-        case SVX_NUM_ROMAN_UPPER:           aType = "upperRoman";  break;
-        case SVX_NUM_ROMAN_LOWER:           aType = "lowerRoman";  break;
-
-        case SVX_NUM_ARABIC:                aType = "decimal";     break;
-
-        case SVX_NUM_BITMAP:
-        case SVX_NUM_CHAR_SPECIAL:          aType = "bullet";      break;
-
-        default:                            aType = "none";        break;
-    }
-
-    return aType;
-}
 
 void DocxAttributeOutput::SectionPageNumbering( sal_uInt16 nNumType, sal_uInt16 nPageRestartNumber )
 {
@@ -2030,24 +1852,6 @@ void DocxAttributeOutput::FontCharset( sal_uInt8 nCharSet ) const
             FSEND );
 }
 
-void DocxAttributeOutput::FontFamilyType( FontFamily eFamily ) const
-{
-    const char *pFamily = NULL;
-    switch ( eFamily )
-    {
-        case FAMILY_ROMAN:      pFamily = "roman"; break;
-        case FAMILY_SWISS:      pFamily = "swiss"; break;
-        case FAMILY_MODERN:     pFamily = "modern"; break;
-        case FAMILY_SCRIPT:     pFamily = "script"; break;
-        case FAMILY_DECORATIVE: pFamily = "decorative"; break;
-        default:                pFamily = "auto"; break; // no font family
-    }
-
-    if ( pFamily )
-        m_pSerializer->singleElementNS( XML_w, XML_family,
-                FSNS( XML_w, XML_val ), pFamily,
-                FSEND );
-}
 
 void DocxAttributeOutput::FontPitchType( FontPitch ePitch ) const
 {
@@ -2099,22 +1903,6 @@ void DocxAttributeOutput::StartAbstractNumbering( sal_uInt16 nId )
 }
 
 void DocxAttributeOutput::EndAbstractNumbering()
-{
-    m_pSerializer->endElementNS( XML_w, XML_abstractNum );
-}
-
-void DocxAttributeOutput::NumberingLevel( sal_uInt8 nLevel,
-        sal_uInt16 nStart,
-        sal_uInt16 nNumberingType,
-        SvxAdjust eAdjust,
-        const sal_uInt8 * /*pNumLvlPos*/,
-        sal_uInt8 nFollow,
-        const wwFont *pFont,
-        const SfxItemSet *pOutSet,
-        sal_Int16 nIndentAt,
-        sal_Int16 nFirstLineIndex,
-        sal_Int16 /*nListTabPos*/,
-        const String &rNumberingString )
 {
     m_pSerializer->startElementNS( XML_w, XML_lvl,
             FSNS( XML_w, XML_ilvl ), OString::valueOf( sal_Int32( nLevel ) ).getStr(),
@@ -2624,32 +2412,6 @@ void DocxAttributeOutput::WriteExpand( const SwField* pFld )
 
 void DocxAttributeOutput::WriteField_Impl( const SwField* pFld, ww::eField eType, const String& rFldCmd, sal_uInt8 nMode )
 {
-    struct FieldInfos infos;
-    infos.pField = pFld;
-    infos.sCmd = rFldCmd;
-    infos.eType = eType;
-    infos.bClose = WRITEFIELD_CLOSE & nMode;
-    infos.bOpen = WRITEFIELD_START & nMode;
-
-    m_Fields.push_back( infos );
-
-    if ( pFld )
-    {
-        sal_uInt16 nType = pFld->GetTyp( )->Which( );
-        sal_uInt16 nSubType = pFld->GetSubType();
-
-        // TODO Any other field types here ?
-        if ( ( nType == RES_SETEXPFLD ) && ( nSubType & nsSwGetSetExpType::GSE_STRING ) )
-        {
-            const SwSetExpField *pSet = ( const SwSetExpField* )( pFld );
-            m_sFieldBkm = pSet->GetPar1( );
-        }
-        else if ( nType == RES_DROPDOWN )
-        {
-            const SwDropDownField* pDropDown = ( const SwDropDownField* )( pFld );
-            m_sFieldBkm = pDropDown->GetName( );
-        }
-    }
 }
 
 void DocxAttributeOutput::WriteBookmarks_Impl( std::vector< OUString >& rStarts,
@@ -2749,35 +2511,6 @@ void DocxAttributeOutput::FootnotesEndnotes( bool bFootnotes )
     m_pSerializer->singleElementNS( XML_w, XML_separator, FSEND );
     m_pSerializer->endElementNS( XML_w, XML_r );
     m_pSerializer->endElementNS( XML_w, XML_p );
-    m_pSerializer->endElementNS( XML_w, nItem );
-
-    // separator
-    m_pSerializer->startElementNS( XML_w, nItem,
-            FSNS( XML_w, XML_id ), OString::valueOf( nIndex++ ).getStr(),
-            FSNS( XML_w, XML_type ), "continuationSeparator",
-            FSEND );
-    m_pSerializer->startElementNS( XML_w, XML_p, FSEND );
-    m_pSerializer->startElementNS( XML_w, XML_r, FSEND );
-    m_pSerializer->singleElementNS( XML_w, XML_continuationSeparator, FSEND );
-    m_pSerializer->endElementNS( XML_w, XML_r );
-    m_pSerializer->endElementNS( XML_w, XML_p );
-    m_pSerializer->endElementNS( XML_w, nItem );
-
-    // footnotes/endnotes themselves
-    for ( FootnotesVector::const_iterator i = rVector.begin(); i != rVector.end(); ++i, ++nIndex )
-    {
-        m_pSerializer->startElementNS( XML_w, nItem,
-                FSNS( XML_w, XML_id ), OString::valueOf( nIndex ).getStr(),
-                FSEND );
-
-        const SwNodeIndex* pIndex = (*i)->GetTxtFtn()->GetStartNode();
-
-        m_rExport.WriteSpecialText( pIndex->GetIndex() + 1,
-                pIndex->GetNode().EndOfSectionIndex(),
-                bFootnotes? TXT_FTN: TXT_EDN );
-
-        m_pSerializer->endElementNS( XML_w, nItem );
-    }
 
     m_pSerializer->endElementNS( XML_w, nBody );
 
@@ -2843,63 +2576,11 @@ void DocxAttributeOutput::ParaWidows( const SvxWidowsItem& rWidows )
         m_pSerializer->singleElementNS( XML_w, XML_widowControl, FSNS( XML_w, XML_val ), "off", FSEND );
 }
 
-static void impl_WriteTabElement( FSHelperPtr pSerializer,
-        const SvxTabStop& rTab, long nCurrentLeft )
-{
-    FastAttributeList *pTabElementAttrList = pSerializer->createAttrList();
-
-    switch (rTab.GetAdjustment())
-    {
-    case SVX_TAB_ADJUST_RIGHT:
-        pTabElementAttrList->add( FSNS( XML_w, XML_val ), OString( (sal_Char *)"right") );
-        break;
-    case SVX_TAB_ADJUST_DECIMAL:
-        pTabElementAttrList->add( FSNS( XML_w, XML_val ), OString( (sal_Char *)"decimal") );
-        break;
-    case SVX_TAB_ADJUST_CENTER:
-        pTabElementAttrList->add( FSNS( XML_w, XML_val ), OString( (sal_Char *)"center") );
-        break;
-    case SVX_TAB_ADJUST_DEFAULT:
-    case SVX_TAB_ADJUST_LEFT:
-    default:
-        pTabElementAttrList->add( FSNS( XML_w, XML_val ), OString( (sal_Char *)"left") );
-        break;
-    }
-
-    pTabElementAttrList->add( FSNS( XML_w, XML_pos ), OString::valueOf( rTab.GetTabPos() + nCurrentLeft ) );
-
-    sal_Unicode cFillChar = rTab.GetFill();
-
-    if (sal_Unicode('.') == cFillChar )
-        pTabElementAttrList->add( FSNS( XML_w, XML_leader ), OString( (sal_Char *) "dot" ) );
-    else if ( sal_Unicode('-') == cFillChar )
-        pTabElementAttrList->add( FSNS( XML_w, XML_leader ), OString( (sal_Char *) "hyphen" ) );
-    else if ( sal_Unicode(0xB7) == cFillChar ) // middle dot
-        pTabElementAttrList->add( FSNS( XML_w, XML_leader ), OString( (sal_Char *) "middleDot" ) );
-    else if ( sal_Unicode('_') == cFillChar )
-        pTabElementAttrList->add( FSNS( XML_w, XML_leader ), OString( (sal_Char *) "underscore" ) );
-    else
-        pTabElementAttrList->add( FSNS( XML_w, XML_leader ), OString( (sal_Char *) "none" ) );
-
-    pSerializer->singleElementNS( XML_w, XML_tab, pTabElementAttrList );
-}
 
 void DocxAttributeOutput::ParaTabStop( const SvxTabStopItem& rTabStop )
 {
     const SfxPoolItem* pLR = m_rExport.HasItem( RES_LR_SPACE );
     long nCurrentLeft = pLR ? ((const SvxLRSpaceItem*)pLR)->GetTxtLeft() : 0;
-
-    m_pSerializer->startElementNS( XML_w, XML_tabs, FSEND );
-
-    sal_uInt16 nCount = rTabStop.Count();
-    for (sal_uInt16 i = 0; i < nCount; i++ )
-        impl_WriteTabElement( m_pSerializer, rTabStop[i], nCurrentLeft );
-
-    m_pSerializer->endElementNS( XML_w, XML_tabs );
-}
-
-void DocxAttributeOutput::ParaHyphenZone( const SvxHyphenZoneItem& rHyphenZone )
-{
     m_pSerializer->singleElementNS( XML_w, XML_suppressAutoHyphens,
             FSNS( XML_w, XML_val ), rHyphenZone.IsHyphen( ) ? "false" : "true" ,
             FSEND );
@@ -3007,50 +2688,6 @@ void DocxAttributeOutput::FormatPaperBin( const SvxPaperBinItem& )
 #endif
 }
 
-void DocxAttributeOutput::FormatLRSpace( const SvxLRSpaceItem& rLRSpace )
-{
-    if ( m_rExport.bOutFlyFrmAttrs )
-    {
-#if OSL_DEBUG_LEVEL > 0
-        OSL_TRACE( "DocxAttributeOutput::FormatLRSpace() - Fly frames\n" );
-#endif
-    }
-    else if ( m_rExport.bOutPageDescs )
-    {
-        if ( !m_pSpacingAttrList )
-            m_pSpacingAttrList = m_pSerializer->createAttrList();
-
-
-        sal_uInt16 nLDist, nRDist;
-        const SfxPoolItem* pItem = m_rExport.HasItem( RES_BOX );
-        if ( pItem )
-        {
-            nRDist = ((SvxBoxItem*)pItem)->CalcLineSpace( BOX_LINE_LEFT );
-            nLDist = ((SvxBoxItem*)pItem)->CalcLineSpace( BOX_LINE_RIGHT );
-        }
-        else
-            nLDist = nRDist = 0;
-        nLDist = nLDist + (sal_uInt16)rLRSpace.GetLeft();
-        nRDist = nRDist + (sal_uInt16)rLRSpace.GetRight();
-
-        m_pSpacingAttrList->add( FSNS( XML_w, XML_left ), OString::valueOf( sal_Int32( nLDist ) ) );
-        m_pSpacingAttrList->add( FSNS( XML_w, XML_right ), OString::valueOf( sal_Int32( nRDist ) ) );
-    }
-    else
-    {
-        FastAttributeList *pLRSpaceAttrList = m_pSerializer->createAttrList();
-
-        pLRSpaceAttrList->add( FSNS( XML_w, XML_left ), OString::valueOf( (sal_Int32) rLRSpace.GetTxtLeft() ) );
-        pLRSpaceAttrList->add( FSNS( XML_w, XML_right ), OString::valueOf( (sal_Int32) rLRSpace.GetRight() ) );
-
-        sal_Int32 nFirstLineAdjustment = rLRSpace.GetTxtFirstLineOfst();
-        if (nFirstLineAdjustment > 0)
-            pLRSpaceAttrList->add( FSNS( XML_w, XML_firstLine ), OString::valueOf( nFirstLineAdjustment ) );
-        else
-            pLRSpaceAttrList->add( FSNS( XML_w, XML_hanging ), OString::valueOf( - nFirstLineAdjustment ) );
-        m_pSerializer->singleElementNS( XML_w, XML_ind, pLRSpaceAttrList );
-    }
-}
 
 void DocxAttributeOutput::FormatULSpace( const SvxULSpaceItem& rULSpace )
 {
@@ -3150,15 +2787,6 @@ void DocxAttributeOutput::FormatBox( const SvxBoxItem& rBox )
     {
         // Normally open the borders tag for paragraphs
         m_pSerializer->startElementNS( XML_w, XML_pBdr, FSEND );
-    }
-
-    impl_pageBorders( m_pSerializer, rBox );
-
-    if ( m_bOpenedSectPr )
-    {
-        // Special handling for pgBorder
-        m_pSerializer->mergeTopMarks( sax_fastparser::MERGE_MARKS_PREPEND );
-        m_pSerializer->mergeTopMarks( );
     }
     else
     {
@@ -3315,10 +2943,6 @@ DocxAttributeOutput::~DocxAttributeOutput()
     delete m_pTableWrt, m_pTableWrt = NULL;
 }
 
-MSWordExportBase& DocxAttributeOutput::GetExport()
-{
-    return m_rExport;
-}
 
 bool DocxAttributeOutput::HasFootnotes()
 {

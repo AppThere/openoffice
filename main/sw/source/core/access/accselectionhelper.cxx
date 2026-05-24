@@ -63,65 +63,6 @@ SwAccessibleSelectionHelper::~SwAccessibleSelectionHelper()
 {
 }
 
-SwFEShell* SwAccessibleSelectionHelper::GetFEShell()
-{
-    DBG_ASSERT( rContext.GetMap() != NULL, "no map?" );
-    ViewShell* pViewShell = rContext.GetMap()->GetShell();
-    DBG_ASSERT( pViewShell != NULL,
-                "No view shell? Then what are you looking at?" );
-
-    SwFEShell* pFEShell = NULL;
-    if( pViewShell->ISA( SwFEShell ) )
-    {
-        pFEShell = static_cast<SwFEShell*>( pViewShell );
-    }
-
-    return pFEShell;
-}
-
-void SwAccessibleSelectionHelper::throwIndexOutOfBoundsException()
-        throw ( lang::IndexOutOfBoundsException )
-{
-	Reference < XAccessibleContext > xThis( &rContext );
-	Reference < XAccessibleSelection >xSelThis( xThis, UNO_QUERY );
-    lang::IndexOutOfBoundsException aExcept(
-				::rtl::OUString( RTL_CONSTASCII_USTRINGPARAM("index out of bounds") ),
-				xSelThis );										\
-	throw aExcept;
-}
-
-
-//=====  XAccessibleSelection  ============================================
-
-void SwAccessibleSelectionHelper::selectAccessibleChild(
-    sal_Int32 nChildIndex )
-    throw ( lang::IndexOutOfBoundsException,
-            RuntimeException )
-{
-	vos::OGuard aGuard(Application::GetSolarMutex());
-
-    // Get the respective child as SwFrm (also do index checking), ...
-    const SwAccessibleChild aChild = rContext.GetChild( *(rContext.GetMap()),
-                                                        nChildIndex );
-	if( !aChild.IsValid() )
-		throwIndexOutOfBoundsException();
-
-    // we can only select fly frames, so we ignore (should: return
-    // false) all other attempts at child selection
-    sal_Bool bRet = sal_False;
-    SwFEShell* pFEShell = GetFEShell();
-    if( pFEShell != NULL )
-	{
-        const SdrObject *pObj = aChild.GetDrawObject();
-		if( pObj )
-		{
-			bRet = rContext.Select( const_cast< SdrObject *>( pObj ), 0==aChild.GetSwFrm());
-		}
-	}
-    // no frame shell, or no frame, or no fly frame -> can't select
-
-    // return bRet;
-}
 
 //When the selected state of the SwFrmOrObj is setted, return true.
 static sal_Bool lcl_getSelectedState(const SwAccessibleChild& aChild,

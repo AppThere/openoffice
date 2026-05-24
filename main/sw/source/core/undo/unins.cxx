@@ -1020,42 +1020,4 @@ void SwUndoInsertLabel::RepeatImpl(::sw::RepeatContext & rContext)
 	}
 }
 
-// #111827#
-SwRewriter SwUndoInsertLabel::GetRewriter() const
-{
-    SwRewriter aRewriter;
 
-    String aTmpStr;
-
-    aTmpStr += String(SW_RES(STR_START_QUOTE));
-    aTmpStr += ShortenString(sText, nUndoStringLength,
-                             String(SW_RES(STR_LDOTS)));
-    aTmpStr += String(SW_RES(STR_END_QUOTE));
-
-    aRewriter.AddRule(UNDO_ARG1, aTmpStr);
-
-    return aRewriter;
-}
-
-void SwUndoInsertLabel::SetFlys( SwFrmFmt& rOldFly, SfxItemSet& rChgSet,
-								SwFrmFmt& rNewFly )
-{
-	if( LTYPE_OBJECT == eType || LTYPE_DRAW == eType )
-    {
-        SwUndoFmtAttrHelper aTmp( rOldFly, false );
-        rOldFly.SetFmtAttr( rChgSet );
-        if ( aTmp.GetUndo() )
-        {
-            OBJECT.pUndoAttr = aTmp.ReleaseUndo();
-        }
-		OBJECT.pUndoFly = new SwUndoInsLayFmt( &rNewFly,0,0 );
-	}
-}
-
-void SwUndoInsertLabel::SetDrawObj( sal_uInt8 nLId )
-{
-	if( LTYPE_DRAW == eType )
-	{
-		nLayerId = nLId;
-	}
-}

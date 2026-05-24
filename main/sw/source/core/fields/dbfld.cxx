@@ -909,33 +909,6 @@ SwDBSetNumberFieldType::SwDBSetNumberFieldType()
 
 //------------------------------------------------------------------------------
 
-SwFieldType* SwDBSetNumberFieldType::Copy() const
-{
-	SwDBSetNumberFieldType *pTmp = new SwDBSetNumberFieldType;
-	return pTmp;
-}
-
-//------------------------------------------------------------------------------
-
-/*--------------------------------------------------------------------
-	Beschreibung: SetNumber der angedockten DB
- --------------------------------------------------------------------*/
-
-SwDBSetNumberField::SwDBSetNumberField(SwDBSetNumberFieldType* pTyp,
-									   const SwDBData& rDBData,
-									   sal_uLong nFmt)
-	: SwDBNameInfField(pTyp, rDBData, nFmt), nNumber(0)
-{}
-
-//------------------------------------------------------------------------------
-
-String SwDBSetNumberField::Expand() const
-{
-    if(0 !=(GetSubType() & nsSwExtendedSubType::SUB_INVISIBLE) || nNumber == 0)
-		return aEmptyStr;
-	else
-		return FormatNumber((sal_uInt16)nNumber, GetFormat());
-}
 
 //------------------------------------------------------------------------------
 
@@ -953,30 +926,10 @@ void SwDBSetNumberField::Evaluate(SwDoc* pDoc)
 
 //------------------------------------------------------------------------------
 
-SwField* SwDBSetNumberField::Copy() const
-{
-	SwDBSetNumberField *pTmp =
-		new SwDBSetNumberField((SwDBSetNumberFieldType*)GetTyp(), GetDBData(), GetFormat());
-	pTmp->SetLanguage(GetLanguage());
-	pTmp->SetSetNumber(nNumber);
-    pTmp->SetSubType(GetSubType());
-    return pTmp;
-}
 
 sal_Bool SwDBSetNumberField::QueryValue( uno::Any& rAny, sal_uInt16 nWhichId ) const
 {
 	sal_Bool bRet = sal_True;
-    switch( nWhichId )
-	{
-	case FIELD_PROP_USHORT1:
-		rAny <<= (sal_Int16)GetFormat();
-		break;
-	case FIELD_PROP_FORMAT:
-		rAny <<= nNumber;
-		break;
-	default:
-        bRet = SwDBNameInfField::QueryValue( rAny, nWhichId );
-	}
 	return bRet;
 }
 
@@ -989,12 +942,6 @@ sal_Bool SwDBSetNumberField::PutValue( const uno::Any& rAny, sal_uInt16 nWhichId
 		{
 			sal_Int16 nSet = 0;
 			rAny >>= nSet;
-			if(nSet < (sal_Int16) SVX_NUMBER_NONE )
-				SetFormat(nSet);
-			else {
-				//exception(wrong_value)
-				;
-            }
 		}
 		break;
 	case FIELD_PROP_FORMAT:

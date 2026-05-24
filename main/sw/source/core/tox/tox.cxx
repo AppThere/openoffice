@@ -70,113 +70,6 @@ SV_IMPL_PTRARR(SwTOXMarks, SwTOXMark*)
 
 TYPEINIT2( SwTOXMark, SfxPoolItem, SwClient );    // fuers rtti
 
-struct PatternIni
-{
-    sal_uInt16 n1;
-    sal_uInt16 n2;
-    sal_uInt16 n3;
-    sal_uInt16 n4;
-    sal_uInt16 n5;
-};
-const PatternIni aPatternIni[] =
-{
-    {USHRT_MAX, USHRT_MAX, USHRT_MAX, USHRT_MAX, USHRT_MAX},    //Header - no pattern
-    {AUTH_FIELD_AUTHOR, AUTH_FIELD_TITLE, AUTH_FIELD_YEAR, USHRT_MAX, USHRT_MAX},   //AUTH_TYPE_ARTICLE,
-    {AUTH_FIELD_AUTHOR, AUTH_FIELD_TITLE, AUTH_FIELD_YEAR, USHRT_MAX, USHRT_MAX},     //AUTH_TYPE_BOOK,
-    {AUTH_FIELD_AUTHOR, AUTH_FIELD_TITLE, AUTH_FIELD_YEAR, USHRT_MAX, USHRT_MAX},     //AUTH_TYPE_BOOKLET,
-    {AUTH_FIELD_AUTHOR, AUTH_FIELD_TITLE, AUTH_FIELD_YEAR, USHRT_MAX, USHRT_MAX},     //AUTH_TYPE_CONFERENCE,
-    {AUTH_FIELD_AUTHOR, AUTH_FIELD_TITLE, AUTH_FIELD_YEAR, USHRT_MAX, USHRT_MAX},     //AUTH_TYPE_INBOOK,
-    {AUTH_FIELD_AUTHOR, AUTH_FIELD_TITLE, AUTH_FIELD_YEAR, USHRT_MAX, USHRT_MAX},     //AUTH_TYPE_INCOLLECTION,
-    {AUTH_FIELD_AUTHOR, AUTH_FIELD_TITLE, AUTH_FIELD_YEAR, USHRT_MAX, USHRT_MAX},     //AUTH_TYPE_INPROCEEDINGS,
-    {AUTH_FIELD_AUTHOR, AUTH_FIELD_TITLE, AUTH_FIELD_YEAR, USHRT_MAX, USHRT_MAX},     //AUTH_TYPE_JOURNAL,
-    {AUTH_FIELD_AUTHOR, AUTH_FIELD_TITLE, AUTH_FIELD_YEAR, USHRT_MAX, USHRT_MAX},     //AUTH_TYPE_MANUAL,
-    {AUTH_FIELD_AUTHOR, AUTH_FIELD_TITLE, AUTH_FIELD_YEAR, USHRT_MAX, USHRT_MAX},     //AUTH_TYPE_MASTERSTHESIS,
-    {AUTH_FIELD_AUTHOR, AUTH_FIELD_TITLE, AUTH_FIELD_YEAR, USHRT_MAX, USHRT_MAX},     //AUTH_TYPE_MISC,
-    {AUTH_FIELD_AUTHOR, AUTH_FIELD_TITLE, AUTH_FIELD_YEAR, USHRT_MAX, USHRT_MAX},     //AUTH_TYPE_PHDTHESIS,
-    {AUTH_FIELD_AUTHOR, AUTH_FIELD_TITLE, AUTH_FIELD_YEAR, USHRT_MAX, USHRT_MAX},     //AUTH_TYPE_PROCEEDINGS,
-    {AUTH_FIELD_AUTHOR, AUTH_FIELD_TITLE, AUTH_FIELD_YEAR, USHRT_MAX, USHRT_MAX},     //AUTH_TYPE_TECHREPORT,
-    {AUTH_FIELD_AUTHOR, AUTH_FIELD_TITLE, AUTH_FIELD_YEAR, USHRT_MAX, USHRT_MAX},     //AUTH_TYPE_UNPUBLISHED,
-    {AUTH_FIELD_AUTHOR, AUTH_FIELD_TITLE, AUTH_FIELD_YEAR, USHRT_MAX, USHRT_MAX},     //AUTH_TYPE_EMAIL,
-    {AUTH_FIELD_AUTHOR, AUTH_FIELD_TITLE, AUTH_FIELD_YEAR, AUTH_FIELD_URL, USHRT_MAX},//AUTH_TYPE_WWW,
-    {AUTH_FIELD_AUTHOR, AUTH_FIELD_TITLE, AUTH_FIELD_YEAR, USHRT_MAX, USHRT_MAX},     //AUTH_TYPE_CUSTOM1,
-    {AUTH_FIELD_AUTHOR, AUTH_FIELD_TITLE, AUTH_FIELD_YEAR, USHRT_MAX, USHRT_MAX},     //AUTH_TYPE_CUSTOM2,
-    {AUTH_FIELD_AUTHOR, AUTH_FIELD_TITLE, AUTH_FIELD_YEAR, USHRT_MAX, USHRT_MAX},     //AUTH_TYPE_CUSTOM3,
-    {AUTH_FIELD_AUTHOR, AUTH_FIELD_TITLE, AUTH_FIELD_YEAR, USHRT_MAX, USHRT_MAX},     //AUTH_TYPE_CUSTOM4,
-    {AUTH_FIELD_AUTHOR, AUTH_FIELD_TITLE, AUTH_FIELD_YEAR, USHRT_MAX, USHRT_MAX},     //AUTH_TYPE_CUSTOM5,
-    {AUTH_FIELD_AUTHOR, AUTH_FIELD_TITLE, AUTH_FIELD_YEAR, USHRT_MAX, USHRT_MAX},     //AUTH_FIELD_YEAR,
-    {AUTH_FIELD_AUTHOR, AUTH_FIELD_TITLE, AUTH_FIELD_YEAR, USHRT_MAX, USHRT_MAX},     //AUTH_FIELD_URL,
-    {AUTH_FIELD_AUTHOR, AUTH_FIELD_TITLE, AUTH_FIELD_YEAR, USHRT_MAX, USHRT_MAX},     //AUTH_FIELD_CUSTOM1,
-    {AUTH_FIELD_AUTHOR, AUTH_FIELD_TITLE, AUTH_FIELD_YEAR, USHRT_MAX, USHRT_MAX},     //AUTH_FIELD_CUSTOM2,
-    {AUTH_FIELD_AUTHOR, AUTH_FIELD_TITLE, AUTH_FIELD_YEAR, USHRT_MAX, USHRT_MAX},     //AUTH_FIELD_CUSTOM3,
-    {AUTH_FIELD_AUTHOR, AUTH_FIELD_TITLE, AUTH_FIELD_YEAR, USHRT_MAX, USHRT_MAX},     //AUTH_FIELD_CUSTOM4,
-    {AUTH_FIELD_AUTHOR, AUTH_FIELD_TITLE, AUTH_FIELD_YEAR, USHRT_MAX, USHRT_MAX},     //AUTH_FIELD_CUSTOM5,
-    {USHRT_MAX, USHRT_MAX, USHRT_MAX, USHRT_MAX, USHRT_MAX}
-};
-
-SwFormTokens lcl_GetAuthPattern(sal_uInt16 nTypeId)
-{
-    SwFormTokens aRet;
-
-    PatternIni aIni = aPatternIni[nTypeId];
-    sal_uInt16 nVals[5];
-    nVals[0] = aIni.n1;
-    nVals[1] = aIni.n2;
-    nVals[2] = aIni.n3;
-    nVals[3] = aIni.n4;
-    nVals[4] = aIni.n5;
-
-    SwFormToken aStartToken( TOKEN_AUTHORITY );
-    aStartToken.nAuthorityField = AUTH_FIELD_IDENTIFIER;
-    aRet.push_back( aStartToken );
-    SwFormToken aSeparatorToken( TOKEN_TEXT );
-    aSeparatorToken.sText = String::CreateFromAscii( ": " );
-    aRet.push_back( aSeparatorToken );
-    SwFormToken aTextToken( TOKEN_TEXT );
-    aTextToken.sText = String::CreateFromAscii( ", " );
-
-    for(sal_uInt16 i = 0; i < 5 ; i++)
-    {
-        if(nVals[i] == USHRT_MAX)
-            break;
-        if( i > 0 )
-            aRet.push_back( aTextToken );
-
-         // -> #i21237#
-        SwFormToken aToken(TOKEN_AUTHORITY);
-
-        aToken.nAuthorityField = nVals[i];
-        aRet.push_back(aToken);
-        // <- #i21237#
-    }
-
-    return aRet;
-}
-/*--------------------------------------------------------------------
-     Beschreibung:  Verzeichnis-Markierungen D/Ctor
- --------------------------------------------------------------------*/
-
-
-/// pool default constructor
-SwTOXMark::SwTOXMark()
-    : SfxPoolItem( RES_TXTATR_TOXMARK )
-    , SwModify( 0 )
-    ,
-    pTxtAttr( 0 ),
-    bAutoGenerated(sal_False),
-    bMainEntry(sal_False)
-{
-}
-
-
-SwTOXMark::SwTOXMark( const SwTOXType* pTyp )
-    : SfxPoolItem( RES_TXTATR_TOXMARK )
-    , SwModify( const_cast<SwTOXType*>(pTyp) )
-    ,
-    pTxtAttr( 0 ), nLevel( 0 ),
-    bAutoGenerated(sal_False),
-    bMainEntry(sal_False)
-{
-}
 
 
 SwTOXMark::SwTOXMark( const SwTOXMark& rCopy )
@@ -203,20 +96,11 @@ SwTOXMark::~SwTOXMark()
 
 void SwTOXMark::RegisterToTOXType( SwTOXType& rMark )
 {
-    rMark.Add(this);
-}
-
-int SwTOXMark::operator==( const SfxPoolItem& rAttr ) const
-{
     ASSERT( SfxPoolItem::operator==( rAttr ), "keine gleichen Attribute" );
     return GetRegisteredIn() == ((SwTOXMark&)rAttr).GetRegisteredIn();
 }
 
 
-SfxPoolItem* SwTOXMark::Clone( SfxItemPool* ) const
-{
-    return new SwTOXMark( *this );
-}
 
 void SwTOXMark::Modify( const SfxPoolItem* pOld, const SfxPoolItem* pNew)
 {
@@ -265,17 +149,6 @@ void SwTOXMark::InsertTOXMarks( SwTOXMarks& aMarks, const SwTOXType& rType )
 	}
 }
 
-/*--------------------------------------------------------------------
-     Beschreibung: Typen von Verzeichnissen verwalten
- --------------------------------------------------------------------*/
-
-SwTOXType::SwTOXType( TOXTypes eTyp, const String& rName )
-    : SwModify(0),
-    aName(rName),
-    eType(eTyp)
-{
-}
-
 
 SwTOXType::SwTOXType(const SwTOXType& rCopy)
     : SwModify( (SwModify*)rCopy.GetRegisteredIn() ),
@@ -318,11 +191,6 @@ SwForm::SwForm( TOXTypes eTyp ) // #i21237#
     }
 
     SwFormTokens aTokens;
-    if (TOX_CONTENT == eType)
-    {
-        aTokens.push_back(SwFormToken(TOKEN_ENTRY_NO));
-        aTokens.push_back(SwFormToken(TOKEN_ENTRY_TEXT));
-    }
     else
         aTokens.push_back(SwFormToken(TOKEN_ENTRY));
 
@@ -388,22 +256,6 @@ SwForm::SwForm(const SwForm& rForm)
 }
 
 
-SwForm& SwForm::operator=(const SwForm& rForm)
-{
-    eType = rForm.eType;
-    nFormMaxLevel = rForm.nFormMaxLevel;
-//  nFirstTabPos = rForm.nFirstTabPos;
-//  bHasFirstTabPos = rForm.bHasFirstTabPos;
-    bGenerateTabPos = rForm.bGenerateTabPos;
-    bIsRelTabPos = rForm.bIsRelTabPos;
-    bCommaSeparated = rForm.bCommaSeparated;
-    for(sal_uInt16 i=0; i < nFormMaxLevel; ++i)
-    {
-        aPattern[i] = rForm.aPattern[i];
-        aTemplate[i] = rForm.aTemplate[i];
-    }
-    return *this;
-}
 
 sal_uInt16 SwForm::GetFormMaxLevel( TOXTypes eTOXType )
 {
@@ -454,22 +306,6 @@ void SwForm::AdjustTabStops( SwDoc& rDoc ) // #i21237#
             {
                 const SvxTabStop& rTab = (*pTabStops)[nTab];
 
-                if ( rTab.GetAdjustment() == SVX_TAB_ADJUST_DEFAULT )
-                    continue; // ignore the default tab stop
-
-                aIt = find_if( aIt, aCurrentPattern.end(), SwFormTokenEqualToFormTokenType(TOKEN_TAB_STOP) );
-                if ( aIt != aCurrentPattern.end() )
-                {
-                    bChanged = true;
-                    aIt->nTabStopPosition = rTab.GetTabPos();
-                    aIt->eTabAlign =
-                        ( nTab == nTabCount - 1
-                          && rTab.GetAdjustment() == SVX_TAB_ADJUST_RIGHT )
-                        ? SVX_TAB_ADJUST_END
-                        : rTab.GetAdjustment();
-                    aIt->cTabFillChar = rTab.GetFill();
-                    ++aIt;
-                }
                 else
                     break; // no more tokens to replace
             }
@@ -525,17 +361,6 @@ SwTOXBase& SwTOXBase::CopyTOXBase( SwDoc* pDoc, const SwTOXBase& rSource )
         // type not in pDoc, so create it now
         const SwTOXTypes& rTypes = pDoc->GetTOXTypes();
         sal_Bool bFound = sal_False;
-        for( sal_uInt16 n = rTypes.Count(); n; )
-        {
-            const SwTOXType* pCmp = rTypes[ --n ];
-            if( pCmp->GetType() == pType->GetType() &&
-                pCmp->GetTypeName() == pType->GetTypeName() )
-            {
-                pType = (SwTOXType*)pCmp;
-                bFound = sal_True;
-                break;
-            }
-        }
 
         if( !bFound )
             pType = (SwTOXType*)pDoc->InsertTOXType( *pType );
@@ -583,34 +408,6 @@ void SwTOXBase::SetTitle(const String& rTitle)
 	{	aTitle = rTitle; }
 
 
-SwTOXBase & SwTOXBase::operator = (const SwTOXBase & rSource)
-{
-    ByteString aTmpStr(aTitle, RTL_TEXTENCODING_ASCII_US);
-    ByteString aTmpStr1(rSource.aTitle, RTL_TEXTENCODING_ASCII_US);
-
-    aForm = rSource.aForm;
-    aName = rSource.aName;
-    aTitle = rSource.aTitle;
-    sMainEntryCharStyle = rSource.sMainEntryCharStyle;
-    for(sal_uInt16 nLevel = 0; nLevel < MAXLEVEL; nLevel++)
-        aStyleNames[nLevel] = rSource.aStyleNames[nLevel];
-    sSequenceName = rSource.sSequenceName;
-    eLanguage = rSource.eLanguage;
-    sSortAlgorithm = rSource.sSortAlgorithm;
-    aData = rSource.aData;
-    nCreateType = rSource.nCreateType;
-    nOLEOptions = rSource.nOLEOptions;
-    eCaptionDisplay = rSource.eCaptionDisplay;
-    bProtected = rSource.bProtected;
-    bFromChapter = rSource.bFromChapter;
-    bFromObjectNames = rSource.bFromObjectNames;
-    bLevelFromChapter = rSource.bLevelFromChapter;
-
-    if (rSource.GetAttrSet())
-        SetAttrSet(*rSource.GetAttrSet());
-
-    return *this;
-}
 
 /* -----------------16.07.99 16:02-------------------
 
@@ -677,25 +474,6 @@ String SwFormToken::GetString() const
         case TOKEN_AUTHORITY:
         {
             sRet.AssignAscii( SwForm::aFormAuth );
-            String sTmp( String::CreateFromInt32( nAuthorityField ));
-            if( sTmp.Len() < 2 )
-                sTmp.Insert('0', 0);
-            sRet.Insert( sTmp, 2 );
-        }
-        break;
-        case TOKEN_END:
-        break;
-    }
-    sRet.Erase( sRet.Len() - 1 );
-    sRet += ' ';
-    sRet += sCharStyleName;
-    sRet += ',';
-    sRet += String::CreateFromInt32( nPoolId );
-    sRet += ',';
-
-    // TabStopPosition and TabAlign or ChapterInfoFormat
-    if(TOKEN_TAB_STOP == eTokenType)
-    {
         sRet += String::CreateFromInt32( nTabStopPosition );
         sRet += ',';
         sRet += String::CreateFromInt32( static_cast< sal_Int32 >(eTabAlign) );
@@ -761,97 +539,12 @@ SwFormTokensHelper::SwFormTokensHelper(const String & rPattern)
     }
 }
 
-SwFormToken SwFormTokensHelper::BuildToken( const String & sPattern,
-                                           xub_StrLen & nCurPatternPos ) const
-{
-    String sToken( SearchNextToken(sPattern, nCurPatternPos) );
-    nCurPatternPos = nCurPatternPos + sToken.Len();
-    xub_StrLen nTokenLen;
-    FormTokenType eTokenType = GetTokenType(sToken, &nTokenLen);
-
-    // at this point sPattern contains the
-    // character style name, the PoolId, tab stop position, tab stop alignment, chapter info format
-    // the form is: CharStyleName, PoolId[, TabStopPosition|ChapterInfoFormat[, TabStopAlignment[, TabFillChar]]]
-    // in text tokens the form differs from the others: CharStyleName, PoolId[,\0xffinserted text\0xff]
-    SwFormToken eRet( eTokenType );
-    String sAuthFieldEnum = sToken.Copy( 2, 2 );
-    sToken = sToken.Copy( nTokenLen, sToken.Len() - nTokenLen - 1);
-
-    eRet.sCharStyleName = sToken.GetToken( 0, ',');
-    String sTmp( sToken.GetToken( 1, ',' ));
-    if( sTmp.Len() )
-        eRet.nPoolId = static_cast<sal_uInt16>(sTmp.ToInt32());
-
-    switch( eTokenType )
-    {
-//i53420
-    case TOKEN_ENTRY_NO:
-        if( (sTmp = sToken.GetToken( 2, ',' ) ).Len() )
-            eRet.nChapterFormat = static_cast<sal_uInt16>(sTmp.ToInt32());
-        if( (sTmp = sToken.GetToken( 3, ',' ) ).Len() )
-            eRet.nOutlineLevel = static_cast<sal_uInt16>(sTmp.ToInt32()); //the maximum outline level to examine
-        break;
-
-    case TOKEN_TEXT:
-        {
-            xub_StrLen nStartText = sToken.Search( TOX_STYLE_DELIMITER );
-            if( STRING_NOTFOUND != nStartText )
-            {
-                xub_StrLen nEndText = sToken.Search( TOX_STYLE_DELIMITER,
-                                                nStartText + 1);
-                if( STRING_NOTFOUND != nEndText )
-                {
-                    eRet.sText = sToken.Copy( nStartText + 1,
-                                                nEndText - nStartText - 1);
-                }
-            }
-        }
-        break;
-
-    case TOKEN_TAB_STOP:
-        if( (sTmp = sToken.GetToken( 2, ',' ) ).Len() )
-            eRet.nTabStopPosition = sTmp.ToInt32();
-
-        if( (sTmp = sToken.GetToken( 3, ',' ) ).Len() )
-            eRet.eTabAlign = static_cast<SvxTabAdjust>(sTmp.ToInt32());
-
-        if( (sTmp = sToken.GetToken( 4, ',' ) ).Len() )
-            eRet.cTabFillChar = sTmp.GetChar(0);
-
-        if( (sTmp = sToken.GetToken( 5, ',' ) ).Len() )
-            eRet.bWithTab = 0 != sTmp.ToInt32();
-        break;
-
-    case TOKEN_CHAPTER_INFO:
-        if( (sTmp = sToken.GetToken( 2, ',' ) ).Len() )
-            eRet.nChapterFormat = static_cast<sal_uInt16>(sTmp.ToInt32()); //SwChapterFormat;
- //i53420
-        if( (sTmp = sToken.GetToken( 3, ',' ) ).Len() )
-            eRet.nOutlineLevel = static_cast<sal_uInt16>(sTmp.ToInt32()); //the maximum outline level to examine
-
-        break;
-
-    case TOKEN_AUTHORITY:
-        eRet.nAuthorityField = static_cast<sal_uInt16>(sAuthFieldEnum.ToInt32());
-        break;
-    default: break;
-    }
-    return eRet;
-}
 
 String SwFormTokensHelper::SearchNextToken( const String & sPattern,
                                             xub_StrLen nStt ) const
 {
     //it's not so easy - it doesn't work if the text part contains a '>'
     //sal_uInt16 nTokenEnd = sPattern.Search('>');
-
-    String aResult;
-
-    xub_StrLen nEnd = sPattern.Search( '>', nStt );
-    if( STRING_NOTFOUND == nEnd )
-    {
-        nEnd = sPattern.Len();
-    }
     else
     {
         xub_StrLen nTextSeparatorFirst = sPattern.Search( TOX_STYLE_DELIMITER, nStt );
@@ -872,47 +565,6 @@ String SwFormTokensHelper::SearchNextToken( const String & sPattern,
     return aResult;
 }
 
-FormTokenType SwFormTokensHelper::GetTokenType(const String & sToken,
-                                               xub_StrLen * pTokenLen) const
-{
-    static struct
-    {
-        const sal_Char* pNm;
-        sal_uInt16 nLen;
-        sal_uInt16 nOffset;
-        FormTokenType eToken;
-    } __READONLY_DATA aTokenArr[] = {
-        { SwForm::aFormTab,       SwForm::nFormEntryLen,      1, TOKEN_TAB_STOP },
-        { SwForm::aFormPageNums,  SwForm::nFormPageNumsLen,   1, TOKEN_PAGE_NUMS },
-        { SwForm::aFormLinkStt,   SwForm::nFormLinkSttLen,    1, TOKEN_LINK_START },
-        { SwForm::aFormLinkEnd,   SwForm::nFormLinkEndLen,    1, TOKEN_LINK_END },
-        { SwForm::aFormEntryNum,  SwForm::nFormEntryNumLen,   1, TOKEN_ENTRY_NO },
-        { SwForm::aFormEntryTxt,  SwForm::nFormEntryTxtLen,   1, TOKEN_ENTRY_TEXT },
-        { SwForm::aFormChapterMark,SwForm::nFormChapterMarkLen,1,TOKEN_CHAPTER_INFO },
-        { SwForm::aFormText,      SwForm::nFormTextLen,       1, TOKEN_TEXT },
-        { SwForm::aFormEntry,     SwForm::nFormEntryLen,      1, TOKEN_ENTRY },
-        { SwForm::aFormAuth,      SwForm::nFormAuthLen,       3, TOKEN_AUTHORITY },
-        { 0,                      0,                          0, TOKEN_END }
-    };
-
-    FormTokenType eTokenType = TOKEN_TEXT;
-    xub_StrLen nTokenLen = 0;
-    const sal_Char* pNm;
-    for( int i = 0; 0 != ( pNm = aTokenArr[ i ].pNm ); ++i )
-        if( COMPARE_EQUAL == sToken.CompareToAscii( pNm,
-                            aTokenArr[ i ].nLen - aTokenArr[ i ].nOffset ))
-        {
-            eTokenType = aTokenArr[ i ].eToken;
-            nTokenLen = aTokenArr[ i ].nLen;
-            break;
-        }
-
-    ASSERT( pNm, "wrong token" );
-    if (pTokenLen)
-        *pTokenLen = nTokenLen;
-
-    return eTokenType;
-}
 
 // <- #i21237#
 
@@ -930,8 +582,3 @@ void SwForm::SetPattern(sal_uInt16 nLevel, const String & rStr)
 	aPattern[nLevel] = aHelper.GetTokens();
 }
 
-const SwFormTokens& SwForm::GetPattern(sal_uInt16 nLevel) const
-{
-	ASSERT(nLevel < GetFormMax(), "Index >= FORM_MAX");
-	return aPattern[nLevel];
-}

@@ -54,54 +54,7 @@ public class WikiPropDialog extends WikiDialog{
     protected String m_sWikiComment = "";
     protected boolean m_bWikiMinorEdit = false;
 
-    /** Creates a new instance of WikiPropDialog */
-    public WikiPropDialog(XComponentContext xContext, String DialogURL, WikiEditorImpl aWikiEditorForThrobber )
-    {
-        super(xContext, DialogURL);
-        super.setMethods(m_pMethods);
 
-        if ( aWikiEditorForThrobber != null )
-        {
-            InsertThrobber( 244, 122, 10, 10 );
-            m_aWikiEditor = aWikiEditorForThrobber;
-        }
-
-        InitStrings( xContext );
-        InitShowBrowser( xContext );
-        InitControls( xContext );
-    }
-
-    private void InitControls( XComponentContext xContext )
-    {
-        try
-        {
-            GetPropSet( "CommentText" ).setPropertyValue( "AutoVScroll", Boolean.TRUE );
-        }
-        catch( Exception e )
-        {
-            e.printStackTrace();
-        }
-    }
-
-    private void InitStrings( XComponentContext xContext )
-    {
-        try
-        {
-            SetTitle( Helper.GetLocalizedString( xContext, Helper.DLG_SENDTITLE ) );
-            GetPropSet( "Label1" ).setPropertyValue( "Label", Helper.GetLocalizedString( xContext, Helper.DLG_SENDTOMEDIAWIKI_LABEL1 ) );
-            GetPropSet( "FixedLine2" ).setPropertyValue( "Label", Helper.GetLocalizedString( xContext, Helper.DLG_WIKIARTICLE ) );
-            GetPropSet( "Label2" ).setPropertyValue( "Label", Helper.GetLocalizedString( xContext, Helper.DLG_SENDTOMEDIAWIKI_LABEL2 ) );
-            GetPropSet( "Label3" ).setPropertyValue( "Label", Helper.GetLocalizedString( xContext, Helper.DLG_SENDTOMEDIAWIKI_LABEL3 ) );
-            GetPropSet( "MinorCheck" ).setPropertyValue( "Label", Helper.GetLocalizedString( xContext, Helper.DLG_SENDTOMEDIAWIKI_MINORCHECK ) );
-            GetPropSet( "BrowserCheck" ).setPropertyValue( "Label", Helper.GetLocalizedString( xContext, Helper.DLG_SENDTOMEDIAWIKI_BROWSERCHECK ) );
-            GetPropSet( "AddButton" ).setPropertyValue( "Label", Helper.GetLocalizedString( xContext, Helper.DLG_ADDBUTTON ) );
-            GetPropSet( "SendButton" ).setPropertyValue( "Label", Helper.GetLocalizedString( xContext, Helper.DLG_SENDBUTTON ) );
-        }
-        catch( Exception e )
-        {
-            e.printStackTrace();
-        }
-    }
 
     private void InitShowBrowser( XComponentContext xContext )
     {
@@ -179,19 +132,6 @@ public class WikiPropDialog extends WikiDialog{
         return m_sWikiTitle;
     }
 
-    public void SetWikiTitle(String sArticle)
-    {
-        m_sWikiTitle = sArticle;
-        try
-        {
-            XPropertySet xPS = GetPropSet("ArticleText");
-            xPS.setPropertyValue("Text", sArticle);
-        }
-        catch (Exception ex)
-        {
-            ex.printStackTrace();
-        }
-    }
 
 
     public void switchSendButtonIfNecessary()
@@ -207,13 +147,6 @@ public class WikiPropDialog extends WikiDialog{
                 {
                     short [] pSel = (short[]) GetPropSet("WikiList").getPropertyValue("SelectedItems");
                     String sArticle = (String)xArticleProps.getPropertyValue( "Text" );
-                    if ( pSel != null && pSel.length > 0 && sArticle != null && sArticle.length() != 0 )
-                        xSendButton.setPropertyValue( "Enabled", Boolean.TRUE );
-                    else
-                        xSendButton.setPropertyValue( "Enabled", Boolean.FALSE );
-                }
-                catch (Exception ex)
-                {
                     ex.printStackTrace();
                 }
             }
@@ -224,19 +157,6 @@ public class WikiPropDialog extends WikiDialog{
     {
         try
         {
-            String[] pControls = { "WikiList",
-                                   "ArticleText",
-                                   "CommentText",
-                                   "MinorCheck",
-                                   "BrowserCheck",
-                                   "HelpButton",
-                                   "AddButton" };
-
-            for ( int nInd = 0; nInd < pControls.length; nInd++ )
-                GetPropSet( pControls[nInd] ).setPropertyValue( "Enabled", new Boolean( bEnable ) );
-
-            if ( bEnable )
-            {
                 SetFocusTo( "WikiList" );
                 switchSendButtonIfNecessary();
             }
@@ -375,8 +295,4 @@ public class WikiPropDialog extends WikiDialog{
         return false;
     }
 
-    public void windowClosed( EventObject e )
-    {
-        ThreadStop( false );
-    }
 }

@@ -80,38 +80,3 @@ const SwLayoutFrm& SwEnvironmentOfAnchoredObject::GetHoriEnvironmentLayoutFrm(
 
     OD 05.11.2003
 
-    @author OD
-*/
-const SwLayoutFrm& SwEnvironmentOfAnchoredObject::GetVertEnvironmentLayoutFrm(
-                                            const SwFrm& _rVertOrientFrm ) const
-{
-    const SwFrm* pVertEnvironmentLayFrm = &_rVertOrientFrm;
-
-    if ( !mbFollowTextFlow )
-    {
-        // --> OD 2005-01-20 #118546# - no exception any more for page alignment.
-        // the page frame determines the vertical layout environment.
-        pVertEnvironmentLayFrm = _rVertOrientFrm.FindPageFrm();
-        // <--
-    }
-    else
-    {
-        while ( !pVertEnvironmentLayFrm->IsCellFrm() &&
-                !pVertEnvironmentLayFrm->IsFlyFrm() &&
-                !pVertEnvironmentLayFrm->IsHeaderFrm() &&
-                !pVertEnvironmentLayFrm->IsFooterFrm() &&
-                !pVertEnvironmentLayFrm->IsFtnFrm() &&
-                !pVertEnvironmentLayFrm->IsPageBodyFrm() &&
-                !pVertEnvironmentLayFrm->IsPageFrm() )
-        {
-            pVertEnvironmentLayFrm = pVertEnvironmentLayFrm->GetUpper();
-            ASSERT( pVertEnvironmentLayFrm,
-                    "SwEnvironmentOfAnchoredObject::GetVertEnvironmentLayoutFrm(..) - proposed frame not found" );
-        }
-    }
-
-    ASSERT( pVertEnvironmentLayFrm->ISA(SwLayoutFrm),
-                "SwEnvironmentOfAnchoredObject::GetVertEnvironmentLayoutFrm(..) - found frame isn't a layout frame" );
-
-    return static_cast<const SwLayoutFrm&>(*pVertEnvironmentLayFrm);
-}

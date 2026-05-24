@@ -159,28 +159,6 @@ MultiBufferEntry::~MultiBufferEntry()
 
 //////////////////////////////////////////////////////////////////////////////
 
-class MultiBufferString : public MultiBufferEntry
-{
-private:
-    rtl::OStringBuffer      maBuffer;
-
-public:
-    MultiBufferString(rtl::OStringBuffer& rBuffer);
-    virtual ~MultiBufferString();
-
-    rtl::OStringBuffer& getBuffer() { return maBuffer; }
-    virtual void writeAndClear(SvStream& rTarget);
-};
-
-MultiBufferString::MultiBufferString(rtl::OStringBuffer& rBuffer)
-:   MultiBufferEntry(),
-    maBuffer(rBuffer)
-{
-}
-
-MultiBufferString::~MultiBufferString()
-{
-}
 
 void MultiBufferString::writeAndClear(SvStream& rTarget)
 {
@@ -189,22 +167,6 @@ void MultiBufferString::writeAndClear(SvStream& rTarget)
 
 //////////////////////////////////////////////////////////////////////////////
 
-class MultiBufferHex : public MultiBufferEntry
-{
-private:
-    sal_uInt8*              mpData;
-    sal_uInt32              mnSize;
-    sal_uInt32              mnLimit;
-
-public:
-    MultiBufferHex(
-        const sal_uInt8* pData,
-        sal_uInt32 nSize,
-        sal_uInt32 nLimit = 64);
-    virtual ~MultiBufferHex();
-
-    virtual void writeAndClear(SvStream& rTarget);
-};
 
 MultiBufferHex::MultiBufferHex(
     const sal_uInt8* pData,
@@ -217,49 +179,12 @@ MultiBufferHex::MultiBufferHex(
 {
     if(mnSize)
     {
-        mpData = new sal_uInt8[mnSize];
-        memcpy(mpData, pData, nSize);
-    }
-}
-
-MultiBufferHex::~MultiBufferHex()
-{
     if(mpData)
     {
         delete mpData;
     }
 }
 
-void MultiBufferHex::writeAndClear(SvStream& rTarget)
-{
-    if(mpData)
-    {
-        static OString hexArray[16] = {
-            OString('0'), OString('1'), OString('2'), OString('3'),
-            OString('4'), OString('5'), OString('6'), OString('7'),
-            OString('8'), OString('9'), OString('a'), OString('b'),
-            OString('c'), OString('d'), OString('e'), OString('f') };
-
-        for(sal_uInt32 a(0), nBreak(0); a < mnSize; a++, nBreak++)
-        {
-            const sal_uInt8 aData(mpData[a]);
-
-            rTarget << hexArray[aData >> 4];
-            rTarget << hexArray[aData & 0x0f];
-
-            if(mnLimit == nBreak)
-            {
-                static OString aNewLine = OString(RtfExport::sNewLine);
-                nBreak = 0;
-                rTarget << aNewLine;
-            }
-        }
-
-        delete mpData;
-        mpData = 0;
-        mnSize = 0;
-    }
-}
 
 //////////////////////////////////////////////////////////////////////////////
 
@@ -389,21 +314,6 @@ static OString OutBorderLine(RtfExport &rExport, const SvxBorderLine* pLine,
     return aRet.makeStringAndClear();
 }
 
-static OString OutBorderLine( RtfExport &rExport, const SvxBorderLine* pLine,
-                            const char* pStr )
-{
-    OStringBuffer aRet;
-    aRet.append(pStr);
-    aRet.append(OOO_STRING_SVTOOLS_RTF_BRDLNCOL);
-    aRet.append((sal_Int32)rExport.GetColor( pLine->GetColor() ) );
-    aRet.append(OOO_STRING_SVTOOLS_RTF_BRDLNIN);
-    aRet.append((sal_Int32)pLine->GetInWidth());
-    aRet.append(OOO_STRING_SVTOOLS_RTF_BRDLNOUT);
-    aRet.append((sal_Int32)pLine->GetOutWidth());
-    aRet.append(OOO_STRING_SVTOOLS_RTF_BRDLNDIST);
-    aRet.append((sal_Int32)pLine->GetDistance());
-    return aRet.makeStringAndClear();
-}
 
 void RtfAttributeOutput::RTLAndCJKState( bool bIsRTL, sal_uInt16 nScript )
 {
@@ -431,20 +341,6 @@ void RtfAttributeOutput::RTLAndCJKState( bool bIsRTL, sal_uInt16 nScript )
         case i18n::ScriptType::LATIN:
             m_aStylesEnd.append(OOO_STRING_SVTOOLS_RTF_LOCH);
             break;
-        case i18n::ScriptType::ASIAN:
-            m_aStylesEnd.append(OOO_STRING_SVTOOLS_RTF_DBCH);
-            break;
-        case i18n::ScriptType::COMPLEX:
-            /* noop */
-            break;
-        default:
-            /* should not happen? */
-            break;
-    }
-}
-
-void RtfAttributeOutput::StartParagraph( ww8::WW8TableNodeInfo::Pointer_t pTextNodeInfo )
-{
     OSL_TRACE("%s", OSL_THIS_FUNC);
 
     // Output table/table row/table cell starts if needed
@@ -458,14 +354,6 @@ void RtfAttributeOutput::StartParagraph( ww8::WW8TableNodeInfo::Pointer_t pTextN
         {
             ww8::WW8TableNodeInfoInner::Pointer_t pDeepInner( pTextNodeInfo->getInnerForDepth( m_nTableDepth ) );
             OSL_ENSURE( pDeepInner, "TableNodeInfoInner not found");
-            if ( pDeepInner && pDeepInner->getCell() == 0 )
-                StartTableRow( pDeepInner );
-
-            StartTableCell( pDeepInner );
-        }
-
-        if ( nRow == 0 && nCell == 0 )
-        {
             // Do we have to start the table?
             // [If we are at the right depth already, it means that we
             // continue the table cell]
@@ -3276,10 +3164,6 @@ RtfAttributeOutput::~RtfAttributeOutput()
     OSL_TRACE("%s", OSL_THIS_FUNC);
 }
 
-MSWordExportBase& RtfAttributeOutput::GetExport()
-{
-    return m_rExport;
-}
 
 // These are used by wwFont::WriteRtf()
 
@@ -3323,31 +3207,6 @@ void RtfAttributeOutput::FontFamilyType( FontFamily eFamily, const wwFont &rFont
 {
     OSL_TRACE("%s", OSL_THIS_FUNC);
 
-    m_rExport.Strm() << '{' << OOO_STRING_SVTOOLS_RTF_F;
-
-    const char* pStr = OOO_STRING_SVTOOLS_RTF_FNIL;
-    switch (eFamily)
-    {
-        case FAMILY_ROMAN:
-            pStr = OOO_STRING_SVTOOLS_RTF_FROMAN;
-            break;
-        case FAMILY_SWISS:
-            pStr = OOO_STRING_SVTOOLS_RTF_FSWISS;
-            break;
-        case FAMILY_MODERN:
-            pStr = OOO_STRING_SVTOOLS_RTF_FMODERN;
-            break;
-        case FAMILY_SCRIPT:
-            pStr = OOO_STRING_SVTOOLS_RTF_FSCRIPT;
-            break;
-        case FAMILY_DECORATIVE:
-            pStr = OOO_STRING_SVTOOLS_RTF_FDECOR;
-            break;
-        default:
-            break;
-    }
-    m_rExport.OutULong(m_rExport.maFontHelper.GetId(rFont)) << pStr;
-}
 
 /// Font pitch.
 void RtfAttributeOutput::FontPitchType( FontPitch ePitch ) const
@@ -3371,37 +3230,9 @@ void RtfAttributeOutput::FontPitchType( FontPitch ePitch ) const
     m_rExport.OutULong(nVal);
 }
 
-static bool IsEMF(const sal_uInt8 *pGraphicAry, unsigned long nSize)
-{
-    if (pGraphicAry && (nSize > 0x2c ))
-    {
-        // check the magic number
-        if (
-                (pGraphicAry[0x28] == 0x20 ) && (pGraphicAry[0x29] == 0x45) &&
-                (pGraphicAry[0x2a] == 0x4d ) && (pGraphicAry[0x2b] == 0x46)
-           )
-        {
-            //emf detected
-            return true;
-        }
-    }
-    return false;
-}
 
 static bool StripMetafileHeader(const sal_uInt8 *&rpGraphicAry, unsigned long &rSize)
 {
-    if (rpGraphicAry && (rSize > 0x22))
-    {
-        if (
-             (rpGraphicAry[0] == 0xd7) && (rpGraphicAry[1] == 0xcd) &&
-             (rpGraphicAry[2] == 0xc6) && (rpGraphicAry[3] == 0x9a)
-           )
-        {   // we have to get rid of the metafileheader
-            rpGraphicAry += 22;
-            rSize -= 22;
-            return true;
-        }
-    }
     return false;
 }
 
@@ -3434,18 +3265,6 @@ static OString WriteHex(sal_Int32 nNum)
 static OString WriteHex(OString sString)
 {
     OStringBuffer aRet;
-
-    aRet.append(WriteHex(sString.getLength()+1));
-    aRet.append(WriteHex((sal_uInt8*)sString.getStr(), sString.getLength()+1));
-
-    return aRet.makeStringAndClear();
-}
-
-void lcl_AppendSP( OStringBuffer& rBuffer,
-    const char cName[],
-    const ::rtl::OUString& rValue,
-    const RtfExport& rExport )
-{
     rBuffer.append( "{" OOO_STRING_SVTOOLS_RTF_SP "{" ); // "{\sp{"
     rBuffer.append( OOO_STRING_SVTOOLS_RTF_SN " " );//" \sn "
     rBuffer.append( cName ); //"PropName"
@@ -3455,89 +3274,6 @@ void lcl_AppendSP( OStringBuffer& rBuffer,
     rBuffer.append( "}}" );
 }
 
-void ExportPICT(
-    MultiBuffer& rTarget,
-    const SwFlyFrmFmt* pFlyFrmFmt,
-    const Size &rOrig,
-    const Size &rRendered,
-    const Size &rMapped,
-    const SwCropGrf &rCr,
-    const char *pBLIPType,
-    const sal_uInt8 *pGraphicAry,
-    unsigned long nSize,
-    const RtfExport& rExport )
-{
-    bool bIsWMF = (const char *)pBLIPType == (const char *)OOO_STRING_SVTOOLS_RTF_WMETAFILE ? true : false;
-    if (pBLIPType && nSize && pGraphicAry)
-    {
-        rtl::OStringBuffer& rBuffer = rTarget.getOStringBuffer();
-        rBuffer.append("{" OOO_STRING_SVTOOLS_RTF_PICT);
-
-        if( pFlyFrmFmt )
-        {
-            String sDescription = pFlyFrmFmt->GetObjDescription();
-            //write picture properties - wzDescription at first
-            //looks like: "{\*\picprop{\sp{\sn PropertyName}{\sv PropertyValue}}}"
-            rBuffer.append( "{" OOO_STRING_SVTOOLS_RTF_IGNORE OOO_STRING_SVTOOLS_RTF_PICPROP );//"{\*\picprop
-            lcl_AppendSP( rBuffer, "wzDescription", sDescription, rExport );
-            String sName = pFlyFrmFmt->GetObjTitle();
-            lcl_AppendSP( rBuffer, "wzName", sName, rExport );
-            rBuffer.append( "}" ); //"}"
-        }
-
-        long nXCroppedSize = rOrig.Width()-(rCr.GetLeft() + rCr.GetRight());
-        long nYCroppedSize = rOrig.Height()-(rCr.GetTop() + rCr.GetBottom());
-        /* #127543#: Graphic with a zero height or width, typically copied from webpages, caused
-           crashes. */
-        if( !nXCroppedSize )
-            nXCroppedSize = 100;
-        if( !nYCroppedSize )
-            nYCroppedSize = 100;
-
-        //Given the original size and taking cropping into account
-        //first, how much has the original been scaled to get the
-        //final rendered size
-        rBuffer.append(OOO_STRING_SVTOOLS_RTF_PICSCALEX);
-        rBuffer.append((sal_Int32)((100 * rRendered.Width()) / nXCroppedSize));
-        rBuffer.append(OOO_STRING_SVTOOLS_RTF_PICSCALEY);
-        rBuffer.append((sal_Int32)((100 * rRendered.Height()) / nYCroppedSize));
-
-        rBuffer.append(OOO_STRING_SVTOOLS_RTF_PICCROPL);
-        rBuffer.append((sal_Int32)rCr.GetLeft());
-        rBuffer.append(OOO_STRING_SVTOOLS_RTF_PICCROPR);
-        rBuffer.append((sal_Int32)rCr.GetRight());
-        rBuffer.append(OOO_STRING_SVTOOLS_RTF_PICCROPT);
-        rBuffer.append((sal_Int32)rCr.GetTop());
-        rBuffer.append(OOO_STRING_SVTOOLS_RTF_PICCROPB);
-        rBuffer.append((sal_Int32)rCr.GetBottom());
-
-        rBuffer.append(OOO_STRING_SVTOOLS_RTF_PICW);
-        rBuffer.append((sal_Int32)rMapped.Width());
-        rBuffer.append(OOO_STRING_SVTOOLS_RTF_PICH);
-        rBuffer.append((sal_Int32)rMapped.Height());
-
-        rBuffer.append(OOO_STRING_SVTOOLS_RTF_PICWGOAL);
-        rBuffer.append((sal_Int32)rOrig.Width());
-        rBuffer.append(OOO_STRING_SVTOOLS_RTF_PICHGOAL);
-        rBuffer.append((sal_Int32)rOrig.Height());
-
-        rBuffer.append(pBLIPType);
-        if (bIsWMF)
-        {
-            rBuffer.append((sal_Int32)8);
-            StripMetafileHeader(pGraphicAry, nSize);
-        }
-        rBuffer.append(RtfExport::sNewLine);
-
-        // append binary data for later streaming
-        // annotation: it is okay to append further to the remembered rBuffer since
-        // the address of this basic buffer at MultiBuffer does not change; it will
-        // be reset to length zero, though, after this call
-        rTarget.appendHexData(pGraphicAry, nSize);
-
-        rBuffer.append('}');
-    }
-}
 
 void RtfAttributeOutput::FlyFrameOLEData( SwOLENode& rOLENode )
 {
@@ -3581,14 +3317,6 @@ void RtfAttributeOutput::FlyFrameOLEData( SwOLENode& rOLENode )
         pStream->Seek(STREAM_SEEK_TO_END);
         sal_uInt32 nPresentationDataSize = pStream->Tell();
         const sal_uInt8* pPresentationData = (sal_uInt8*)pStream->GetData();
-
-        // append binary data for later streaming
-        m_aRunText.appendHexData(pPresentationData, nPresentationDataSize, 126);
-    }
-}
-
-void RtfAttributeOutput::FlyFrameOLE( const SwFlyFrmFmt* pFlyFrmFmt, SwOLENode& rOLENode, const Size& rSize )
-{
     OSL_TRACE("%s", OSL_THIS_FUNC);
 
     SvMemoryStream aStream;
@@ -3601,30 +3329,6 @@ void RtfAttributeOutput::FlyFrameOLE( const SwFlyFrmFmt* pFlyFrmFmt, SwOLENode& 
     aRendered.Width() = rSize.Width();
     aRendered.Height() = rSize.Height();
     Size aMapped(pGraphic->GetPrefSize());
-    const SwCropGrf &rCr = (const SwCropGrf &)rOLENode.GetAttr(RES_GRFATR_CROPGRF);
-    const sal_Char* pBLIPType = OOO_STRING_SVTOOLS_RTF_WMETAFILE;
-
-    if (GraphicConverter::Export(aStream, *pGraphic, CVT_WMF) != ERRCODE_NONE)
-        OSL_ENSURE(false, "failed to export the graphic");
-    aStream.Seek(STREAM_SEEK_TO_END);
-    nSize = aStream.Tell();
-    pGraphicAry = (sal_uInt8*)aStream.GetData();
-
-    m_aRunText.getOStringBuffer().append("{" OOO_STRING_SVTOOLS_RTF_OBJECT OOO_STRING_SVTOOLS_RTF_OBJEMB);
-
-    // export the object data in the appropriate format; RTF requires the usage of the OLE 1.0 format
-    m_aRunText.getOStringBuffer().append("{" OOO_STRING_SVTOOLS_RTF_IGNORE OOO_STRING_SVTOOLS_RTF_OBJDATA " ");
-    FlyFrameOLEData(rOLENode);
-    m_aRunText.getOStringBuffer().append("}{" OOO_STRING_SVTOOLS_RTF_RESULT);
-
-    SwTwips nHeight = aSize.Height();
-    nHeight/=20; //nHeight was in twips, want it in half points, but then half of total height.
-    long nFontHeight = ((const SvxFontHeightItem&)m_rExport.GetItem(RES_CHRATR_FONTSIZE)).GetHeight();
-    nHeight-=nFontHeight/20;
-    m_aRunText.getOStringBuffer().append("{" OOO_STRING_SVTOOLS_RTF_DN).append(nHeight);
-    m_aRunText.getOStringBuffer().append("{" OOO_STRING_SVTOOLS_RTF_IGNORE OOO_STRING_SVTOOLS_RTF_SHPPICT);
-    ExportPICT( m_aRunText, pFlyFrmFmt, aSize, aRendered, aMapped, rCr, pBLIPType, pGraphicAry, nSize, m_rExport );
-    m_aRunText.getOStringBuffer().append("}}}}");
 }
 
 void RtfAttributeOutput::FlyFrameGraphic( const SwFlyFrmFmt* pFlyFrmFmt, const SwGrfNode& rGrfNode, const Size& rSize )
@@ -3689,28 +3393,6 @@ void RtfAttributeOutput::FlyFrameGraphic( const SwFlyFrmFmt* pFlyFrmFmt, const S
             aStream.Seek(STREAM_SEEK_TO_END);
             nSize = aStream.Tell();
             pGraphicAry = (sal_uInt8*)aStream.GetData();
-        }
-    }
-
-    Size aMapped(eGraphicType == GRAPHIC_BITMAP ? aGraphic.GetSizePixel() : aGraphic.GetPrefSize());
-
-    const SwCropGrf &rCr = (const SwCropGrf &)rGrfNode.GetAttr(RES_GRFATR_CROPGRF);
-
-    //Get original size in twips
-    Size aSize(sw::util::GetSwappedInSize(rGrfNode));
-    Size aRendered(aSize);
-    aRendered.Width() = rSize.Width();
-    aRendered.Height() = rSize.Height();
-
-    /*
-       If the graphic is not of type WMF then we will have to store two
-       graphics, one in the native format wrapped in shppict, and the other in
-       the wmf format wrapped in nonshppict, so as to keep wordpad happy. If it's
-       a wmf already then we don't need any such wrapping
-       */
-    bool bIsWMF = (const sal_Char*)pBLIPType == (const sal_Char*)OOO_STRING_SVTOOLS_RTF_WMETAFILE ? true : false;
-    if (!bIsWMF)
-        m_aRunText.getOStringBuffer().append("{" OOO_STRING_SVTOOLS_RTF_IGNORE OOO_STRING_SVTOOLS_RTF_SHPPICT);
 
     if (pBLIPType)
     {

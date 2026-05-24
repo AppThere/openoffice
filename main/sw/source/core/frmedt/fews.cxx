@@ -396,55 +396,6 @@ sal_uInt16 SwFEShell::GetVirtPageNum( const sal_Bool bCalcFrm )
 |*
 *************************************************************************/
 
-void lcl_SetAPageOffset( sal_uInt16 nOffset, SwPageFrm* pPage, SwFEShell* pThis )
-{
-	pThis->StartAllAction();
-	ASSERT( pPage->FindFirstBodyCntnt(),
-			"SwFEShell _SetAPageOffset() ohne CntntFrm" );
-
-	SwFmtPageDesc aDesc( pPage->GetPageDesc() );
-	aDesc.SetNumOffset( nOffset );
-
-	SwFrm *pFrm = pThis->GetCurrFrm( sal_False );
-	if ( pFrm->IsInTab() )
-		pThis->GetDoc()->SetAttr( aDesc, *pFrm->FindTabFrm()->GetFmt() );
-	else
-    {
-        pThis->GetDoc()->InsertPoolItem( *pThis->GetCrsr(), aDesc, 0 );
-    }
-
-	pThis->EndAllAction();
-}
-
-void SwFEShell::SetNewPageOffset( sal_uInt16 nOffset )
-{
-	GetLayout()->SetVirtPageNum( sal_True );
-	const SwPageFrm *pPage = GetCurrFrm( sal_False )->FindPageFrm();
-	lcl_SetAPageOffset( nOffset, (SwPageFrm*)pPage, this );
-}
-
-void SwFEShell::SetPageOffset( sal_uInt16 nOffset )
-{
-	const SwPageFrm *pPage = GetCurrFrm( sal_False )->FindPageFrm();
-	const SwRootFrm* pDocLayout = GetLayout();
-	while ( pPage )
-	{
-		const SwFrm *pFlow = pPage->FindFirstBodyCntnt();
-		if ( pFlow )
-		{
-			if ( pFlow->IsInTab() )
-				pFlow = pFlow->FindTabFrm();
-			const SwFmtPageDesc& rPgDesc = pFlow->GetAttrSet()->GetPageDesc();
-			if ( rPgDesc.GetNumOffset() )
-			{
-				pDocLayout->SetVirtPageNum( sal_True );
-				lcl_SetAPageOffset( nOffset, (SwPageFrm*)pPage, this );
-				break;
-			}
-		}
-		pPage = (SwPageFrm*)pPage->GetPrev();
-	}
-}
 
 sal_uInt16 SwFEShell::GetPageOffset() const
 {

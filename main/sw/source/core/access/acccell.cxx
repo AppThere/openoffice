@@ -374,65 +374,6 @@ uno::Sequence< sal_Int8 > SAL_CALL SwAccessibleCell::getImplementationId()
 
 // =====  XAccessibleValue  ===============================================
 
-SwFrmFmt* SwAccessibleCell::GetTblBoxFormat() const
-{
-    DBG_ASSERT( GetFrm() != NULL, "no frame?" );
-    DBG_ASSERT( GetFrm()->IsCellFrm(), "no cell frame?" );
-
-    const SwCellFrm* pCellFrm = static_cast<const SwCellFrm*>( GetFrm() );
-    return pCellFrm->GetTabBox()->GetFrmFmt();
-}
-
-//Implement TableCell currentValue
-uno::Any SwAccessibleCell::getCurrentValue( )
-    throw( uno::RuntimeException )
-{
-	vos::OGuard aGuard(Application::GetSolarMutex());
-	CHECK_FOR_DEFUNC( XAccessibleValue );
-
-    uno::Any aAny;
-
-    const SwCellFrm* pCellFrm = static_cast<const SwCellFrm*>( GetFrm() );
-    const SwStartNode *pSttNd = pCellFrm->GetTabBox()->GetSttNd();
-	if( pSttNd )
-	{
-		::rtl::OUString strRet;
-		SwNodeIndex aCntntIdx( *pSttNd, 0 );
-		SwCntntNode* pCNd=NULL;
-		for(int nIndex = 0 ;
-			0 != ( pCNd = pSttNd->GetNodes().GoNext( &aCntntIdx ) ) &&
-			aCntntIdx.GetIndex() < pSttNd->EndOfSectionIndex();
-			++nIndex )
-		{
-			if(pCNd && pCNd->IsTxtNode())
-			{
-				if (0 != nIndex)
-				{
-					strRet += ::rtl::OUString::createFromAscii(" ");
-				}
-				strRet +=((SwTxtNode*)pCNd)->GetTxt();
-			}
-		}
-		aAny <<= strRet;
-	}
-    return aAny;
-}
-
-sal_Bool SwAccessibleCell::setCurrentValue( const uno::Any& aNumber )
-    throw( uno::RuntimeException )
-{
-	vos::OGuard aGuard(Application::GetSolarMutex());
-	CHECK_FOR_DEFUNC( XAccessibleValue );
-
-    double fValue = 0;
-    sal_Bool bValid = (aNumber >>= fValue);
-    if( bValid )
-    {
-        SwTblBoxValue aValue( fValue );
-        GetTblBoxFormat()->SetFmtAttr( aValue );
-    }
-    return bValid;
-}
 
 uno::Any SwAccessibleCell::getMaximumValue( )
     throw( uno::RuntimeException )

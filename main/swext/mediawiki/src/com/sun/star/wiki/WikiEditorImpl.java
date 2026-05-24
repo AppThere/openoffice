@@ -84,132 +84,6 @@ public final class WikiEditorImpl extends WeakBase
 
     private String m_aFilterName;
 
-    public WikiEditorImpl( XComponentContext xContext )
-    {
-        // Helper.trustAllSSL();
-        m_xContext = xContext;
-        m_aSettings = Settings.getSettings( m_xContext );
-    };
-
-    public static XSingleComponentFactory __getComponentFactory( String sImplementationName )
-    {
-        XSingleComponentFactory xFactory = null;
-
-        if ( sImplementationName.equals( m_implementationName ) )
-            xFactory = Factory.createComponentFactory( WikiEditorImpl.class, m_serviceNames );
-        else if ( sImplementationName.equals( WikiOptionsEventHandlerImpl.m_sImplementationName ) )
-            xFactory = Factory.createComponentFactory( WikiOptionsEventHandlerImpl.class,
-                                                       WikiOptionsEventHandlerImpl.m_pServiceNames );
-
-        return xFactory;
-    }
-
-    public static boolean __writeRegistryServiceInfo( XRegistryKey xRegistryKey )
-    {
-        boolean bResult = Factory.writeRegistryServiceInfo( m_implementationName,
-                                                            m_serviceNames,
-                                                            xRegistryKey );
-        return ( bResult && Factory.writeRegistryServiceInfo( WikiOptionsEventHandlerImpl.m_sImplementationName,
-                                                              WikiOptionsEventHandlerImpl.m_pServiceNames,
-                                                              xRegistryKey ) );
-    }
-
-    // com.sun.star.lang.XServiceInfo:
-    public String getImplementationName()
-    {
-         return m_implementationName;
-    }
-
-    public boolean supportsService( String sService )
-    {
-        int len = m_serviceNames.length;
-
-        for( int i=0; i < len; i++ )
-        {
-            if ( sService.equals( m_serviceNames[i] ))
-                return true;
-        }
-        return false;
-    }
-
-    public String[] getSupportedServiceNames()
-    {
-        return m_serviceNames;
-    }
-
-
-    private XSelectionSupplier m_sel;
-    private XController m_ctrl;
-    private boolean m_bInitialized;
-    public synchronized void initialize( Object[] args ) throws com.sun.star.uno.Exception
-    {
-        if ( m_bInitialized )
-        {
-            //logger.log( Level.SEVERE, "Extension instance was initialized again" );
-        }
-        if ( args.length > 0 )
-        {
-            m_bInitialized = true;
-            m_xFrame = ( XFrame )UnoRuntime.queryInterface( XFrame.class, args[0] );
-            // become close listener
-            XCloseBroadcaster cb = ( XCloseBroadcaster )UnoRuntime.queryInterface(
-                XCloseBroadcaster.class, m_xFrame );
-        }
-    }
-
-
-
-    public void dispatch(
-        final com.sun.star.util.URL aURL,
-        com.sun.star.beans.PropertyValue[] propertyValue )
-    {
-        final com.sun.star.util.URL myURL = aURL;
-        //logger.log( Level.INFO, "received dispatch request for: "+aURL.Complete );
-        if ( aURL.Protocol.compareTo( protocolName ) == 0 )
-        {
-            /*
-            synchronized( this )
-            {
-                if( m_bClosing ) return;
-                else m_bActive = true;
-            }
-             **/
-
-            try
-            {
-                if ( myURL.Path.compareTo( "send" ) == 0 )
-                {
-                    sendArticle();
-                }
-            } catch( java.lang.Throwable t )
-            {
-                //logger.log( Level.WARNING, "exception while handling dispatch", t );
-            }
-
-            /*
-            synchronized( this )
-            {
-                m_bActive = false;
-                // if we became owner while we were active
-                // we are responsible for closing the m_xFrame now
-                if ( m_bOwner && m_xFrame != null )
-                {
-                    try
-                    {
-                        XCloseable xclose = ( XCloseable )UnoRuntime.queryInterface(
-                            XCloseable.class, m_xFrame );
-                        xclose.close( true );
-                    } catch ( CloseVetoException cve )
-                    {
-                        logger.log( Level.SEVERE, "cannot close owned frame" );
-                    }
-                    // relase reference to the m_xFrame;
-                    m_xFrame = null;
-                }
-            }
-             */
-        }
-    }
 
 
     public com.sun.star.frame.XDispatch queryDispatch(
@@ -228,18 +102,6 @@ public final class WikiEditorImpl extends WeakBase
             }
     }
 
-    public XDispatch[] queryDispatches( DispatchDescriptor[] seqDescripts )
-    {
-        int nCount = seqDescripts.length;
-        XDispatch[] lDispatcher = new XDispatch[nCount];
-
-        for( int i=0; i<nCount; ++i )
-            lDispatcher[i] = queryDispatch(
-                seqDescripts[i].FeatureURL,
-                seqDescripts[i].FrameName,
-                seqDescripts[i].SearchFlags );
-        return lDispatcher;
-   }
 
 
     public void removeStatusListener(
@@ -259,18 +121,6 @@ public final class WikiEditorImpl extends WeakBase
         callStatusListener( urlstring, listener );
     }
 
-    public void callStatusListeners()
-    {
-        Set entries = m_statusListeners.entrySet();
-        Iterator iter = entries.iterator();
-        while ( iter.hasNext() )
-        {
-            Map.Entry entry = ( Map.Entry ) iter.next();
-            String uristring = ( String ) entry.getKey();
-            XStatusListener listener = ( XStatusListener ) entry.getValue();
-            callStatusListener( uristring, listener );
-        }
-    }
 
     public void callStatusListener( String uristring, XStatusListener listener )
     {
@@ -279,10 +129,6 @@ public final class WikiEditorImpl extends WeakBase
 
             URI uri = new URI( uristring );
 
-            // check whether any blogs are live...
-            setListenerState( listener, "command", false );
-        } catch ( URISyntaxException ex )
-        {
             ex.printStackTrace();
         }
     }
@@ -308,35 +154,6 @@ public final class WikiEditorImpl extends WeakBase
                     XController xController = m_xFrame.getController();
                     if ( xController != null )
                         m_xModel = xController.getModel();
-                }
-
-                if ( m_xModel != null )
-                {
-                    // The related Wiki filter must be detected from the typename
-                    String aServiceName = Helper.GetDocServiceName( m_xContext, m_xModel );
-                    m_aFilterName = Helper.GetFilterName( m_xContext, "MediaWiki", aServiceName );
-
-                    if ( m_aFilterName == null || m_aFilterName.length() == 0 )
-                    {
-                        Helper.ShowError( m_xContext,
-                                          (XWindowPeer)UnoRuntime.queryInterface( XWindowPeer.class, m_xFrame.getContainerWindow() ),
-                                          Helper.DLG_SENDTITLE,
-                                          Helper.NOWIKIFILTER_ERROR,
-                                          null,
-                                          false );
-                        throw new com.sun.star.uno.RuntimeException();
-                    }
-
-                    m_aSettings.loadConfiguration(); // throw away all the noncommited changes
-                    // show the send dialog
-                    aSendDialog = new WikiPropDialog( m_xContext, "vnd.sun.star.script:WikiEditor.SendToMediaWiki?location=application", this );
-                    aSendDialog.fillWikiList();
-                    aSendDialog.SetWikiTitle( Helper.GetDocTitle( m_xModel ) );
-                    aSendDialog.show(); // triggers the sending
-                }
-            }
-            catch ( Exception e )
-            {
                 // TODO: Error handling here
                 e.printStackTrace();
             }
@@ -348,124 +165,4 @@ public final class WikiEditorImpl extends WeakBase
         }
     }
 
-    public boolean SendArticleImpl( WikiPropDialog aSendDialog, Hashtable aWikiSetting )
-    {
-        boolean bResult = false;
-
-        if ( aSendDialog != null )
-        {
-            String sTemp2Url = null;
-
-            try
-            {
-                // TODO: stop progress spinning
-                WikiArticle aArticle = new WikiArticle( m_xContext, aSendDialog.GetWikiTitle(), aWikiSetting, true, aSendDialog );
-
-                boolean bAllowSending = true;
-                if ( !aArticle.NotExist() )
-                {
-                    // ask whether creation of a new page is allowed
-                    aSendDialog.SetThrobberActive( false );
-                    bAllowSending = Helper.ShowError(
-                                      m_xContext,
-                                      (XWindowPeer)UnoRuntime.queryInterface( XWindowPeer.class, m_xFrame.getContainerWindow() ),
-                                      Helper.DLG_SENDTITLE,
-                                      Helper.DLG_WIKIPAGEEXISTS_LABEL1,
-                                      aSendDialog.GetWikiTitle(),
-                                      true );
-                    aSendDialog.SetThrobberActive( true );
-                }
-
-                if ( bAllowSending )
-                {
-                    PropertyValue[] lProperties = new PropertyValue[2];
-                    lProperties[0]       = new PropertyValue();
-                    lProperties[0].Name  = "FilterName";
-                    lProperties[0].Value = m_aFilterName;
-                    lProperties[1]       = new PropertyValue();
-                    lProperties[1].Name  = "Overwrite";
-                    lProperties[1].Value = new Boolean( true );
-
-                    sTemp2Url = Helper.CreateTempFile( m_xContext );
-
-                    XStorable xStore = ( com.sun.star.frame.XStorable )UnoRuntime.queryInterface ( XStorable.class, m_xModel );
-                    if ( xStore == null )
-                        throw new com.sun.star.uno.RuntimeException();
-
-                    xStore.storeToURL( sTemp2Url, lProperties );
-                    String sWikiCode = Helper.EachLine( sTemp2Url );
-
-                    if ( aArticle.setArticle( sWikiCode, aSendDialog.m_sWikiComment, aSendDialog.m_bWikiMinorEdit ) )
-                    {
-                        bResult = true;
-                        Object desktop = m_xContext.getServiceManager().createInstanceWithContext( "com.sun.star.frame.Desktop", m_xContext );
-                        XDesktop xDesktop = ( XDesktop ) UnoRuntime.queryInterface( com.sun.star.frame.XDesktop.class, desktop );
-                        Helper.SetDocTitle( m_xModel, aArticle.GetTitle() );
-                        Hashtable aDocInfo = new Hashtable();
-                        aDocInfo.put( "Doc", aArticle.GetTitle() );
-                        aDocInfo.put( "Url", aArticle.GetMainURL() );
-                        aDocInfo.put( "CompleteUrl", aArticle.GetMainURL() + aArticle.GetTitle() );
-                        m_aSettings.addWikiDoc( aDocInfo );
-                        m_aSettings.storeConfiguration();
-                    }
-                    else
-                    {
-                        Helper.ShowError( m_xContext,
-                                          (XWindowPeer)UnoRuntime.queryInterface( XWindowPeer.class, m_xFrame.getContainerWindow() ),
-                                          Helper.DLG_SENDTITLE,
-                                          Helper.GENERALSEND_ERROR,
-                                          null,
-                                          false );
-                    }
-                }
-            }
-            catch( WikiCancelException ec )
-            {
-                // nothing to do, the sending was canceled
-            }
-            catch( SSLException essl )
-            {
-                if ( Helper.IsConnectionAllowed() )
-                {
-                    // report the error only if sending was not canceled
-                    Helper.ShowError( m_xContext,
-                                      (XWindowPeer)UnoRuntime.queryInterface( XWindowPeer.class, m_xFrame.getContainerWindow() ),
-                                      Helper.DLG_SENDTITLE,
-                                      Helper.UNKNOWNCERT_ERROR,
-                                      null,
-                                      false );
-                }
-            }
-            catch( Exception e )
-            {
-                if ( Helper.IsConnectionAllowed() )
-                {
-                    // report the error only if sending was not canceled
-                    Helper.ShowError( m_xContext,
-                                      (XWindowPeer)UnoRuntime.queryInterface( XWindowPeer.class, m_xFrame.getContainerWindow() ),
-                                      Helper.DLG_SENDTITLE,
-                                      Helper.GENERALSEND_ERROR,
-                                      null,
-                                      false );
-                }
-                e.printStackTrace();
-            }
-
-            if ( sTemp2Url != null )
-            {
-                try
-                {
-                    // remove the temporary file
-                    File aFile = new File( new URI( sTemp2Url ) );
-                    aFile.delete();
-                }
-                catch ( java.lang.Exception e )
-                {
-                    e.printStackTrace();
-                }
-            }
-        }
-
-        return bResult;
-    }
 }

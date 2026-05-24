@@ -44,46 +44,13 @@ SwScriptFieldType::SwScriptFieldType( SwDoc* pD )
 	: SwFieldType( RES_SCRIPTFLD ), pDoc( pD )
 {}
 
-SwFieldType* SwScriptFieldType::Copy() const
-{
-	return new SwScriptFieldType( pDoc );
-}
-
-
-/*--------------------------------------------------------------------
-	Beschreibung: SwScriptField
- --------------------------------------------------------------------*/
-
-SwScriptField::SwScriptField( SwScriptFieldType* pInitType,
-								const String& rType, const String& rCode,
-								sal_Bool bURL )
-	: SwField( pInitType ), sType( rType ), sCode( rCode ), bCodeURL( bURL )
-{
-}
-
-String SwScriptField::GetDescription() const
-{
-    return SW_RES(STR_SCRIPT);
-}
 
 String SwScriptField::Expand() const
 {
 	return aEmptyStr;
 }
 
-SwField* SwScriptField::Copy() const
-{
-	return new SwScriptField( (SwScriptFieldType*)GetTyp(), sType, sCode, bCodeURL );
-}
 
-/*--------------------------------------------------------------------
-	Beschreibung: Type setzen
- --------------------------------------------------------------------*/
-
-void SwScriptField::SetPar1( const String& rStr )
-{
-	sType = rStr;
-}
 
 const String& SwScriptField::GetPar1() const
 {
@@ -99,11 +66,6 @@ void SwScriptField::SetPar2( const String& rStr )
 	sCode = rStr;
 }
 
-
-String SwScriptField::GetPar2() const
-{
-	return sCode;
-}
 /*-----------------05.03.98 15:00-------------------
 
 --------------------------------------------------*/

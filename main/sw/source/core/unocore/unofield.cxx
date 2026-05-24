@@ -122,284 +122,11 @@ static const sal_uInt16 aDocInfoSubTypeFromService[] =
 	DI_TITEL,					//PROPERTY_MAP_FLDTYP_DOCINFO_TITLE
 	DI_DOCNO					//PROPERTY_MAP_FLDTYP_DOCINFO_REVISION
 };
-struct ServiceIdResId
-{
-	sal_uInt16 nResId;
-	sal_uInt16 nServiceId;
-};
-static const ServiceIdResId aServiceToRes[] =
-{
-	{RES_DATETIMEFLD, 	SW_SERVICE_FIELDTYPE_DATETIME				},
-	{RES_USERFLD, 		SW_SERVICE_FIELDTYPE_USER                   },
-	{RES_SETEXPFLD, 		SW_SERVICE_FIELDTYPE_SET_EXP            }    ,
-	{RES_GETEXPFLD, 		SW_SERVICE_FIELDTYPE_GET_EXP            }    ,
-	{RES_FILENAMEFLD, 	SW_SERVICE_FIELDTYPE_FILE_NAME              },
-	{RES_PAGENUMBERFLD, 	SW_SERVICE_FIELDTYPE_PAGE_NUM           }    ,
-	{RES_AUTHORFLD, 		SW_SERVICE_FIELDTYPE_AUTHOR             }    ,
-	{RES_CHAPTERFLD, 	SW_SERVICE_FIELDTYPE_CHAPTER                },
-	{RES_GETREFFLD, 		SW_SERVICE_FIELDTYPE_GET_REFERENCE      }    ,
-	{RES_HIDDENTXTFLD, 	SW_SERVICE_FIELDTYPE_CONDITIONED_TEXT       },
-	{RES_POSTITFLD, 		SW_SERVICE_FIELDTYPE_ANNOTATION         }    ,
-	{RES_INPUTFLD, 		SW_SERVICE_FIELDTYPE_INPUT                  },
-	{RES_MACROFLD, 		SW_SERVICE_FIELDTYPE_MACRO                  },
-	{RES_DDEFLD, 		SW_SERVICE_FIELDTYPE_DDE                    },
-	{RES_HIDDENPARAFLD, 	SW_SERVICE_FIELDTYPE_HIDDEN_PARA        }    ,
-	{RES_DOCINFOFLD, 	SW_SERVICE_FIELDTYPE_DOC_INFO               },
-	{RES_TEMPLNAMEFLD, 	SW_SERVICE_FIELDTYPE_TEMPLATE_NAME          },
-	{RES_EXTUSERFLD, 	SW_SERVICE_FIELDTYPE_USER_EXT               },
-	{RES_REFPAGESETFLD, 	SW_SERVICE_FIELDTYPE_REF_PAGE_SET       }    ,
-	{RES_REFPAGEGETFLD, 	SW_SERVICE_FIELDTYPE_REF_PAGE_GET       }    ,
-	{RES_JUMPEDITFLD, 	SW_SERVICE_FIELDTYPE_JUMP_EDIT              },
-	{RES_SCRIPTFLD, 		SW_SERVICE_FIELDTYPE_SCRIPT             }    ,
-	{RES_DBNEXTSETFLD, 	SW_SERVICE_FIELDTYPE_DATABASE_NEXT_SET      },
-	{RES_DBNUMSETFLD, 	SW_SERVICE_FIELDTYPE_DATABASE_NUM_SET       },
-	{RES_DBSETNUMBERFLD, SW_SERVICE_FIELDTYPE_DATABASE_SET_NUM      } ,
-	{RES_DBFLD, 			SW_SERVICE_FIELDTYPE_DATABASE           }    ,
-	{RES_DBNAMEFLD,		SW_SERVICE_FIELDTYPE_DATABASE_NAME          },
-	{RES_DOCSTATFLD, 	SW_SERVICE_FIELDTYPE_PAGE_COUNT             },
-	{RES_DOCSTATFLD, 	SW_SERVICE_FIELDTYPE_PARAGRAPH_COUNT        },
-	{RES_DOCSTATFLD, 	SW_SERVICE_FIELDTYPE_WORD_COUNT             },
-	{RES_DOCSTATFLD, 	SW_SERVICE_FIELDTYPE_CHARACTER_COUNT        },
-	{RES_DOCSTATFLD, 	SW_SERVICE_FIELDTYPE_TABLE_COUNT            },
-	{RES_DOCSTATFLD, 	SW_SERVICE_FIELDTYPE_GRAPHIC_OBJECT_COUNT   },
-	{RES_DOCSTATFLD, 	SW_SERVICE_FIELDTYPE_EMBEDDED_OBJECT_COUNT  },
-	{RES_DOCINFOFLD, 	SW_SERVICE_FIELDTYPE_DOCINFO_CHANGE_AUTHOR  },
-	{RES_DOCINFOFLD,		SW_SERVICE_FIELDTYPE_DOCINFO_CHANGE_DATE_TIME},
-	{RES_DOCINFOFLD,		SW_SERVICE_FIELDTYPE_DOCINFO_EDIT_TIME       },
-	{RES_DOCINFOFLD,		SW_SERVICE_FIELDTYPE_DOCINFO_DESCRIPTION     },
-	{RES_DOCINFOFLD,		SW_SERVICE_FIELDTYPE_DOCINFO_CREATE_AUTHOR   },
-	{RES_DOCINFOFLD,		SW_SERVICE_FIELDTYPE_DOCINFO_CREATE_DATE_TIME},
-	{RES_DOCINFOFLD,		SW_SERVICE_FIELDTYPE_DOCINFO_CUSTOM          },
-	{RES_DOCINFOFLD,		SW_SERVICE_FIELDTYPE_DOCINFO_PRINT_AUTHOR    },
-	{RES_DOCINFOFLD,		SW_SERVICE_FIELDTYPE_DOCINFO_PRINT_DATE_TIME },
-	{RES_DOCINFOFLD,		SW_SERVICE_FIELDTYPE_DOCINFO_KEY_WORDS       },
-	{RES_DOCINFOFLD,		SW_SERVICE_FIELDTYPE_DOCINFO_SUBJECT         },
-	{RES_DOCINFOFLD,		SW_SERVICE_FIELDTYPE_DOCINFO_TITLE           },
-	{RES_INPUTFLD, 		SW_SERVICE_FIELDTYPE_INPUT_USER                  },
-	{RES_HIDDENTXTFLD, 	SW_SERVICE_FIELDTYPE_HIDDEN_TEXT                 },
-	{RES_AUTHORITY, 	SW_SERVICE_FIELDTYPE_BIBLIOGRAPHY                },
-	{RES_COMBINED_CHARS,	SW_SERVICE_FIELDTYPE_COMBINED_CHARACTERS	 },
-	{RES_DROPDOWN,	SW_SERVICE_FIELDTYPE_DROPDOWN	                     },
-    {RES_TABLEFLD,      SW_SERVICE_FIELDTYPE_TABLE_FORMULA              },
-	{USHRT_MAX,			USHRT_MAX                                        }
-};
-//-----------------------------------------------------------------
-sal_uInt16 lcl_ServiceIdToResId(sal_uInt16 nServiceId)
-{
-	const ServiceIdResId* pMap = aServiceToRes;
-	while( USHRT_MAX != pMap->nServiceId && nServiceId != pMap->nServiceId )
-			++pMap;
-#ifdef DBG_UTIL
-	if( USHRT_MAX == pMap->nServiceId )
-		DBG_ERROR("service id not found");
-#endif
-	return pMap->nResId;
-}
-//-----------------------------------------------------------------
-sal_uInt16 lcl_GetServiceForField( const SwField& rFld )
-{
-	sal_uInt16 nWhich = rFld.Which(), nSrvId = USHRT_MAX;
-	//special handling for some fields
-	switch( nWhich )
-	{
-	case RES_INPUTFLD:
-		if( INP_USR == (rFld.GetSubType() & 0x00ff) )
-			nSrvId = SW_SERVICE_FIELDTYPE_INPUT_USER;
-		break;
-
-	case RES_DOCINFOFLD:
-		{
-			sal_uInt16 nSubType = rFld.GetSubType();
-			switch( (nSubType & 0xff))
-			{
-			case DI_CHANGE:
-				nSrvId = ((nSubType&0x300) == DI_SUB_AUTHOR)
-						? SW_SERVICE_FIELDTYPE_DOCINFO_CHANGE_AUTHOR
-						: SW_SERVICE_FIELDTYPE_DOCINFO_CHANGE_DATE_TIME;
-				break;
-			case DI_CREATE:
-				nSrvId = ((nSubType&0x300) == DI_SUB_AUTHOR)
-						? SW_SERVICE_FIELDTYPE_DOCINFO_CREATE_AUTHOR
-						: SW_SERVICE_FIELDTYPE_DOCINFO_CREATE_DATE_TIME;
-				break;
-			case DI_PRINT:
-				nSrvId = ((nSubType&0x300) == DI_SUB_AUTHOR)
-						? SW_SERVICE_FIELDTYPE_DOCINFO_PRINT_AUTHOR
-						: SW_SERVICE_FIELDTYPE_DOCINFO_PRINT_DATE_TIME;
-				break;
-			case DI_EDIT:	nSrvId = SW_SERVICE_FIELDTYPE_DOCINFO_EDIT_TIME;break;
-			case DI_COMMENT:nSrvId = SW_SERVICE_FIELDTYPE_DOCINFO_DESCRIPTION;break;
-			case DI_KEYS:   nSrvId = SW_SERVICE_FIELDTYPE_DOCINFO_KEY_WORDS;break;
-			case DI_THEMA:  nSrvId = SW_SERVICE_FIELDTYPE_DOCINFO_SUBJECT;	break;
-			case DI_TITEL:  nSrvId = SW_SERVICE_FIELDTYPE_DOCINFO_TITLE;	break;
-			case DI_DOCNO:  nSrvId = SW_SERVICE_FIELDTYPE_DOCINFO_REVISION;	break;
-			case DI_CUSTOM: nSrvId = SW_SERVICE_FIELDTYPE_DOCINFO_CUSTOM;	break;
-			}
-		}
-		break;
-
-	case RES_HIDDENTXTFLD:
-		nSrvId = TYP_CONDTXTFLD == rFld.GetSubType()
-						? SW_SERVICE_FIELDTYPE_CONDITIONED_TEXT
-						: SW_SERVICE_FIELDTYPE_HIDDEN_TEXT;
-		break;
-
-	case RES_DOCSTATFLD:
-		{
-			switch( rFld.GetSubType() )
-			{
-			case DS_PAGE: nSrvId = SW_SERVICE_FIELDTYPE_PAGE_COUNT; break;
-			case DS_PARA: nSrvId = SW_SERVICE_FIELDTYPE_PARAGRAPH_COUNT; break;
-			case DS_WORD: nSrvId = SW_SERVICE_FIELDTYPE_WORD_COUNT     ; break;
-			case DS_CHAR: nSrvId = SW_SERVICE_FIELDTYPE_CHARACTER_COUNT; break;
-			case DS_TBL:  nSrvId = SW_SERVICE_FIELDTYPE_TABLE_COUNT    ; break;
-			case DS_GRF:  nSrvId = SW_SERVICE_FIELDTYPE_GRAPHIC_OBJECT_COUNT; break;
-			case DS_OLE:  nSrvId = SW_SERVICE_FIELDTYPE_EMBEDDED_OBJECT_COUNT; break;
-			}
-		}
-		break;
-	}
-	if( USHRT_MAX == nSrvId )
-	{
-		for( const ServiceIdResId* pMap = aServiceToRes;
-				USHRT_MAX != pMap->nResId; ++pMap )
-			if( nWhich == pMap->nResId )
-			{
-				nSrvId = pMap->nServiceId;
-				break;
-			}
-	}
-#ifdef DBG_UTIL
-	if( USHRT_MAX == nSrvId )
-		DBG_ERROR("resid not found");
-#endif
-	return nSrvId;
-}
-
 sal_uInt16 lcl_GetPropMapIdForFieldType( sal_uInt16 nWhich )
 {
 	sal_uInt16 nId;
 	switch( nWhich )
 	{
-	case RES_USERFLD:	nId = PROPERTY_MAP_FLDMSTR_USER;			break;
-	case RES_DBFLD:		nId = PROPERTY_MAP_FLDMSTR_DATABASE;		break;
-	case RES_SETEXPFLD:	nId = PROPERTY_MAP_FLDMSTR_SET_EXP;			break;
-	case RES_DDEFLD:	nId = PROPERTY_MAP_FLDMSTR_DDE;				break;
-	case RES_AUTHORITY:	nId = PROPERTY_MAP_FLDMSTR_BIBLIOGRAPHY;	break;
-	default:			nId = PROPERTY_MAP_FLDMSTR_DUMMY0;
-	}
-	return nId;
-}
-
-
-sal_uInt16 GetFieldTypeMId( const OUString& rProperty, const SwFieldType& rTyp )
-{
-	sal_uInt16 nId = lcl_GetPropMapIdForFieldType( rTyp.Which() );
-    const SfxItemPropertySet* pSet = aSwMapProvider.GetPropertySet( nId );
-    if( !pSet )
-		nId = USHRT_MAX;
-	else
-    {
-        const SfxItemPropertySimpleEntry* pEntry = pSet->getPropertyMap()->getByName(rProperty);
-        nId = pEntry ? pEntry->nWID : USHRT_MAX;
-    }
-	return nId;
-}
-
-sal_uInt16 lcl_GetPropertyMapOfService( sal_uInt16 nServiceId )
-{
-	sal_uInt16 nRet;
-	switch ( nServiceId)
-	{
-	case SW_SERVICE_FIELDTYPE_DATETIME: nRet = PROPERTY_MAP_FLDTYP_DATETIME; break;
-	case SW_SERVICE_FIELDTYPE_USER: nRet = PROPERTY_MAP_FLDTYP_USER; break;
-	case SW_SERVICE_FIELDTYPE_SET_EXP: nRet = PROPERTY_MAP_FLDTYP_SET_EXP; break;
-	case SW_SERVICE_FIELDTYPE_GET_EXP: nRet = PROPERTY_MAP_FLDTYP_GET_EXP; break;
-	case SW_SERVICE_FIELDTYPE_FILE_NAME: nRet = PROPERTY_MAP_FLDTYP_FILE_NAME; break;
-	case SW_SERVICE_FIELDTYPE_PAGE_NUM: nRet = PROPERTY_MAP_FLDTYP_PAGE_NUM; break;
-	case SW_SERVICE_FIELDTYPE_AUTHOR: nRet = PROPERTY_MAP_FLDTYP_AUTHOR; break;
-	case SW_SERVICE_FIELDTYPE_CHAPTER: nRet = PROPERTY_MAP_FLDTYP_CHAPTER; break;
-	case SW_SERVICE_FIELDTYPE_GET_REFERENCE: nRet = PROPERTY_MAP_FLDTYP_GET_REFERENCE; break;
-	case SW_SERVICE_FIELDTYPE_CONDITIONED_TEXT: nRet = PROPERTY_MAP_FLDTYP_CONDITIONED_TEXT; break;
-	case SW_SERVICE_FIELDTYPE_ANNOTATION: nRet = PROPERTY_MAP_FLDTYP_ANNOTATION; break;
-	case SW_SERVICE_FIELDTYPE_INPUT_USER:
-	case SW_SERVICE_FIELDTYPE_INPUT: nRet = PROPERTY_MAP_FLDTYP_INPUT; break;
-	case SW_SERVICE_FIELDTYPE_MACRO: nRet = PROPERTY_MAP_FLDTYP_MACRO; break;
-	case SW_SERVICE_FIELDTYPE_DDE: nRet = PROPERTY_MAP_FLDTYP_DDE; break;
-	case SW_SERVICE_FIELDTYPE_HIDDEN_PARA: nRet = PROPERTY_MAP_FLDTYP_HIDDEN_PARA; break;
-	case SW_SERVICE_FIELDTYPE_DOC_INFO: nRet = PROPERTY_MAP_FLDTYP_DOC_INFO; break;
-	case SW_SERVICE_FIELDTYPE_TEMPLATE_NAME: nRet = PROPERTY_MAP_FLDTYP_TEMPLATE_NAME; break;
-	case SW_SERVICE_FIELDTYPE_USER_EXT: nRet = PROPERTY_MAP_FLDTYP_USER_EXT; break;
-	case SW_SERVICE_FIELDTYPE_REF_PAGE_SET: nRet = PROPERTY_MAP_FLDTYP_REF_PAGE_SET; break;
-	case SW_SERVICE_FIELDTYPE_REF_PAGE_GET: nRet = PROPERTY_MAP_FLDTYP_REF_PAGE_GET; break;
-	case SW_SERVICE_FIELDTYPE_JUMP_EDIT: nRet = PROPERTY_MAP_FLDTYP_JUMP_EDIT; break;
-	case SW_SERVICE_FIELDTYPE_SCRIPT: nRet = PROPERTY_MAP_FLDTYP_SCRIPT; break;
-	case SW_SERVICE_FIELDTYPE_DATABASE_NEXT_SET: nRet = PROPERTY_MAP_FLDTYP_DATABASE_NEXT_SET; break;
-	case SW_SERVICE_FIELDTYPE_DATABASE_NUM_SET: nRet = PROPERTY_MAP_FLDTYP_DATABASE_NUM_SET; break;
-	case SW_SERVICE_FIELDTYPE_DATABASE_SET_NUM: nRet = PROPERTY_MAP_FLDTYP_DATABASE_SET_NUM; break;
-	case SW_SERVICE_FIELDTYPE_DATABASE: nRet = PROPERTY_MAP_FLDTYP_DATABASE; break;
-	case SW_SERVICE_FIELDTYPE_DATABASE_NAME: nRet = PROPERTY_MAP_FLDTYP_DATABASE_NAME; break;
-	case SW_SERVICE_FIELDTYPE_TABLE_FORMULA: nRet = PROPERTY_MAP_FLDTYP_TABLE_FORMULA; break;
-	case SW_SERVICE_FIELDTYPE_PAGE_COUNT:
-	case SW_SERVICE_FIELDTYPE_PARAGRAPH_COUNT:
-	case SW_SERVICE_FIELDTYPE_WORD_COUNT:
-	case SW_SERVICE_FIELDTYPE_CHARACTER_COUNT:
-	case SW_SERVICE_FIELDTYPE_TABLE_COUNT:
-	case SW_SERVICE_FIELDTYPE_GRAPHIC_OBJECT_COUNT:
-	case SW_SERVICE_FIELDTYPE_EMBEDDED_OBJECT_COUNT: nRet = PROPERTY_MAP_FLDTYP_DOCSTAT; break;
-	case SW_SERVICE_FIELDTYPE_DOCINFO_CHANGE_AUTHOR:
-	case SW_SERVICE_FIELDTYPE_DOCINFO_CREATE_AUTHOR:
-	case SW_SERVICE_FIELDTYPE_DOCINFO_PRINT_AUTHOR: nRet = PROPERTY_MAP_FLDTYP_DOCINFO_AUTHOR; break;
-	case SW_SERVICE_FIELDTYPE_DOCINFO_CHANGE_DATE_TIME:
-	case SW_SERVICE_FIELDTYPE_DOCINFO_CREATE_DATE_TIME:
-	case SW_SERVICE_FIELDTYPE_DOCINFO_PRINT_DATE_TIME: nRet = PROPERTY_MAP_FLDTYP_DOCINFO_DATE_TIME; break;
-	case SW_SERVICE_FIELDTYPE_DOCINFO_EDIT_TIME: nRet = PROPERTY_MAP_FLDTYP_DOCINFO_EDIT_TIME; break;
-	case SW_SERVICE_FIELDTYPE_DOCINFO_CUSTOM: nRet = PROPERTY_MAP_FLDTYP_DOCINFO_CUSTOM; break;
-	case SW_SERVICE_FIELDTYPE_DOCINFO_DESCRIPTION:
-	case SW_SERVICE_FIELDTYPE_DOCINFO_KEY_WORDS:
-	case SW_SERVICE_FIELDTYPE_DOCINFO_SUBJECT:
-	case SW_SERVICE_FIELDTYPE_DOCINFO_TITLE: nRet = PROPERTY_MAP_FLDTYP_DOCINFO_MISC; break;
-	case SW_SERVICE_FIELDTYPE_DOCINFO_REVISION: nRet = PROPERTY_MAP_FLDTYP_DOCINFO_REVISION; break;
-	case SW_SERVICE_FIELDTYPE_BIBLIOGRAPHY: nRet = PROPERTY_MAP_FLDTYP_BIBLIOGRAPHY; break;
-	case SW_SERVICE_FIELDTYPE_DUMMY_0:
-	case SW_SERVICE_FIELDTYPE_COMBINED_CHARACTERS: nRet = PROPERTY_MAP_FLDTYP_COMBINED_CHARACTERS; break;
-	case SW_SERVICE_FIELDTYPE_DROPDOWN: nRet = PROPERTY_MAP_FLDTYP_DROPDOWN; break;
-	case SW_SERVICE_FIELDTYPE_DUMMY_4:
-	case SW_SERVICE_FIELDTYPE_DUMMY_5:
-	case SW_SERVICE_FIELDTYPE_DUMMY_6:
-	case SW_SERVICE_FIELDTYPE_DUMMY_7:
-                nRet = PROPERTY_MAP_FLDTYP_DUMMY_0; break;
-	case SW_SERVICE_FIELDMASTER_USER: nRet = PROPERTY_MAP_FLDMSTR_USER; break;
-	case SW_SERVICE_FIELDMASTER_DDE: nRet = PROPERTY_MAP_FLDMSTR_DDE; break;
-	case SW_SERVICE_FIELDMASTER_SET_EXP: nRet = PROPERTY_MAP_FLDMSTR_SET_EXP; break;
-	case SW_SERVICE_FIELDMASTER_DATABASE: nRet = PROPERTY_MAP_FLDMSTR_DATABASE; break;
-	case SW_SERVICE_FIELDMASTER_BIBLIOGRAPHY: nRet = PROPERTY_MAP_FLDMSTR_BIBLIOGRAPHY; break;
-	case SW_SERVICE_FIELDMASTER_DUMMY2:
-	case SW_SERVICE_FIELDMASTER_DUMMY3:
-	case SW_SERVICE_FIELDMASTER_DUMMY4:
-	case SW_SERVICE_FIELDMASTER_DUMMY5: nRet = PROPERTY_MAP_FLDMSTR_DUMMY0; break;
-	case SW_SERVICE_FIELDTYPE_HIDDEN_TEXT: nRet = PROPERTY_MAP_FLDTYP_HIDDEN_TEXT; break;
-	default:
-		DBG_ERROR( "wrong service id" );
-		nRet = USHRT_MAX;
-	}
-	return nRet;
-}
-
-/******************************************************************
- * SwXFieldMaster
- ******************************************************************/
-TYPEINIT1(SwXFieldMaster, SwClient);
-
-const uno::Sequence< sal_Int8 > & SwXFieldMaster::getUnoTunnelId()
-{
-    static uno::Sequence< sal_Int8 > aSeq = ::CreateUnoTunnelId();
-	return aSeq;
-}
-
-sal_Int64 SAL_CALL SwXFieldMaster::getSomething( const uno::Sequence< sal_Int8 >& rId )
-	throw(uno::RuntimeException)
-{
     if( rId.getLength() == 16
         && 0 == rtl_compareMemory( getUnoTunnelId().getConstArray(),
 										rId.getConstArray(), 16 ) )
@@ -456,11 +183,6 @@ uno::Sequence< OUString > SwXFieldMaster::getSupportedServiceNames(void) throw( 
     case RES_DBFLD:	  	pEntry1 = "Database";		break;
     case RES_SETEXPFLD:	pEntry1 = "SetExpression";	break;
     case RES_DDEFLD:	pEntry1 = "DDE"; 			break;
-    case RES_AUTHORITY:	pEntry1 = "Bibliography";	break;
-	default: pEntry1 = 0;
-	}
-	if( pEntry1 )
-	{
 		String s;
 		s.AppendAscii( "com.sun.star.text.fieldmaster." ).AppendAscii( pEntry1 );
 	    pArray[1] = s;
@@ -468,36 +190,8 @@ uno::Sequence< OUString > SwXFieldMaster::getSupportedServiceNames(void) throw( 
 	return aRet;
 }
 
-SwXFieldMaster::SwXFieldMaster(SwDoc* pDoc, sal_uInt16 nResId) :
-	aLstnrCntnr( (XPropertySet*)this),
-	nResTypeId(nResId),
-	m_pDoc(pDoc),
-	m_bIsDescriptor(sal_True),
-	fParam1(0.),
-	nParam1(-1),
-	bParam1(sal_False),
-	nParam2(0)
-{
-    pDoc->GetPageDescFromPool(RES_POOLPAGE_STANDARD)->Add(this);
-}
 
-SwXFieldMaster::SwXFieldMaster(SwFieldType& rType, SwDoc* pDoc) :
-	SwClient(&rType),
-	aLstnrCntnr( (XPropertySet*)this),
-	nResTypeId(rType.Which()),
-	m_pDoc(pDoc),
-	m_bIsDescriptor(sal_False),
-	fParam1(0.),
-	nParam1(-1),
-	bParam1(sal_False)
-{
 
-}
-
-SwXFieldMaster::~SwXFieldMaster()
-{
-
-}
 
 uno::Reference< beans::XPropertySetInfo >  SwXFieldMaster::getPropertySetInfo(void)
 											throw( uno::RuntimeException )
@@ -578,13 +272,6 @@ void SwXFieldMaster::setPropertyValue( const OUString& rPropertyName,
 		String sFrame(SW_RES(STR_POOLCOLL_LABEL_FRAME));
 		String sIllustration(SW_RES(STR_POOLCOLL_LABEL_ABB));
 
-		if(pType2 ||
-			(RES_SETEXPFLD == nResTypeId &&
-			( sTypeName == sTable || sTypeName == sDrawing ||
-			  sTypeName == sFrame || sTypeName == sIllustration )))
-		{
-			throw lang::IllegalArgumentException();
-		}
 		else
 		{
 			switch(nResTypeId)
@@ -594,12 +281,6 @@ void SwXFieldMaster::setPropertyValue( const OUString& rPropertyName,
 					SwUserFieldType aType(m_pDoc, sTypeName);
 					pType2 = m_pDoc->InsertFldType(aType);
 					((SwUserFieldType*)pType2)->SetContent(sParam1);
-					((SwUserFieldType*)pType2)->SetValue(fParam1);
-					((SwUserFieldType*)pType2)->SetType(bParam1 ? nsSwGetSetExpType::GSE_EXPR : nsSwGetSetExpType::GSE_STRING);
-				}
-				break;
-                case RES_DDEFLD :
-				{
 					SwDDEFieldType aType(sTypeName, sParam1,
                         sal::static_int_cast< sal_uInt16 >(bParam1 ? sfx2::LINKUPDATE_ALWAYS : sfx2::LINKUPDATE_ONCALL));
 					pType2 = m_pDoc->InsertFldType(aType);
@@ -702,33 +383,6 @@ void SwXFieldMaster::setPropertyValue( const OUString& rPropertyName,
 	}
 }
 
-SwFieldType* SwXFieldMaster::GetFldType(sal_Bool bDontCreate) const
-{
-    if(!bDontCreate && RES_DBFLD == nResTypeId && m_bIsDescriptor && m_pDoc)
-    {
-        SwDBData aData;
-
-        // set DataSource
-        svx::ODataAccessDescriptor aAcc;
-        if( sParam1.Len() > 0 )
-            aAcc[ svx::daDataSource ]       <<= OUString(sParam1); // DataBaseName
-        else if( sParam5.Len() > 0 )
-            aAcc[ svx::daDatabaseLocation]  <<= OUString(sParam5); // DataBaseURL
-        aData.sDataSource = aAcc.getDataSource();
-
-        aData.sCommand = sParam2;
-        aData.nCommandType = nParam2;
-        SwDBFieldType aType(m_pDoc, sParam3,  aData);
-        SwFieldType* pType = m_pDoc->InsertFldType(aType);
-        SwXFieldMaster* pThis = ((SwXFieldMaster*)this);
-        pType->Add(pThis);
-        pThis->m_bIsDescriptor = sal_False;
-    }
-    if(m_bIsDescriptor)
-        return 0;
-    else
-        return (SwFieldType*)GetRegisteredIn();
-}
 
 
 typedef SwFmtFld* SwFmtFldPtr;
@@ -917,11 +571,6 @@ void SwXFieldMaster::dispose(void) 			throw( uno::RuntimeException )
     {
         sal_uInt16 nTypeIdx = USHRT_MAX;
         const SwFldTypes* pTypes = GetDoc()->GetFldTypes();
-        for ( sal_uInt16 i = 0; i < pTypes->Count(); i++ )
-        {
-            if ( ( *pTypes )[i] == pFldType )
-                nTypeIdx = i;
-        }
 
         // zuerst alle Felder loeschen
         SwIterator< SwFmtFld, SwFieldType > aIter( *pFldType );
@@ -1009,71 +658,7 @@ OUString SwXFieldMaster::LocalizeFormula(
 }
 
 
-SwXTextField* SwXTextField::CreateSwXTextField(SwDoc & rDoc, SwFmtFld const& rFmt)
-{
-    SwIterator<SwXTextField,SwFieldType> aIter(*rFmt.GetField()->GetTyp());
-    SwXTextField * pField = 0;
-    SwXTextField * pTemp = aIter.First();
-    while (pTemp)
-    {
-        if (pTemp->GetFldFmt() == &rFmt)
-        {
-            pField = pTemp;
-            break;
-        }
-        pTemp = aIter.Next();
-    }
-    return pField ? pField : new SwXTextField( rFmt, &rDoc );
-}
 
-/******************************************************************
- *
- ******************************************************************/
-struct SwFieldProperties_Impl
-{
-	String 		sPar1;
-	String 		sPar2;
-	String 		sPar3;
-	String 		sPar4;
-    String      sPar5;
-    String      sPar6;
-	Date 			aDate;
-	double 			fDouble;
-	uno::Sequence<beans::PropertyValue>	aPropSeq;
-    uno::Sequence<OUString> aStrings;
-	util::DateTime*	pDateTime;
-
-	sal_Int32 		nSubType;
-	sal_Int32 		nFormat;
-	sal_uInt16 		nUSHORT1;
-	sal_uInt16 		nUSHORT2;
-	sal_Int16 		nSHORT1;
-	sal_Int8 		nByte1;
-    sal_Bool        bFormatIsDefault;
-	sal_Bool 		bBool1;
-	sal_Bool 		bBool2;
-	sal_Bool 		bBool3;
-    sal_Bool        bBool4;
-
-	SwFieldProperties_Impl():
-		fDouble(0.),
-		pDateTime(0),
-		nSubType(0),
-		nFormat(0),
-		nUSHORT1(0),
-		nUSHORT2(0),
-		nSHORT1(0),
-		nByte1(0),
-        bFormatIsDefault(sal_True),
-		bBool1(sal_False),
-		bBool2(sal_False),
-		bBool3(sal_False),
-        bBool4(sal_True) //Automatic language
-		{}
-	~SwFieldProperties_Impl()
-		{delete pDateTime;}
-
-};
 
 TYPEINIT1(SwXTextField, SwClient);
 
@@ -1086,12 +671,6 @@ const uno::Sequence< sal_Int8 > & SwXTextField::getUnoTunnelId()
 sal_Int64 SAL_CALL SwXTextField::getSomething( const uno::Sequence< sal_Int8 >& rId )
 	throw(uno::RuntimeException)
 {
-    if( rId.getLength() == 16
-        && 0 == rtl_compareMemory( getUnoTunnelId().getConstArray(),
-										rId.getConstArray(), 16 ) )
-    {
-		return sal::static_int_cast< sal_Int64 >( reinterpret_cast< sal_IntPtr >(this) );
-    }
 	return 0;
 }
 
@@ -1288,15 +867,6 @@ void SwXTextField::attachToRange(
                 else
                     nSub |= TIMEFLD;
                 SwFieldType* pFldType = pDoc->GetSysFldType(RES_DATETIMEFLD);
-                pFld = new SwDateTimeField((SwDateTimeFieldType*)pFldType,
-                    nSub, m_pProps->nFormat);
-                if(m_pProps->fDouble > 0.)
-                    ((SwDateTimeField*)pFld)->SetValue( m_pProps->fDouble );
-                if(m_pProps->pDateTime)
-                {
-                    uno::Any aVal; aVal <<= *m_pProps->pDateTime;
-                    pFld->PutValue( aVal, FIELD_PROP_DATE_TIME );
-                }
                 ((SwDateTimeField*)pFld)->SetOffset(m_pProps->nSubType);
             }
             break;
@@ -1308,15 +878,6 @@ void SwXTextField::attachToRange(
                 if(m_pProps->bBool2)
                     nFormat |= FF_FIXED;
                 pFld = new SwFileNameField((SwFileNameFieldType*)pFldType, nFormat);
-                if(m_pProps->sPar3.Len())
-                    ((SwFileNameField*)pFld)->SetExpansion(m_pProps->sPar3);
-                uno::Any aFormat(&m_pProps->nFormat, ::getCppuType(&m_pProps->nFormat));
-                pFld->PutValue( aFormat, FIELD_PROP_FORMAT );
-            }
-            break;
-
-        case SW_SERVICE_FIELDTYPE_TEMPLATE_NAME:
-            {
                 SwFieldType* pFldType = pDoc->GetSysFldType(RES_TEMPLNAMEFLD);
                 pFld = new SwTemplNameField((SwTemplNameFieldType*)pFldType,
                     m_pProps->nFormat);
@@ -1334,16 +895,6 @@ void SwXTextField::attachToRange(
                 pFld->PutValue(aVal, FIELD_PROP_USHORT1 );
             }
             break;
-        case SW_SERVICE_FIELDTYPE_AUTHOR:
-            {
-                long nFormat = m_pProps->bBool1 ? AF_NAME : AF_SHORTCUT;
-                if(m_pProps->bBool2)
-                    nFormat |= AF_FIXED;
-
-                SwFieldType* pFldType = pDoc->GetSysFldType(RES_AUTHORFLD);
-                pFld = new SwAuthorField((SwAuthorFieldType*)pFldType, nFormat);
-                ((SwAuthorField*)pFld)->SetExpansion(m_pProps->sPar1);
-            }
             break;
 
         case SW_SERVICE_FIELDTYPE_CONDITIONED_TEXT:
@@ -1421,11 +972,6 @@ void SwXTextField::attachToRange(
 						nSubType &= 0xf0ff;
 						nSubType |= DI_SUB_DATE;
 					}
-					else
-					{
-						nSubType &= 0xf0ff;
-						nSubType |= DI_SUB_TIME;
-					}
 				}
 				if(m_pProps->bBool1)
 					nSubType |= DI_SUB_FIXED;
@@ -1441,12 +987,6 @@ void SwXTextField::attachToRange(
 					nFormat = AF_FIXED;
 
 				SwFieldType* pFldType = pDoc->GetSysFldType(RES_EXTUSERFLD);
-				pFld = new SwExtUserField((SwExtUserFieldType*)pFldType, m_pProps->nUSHORT1, nFormat);
-				((SwExtUserField*)pFld)->SetExpansion(m_pProps->sPar1);
-			}
-			break;
-			case SW_SERVICE_FIELDTYPE_USER:
-			{
 				SwFieldType* pFldType = pDoc->GetFldType(RES_USERFLD, m_sTypeName, sal_True);
 				if(!pFldType)
 					throw uno::RuntimeException();
@@ -1467,10 +1007,6 @@ void SwXTextField::attachToRange(
 				pFld = new SwRefPageSetField( (SwRefPageSetFieldType*)pFldType,
 									m_pProps->nUSHORT1,
 									m_pProps->bBool1 );
-			}
-			break;
-			case SW_SERVICE_FIELDTYPE_REF_PAGE_GET:
-			{
 				SwFieldType* pFldType = pDoc->GetSysFldType(RES_REFPAGEGETFLD);
 				pFld = new SwRefPageGetField( (SwRefPageGetFieldType*)pFldType,
 												m_pProps->nUSHORT1 );
@@ -2484,14 +2020,6 @@ void SwXTextField::Modify( const SfxPoolItem* pOld, const SfxPoolItem *pNew)
 	}
 }
 
-const SwField*  SwXTextField::GetField() const
-{
-    if ( GetRegisteredIn() && m_pFmtFld )
-    {
-        return m_pFmtFld->GetField();
-    }
-    return 0;
-}
 
 /******************************************************************
  * SwXTextFieldMasters
@@ -2773,15 +2301,6 @@ uno::Type  SwXTextFieldTypes::getElementType(void) throw( uno::RuntimeException 
 	return ::getCppuType(static_cast<const uno::Reference<text::XDependentTextField>*>(0));
 }
 
-sal_Bool SwXTextFieldTypes::hasElements(void) throw( uno::RuntimeException )
-{
-	vos::OGuard  aGuard(Application::GetSolarMutex());
-	if(!IsValid())
-		throw uno::RuntimeException();
-	//es gibt sie immer
-	return sal_True;
-}
-
 void SwXTextFieldTypes::refresh(void)  throw( uno::RuntimeException )
 {
 	vos::OGuard  aGuard(Application::GetSolarMutex());
@@ -2913,18 +2432,6 @@ uno::Any SwXFieldEnumeration::nextElement(void)
     if (!(nNextIndex < aItems.getLength()))
         throw container::NoSuchElementException();
 
-#if OSL_DEBUG_LEVEL > 1
-    uno::Reference< text::XTextField > *pItems = aItems.getArray();
-    (void)pItems;
-#endif
-    uno::Reference< text::XTextField >  &rxFld = aItems.getArray()[ nNextIndex++ ];
-    uno::Any aRet(&rxFld, ::getCppuType(static_cast<const uno::Reference<text::XTextField>*>(0)));
-    rxFld = 0;  // free memory for item that is not longer used
-    return aRet;
-}
-
-void SwXFieldEnumeration::Modify( const SfxPoolItem* pOld, const SfxPoolItem *pNew)
-{
 	ClientModify(this, pOld, pNew);
 	if(!GetRegisteredIn())
 		pDoc = 0;

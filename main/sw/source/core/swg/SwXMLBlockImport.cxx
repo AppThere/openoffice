@@ -95,20 +95,3 @@ SwXMLTextBlockImport::~SwXMLTextBlockImport ( void )
 {
 }
 
-SvXMLImportContext *SwXMLTextBlockImport::CreateContext(
-		sal_uInt16 nPrefix,
-		const OUString& rLocalName,
-		const uno::Reference< xml::sax::XAttributeList > & xAttrList )
-{
-	SvXMLImportContext *pContext = 0;
-	if( XML_NAMESPACE_OFFICE == nPrefix &&
-		IsXMLToken ( rLocalName, bTextOnly ? XML_DOCUMENT : XML_DOCUMENT_CONTENT ) )
-		pContext = new SwXMLTextBlockDocumentContext( *this, nPrefix, rLocalName, xAttrList );
-	else
-		pContext = SvXMLImport::CreateContext( nPrefix, rLocalName, xAttrList );
-	return pContext;
-}
-void SAL_CALL SwXMLTextBlockImport::endDocument(void)
-        throw( xml::sax::SAXException, uno::RuntimeException )
-{
-}

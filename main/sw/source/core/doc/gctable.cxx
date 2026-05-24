@@ -79,43 +79,6 @@ sal_Bool lcl_GCBorder_ChkBoxBrd_B( const SwTableBox*& rpBox, void* pPara )
 	return bRet;
 }
 
-sal_Bool lcl_GCBorder_GetLastBox_L( const SwTableLine*& rpLine, void* pPara )
-{
-	const SwTableBoxes& rBoxes = rpLine->GetTabBoxes();
-	const SwTableBox* pBox = rBoxes[ rBoxes.Count()-1 ];
-	::lcl_GCBorder_GetLastBox_B( pBox, pPara );
-	return sal_True;
-}
-
-sal_Bool lcl_GCBorder_GetLastBox_B( const SwTableBox*& rpBox, void* pPara )
-{
-	SwTableLines& rLines = (SwTableLines&)rpBox->GetTabLines();
-	if( rLines.Count() )
-		rLines.ForEach( &lcl_GCBorder_GetLastBox_L, pPara );
-	else
-		((SwTableBoxes*)pPara)->Insert( rpBox, ((SwTableBoxes*)pPara)->Count() );
-	return sal_True;
-}
-
-// suche das "Ende" der vorgegebene BorderLine. Returnt wird die "Layout"Pos!
-sal_uInt16 lcl_FindEndPosOfBorder( const SwCollectTblLineBoxes& rCollTLB,
-						const SvxBorderLine& rBrdLn, sal_uInt16& rStt, sal_Bool bTop )
-{
-	sal_uInt16 nPos, nLastPos = 0;
-	for( sal_uInt16 nEnd = rCollTLB.Count(); rStt < nEnd; ++rStt )
-	{
-		const SfxPoolItem* pItem;
-		const SvxBorderLine* pBrd;
-		const SwTableBox& rBox = rCollTLB.GetBox( rStt, &nPos );
-
-		if( SFX_ITEM_SET != rBox.GetFrmFmt()->GetItemState(RES_BOX,sal_True, &pItem )
-			|| 0 == ( pBrd = GetLineTB( (SvxBoxItem*)pItem, bTop ))
-			|| !( *pBrd == rBrdLn ))
-			break;
-		nLastPos = nPos;
-	}
-	return nLastPos;
-}
 
 inline const SvxBorderLine* lcl_GCBorder_GetBorder( const SwTableBox& rBox,
 												sal_Bool bTop,
@@ -124,15 +87,6 @@ inline const SvxBorderLine* lcl_GCBorder_GetBorder( const SwTableBox& rBox,
 	return SFX_ITEM_SET == rBox.GetFrmFmt()->GetItemState( RES_BOX, sal_True, ppItem )
 			? GetLineTB( (SvxBoxItem*)*ppItem, bTop )
 			: 0;
-}
-
-void lcl_GCBorder_DelBorder( const SwCollectTblLineBoxes& rCollTLB,
-								sal_uInt16& rStt, sal_Bool bTop,
-								const SvxBorderLine& rLine,
-								const SfxPoolItem* pItem,
-								sal_uInt16 nEndPos,
-								SwShareBoxFmts* pShareFmts )
-{
 	SwTableBox* pBox = (SwTableBox*)&rCollTLB.GetBox( rStt );
 	sal_uInt16 nNextPos;
 	const SvxBorderLine* pLn = &rLine;
@@ -143,30 +97,6 @@ void lcl_GCBorder_DelBorder( const SwCollectTblLineBoxes& rCollTLB,
 			SvxBoxItem aBox( *(SvxBoxItem*)pItem );
 			if( bTop )
 				aBox.SetLine( 0, BOX_LINE_TOP );
-			else
-				aBox.SetLine( 0, BOX_LINE_BOTTOM );
-
-			if( pShareFmts )
-				pShareFmts->SetAttr( *pBox, aBox );
-			else
-                pBox->ClaimFrmFmt()->SetFmtAttr( aBox );
-		}
-
-		if( ++rStt >= rCollTLB.Count() )
-			break;
-
-		pBox = (SwTableBox*)&rCollTLB.GetBox( rStt, &nNextPos );
-		if( nNextPos > nEndPos )
-			break;
-
-		pLn = lcl_GCBorder_GetBorder( *pBox, bTop, &pItem );
-
-	} while( sal_True );
-}
-
-
-sal_Bool lcl_GC_Line_Border( const SwTableLine*& rpLine, void* pPara )
-{
 	_SwGCLineBorder* pGCPara = (_SwGCLineBorder*)pPara;
 
 	// zuerst die rechte Kante mit der linken Kante der naechsten Box
@@ -312,26 +242,7 @@ sal_Bool lcl_GC_Line_Border( const SwTableLine*& rpLine, void* pPara )
 	return sal_True;
 }
 
-sal_Bool lcl_GC_Box_Border( const SwTableBox*& rpBox, void* pPara )
-{
-	if( rpBox->GetTabLines().Count() )
-	{
-		_SwGCLineBorder aPara( *rpBox );
-		aPara.pShareFmts = ((_SwGCLineBorder*)pPara)->pShareFmts;
-		((SwTableBox*)rpBox)->GetTabLines().ForEach( &lcl_GC_Line_Border, &aPara );
-	}
-	return sal_True;
-}
 
-struct _GCLinePara
-{
-	SwTableLines* pLns;
-	SwShareBoxFmts* pShareFmts;
-
-	_GCLinePara( SwTableLines& rLns, _GCLinePara* pPara = 0 )
-		: pLns( &rLns ), pShareFmts( pPara ? pPara->pShareFmts : 0 )
-	{}
-};
 
 sal_Bool lcl_MergeGCBox( const SwTableBox*& rpTblBox, void* pPara )
 {
@@ -357,84 +268,6 @@ sal_Bool lcl_MergeGCBox( const SwTableBox*& rpTblBox, void* pPara )
 				pCpyLine->GetTabBoxes()[n]->SetUpper( pInsLine );
 
 			pInsLine->GetTabBoxes().Insert( &pCpyLine->GetTabBoxes(), nInsPos+1 );
-			pCpyLine->GetTabBoxes().Remove( 0, n );
-			// loesche alte die Box mit der Line
-			pInsLine->GetTabBoxes().DeleteAndDestroy( nInsPos );
-
-			return sal_False;		// neu aufsetzen
-		}
-	}
-	return sal_True;
-}
-
-sal_Bool lcl_MergeGCLine( const SwTableLine*& rpLine, void* pPara )
-{
-	SwTableLine* pLn = (SwTableLine*)rpLine;
-	sal_uInt16 nLen = pLn->GetTabBoxes().Count();
-	if( nLen )
-	{
-		_GCLinePara* pGCPara = (_GCLinePara*)pPara;
-		while( 1 == nLen )
-		{
-			// es gibt eine Box mit Lines
-			SwTableBox* pBox = pLn->GetTabBoxes()[0];
-			if( !pBox->GetTabLines().Count() )
-				break;
-
-			SwTableLine* pLine = pBox->GetTabLines()[0];
-
-			// pLine wird zu der aktuellen, also der rpLine,
-			// die restlichen werden ins LinesArray hinter der akt.
-			// verschoben.
-			// Das LinesArray ist im pPara!
-			nLen = pBox->GetTabLines().Count();
-
-			SwTableLines& rLns = *pGCPara->pLns;
-			const SwTableLine* pTmp = pLn;
-			sal_uInt16 nInsPos = rLns.GetPos( pTmp );
-			ASSERT( USHRT_MAX != nInsPos, "Line nicht gefunden!" );
-
-			SwTableBox* pUpper = pLn->GetUpper();
-
-			rLns.Remove( nInsPos, 1 );		// die Line dem aus Array loeschen
-			rLns.Insert( &pBox->GetTabLines(), nInsPos );
-
-			// JP 31.03.99: Bug 60000 - die Attribute der zu loeschenden
-			// Line an die "eingefuegten" uebertragen
-			const SfxPoolItem* pItem;
-			if( SFX_ITEM_SET == pLn->GetFrmFmt()->GetItemState(
-									RES_BACKGROUND, sal_True, &pItem ))
-			{
-				SwTableLines& rBoxLns = pBox->GetTabLines();
-				for( sal_uInt16 nLns = 0; nLns < nLen; ++nLns )
-					if( SFX_ITEM_SET != rBoxLns[ nLns ]->GetFrmFmt()->
-							GetItemState( RES_BACKGROUND, sal_True ))
-						pGCPara->pShareFmts->SetAttr( *rBoxLns[ nLns ], *pItem );
-			}
-
-			pBox->GetTabLines().Remove( 0, nLen );	// Lines aus Array loeschen
-
-			delete pLn;
-
-			// Abhaengigkeit neu setzen
-			while( nLen-- )
-				rLns[ nInsPos++ ]->SetUpper( pUpper );
-
-			pLn = pLine;						// und neu setzen
-			nLen = pLn->GetTabBoxes().Count();
-		}
-
-		// ACHTUNG: die Anzahl der Boxen kann sich aendern!
-		for( nLen = 0; nLen < pLn->GetTabBoxes().Count(); ++nLen )
-			if( !lcl_MergeGCBox( *(pLn->GetTabBoxes().GetData() + nLen ), pPara ))
-				--nLen;
-	}
-	return sal_True;
-}
-
-		// Struktur ein wenig aufraeumen
-void SwTable::GCLines()
-{
 	// ACHTUNG: die Anzahl der Lines kann sich aendern!
 	_GCLinePara aPara( GetTabLines() );
 	SwShareBoxFmts aShareFmts;

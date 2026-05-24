@@ -88,35 +88,6 @@ SFX_IMPL_NAMED_VIEWFACTORY(SwWebView, "Default")
 	SFX_VIEW_REGISTRATION(SwWebDocShell);
 }
 
-SFX_IMPL_INTERFACE( SwWebView, SwView, SW_RES(RID_WEBTOOLS_TOOLBOX) )
-{
-	SFX_CHILDWINDOW_REGISTRATION(SfxTemplateDialogWrapper::GetChildWindowId());
-	SFX_CHILDWINDOW_REGISTRATION(SvxSearchDialogWrapper::GetChildWindowId());
-	SFX_OBJECTBAR_REGISTRATION(	SFX_OBJECTBAR_TOOLS|
-								SFX_VISIBILITY_STANDARD|SFX_VISIBILITY_SERVER,
-								SW_RES(RID_WEBTOOLS_TOOLBOX) );
-}
-
-TYPEINIT1(SwWebView,SwView)
-
-/*-----------------22.01.97 14.27-------------------
-
---------------------------------------------------*/
-
-
-SwWebView::SwWebView(SfxViewFrame* _pFrame, SfxViewShell* _pShell) :
-    SwView(_pFrame, _pShell)
-{
-}
-
-/*-----------------22.01.97 14.27-------------------
-
---------------------------------------------------*/
-
-
-SwWebView::~SwWebView()
-{
-}
 
 /*-----------------23.01.97 09.01-------------------
 

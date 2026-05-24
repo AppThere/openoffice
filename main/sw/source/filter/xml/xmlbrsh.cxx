@@ -122,65 +122,6 @@ void SwXMLBrushItemImportContext::ProcessAttrs(
 
 }
 
-SvXMLImportContext *SwXMLBrushItemImportContext::CreateChildContext(
-		sal_uInt16 nPrefix, const OUString& rLocalName,
-		const uno::Reference< xml::sax::XAttributeList > & xAttrList )
-{
-	SvXMLImportContext *pContext = 0;
-	if( xmloff::token::IsXMLToken( rLocalName,
-										xmloff::token::XML_BINARY_DATA ) )
-	{
-		if( !xBase64Stream.is() && !pItem->GetGraphicLink() )
-		{
-			const GraphicObject *pGrObj = pItem->GetGraphicObject();
-			if( !pGrObj || GRAPHIC_NONE == pGrObj->GetType() )
-			{
-				xBase64Stream =
-					GetImport().GetStreamForGraphicObjectURLFromBase64();
-				if( xBase64Stream.is() )
-					pContext = new XMLBase64ImportContext( GetImport(), nPrefix,
-														rLocalName, xAttrList,
-														xBase64Stream );
-			}
-		}
-	}
-	if( !pContext )
-	{
-		pContext = new SvXMLImportContext( GetImport(), nPrefix, rLocalName );
-	}
-
-	return pContext;
-}
-
-void SwXMLBrushItemImportContext::EndElement()
-{
-	if( xBase64Stream.is() )
-	{
-		OUString sURL( GetImport().ResolveGraphicObjectURLFromBase64( xBase64Stream ) );
-		xBase64Stream = 0;
-        SvXMLImportItemMapper::PutXMLValue( *pItem, sURL, MID_GRAPHIC_LINK, GetImport().GetMM100UnitConverter() );
-	}
-
-	if( !(pItem->GetGraphicLink() || pItem->GetGraphic() ) )
-		pItem->SetGraphicPos( GPOS_NONE );
-	else if( GPOS_NONE == pItem->GetGraphicPos() )
-		pItem->SetGraphicPos( GPOS_TILED );
-}
-
-SwXMLBrushItemImportContext::SwXMLBrushItemImportContext(
-		SvXMLImport& rImport, sal_uInt16 nPrfx,
-		const OUString& rLName,
-		const uno::Reference< xml::sax::XAttributeList >& xAttrList,
-		const SvXMLUnitConverter& rUnitConv,
-		const SvxBrushItem& rItem ) :
-	SvXMLImportContext( rImport, nPrfx, rLName ),
-	pItem( new SvxBrushItem( rItem ) )
-{
-	// delete any grephic that is existing
-	pItem->SetGraphicPos( GPOS_NONE );
-
-	ProcessAttrs( xAttrList, rUnitConv );
-}
 
 SwXMLBrushItemImportContext::SwXMLBrushItemImportContext(
 		SvXMLImport& rImport, sal_uInt16 nPrfx,

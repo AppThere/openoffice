@@ -45,47 +45,6 @@
 using namespace nsSwDocInfoSubType;
 using namespace ::com::sun::star;
 
-struct HTMLNumFmtTblEntry
-{
-	const sal_Char *pName;
-	NfIndexTableOffset eFmt;
-};
-
-static HTMLOptionEnum __FAR_DATA aHTMLFldTypeTable[] =
-{
-	{ OOO_STRING_SW_HTML_FT_author,	RES_AUTHORFLD		},
-	{ OOO_STRING_SW_HTML_FT_sender,	RES_EXTUSERFLD		},
-	{ "DATE",    RES_DATEFLD			},
-	{ "TIME",    RES_TIMEFLD			},
-	{ OOO_STRING_SW_HTML_FT_datetime,RES_DATETIMEFLD		},
-	{ OOO_STRING_SW_HTML_FT_page,	RES_PAGENUMBERFLD	},
-	{ OOO_STRING_SW_HTML_FT_docinfo, RES_DOCINFOFLD		},
-	{ OOO_STRING_SW_HTML_FT_docstat, RES_DOCSTATFLD		},
-	{ OOO_STRING_SW_HTML_FT_filename,RES_FILENAMEFLD		},
-	{ 0,				0					}
-};
-
-static HTMLNumFmtTblEntry __FAR_DATA aHTMLDateFldFmtTable[] =
-{
-	{ "SSYS", 		NF_DATE_SYSTEM_SHORT 	},
-	{ "LSYS", 		NF_DATE_SYSTEM_LONG 	},
-	{ "DMY", 		NF_DATE_SYS_DDMMYY, 	},
-	{ "DMYY", 		NF_DATE_SYS_DDMMYYYY, 	},
-	{ "DMMY", 		NF_DATE_SYS_DMMMYY, 	},
-	{ "DMMYY", 		NF_DATE_SYS_DMMMYYYY, 	},
-	{ "DMMMY", 		NF_DATE_DIN_DMMMMYYYY 	},
-	{ "DMMMYY", 		NF_DATE_DIN_DMMMMYYYY 	},
-	{ "DDMMY", 		NF_DATE_SYS_NNDMMMYY 	},
-	{ "DDMMMY", 		NF_DATE_SYS_NNDMMMMYYYY },
-	{ "DDMMMYY", 	NF_DATE_SYS_NNDMMMMYYYY },
-	{ "DDDMMMY", 	NF_DATE_SYS_NNNNDMMMMYYYY },
-	{ "DDDMMMYY", 	NF_DATE_SYS_NNNNDMMMMYYYY },
-	{ "MY", 			NF_DATE_SYS_MMYY 		},
-	{ "MD", 			NF_DATE_DIN_MMDD 		},
-	{ "YMD", 		NF_DATE_DIN_YYMMDD 		},
-	{ "YYMD", 		NF_DATE_DIN_YYYYMMDD 	},
-	{ 0,					NF_NUMERIC_START }
-};
 
 static HTMLNumFmtTblEntry __FAR_DATA aHTMLTimeFldFmtTable[] =
 {

@@ -146,72 +146,6 @@ DBG_NAME(viewhdl)
 	Description:
  --------------------------------------------------------------------*/
 
-inline SfxDispatcher &SwView::GetDispatcher()
-{
-	return *GetViewFrame()->GetDispatcher();
-}
-
-/*--------------------------------------------------------------------
-	Description:
- --------------------------------------------------------------------*/
-
-void SwView::ImpSetVerb( int nSelType )
-{
-	sal_Bool bResetVerbs = bVerbsActive;
-	if ( !GetViewFrame()->GetFrame().IsInPlace() &&
-		 (nsSelectionType::SEL_OLE|nsSelectionType::SEL_GRF) & nSelType )
-	{
-		if ( !pWrtShell->IsSelObjProtected(FLYPROTECT_CONTENT) )
-		{
-			if ( nSelType & nsSelectionType::SEL_OLE )
-			{
-				SetVerbs( GetWrtShell().GetOLEObject()->getSupportedVerbs() );
-				bVerbsActive = sal_True;
-				bResetVerbs = sal_False;
-			}
-		}
-	}
-	if ( bResetVerbs )
-	{
-		SetVerbs( Sequence< embed::VerbDescriptor >() );
-		bVerbsActive = sal_False;
-	}
-}
-
-/*--------------------------------------------------------------------
-	Description called by the SwEditWin when it gets the focus
- --------------------------------------------------------------------*/
-
-void SwView::GotFocus() const
-{
-	// if we got the focus, and the form shell *is* on the top of the dispatcher
-	// stack, then we need to rebuild the stack (the form shell doesn't belong to
-	// the top then)
-	const SfxDispatcher& rDispatcher = const_cast< SwView* >( this )->GetDispatcher();
-	SfxShell* pTopShell = rDispatcher.GetShell( 0 );
-	FmFormShell* pAsFormShell = PTR_CAST( FmFormShell, pTopShell );
-	if ( pAsFormShell )
-	{
-		pAsFormShell->ForgetActiveControl();
-		const_cast< SwView* >( this )->AttrChangedNotify( pWrtShell );
-	}
-	else if ( mpPostItMgr )
-	{
-		SwAnnotationShell* pAsAnnotationShell = PTR_CAST( SwAnnotationShell, pTopShell );
-		if ( pAsAnnotationShell )
-		{
-			mpPostItMgr->SetActiveSidebarWin(0);
-			const_cast< SwView* >( this )->AttrChangedNotify( pWrtShell );
-		}
-	}
-	if( GetWrtShellPtr() )
-	{
-		SwWrtShell& rWrtShell = GetWrtShell();
-		rWrtShell.GetDoc()->SetCurrentViewShell( GetWrtShellPtr() );
-		rWrtShell.GetDoc()->set( IDocumentSettingAccess::BROWSE_MODE,
-								 rWrtShell.GetViewOptions()->getBrowseMode() );
-	}
-}
 
 /*--------------------------------------------------------------------
 	Description:
@@ -482,94 +416,13 @@ void SwView::SelectShell()
 
 extern "C"
 {
-	int lcl_CmpIds( const void *pFirst, const void *pSecond)
-	{
-		return (*(sal_uInt16*)pFirst) - (*(sal_uInt16*)pSecond);
-	}
 }
 
 
 
-IMPL_LINK( SwView, AttrChangedNotify, SwWrtShell *, EMPTYARG )
-{
- 	if ( GetEditWin().IsChainMode() )
-		GetEditWin().SetChainMode( sal_False );
-
-	// Opt: Nicht wenn PaintLocked. Beim Unlock wird dafuer nocheinmal ein
-	// Notify ausgeloest.
-	if( !pWrtShell->IsPaintLocked() && !bNoInterrupt &&
-		GetDocShell()->IsReadOnly() )
-		_CheckReadonlyState();
-
-	// JP 19.01.99: Cursor in Readonly Bereichen
-	if( !pWrtShell->IsPaintLocked() && !bNoInterrupt )
-		_CheckReadonlySelection();
-
-	if( !bAttrChgNotified )
-	{
-		if ( pWrtShell->BasicActionPend() || bNoInterrupt ||
-			 GetDispatcher().IsLocked() || // do not confuse the SFX
-			 GetViewFrame()->GetBindings().IsInUpdate() ) // do not confuse the SFX
-		{
-			bAttrChgNotified = sal_True;
-			aTimer.Start();
-
-			const SfxPoolItem *pItem;
-			if ( SFX_ITEM_SET != GetObjectShell()->GetMedium()->GetItemSet()->
-									GetItemState( SID_HIDDEN, sal_False, &pItem ) ||
-				 !((SfxBoolItem*)pItem)->GetValue() )
-			{
-				GetViewFrame()->GetBindings().ENTERREGISTRATIONS();
-				bAttrChgNotifiedWithRegistrations = sal_True;
-			}
-
-		}
-		else
-			SelectShell();
-
-	}
-
-	// #i6193#, change ui if cursor is at a SwPostItField
-	if (mpPostItMgr)
-	{
-		mpPostItMgr->SetShadowState( pWrtShell->GetPostItFieldAtCursor() );
-	}
-
-	return 0;
-}
 
 
 
-IMPL_LINK( SwView, TimeoutHdl, Timer *, EMPTYARG )
-{
-	DBG_PROFSTART(viewhdl);
-
-	if( pWrtShell->BasicActionPend() || bNoInterrupt )
-	{
-		aTimer.Start();
-		DBG_PROFSTOP(viewhdl);
-		return 0;
-	}
-
-	if ( bAttrChgNotifiedWithRegistrations )
-	{
-		GetViewFrame()->GetBindings().LEAVEREGISTRATIONS();
-		bAttrChgNotifiedWithRegistrations = sal_False;
-	}
-
-	_CheckReadonlyState();
-	_CheckReadonlySelection();
-
-	sal_Bool bOldUndo = pWrtShell->DoesUndo();
-	pWrtShell->DoUndo( sal_False );
-	SelectShell();
-	pWrtShell->DoUndo( bOldUndo );
-	bAttrChgNotified = sal_False;
-	GetViewImpl()->GetUNOObject_Impl()->NotifySelChanged();
-
-	DBG_PROFSTOP(viewhdl);
-	return 0;
-}
 
 void SwView::_CheckReadonlyState()
 {
@@ -577,61 +430,6 @@ void SwView::_CheckReadonlyState()
 	// Um erkennen zu koennen ob bereits disabled ist!
 	SfxItemState eStateRO, eStateProtAll;
 	const SfxPoolItem *pItem;
-	// JP 29.04.97: von einem nur uns bekannten Slot den Status abfragen.
-	//				Ansonsten kennen andere den Slot; wie z.B. die BasidIde
-	eStateRO = rDis.QueryState( FN_INSERT_BOOKMARK, pItem );
-	eStateProtAll = rDis.QueryState( FN_EDIT_REGION, pItem );
-	sal_Bool bChgd = sal_False;
-
-	if ( !pWrtShell->IsCrsrReadonly() )
-	{
-		static sal_uInt16 aROIds[] =
-		{
-			SID_DELETE, 				FN_BACKSPACE,				FN_SHIFT_BACKSPACE,
-			SID_UNDO,
-			SID_REDO,					SID_REPEAT,					SID_PASTE,
-			SID_PASTE_UNFORMATTED,
-			SID_PASTE_SPECIAL,			SID_SBA_BRW_INSERT,
-			SID_BACKGROUND_COLOR,		FN_INSERT_BOOKMARK,
-			SID_CHARMAP,				FN_INSERT_SOFT_HYPHEN,
-			FN_INSERT_HARDHYPHEN,		FN_INSERT_HARD_SPACE,		FN_INSERT_BREAK,
-			FN_INSERT_LINEBREAK,		FN_INSERT_COLUMN_BREAK,		FN_INSERT_BREAK_DLG,
-			FN_DELETE_SENT,				FN_DELETE_BACK_SENT,		FN_DELETE_WORD,
-			FN_DELETE_BACK_WORD,		FN_DELETE_LINE,				FN_DELETE_BACK_LINE,
-			FN_DELETE_PARA,				FN_DELETE_BACK_PARA,		FN_DELETE_WHOLE_LINE,
-			FN_CALCULATE,				FN_FORMAT_RESET,
-			FN_POSTIT,					FN_JAVAEDIT,				SID_ATTR_PARA_ADJUST_LEFT,
-			SID_ATTR_PARA_ADJUST_RIGHT,	SID_ATTR_PARA_ADJUST_CENTER,SID_ATTR_PARA_ADJUST_BLOCK,
-			SID_ATTR_PARA_LINESPACE_10,	SID_ATTR_PARA_LINESPACE_15,	SID_ATTR_PARA_LINESPACE_20,
-			SID_ATTR_CHAR_FONT,			SID_ATTR_CHAR_FONTHEIGHT,	SID_ATTR_CHAR_COLOR_BACKGROUND,
-			SID_ATTR_CHAR_COLOR_BACKGROUND_EXT,						SID_ATTR_CHAR_COLOR_EXT,
-			SID_ATTR_CHAR_COLOR,		SID_ATTR_CHAR_WEIGHT,		SID_ATTR_CHAR_POSTURE,
-			SID_ATTR_CHAR_OVERLINE,
-			SID_ATTR_CHAR_UNDERLINE,	SID_ATTR_FLASH,				SID_ATTR_CHAR_STRIKEOUT,
-			FN_UNDERLINE_DOUBLE,		SID_ATTR_CHAR_CONTOUR,		SID_ATTR_CHAR_SHADOWED,
-			SID_ATTR_CHAR_AUTOKERN,		SID_ATTR_CHAR_ESCAPEMENT,	FN_SET_SUPER_SCRIPT,
-			FN_SET_SUB_SCRIPT,			SID_ATTR_CHAR_CASEMAP,		SID_ATTR_CHAR_LANGUAGE,
-			SID_ATTR_CHAR_KERNING,		SID_CHAR_DLG,				SID_ATTR_CHAR_WORDLINEMODE,
-			FN_GROW_FONT_SIZE,			FN_SHRINK_FONT_SIZE,		FN_TXTATR_INET,
-			FN_FORMAT_DROPCAPS,			SID_ATTR_PARA_ADJUST,		SID_ATTR_PARA_LINESPACE,
-			SID_ATTR_PARA_SPLIT,		SID_ATTR_PARA_KEEP,			SID_ATTR_PARA_WIDOWS,
-			SID_ATTR_PARA_ORPHANS,
-			SID_ATTR_PARA_MODEL,		SID_PARA_DLG,
-			FN_SELECT_PARA,				SID_DEC_INDENT,
-			SID_INC_INDENT
-		};
-		static sal_Bool bFirst = sal_True;
-		if ( bFirst )
-		{
-			qsort( (void*)aROIds, sizeof(aROIds)/sizeof(sal_uInt16), sizeof(sal_uInt16), lcl_CmpIds );
-			bFirst = sal_False;
-		}
-		if ( SFX_ITEM_DISABLED == eStateRO )
-		{
-			rDis.SetSlotFilter( sal_Bool(2), sizeof(aROIds)/sizeof(sal_uInt16), aROIds );
-			bChgd = sal_True;
-		}
-	}
 	else if( pWrtShell->IsAllProtect() )
 	{
 		if ( SFX_ITEM_DISABLED == eStateProtAll )
@@ -648,12 +446,6 @@ void SwView::_CheckReadonlyState()
 								aAllProtIds );
 			bChgd = sal_True;
 		}
-	}
-	else if ( SFX_ITEM_DISABLED != eStateRO ||
-				SFX_ITEM_DISABLED != eStateProtAll )
-	{
-		bChgd = sal_True;
-		rDis.SetSlotFilter();
 	}
 	if ( bChgd )
 		GetViewFrame()->GetBindings().InvalidateAll(sal_True);
@@ -707,11 +499,6 @@ void SwView::_CheckReadonlySelection()
 
 	}
 
-	if( nDisableFlags != rDis.GetDisableFlags() )
-	{
-		rDis.SetDisableFlags( nDisableFlags );
-		GetViewFrame()->GetBindings().InvalidateAll( sal_True );
-	}
 }
 
 
@@ -1085,11 +872,6 @@ SwView::~SwView()
 	delete pFormatClipboard;
 }
 
-SwDocShell* SwView::GetDocShell()
-{
-	SfxObjectShell* pDocShell = GetViewFrame()->GetObjectShell();
-	return PTR_CAST(SwDocShell, pDocShell);
-}
 
 /*--------------------------------------------------------------------
 	Description: CursorPos merken
@@ -1124,144 +906,10 @@ void SwView::WriteUserData( String &rUserData, sal_Bool bBrowse )
 	rUserData += ';';
 	rUserData += FRMTYPE_NONE == pWrtShell->GetSelFrmType() ? '0' : '1';
 }
-/*--------------------------------------------------------------------
-	Description: CursorPos setzen
- --------------------------------------------------------------------*/
-// #i43146# go to the last editing position when opening own files
-bool lcl_IsOwnDocument( SwView& rView )
-{
-	uno::Reference<document::XDocumentPropertiesSupplier> xDPS(
-		rView.GetDocShell()->GetModel(), uno::UNO_QUERY_THROW);
-	uno::Reference<document::XDocumentProperties> xDocProps
-		= xDPS->getDocumentProperties();
-	String Created = xDocProps->getAuthor();
-	String Changed = xDocProps->getModifiedBy();
-	String FullName = SW_MOD()->GetUserOptions().GetFullName();
-	return (FullName.Len() &&
-            (Changed.Len() && Changed == FullName )) ||
-            (!Changed.Len() && Created.Len() && Created == FullName );
-}
 
 
 void SwView::ReadUserData( const String &rUserData, sal_Bool bBrowse )
 {
-	if ( rUserData.GetTokenCount() > 1 &&
-		// Fuer Dokumente ohne Layout nur im OnlineLayout oder beim
-		// Forward/Backward
-		 (!pWrtShell->IsNewLayout() || pWrtShell->GetViewOptions()->getBrowseMode() || bBrowse) )
-	{
-		// #i43146# go to the last editing position when opening own files
-		bool bIsOwnDocument = lcl_IsOwnDocument( *this );
-
-		SET_CURR_SHELL(pWrtShell);
-
-		sal_uInt16 nPos = 0;
-
-		// Nein, es ist *keine* gute Idee GetToken gleich im Point-Konstr.
-		// aufzurufen, denn welcher Parameter wird zuerst ausgewertet?
-		long nX = rUserData.GetToken( 0, ';', nPos ).ToInt32(),
-			 nY = rUserData.GetToken( 0, ';', nPos ).ToInt32();
-		Point aCrsrPos( nX, nY );
-
-		sal_uInt16 nZoomFactor =
-			static_cast< sal_uInt16 >( rUserData.GetToken(0, ';', nPos ).ToInt32() );
-
-		long nLeft	= rUserData.GetToken(0, ';', nPos ).ToInt32(),
-			 nTop	= rUserData.GetToken(0, ';', nPos ).ToInt32(),
-			 nRight = rUserData.GetToken(0, ';', nPos ).ToInt32(),
-			 nBottom= rUserData.GetToken(0, ';', nPos ).ToInt32();
-
-		const long nAdd = pWrtShell->GetViewOptions()->getBrowseMode() ? DOCUMENTBORDER : DOCUMENTBORDER*2;
-		if ( nBottom <= (pWrtShell->GetDocSize().Height()+nAdd) )
-		{
-			pWrtShell->EnableSmooth( sal_False );
-
-			const Rectangle aVis( nLeft, nTop, nRight, nBottom );
-
-			sal_uInt16 nOff = 0;
-			SvxZoomType eZoom;
-			if( !pWrtShell->GetViewOptions()->getBrowseMode() )
-				eZoom = (SvxZoomType) (sal_uInt16)rUserData.GetToken(nOff, ';', nPos ).ToInt32();
-			else
-			{
-				eZoom = SVX_ZOOM_PERCENT;
-				++nOff;
-			}
-
-			sal_Bool bSelectObj = (0 != rUserData.GetToken( nOff, ';', nPos ).ToInt32())
-								&& pWrtShell->IsObjSelectable( aCrsrPos );
-
-			// #i33307# restore editing position
-			pViewImpl->SetRestorePosition(aCrsrPos, bSelectObj);
-			// OD 11.02.2003 #100556# - set flag value to avoid macro execution.
-			bool bSavedFlagValue = pWrtShell->IsMacroExecAllowed();
-			pWrtShell->SetMacroExecAllowed( false );
-// !!! pb (11.08.2004): #i32536#
-// os: changed: The user data has to be read if the view is switched back from page preview
-// #i43146# go to the last editing position when opening own files
-            if(bOldShellWasPagePreView || bIsOwnDocument)
-            {
-                pWrtShell->SwCrsrShell::SetCrsr( aCrsrPos, !bSelectObj );
-            	if( bSelectObj )
-            	{
-            		pWrtShell->SelectObj( aCrsrPos );
-            		pWrtShell->EnterSelFrmMode( &aCrsrPos );
-            	}
-            }
-
-            // OD 11.02.2003 #100556# - reset flag value
-            pWrtShell->SetMacroExecAllowed( bSavedFlagValue );
-
-            // OD 08.04.2003 #108693# - set visible area before applying
-            // information from print preview. Otherwise, the applied information
-            // is lost.
-// !!! pb (11.08.2004): #i32536#
-// os: changed: The user data has to be read if the view is switched back from page preview
-// #i43146# go to the last editing position when opening own files
-            if(bOldShellWasPagePreView || bIsOwnDocument )
-            {
-                if ( bBrowse )
-                    SetVisArea( aVis.TopLeft() );
-                else
-                    SetVisArea( aVis );
-            }
-
-			// apply information from print preview - if available
-			if( sNewCrsrPos.Len() )
-			{
-				long nXTmp = sNewCrsrPos.GetToken( 0, ';' ).ToInt32(),
-				 	 nYTmp = sNewCrsrPos.GetToken( 1, ';' ).ToInt32();
-				Point aCrsrPos2( nXTmp, nYTmp );
-				bSelectObj = pWrtShell->IsObjSelectable( aCrsrPos2 );
-
-                pWrtShell->SwCrsrShell::SetCrsr( aCrsrPos2, sal_False );
-                if( bSelectObj )
-                {
-                    pWrtShell->SelectObj( aCrsrPos2 );
-                    pWrtShell->EnterSelFrmMode( &aCrsrPos2 );
-                }
-                pWrtShell->MakeSelVisible();
-                sNewCrsrPos.Erase();
-			}
-			else if(USHRT_MAX != nNewPage)
-			{
-				pWrtShell->GotoPage(nNewPage, sal_True);
-				nNewPage = USHRT_MAX;
-			}
-
-			SelectShell();
-
-			pWrtShell->StartAction();
-			const SwViewOption* pVOpt = pWrtShell->GetViewOptions();
-			if( pVOpt->GetZoom() != nZoomFactor || pVOpt->GetZoomType() != eZoom )
-				SetZoom( eZoom, nZoomFactor);
-
-			pWrtShell->LockView( sal_True );
-			pWrtShell->EndAction();
-			pWrtShell->LockView( sal_False );
-			pWrtShell->EnableSmooth( sal_True );
-		}
-	}
 }
 
 void SwView::ReadUserDataSequence ( const uno::Sequence < beans::PropertyValue >& rSequence, sal_Bool bBrowse )
@@ -1391,12 +1039,6 @@ void SwView::ReadUserDataSequence ( const uno::Sequence < beans::PropertyValue >
                     pViewImpl->SetRestorePosition(aCrsrPos, bSelectObj);
                     if(bOldShellWasPagePreView|| bIsOwnDocument)
                     {
-						pWrtShell->SwCrsrShell::SetCrsr( aCrsrPos, !bSelectObj );
-						if( bSelectObj )
-						{
-						    pWrtShell->SelectObj( aCrsrPos );
-						    pWrtShell->EnterSelFrmMode( &aCrsrPos );
-						}
 					}
 
                     // OD 11.02.2003 #100556# - reset flag value
@@ -1433,31 +1075,6 @@ void SwView::ReadUserDataSequence ( const uno::Sequence < beans::PropertyValue >
 				if ( bSetViewSettings )
 					SetZoom( eZoom, nZoomFactor, sal_True );
 
-// !!! pb (11.08.2004): #i32536#
-// os: changed: The user data has to be read if the view is switched back from page preview
-// #i43146# go to the last editing position when opening own files
-                if(bOldShellWasPagePreView||bIsOwnDocument)
-                {
-    				if ( bBrowse && bGotVisibleLeft && bGotVisibleTop )
-                    {
-                        Point aTopLeft(aVis.TopLeft());
-                        // #i76699# make sure the document is still centered
-                        const SwTwips lBorder = IsDocumentBorder() ? DOCUMENTBORDER : 2 * DOCUMENTBORDER;
-                        SwTwips nEditWidth = GetEditWin().GetOutputSize().Width();
-                        if(nEditWidth > (aDocSz.Width() + lBorder ))
-                            aTopLeft.X() = ( aDocSz.Width() + lBorder - nEditWidth ) / 2;
-                        else
-                        {
-                            // check if the values are possible
-                            long nXMax = pHScrollbar->GetRangeMax() - pHScrollbar->GetVisibleSize();
-                            if( aTopLeft.X() > nXMax )
-                                aTopLeft.X() = nXMax < 0 ? 0 : nXMax;
-                        }
-                        SetVisArea( aTopLeft );
-					}
-					else if (bGotVisibleLeft && bGotVisibleTop && bGotVisibleRight && bGotVisibleBottom )
-						SetVisArea( aVis );
-				}
 
 				pWrtShell->LockView( sal_True );
 				pWrtShell->EndAction();
@@ -1557,17 +1174,6 @@ void SwView::ShowCursor( FASTBOOL bOn )
 
 
 
-ErrCode SwView::DoVerb( long nVerb )
-{
-	if ( !GetViewFrame()->GetFrame().IsInPlace() )
-	{
-		SwWrtShell &rSh = GetWrtShell();
-		const int nSel = rSh.GetSelectionType();
-		if ( nSel & nsSelectionType::SEL_OLE )
-			rSh.LaunchOLEObj( nVerb );
-	}
-	return ERRCODE_NONE;
-}
 
 /*-----------------17.02.98 13:33-------------------
 	nur sal_True fuer eine Textselektion zurueck geben
@@ -1609,12 +1215,6 @@ String	SwView::GetSelectionTextParam( sal_Bool bCompleteWrds,
 
 
 
-SwGlossaryHdl* SwView::GetGlosHdl()
-{
-	if(!pGlosHdl)
-		pGlosHdl = new SwGlossaryHdl(GetViewFrame(), pWrtShell);
-	return pGlosHdl;
-}
 
 /*-----------------05.09.96 15.50-------------------
 
@@ -1634,10 +1234,6 @@ void SwView::Notify( SfxBroadcaster& rBC, const SfxHint& rHint )
 			// dispatcher, if the view frame is dying. Thus, reset member <pShell>.
 			case SFX_HINT_DYING:
 				{
-					if ( &rBC == GetViewFrame() )
-					{
-						ResetSubShell();
-					}
 				}
 				break;
 			// <--
@@ -1686,14 +1282,6 @@ void SwView::Notify( SfxBroadcaster& rBC, const SfxHint& rHint )
 			case SW_BROADCAST_DRAWVIEWS_CREATED:
 				{
 					bCallBase = sal_False;
-					if ( GetFormShell() )
-					{
-						GetFormShell()->SetView(
-							PTR_CAST(FmFormView, GetWrtShell().GetDrawView()) );
-						SfxBoolItem aItem( SID_FM_DESIGN_MODE, !GetDocShell()->IsReadOnly());
-						GetDispatcher().Execute( SID_FM_DESIGN_MODE, SFX_CALLMODE_SYNCHRON,
-												  &aItem, 0L );
-					}
 				}
 				break;
 		}
@@ -1862,17 +1450,6 @@ SfxObjectShellLock & SwView::GetTmpSelectionDoc()
 }
 /* -----------------------------31.10.02 13:25--------------------------------
 
- ---------------------------------------------------------------------------*/
-SfxObjectShellLock & SwView::GetOrCreateTmpSelectionDoc()
-{
-	SfxObjectShellLock &rxTmpDoc = GetViewImpl()->GetTmpSelectionDoc();
-	if (!rxTmpDoc.Is())
-	{
-		SwXTextView *pImpl = GetViewImpl()->GetUNOObject_Impl();
-		rxTmpDoc = pImpl->BuildTmpSelectionDoc();
-	}
-	return rxTmpDoc;
-}
 /* -----------------3/31/2003 12:39PM----------------
 
  --------------------------------------------------*/
@@ -1885,10 +1462,6 @@ void SwView::AddTransferable(SwTransferable& rTransferable)
 
 namespace sw {
 
-void InitPrintOptionsFromApplication(SwPrintData & o_rData, bool const bWeb)
-{
-	o_rData = *SW_MOD()->GetPrtOptions(bWeb);
-}
 
 } // namespace sw
 

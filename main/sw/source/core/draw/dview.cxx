@@ -57,83 +57,6 @@
 
 using namespace com::sun::star;
 
-class SwSdrHdl : public SdrHdl
-{
-public:
-    SwSdrHdl(const Point& rPnt, bool bTopRight ) :
-        SdrHdl( rPnt, bTopRight ? HDL_ANCHOR_TR : HDL_ANCHOR ) {}
-    virtual sal_Bool IsFocusHdl() const;
-};
-
-sal_Bool SwSdrHdl::IsFocusHdl() const
-{
-    if( HDL_ANCHOR == eKind || HDL_ANCHOR_TR == eKind )
-        return sal_True;
-    return SdrHdl::IsFocusHdl();
-}
-
-const SwFrm *lcl_FindAnchor( const SdrObject *pObj, sal_Bool bAll )
-{
-	const SwVirtFlyDrawObj *pVirt = pObj->ISA(SwVirtFlyDrawObj) ?
-											(SwVirtFlyDrawObj*)pObj : 0;
-	if ( pVirt )
-	{
-		if ( bAll || !pVirt->GetFlyFrm()->IsFlyInCntFrm() )
-            return pVirt->GetFlyFrm()->GetAnchorFrm();
-	}
-	else
-	{
-        const SwDrawContact *pCont = (const SwDrawContact*)GetUserCall(pObj);
-		if ( pCont )
-            return pCont->GetAnchorFrm( pObj );
-	}
-	return 0;
-}
-
-/*************************************************************************
-|*
-|*	SwDrawView::Ctor
-|*
-|*	Ersterstellung		OK 18.11.94
-|*	Letzte Aenderung	MA 22. Jul. 96
-|*
-*************************************************************************/
-
-
-
-SwDrawView::SwDrawView( SwViewImp &rI, SdrModel *pMd, OutputDevice *pOutDev) :
-	FmFormView( (FmFormModel*)pMd, pOutDev ),
-	rImp( rI )
-{
-	SetPageVisible( sal_False );
-	SetBordVisible( sal_False );
-	SetGridVisible( sal_False );
-	SetHlplVisible( sal_False );
-	SetGlueVisible( sal_False );
-	SetFrameDragSingles( sal_True );
-	SetVirtualObjectBundling( sal_True );
-	SetSwapAsynchron( sal_True );
-
-	EnableExtendedKeyInputDispatcher( sal_False );
-	EnableExtendedMouseEventDispatcher( sal_False );
-	EnableExtendedCommandEventDispatcher( sal_False );
-
-	SetHitTolerancePixel( GetMarkHdlSizePixel()/2 );
-
-	SetPrintPreview( rI.GetShell()->IsPreView() );
-
-	// #i73602# Use default from the configuration
-	SetBufferedOverlayAllowed(getOptionsDrawinglayer().IsOverlayBuffer_Writer());
-
-	// #i74769#, #i75172# Use default from the configuration
-	SetBufferedOutputAllowed(getOptionsDrawinglayer().IsPaintBuffer_Writer());
-}
-
-// --> OD 2009-03-05 #i99665#
-sal_Bool SwDrawView::IsAntiAliasing() const
-{
-    return getOptionsDrawinglayer().IsAntiAliasing();
-}
 // <--
 
 //////////////////////////////////////////////////////////////////////////////
@@ -334,181 +257,7 @@ SdrObject* SwDrawView::GetMaxToTopObj( SdrObject* pObj ) const
 *************************************************************************/
 
 
-SdrObject* SwDrawView::GetMaxToBtmObj(SdrObject* pObj) const
-{
-	if ( GetUserCall(pObj) )
-	{
-		const SwFrm *pAnch = ::lcl_FindAnchor( pObj, sal_False );
-		if ( pAnch )
-		{
-			//Der Fly des Ankers darf nicht "unterflogen" werden.
-			const SwFlyFrm *pFly = pAnch->FindFlyFrm();
-			if ( pFly )
-			{
-				SdrObject *pRet = (SdrObject*)pFly->GetVirtDrawObj();
-				return pRet != pObj ? pRet : 0;
-			}
-		}
-	}
-	return 0;
-}
 
-/*************************************************************************
-|*
-|*	SwDrawView::ObjOrderChanged()
-|*
-|*	Ersterstellung		MA 31. Jul. 95
-|*	Letzte Aenderung	MA 18. Mar. 97
-|*
-*************************************************************************/
-
-inline sal_Bool lcl_IsChild( SdrObject *pParent, SdrObject *pChild )
-{
-	if ( pParent->ISA(SwVirtFlyDrawObj) )
-	{
-		const SwFrm *pAnch = lcl_FindAnchor( pChild, sal_False );
-		if ( pAnch && ((SwVirtFlyDrawObj*)pParent)->GetFlyFrm()->IsAnLower( pAnch ))
-		{
-			return sal_True;
-		}
-	}
-	return sal_False;
-}
-
-inline SdrObject *lcl_FindParent( SdrObject *pObj )
-{
-	const SwFrm *pAnch = lcl_FindAnchor( pObj, sal_False );
-	if ( pAnch && pAnch->IsInFly() )
-		return (SdrObject*)pAnch->FindFlyFrm()->GetVirtDrawObj();
-	return 0;
-}
-
-/** determine maximal order number for a 'child' object of given 'parent' object
-
-    OD 2004-08-20 #110810#
-
-    @author OD
-*/
-sal_uInt32 SwDrawView::_GetMaxChildOrdNum( const SwFlyFrm& _rParentObj,
-                                           const SdrObject* _pExclChildObj ) const
-{
-    sal_uInt32 nMaxChildOrdNum = _rParentObj.GetDrawObj()->GetOrdNum();
-
-    const SdrPage* pDrawPage = _rParentObj.GetDrawObj()->GetPage();
-    ASSERT( pDrawPage,
-            "<SwDrawView::_GetMaxChildOrdNum(..) - missing drawing page at parent object - crash!" );
-
-    sal_uInt32 nObjCount = pDrawPage->GetObjCount();
-    for ( sal_uInt32 i = nObjCount-1; i > _rParentObj.GetDrawObj()->GetOrdNum() ; --i )
-    {
-        const SdrObject* pObj = pDrawPage->GetObj( i );
-
-        // Don't consider 'child' object <_pExclChildObj>
-        if ( pObj == _pExclChildObj )
-        {
-            continue;
-        }
-
-        if ( pObj->GetOrdNum() > nMaxChildOrdNum &&
-             _rParentObj.IsAnLower( lcl_FindAnchor( pObj, sal_True ) ) )
-        {
-            nMaxChildOrdNum = pObj->GetOrdNum();
-            break;
-        }
-    }
-
-    return nMaxChildOrdNum;
-}
-
-/** method to move 'repeated' objects of the given moved object to the
-    according level
-
-    OD 2004-08-23 #110810#
-
-    @author OD
-*/
-void SwDrawView::_MoveRepeatedObjs( const SwAnchoredObject& _rMovedAnchoredObj,
-                                    const std::vector<SdrObject*>& _rMovedChildObjs ) const
-{
-    // determine 'repeated' objects of already moved object <_rMovedAnchoredObj>
-    std::list<SwAnchoredObject*> aAnchoredObjs;
-    {
-        const SwContact* pContact = ::GetUserCall( _rMovedAnchoredObj.GetDrawObj() );
-        ASSERT( pContact,
-                "SwDrawView::_MoveRepeatedObjs(..) - missing contact object -> crash." );
-        pContact->GetAnchoredObjs( aAnchoredObjs );
-    }
-
-    // check, if 'repeated' objects exists.
-    if ( aAnchoredObjs.size() > 1 )
-    {
-        SdrPage* pDrawPage = GetModel()->GetPage( 0 );
-
-        // move 'repeated' ones to the same order number as the already moved one.
-        sal_uInt32 nNewPos = _rMovedAnchoredObj.GetDrawObj()->GetOrdNum();
-        while ( !aAnchoredObjs.empty() )
-        {
-            SwAnchoredObject* pAnchoredObj = aAnchoredObjs.back();
-            if ( pAnchoredObj != &_rMovedAnchoredObj )
-            {
-                pDrawPage->SetObjectOrdNum( pAnchoredObj->GetDrawObj()->GetOrdNum(),
-                                            nNewPos );
-                pDrawPage->RecalcObjOrdNums();
-                // adjustments for accessibility API
-                if ( pAnchoredObj->ISA(SwFlyFrm) )
-                {
-                    const SwFlyFrm *pTmpFlyFrm = static_cast<SwFlyFrm*>(pAnchoredObj);
-                    rImp.DisposeAccessibleFrm( pTmpFlyFrm );
-                    rImp.AddAccessibleFrm( pTmpFlyFrm );
-                }
-                else
-                {
-                    rImp.DisposeAccessibleObj( pAnchoredObj->GetDrawObj() );
-                    rImp.AddAccessibleObj( pAnchoredObj->GetDrawObj() );
-                }
-            }
-            aAnchoredObjs.pop_back();
-        }
-
-        // move 'repeated' ones of 'child' objects
-        for ( std::vector<SdrObject*>::const_iterator aObjIter = _rMovedChildObjs.begin();
-              aObjIter != _rMovedChildObjs.end(); ++aObjIter )
-        {
-            SdrObject* pChildObj = (*aObjIter);
-            {
-                const SwContact* pContact = ::GetUserCall( pChildObj );
-                ASSERT( pContact,
-                        "SwDrawView::_MoveRepeatedObjs(..) - missing contact object -> crash." );
-                pContact->GetAnchoredObjs( aAnchoredObjs );
-            }
-            // move 'repeated' ones to the same order number as the already moved one.
-            const sal_uInt32 nTmpNewPos = pChildObj->GetOrdNum();
-            while ( !aAnchoredObjs.empty() )
-            {
-                SwAnchoredObject* pAnchoredObj = aAnchoredObjs.back();
-                if ( pAnchoredObj->GetDrawObj() != pChildObj )
-                {
-                    pDrawPage->SetObjectOrdNum( pAnchoredObj->GetDrawObj()->GetOrdNum(),
-                                                nTmpNewPos );
-                    pDrawPage->RecalcObjOrdNums();
-                    // adjustments for accessibility API
-                    if ( pAnchoredObj->ISA(SwFlyFrm) )
-                    {
-                        const SwFlyFrm *pTmpFlyFrm = static_cast<SwFlyFrm*>(pAnchoredObj);
-                        rImp.DisposeAccessibleFrm( pTmpFlyFrm );
-                        rImp.AddAccessibleFrm( pTmpFlyFrm );
-                    }
-                    else
-                    {
-                        rImp.DisposeAccessibleObj( pAnchoredObj->GetDrawObj() );
-                        rImp.AddAccessibleObj( pAnchoredObj->GetDrawObj() );
-                    }
-                }
-                aAnchoredObjs.pop_back();
-            }
-        }
-    }
-}
 
 // --> OD 2004-08-20 #110810# - adjustment and re-factoring of method
 void SwDrawView::ObjOrderChanged( SdrObject* pObj, sal_uLong nOldPos,
@@ -539,14 +288,6 @@ void SwDrawView::ObjOrderChanged( SdrObject* pObj, sal_uLong nOldPos,
     {
         if ( bMovedForward )
         {
-            sal_uInt32 nMaxChildOrdNumWithoutMoved =
-                    _GetMaxChildOrdNum( *pParentAnchoredObj, pMovedAnchoredObj->GetDrawObj() );
-            if ( nNewPos > nMaxChildOrdNumWithoutMoved+1 )
-            {
-                // set position to the top of the 'child' object group
-                pDrawPage->SetObjectOrdNum( nNewPos, nMaxChildOrdNumWithoutMoved+1 );
-                nNewPos = nMaxChildOrdNumWithoutMoved+1;
-            }
         }
         else
         {
@@ -568,32 +309,6 @@ void SwDrawView::ObjOrderChanged( SdrObject* pObj, sal_uLong nOldPos,
     {
         const SdrObject* pTmpObj =
                 pDrawPage->GetObj( bMovedForward ? nNewPos - 1 : nNewPos + 1 );
-        if ( pTmpObj )
-        {
-            sal_uInt32 nTmpNewPos( nNewPos );
-            if ( bMovedForward )
-            {
-                // move before the top 'repeated' object
-                const sal_uInt32 nTmpMaxOrdNum =
-                                    ::GetUserCall( pTmpObj )->GetMaxOrdNum();
-                if ( nTmpMaxOrdNum > nNewPos )
-                    nTmpNewPos = nTmpMaxOrdNum;
-            }
-            else
-            {
-                // move behind the bottom 'repeated' object
-                const sal_uInt32 nTmpMinOrdNum =
-                                    ::GetUserCall( pTmpObj )->GetMinOrdNum();
-                if ( nTmpMinOrdNum < nNewPos )
-                    nTmpNewPos = nTmpMinOrdNum;
-            }
-            if ( nTmpNewPos != nNewPos )
-            {
-                pDrawPage->SetObjectOrdNum( nNewPos, nTmpNewPos );
-                nNewPos = nTmpNewPos;
-                pDrawPage->RecalcObjOrdNums();
-            }
-        }
     }
 
     // On move forward, assure that object is moved before its own childs.
@@ -778,87 +493,6 @@ sal_Bool SwDrawView::TakeDragLimit( SdrDragMode eMode,
 *************************************************************************/
 
 
-const SwFrm* SwDrawView::CalcAnchor()
-{
-	const SdrMarkList &rMrkList = GetMarkedObjectList();
-	if ( rMrkList.GetMarkCount() != 1 )
-		return NULL;
-
-    SdrObject* pObj = rMrkList.GetMark( 0 )->GetMarkedSdrObj();
-
-	//Fuer Absatzgebundene Objekte suchen, andernfalls einfach nur
-	//der aktuelle Anker. Nur suchen wenn wir gerade draggen.
-    const SwFrm* pAnch;
-    Rectangle aMyRect;
-	const sal_Bool bFly = pObj->ISA(SwVirtFlyDrawObj);
-	if ( bFly )
-	{
-        pAnch = ((SwVirtFlyDrawObj*)pObj)->GetFlyFrm()->GetAnchorFrm();
-        aMyRect = ((SwVirtFlyDrawObj*)pObj)->GetFlyFrm()->Frm().SVRect();
-	}
-	else
-	{
-        SwDrawContact *pC = (SwDrawContact*)GetUserCall(pObj);
-        // OD 17.06.2003 #108784# - determine correct anchor position for
-        // 'virtual' drawing objects.
-        // OD 2004-03-25 #i26791#
-        pAnch = pC->GetAnchorFrm( pObj );
-		if( !pAnch )
-		{
-			pC->ConnectToLayout();
-            // OD 17.06.2003 #108784# - determine correct anchor position for
-            // 'virtual' drawing objects.
-            // OD 2004-03-25 #i26791#
-            pAnch = pC->GetAnchorFrm( pObj );
-		}
-        aMyRect = pObj->GetSnapRect();
-	}
-
-	//Badaa: 2008-04-18 * Support for Classical Mongolian Script (SCMS) joint with Jiayanmin
-    const sal_Bool bTopRight = pAnch && ( ( pAnch->IsVertical() &&
-    										!pAnch->IsVertLR() ) ||
-                                         	pAnch->IsRightToLeft() );
-    const Point aMyPt = bTopRight ? aMyRect.TopRight() : aMyRect.TopLeft();
-
-    Point aPt;
-    if ( IsAction() )
-    {
-        if ( !TakeDragObjAnchorPos( aPt, bTopRight ) )
-            return NULL;
-    }
-    else
-    {
-        Rectangle aRect = pObj->GetSnapRect();
-        aPt = bTopRight ? aRect.TopRight() : aRect.TopLeft();
-    }
-
-    if ( aPt != aMyPt )
-	{
-		if ( pAnch->IsCntntFrm() )
-        {
-            // OD 26.06.2003 #108784# - allow drawing objects in header/footer,
-            // but exclude control objects.
-            bool bBodyOnly = CheckControlLayer( pObj );
-            pAnch = ::FindAnchor( (SwCntntFrm*)pAnch, aPt, bBodyOnly );
-        }
-		else if ( !bFly )
-        {
-            const SwRect aRect( aPt.X(), aPt.Y(), 1, 1 );
-
-            SwDrawContact* pContact = (SwDrawContact*)GetUserCall(pObj);
-            if ( pContact->GetAnchorFrm( pObj ) &&
-                 pContact->GetAnchorFrm( pObj )->IsPageFrm() )
-                pAnch = pContact->GetPageFrm();
-			else
-				pAnch = pContact->FindPage( aRect );
-		}
-	}
-	if( pAnch && !pAnch->IsProtected() )
-        aAnchorPoint = pAnch->GetFrmAnchorPos( ::HasWrap( pObj ) );
-	else
-		pAnch = 0;
-	return pAnch;
-}
 
 /*************************************************************************
 |*
@@ -903,21 +537,6 @@ void SwDrawView::MarkListHasChanged()
 // #i7672#
 void SwDrawView::ModelHasChanged()
 {
-	// The ModelHasChanged() call in DrawingLayer also updates
-	// a eventually active text edit view (OutlinerView). This also leads
-	// to newly setting the background color for that edit view. Thus,
-	// this method rescues the current background color if a OutlinerView
-	// exists and re-establishes it then. To be more safe, the OutlinerView
-	// will be fetched again (maybe textedit has ended).
-	OutlinerView* pView = GetTextEditOutlinerView();
-	Color aBackColor;
-	sal_Bool bColorWasSaved(sal_False);
-
-	if(pView)
-	{
-		aBackColor = pView->GetBackgroundColor();
-		bColorWasSaved = sal_True;
-	}
 
 	// call parent
 	FmFormView::ModelHasChanged();
@@ -1080,11 +699,6 @@ void SwDrawView::DeleteMarked()
         SdrPageView* pDrawPageView = rImp.GetPageView();
         if ( pDrawPageView )
         {
-            SdrMarkView* pMarkView = PTR_CAST( SdrMarkView, &(pDrawPageView->GetView()) );
-            if ( pMarkView )
-            {
-                ReplaceMarkedDrawVirtObjs( *pMarkView );
-            }
         }
     }
     if ( pDoc->DeleteSelection( *this ) )
@@ -1097,12 +711,5 @@ void SwDrawView::DeleteMarked()
 		pTmpRoot->EndAllAction();	//swmod 080218
 }
 
-// support enhanced text edit for draw objects
-SdrUndoManager* SwDrawView::getSdrUndoManagerForEnhancedTextEdit() const
-{
-	SwDoc* pDoc = Imp().GetShell()->GetDoc();
-
-    return pDoc ? dynamic_cast< SdrUndoManager* >(&(pDoc->GetUndoManager())) : 0;
-}
 
 // eof

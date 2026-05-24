@@ -51,57 +51,7 @@ using namespace ::com::sun::star;
 
 class CompareLine
 {
-public:
-	CompareLine() {}
 	virtual ~CompareLine();
-
-	virtual sal_uLong GetHashValue() const = 0;
-	virtual sal_Bool Compare( const CompareLine& rLine ) const = 0;
-};
-
-DECLARE_LIST( CompareList, CompareLine* )
-
-class CompareData
-{
-	sal_uLong* pIndex;
-	sal_Bool* pChangedFlag;
-
-protected:
-	CompareList aLines;
-	sal_uLong nSttLineNum;
-
-	// Anfang und Ende beschneiden und alle anderen in das
-	// LinesArray setzen
-	virtual void CheckRanges( CompareData& ) = 0;
-
-public:
-	CompareData();
-	virtual ~CompareData();
-
-	// gibt es unterschiede?
-	sal_Bool HasDiffs( const CompareData& rData ) const;
-
-	// startet das Vergleichen und Erzeugen der Unterschiede zweier
-	// Dokumente
-	void CompareLines( CompareData& rData );
-	// lasse die Unterschiede anzeigen - ruft die beiden Methoden
-	// ShowInsert / ShowDelete. Diese bekommen die Start und EndLine-Nummer
-	// uebergeben. Die Abbildung auf den tatsaechline Inhalt muss die
-	// Ableitung uebernehmen!
-	sal_uLong ShowDiffs( const CompareData& rData );
-
-	virtual void ShowInsert( sal_uLong nStt, sal_uLong nEnd );
-	virtual void ShowDelete( const CompareData& rData, sal_uLong nStt,
-								sal_uLong nEnd, sal_uLong nInsPos );
-	virtual void CheckForChangesInLine( const CompareData& rData,
-									sal_uLong& nStt, sal_uLong& nEnd,
-									sal_uLong& nThisStt, sal_uLong& nThisEnd );
-
-	// Eindeutigen Index fuer eine Line setzen. Gleiche Lines haben den
-	// selben Index; auch in den anderen CompareData!
-	void SetIndex( sal_uLong nLine, sal_uLong nIndex );
-	sal_uLong GetIndex( sal_uLong nLine ) const
-		{ return nLine < aLines.Count() ? pIndex[ nLine ] : 0; }
 
 	// setze/erfrage ob eine Zeile veraendert ist
 	void SetChanged( sal_uLong nLine, sal_Bool bFlag = sal_True );
@@ -114,113 +64,16 @@ public:
 
 	sal_uLong GetLineCount() const		{ return aLines.Count(); }
 	sal_uLong GetLineOffset() const  	{ return nSttLineNum; }
-	const CompareLine* GetLine( sal_uLong nLine ) const
-			{ return aLines.GetObject( nLine ); }
 	void InsertLine( CompareLine* pLine )
 		{ aLines.Insert( pLine, LIST_APPEND ); }
-};
-
-class Hash
-{
-	struct _HashData
-	{
-		sal_uLong nNext, nHash;
-		const CompareLine* pLine;
-
-		_HashData()
-			: nNext( 0 ), nHash( 0 ), pLine(0) {}
-	};
 
 	sal_uLong* pHashArr;
 	_HashData* pDataArr;
 	sal_uLong nCount, nPrime;
 
-public:
-	Hash( sal_uLong nSize );
-	~Hash();
-
-	void CalcHashValue( CompareData& rData );
-
-	sal_uLong GetCount() const { return nCount; }
-};
-
-class Compare
-{
-public:
-	class MovedData
-	{
-		sal_uLong* pIndex;
-		sal_uLong* pLineNum;
-		sal_uLong nCount;
-
-	public:
-		MovedData( CompareData& rData, sal_Char* pDiscard );
-		~MovedData();
-
-		sal_uLong GetIndex( sal_uLong n ) const { return pIndex[ n ]; }
-		sal_uLong GetLineNum( sal_uLong n ) const { return pLineNum[ n ]; }
-		sal_uLong GetCount() const { return nCount; }
-	};
-
-private:
-	// Suche die verschobenen Lines
-	class CompareSequence
-	{
-		CompareData &rData1, &rData2;
-		const MovedData &rMoved1, &rMoved2;
-		long *pMemory, *pFDiag, *pBDiag;
-
-		void Compare( sal_uLong nStt1, sal_uLong nEnd1, sal_uLong nStt2, sal_uLong nEnd2 );
-		sal_uLong CheckDiag( sal_uLong nStt1, sal_uLong nEnd1,
-						sal_uLong nStt2, sal_uLong nEnd2, sal_uLong* pCost );
-	public:
-		CompareSequence( CompareData& rData1, CompareData& rData2,
-						const MovedData& rD1, const MovedData& rD2 );
-		~CompareSequence();
-	};
 
 
 	static void CountDifference( const CompareData& rData, sal_uLong* pCounts );
-	static void SetDiscard( const CompareData& rData,
-							sal_Char* pDiscard, sal_uLong* pCounts );
-	static void CheckDiscard( sal_uLong nLen, sal_Char* pDiscard );
-	static sal_uLong SetChangedFlag( CompareData& rData, sal_Char* pDiscard, int bFirst );
-	static void ShiftBoundaries( CompareData& rData1, CompareData& rData2 );
-
-public:
-	Compare( sal_uLong nDiff, CompareData& rData1, CompareData& rData2 );
-};
-
-// ====================================================================
-
-CompareLine::~CompareLine() {}
-
-// ----------------------------------------------------------------------
-
-CompareData::CompareData()
-	: pIndex( 0 ), pChangedFlag( 0 ), nSttLineNum( 0 )
-{
-}
-
-CompareData::~CompareData()
-{
-    delete[] pIndex;
-    delete[] pChangedFlag;
-}
-
-void CompareData::SetIndex( sal_uLong nLine, sal_uLong nIndex )
-{
-	if( !pIndex )
-	{
-		pIndex = new sal_uLong[ aLines.Count() ];
-		memset( pIndex, 0, aLines.Count() * sizeof( sal_uLong ) );
-	}
-	if( nLine < aLines.Count() )
-		pIndex[ nLine ] = nIndex;
-}
-
-void CompareData::SetChanged( sal_uLong nLine, sal_Bool bFlag )
-{
 	if( !pChangedFlag )
 	{
 		pChangedFlag = new sal_Bool[ aLines.Count() +1 ];
@@ -230,52 +83,7 @@ void CompareData::SetChanged( sal_uLong nLine, sal_Bool bFlag )
 		pChangedFlag[ nLine ] = bFlag;
 }
 
-void CompareData::CompareLines( CompareData& rData )
-{
-	CheckRanges( rData );
 
-	sal_uLong nDifferent;
-	{
-		Hash aH( GetLineCount() + rData.GetLineCount() + 1 );
-		aH.CalcHashValue( *this );
-		aH.CalcHashValue( rData );
-		nDifferent = aH.GetCount();
-	}
-	{
-		Compare aComp( nDifferent, *this, rData );
-	}
-}
-
-sal_uLong CompareData::ShowDiffs( const CompareData& rData )
-{
-	sal_uLong nLen1 = rData.GetLineCount(), nLen2 = GetLineCount();
-	sal_uLong nStt1 = 0, nStt2 = 0;
-	sal_uLong nCnt = 0;
-
-	while( nStt1 < nLen1 || nStt2 < nLen2 )
-	{
-		if( rData.GetChanged( nStt1 ) || GetChanged( nStt2 ) )
-		{
-			sal_uLong nSav1 = nStt1, nSav2 = nStt2;
-			while( nStt1 < nLen1 && rData.GetChanged( nStt1 )) ++nStt1;
-			while( nStt2 < nLen2 && GetChanged( nStt2 )) ++nStt2;
-
-			// rData ist das Original,
-			// this ist das, in das die Veraenderungen sollen
-			if( nSav2 != nStt2 && nSav1 != nStt1 )
-				CheckForChangesInLine( rData, nSav1, nStt1, nSav2, nStt2 );
-
-			if( nSav2 != nStt2 )
-				ShowInsert( nSav2, nStt2 );
-
-			if( nSav1 != nStt1 )
-				ShowDelete( rData, nSav1, nStt1, nStt2 );
-			++nCnt;
-		}
-		++nStt1, ++nStt2;
-	}
-	return nCnt;
-}
 
 sal_Bool CompareData::HasDiffs( const CompareData& rData ) const
 {
@@ -838,55 +646,7 @@ void Compare::ShiftBoundaries( CompareData& rData1, CompareData& rData2 )
 
 /* */
 
-class SwCompareLine : public CompareLine
-{
-	const SwNode& rNode;
-public:
-	SwCompareLine( const SwNode& rNd );
-	virtual ~SwCompareLine();
 
-	virtual sal_uLong GetHashValue() const;
-	virtual sal_Bool Compare( const CompareLine& rLine ) const;
-
-	static sal_uLong GetTxtNodeHashValue( const SwTxtNode& rNd, sal_uLong nVal );
-	static sal_Bool CompareNode( const SwNode& rDstNd, const SwNode& rSrcNd );
-	static sal_Bool CompareTxtNd( const SwTxtNode& rDstNd,
-							  const SwTxtNode& rSrcNd );
-
-	sal_Bool ChangesInLine( const SwCompareLine& rLine,
-							SwPaM *& rpInsRing, SwPaM*& rpDelRing ) const;
-
-	const SwNode& GetNode() const { return rNode; }
-
-	const SwNode& GetEndNode() const;
-
-	// fuers Debugging!
-	String GetText() const;
-};
-
-class SwCompareData : public CompareData
-{
-	SwDoc& rDoc;
-	SwPaM *pInsRing, *pDelRing;
-
-	sal_uLong PrevIdx( const SwNode* pNd );
-	sal_uLong NextIdx( const SwNode* pNd );
-
-	virtual void CheckRanges( CompareData& );
-	virtual void ShowInsert( sal_uLong nStt, sal_uLong nEnd );
-	virtual void ShowDelete( const CompareData& rData, sal_uLong nStt,
-								sal_uLong nEnd, sal_uLong nInsPos );
-
-	virtual void CheckForChangesInLine( const CompareData& rData,
-									sal_uLong& nStt, sal_uLong& nEnd,
-									sal_uLong& nThisStt, sal_uLong& nThisEnd );
-
-public:
-	SwCompareData( SwDoc& rD ) : rDoc( rD ), pInsRing(0), pDelRing(0) {}
-	virtual ~SwCompareData();
-
-	void SetRedlinesToDoc( sal_Bool bUseDocInfo );
-};
 
 // ----------------------------------------------------------------
 
@@ -929,37 +689,6 @@ sal_uLong SwCompareLine::GetHashValue() const
 		}
 		break;
 
-	case ND_GRFNODE:
-	case ND_OLENODE:
-		// feste Id ? sollte aber nie auftauchen
-		break;
-	}
-	return nRet;
-}
-
-const SwNode& SwCompareLine::GetEndNode() const
-{
-	const SwNode* pNd = &rNode;
-	switch( rNode.GetNodeType() )
-	{
-	case ND_TABLENODE:
-		pNd = rNode.EndOfSectionNode();
-		break;
-
-	case ND_SECTIONNODE:
-		{
-			const SwSectionNode& rSNd = (SwSectionNode&)rNode;
-			const SwSection& rSect = rSNd.GetSection();
-			if( CONTENT_SECTION != rSect.GetType() || rSect.IsProtect() )
-				pNd = rNode.EndOfSectionNode();
-		}
-		break;
-	}
-	return *pNd;
-}
-
-sal_Bool SwCompareLine::Compare( const CompareLine& rLine ) const
-{
 	return CompareNode( rNode, ((SwCompareLine&)rLine).rNode );
 }
 
@@ -967,21 +696,6 @@ namespace
 {
     static String SimpleTableToText(const SwNode &rNode)
     {
-        String sRet;
-        const SwNode* pEndNd = rNode.EndOfSectionNode();
-        SwNodeIndex aIdx( rNode );
-        while (&aIdx.GetNode() != pEndNd)
-        {
-            if (aIdx.GetNode().IsTxtNode())
-            {
-                if (sRet.Len())
-                {
-                    sRet.Append( '\n' );
-                }
-                sRet.Append( aIdx.GetNode().GetTxtNode()->GetExpandTxt() );
-            }
-            aIdx++;
-        }
         return sRet;
     }
 }
@@ -993,7 +707,6 @@ sal_Bool SwCompareLine::CompareNode( const SwNode& rDstNd, const SwNode& rSrcNd 
 
 	sal_Bool bRet = sal_False;
 
-	switch( rDstNd.GetNodeType() )
 	{
 	case ND_TEXTNODE:
 		bRet = CompareTxtNd( (SwTxtNode&)rDstNd, (SwTxtNode&)rSrcNd );
@@ -1016,7 +729,6 @@ sal_Bool SwCompareLine::CompareNode( const SwNode& rDstNd, const SwNode& rSrcNd 
 		}
 		break;
 
-	case ND_SECTIONNODE:
 		{
 			const SwSectionNode& rSSrcNd = (SwSectionNode&)rSrcNd,
 							   & rSDstNd = (SwSectionNode&)rDstNd;
@@ -1034,67 +746,9 @@ sal_Bool SwCompareLine::CompareNode( const SwNode& rDstNd, const SwNode& rSrcNd 
 					// the only have they both the same size
 					bRet = ( rSSrcNd.EndOfSectionIndex() - rSSrcNd.GetIndex() ) ==
 				   		   ( rSDstNd.EndOfSectionIndex() - rSDstNd.GetIndex() );
-				}
-				break;
-
-			case TOX_HEADER_SECTION:
-			case TOX_CONTENT_SECTION:
-				if( TOX_HEADER_SECTION == eDstSectType ||
-					TOX_CONTENT_SECTION == eDstSectType )
-				{
-					// the same type of TOX?
-					const SwTOXBase* pSrcTOX = rSrcSect.GetTOXBase();
-					const SwTOXBase* pDstTOX = rDstSect.GetTOXBase();
-					bRet =	pSrcTOX && pDstTOX
-							&& pSrcTOX->GetType() == pDstTOX->GetType()
-							&& pSrcTOX->GetTitle() == pDstTOX->GetTitle()
-							&& pSrcTOX->GetTypeName() == pDstTOX->GetTypeName()
-//							&& pSrcTOX->GetTOXName() == pDstTOX->GetTOXName()
-							;
-				}
-				break;
-
-			case DDE_LINK_SECTION:
-			case FILE_LINK_SECTION:
-				bRet = eSrcSectType == eDstSectType &&
-						rSrcSect.GetLinkFileName() ==
-						rDstSect.GetLinkFileName();
-				break;
-			}
-		}
-		break;
-
-	case ND_ENDNODE:
-        bRet = rSrcNd.StartOfSectionNode()->GetNodeType() ==
-               rDstNd.StartOfSectionNode()->GetNodeType();
-
-        // --> #i107826#: compare actual table content
-        if (bRet && rSrcNd.StartOfSectionNode()->GetNodeType() == ND_TABLENODE)
-        {
-            bRet = CompareNode(
-                *rSrcNd.StartOfSectionNode(), *rDstNd.StartOfSectionNode());
-        }
-        // <--
-
-		break;
-	}
-	return bRet;
-}
-
-String SwCompareLine::GetText() const
-{
 	String sRet;
 	switch( rNode.GetNodeType() )
 	{
-	case ND_TEXTNODE:
-		sRet = ((SwTxtNode&)rNode).GetExpandTxt();
-		break;
-
-	case ND_TABLENODE:
-		{
-			sRet = SimpleTableToText(rNode);
-			sRet.InsertAscii( "Tabelle: ", 0 );
-		}
 		break;
 
 	case ND_SECTIONNODE:
@@ -1141,13 +795,6 @@ String SwCompareLine::GetText() const
 	return sRet;
 }
 
-sal_uLong SwCompareLine::GetTxtNodeHashValue( const SwTxtNode& rNd, sal_uLong nVal )
-{
-	String sStr( rNd.GetExpandTxt() );
-	for( xub_StrLen n = 0; n < sStr.Len(); ++n )
-		( nVal <<= 1 ) += sStr.GetChar( n );
-	return nVal;
-}
 
 sal_Bool SwCompareLine::CompareTxtNd( const SwTxtNode& rDstNd,
 								  const SwTxtNode& rSrcNd )
@@ -1619,17 +1266,6 @@ long SwDoc::CompareDoc( const SwDoc& rDoc )
 }
 
 
-class _SaveMergeRedlines : public Ring
-{
-	const SwRedline* pSrcRedl;
-	SwRedline* pDestRedl;
-public:
-	_SaveMergeRedlines( const SwNode& rDstNd,
-						const SwRedline& rSrcRedl, Ring* pRing );
-    sal_uInt16 InsertRedline();
-
-	SwRedline* GetDestRedline() { return pDestRedl; }
-};
 
 _SaveMergeRedlines::_SaveMergeRedlines( const SwNode& rDstNd,
 						const SwRedline& rSrcRedl, Ring* pRing )
@@ -1739,42 +1375,7 @@ sal_uInt16 _SaveMergeRedlines::InsertRedline()
 						pCpyRedl->SetMark();
 						*pCpyRedl->GetPoint() = *pRStt;
 
-                        SwUndoCompDoc *const pUndo =
-                            (pDoc->GetIDocumentUndoRedo().DoesUndo())
-									? new SwUndoCompDoc( *pCpyRedl ) : 0;
-
-                        // now modify doc: append redline, undo (and count)
-						pDoc->AppendRedline( pCpyRedl, true );
-                        if( pUndo )
-                        {
-                            pDoc->GetIDocumentUndoRedo().AppendUndo(pUndo);
-                        }
                         ++nIns;
-
-						*pDStt = *pREnd;
-
-						// dann solle man neu anfangen
-						n = USHRT_MAX;
-					}
-					break;
-
-				case POS_OVERLAP_BEFORE:
-					*pDEnd = *pRStt;
-					break;
-
-				case POS_OVERLAP_BEHIND:
-					*pDStt = *pREnd;
-					break;
-				}
-			}
-			else if( *pDEnd <= *pRStt )
-				break;
-		}
-
-	}
-
-	if( pDestRedl )
-	{
         SwUndoCompDoc *const pUndo = (pDoc->GetIDocumentUndoRedo().DoesUndo())
             ? new SwUndoCompDoc( *pDestRedl ) : 0;
 
@@ -1869,7 +1470,6 @@ long SwDoc::MergeDoc( const SwDoc& rDoc )
 	}
 
 	rSrcDoc.SetRedlineMode( eSrcRedlMode );
-	if( !bSrcModified )
 		rSrcDoc.ResetModified();
 
 	SetRedlineMode((RedlineMode_t)(nsRedlineMode_t::REDLINE_SHOW_INSERT | nsRedlineMode_t::REDLINE_SHOW_DELETE));

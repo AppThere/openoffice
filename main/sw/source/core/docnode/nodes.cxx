@@ -51,389 +51,6 @@
 extern sal_Bool CheckNodesRange( const SwNodeIndex& rStt,
 							const SwNodeIndex& rEnd, sal_Bool bChkSection );
 
-SV_DECL_PTRARR(SwSttNdPtrs,SwStartNode*,2,2)
-
-
-//#define JP_DEBUG
-#ifdef JP_DEBUG
-#include "shellio.hxx"
-#endif
-
-
-// Funktion zum bestimmen des hoechsten Levels innerhalb des Bereiches
-
-sal_uInt16 HighestLevel( SwNodes & rNodes, const SwNodeRange & rRange );
-
-//-----------------------------------------------------------------------
-
-/*******************************************************************
-|*	SwNodes::SwNodes
-|*
-|*	Beschreibung
-|*		Konstruktor; legt die vier Grundsektions (PostIts,
-|*		Inserts, Icons, Inhalt) an
-*******************************************************************/
-SwNodes::SwNodes( SwDoc* pDocument )
-	: pRoot( 0 ), pMyDoc( pDocument )
-{
-	bInNodesDel = bInDelUpdOutl = bInDelUpdNum = sal_False;
-
-	ASSERT( pMyDoc, "in welchem Doc stehe ich denn?" );
-
-	sal_uLong nPos = 0;
-	SwStartNode* pSttNd = new SwStartNode( *this, nPos++ );
-	pEndOfPostIts = new SwEndNode( *this, nPos++, *pSttNd );
-
-	SwStartNode* pTmp = new SwStartNode( *this, nPos++ );
-	pEndOfInserts = new SwEndNode( *this, nPos++, *pTmp );
-
-	pTmp = new SwStartNode( *this, nPos++ );
-	pTmp->pStartOfSection = pSttNd;
-	pEndOfAutotext = new SwEndNode( *this, nPos++, *pTmp );
-
-	pTmp = new SwStartNode( *this, nPos++ );
-	pTmp->pStartOfSection = pSttNd;
-	pEndOfRedlines = new SwEndNode( *this, nPos++, *pTmp );
-
-	pTmp = new SwStartNode( *this, nPos++ );
-	pTmp->pStartOfSection = pSttNd;
-	pEndOfContent = new SwEndNode( *this, nPos++, *pTmp );
-
-	pOutlineNds = new SwOutlineNodes;
-}
-
-/*******************************************************************
-|*
-|*	SwNodes::~SwNodes
-|*
-|*	Beschreibung
-|*		dtor, loescht alle Nodes, deren Pointer in diesem dynamischen
-|*		Array sind. Ist kein Problem, da Nodes ausserhalb dieses
-|*		Arrays nicht erzeugt werden koennen und somit auch nicht
-|*		in mehreren drin sein koennen
-|*
-|*	Ersterstellung
-|*		VER0100 vb 901214
-|*
-|*	Stand
-|*		VER0100 vb 901214
-|*
-*******************************************************************/
-
-SwNodes::~SwNodes()
-{
-	delete pOutlineNds;
-
-	{
-		SwNode *pNode;
-		SwNodeIndex aNdIdx( *this );
-		while( sal_True )
-		{
-			pNode = &aNdIdx.GetNode();
-			if( pNode == pEndOfContent )
-				break;
-
-			aNdIdx++;
-			delete pNode;
-		}
-	}
-
-	// jetzt muessen alle SwNodeIndizies abgemeldet sein!!!
-	delete pEndOfContent;
-}
-
-void SwNodes::ChgNode( SwNodeIndex& rDelPos, sal_uLong nSz,
-						SwNodeIndex& rInsPos, sal_Bool bNewFrms )
-{
-	// im UndoBereich brauchen wir keine Frames
-	SwNodes& rNds = rInsPos.GetNodes();
-	const SwNode* pPrevInsNd = rNds[ rInsPos.GetIndex() -1 ];
-
-	//JP 03.02.99: alle Felder als invalide erklaeren, aktu. erfolgt im
-	//				Idle-Handler des Docs
-	if( GetDoc()->SetFieldsDirty( sal_True, &rDelPos.GetNode(), nSz ) &&
-		rNds.GetDoc() != GetDoc() )
-		rNds.GetDoc()->SetFieldsDirty( true, NULL, 0 );
-
-	//JP 12.03.99: 63293 - Nodes vom RedlineBereich NIE aufnehmen
-	sal_uLong nNd = rInsPos.GetIndex();
-	sal_Bool bInsOutlineIdx = !(
-            rNds.GetEndOfRedlines().StartOfSectionNode()->GetIndex() < nNd &&
-			nNd < rNds.GetEndOfRedlines().GetIndex() );
-
-	if( &rNds == this ) 		// im gleichen Nodes-Array -> moven !!
-	{
-		// wird von vorne nach hinten gemovt, so wird nach vorne immer
-		// nachgeschoben, d.H. die Loeschposition ist immer gleich
-		sal_uInt16 nDiff = rDelPos.GetIndex() < rInsPos.GetIndex() ? 0 : 1;
-
-		for( sal_uLong n = rDelPos.GetIndex(); nSz; n += nDiff, --nSz )
-		{
-			SwNodeIndex aDelIdx( *this, n );
-			SwNode& rNd = aDelIdx.GetNode();
-
-            // --> OD 2005-11-16 #i57920#
-            // correction of refactoring done by cws swnumtree:
-            // - <SwTxtNode::SetLevel( NO_NUMBERING ) is deprecated and
-            //   set <IsCounted> state of the text node to <false>, which
-            //   isn't correct here.
-            if ( rNd.IsTxtNode() )
-            {
-                SwTxtNode* pTxtNode = rNd.GetTxtNode();
-                pTxtNode->RemoveFromList();
-
-                //if ( pTxtNode->GetTxtColl()->GetOutlineLevel() != NO_NUMBERING )//#outline level,zhaojianwei
-                if ( pTxtNode->GetAttrOutlineLevel() != 0 )//<-end,zhaojianwei
-                {
-                    const SwNodePtr pSrch = (SwNodePtr)&rNd;
-                    pOutlineNds->Remove( pSrch );
-                }
-            }
-            // <--
-
-            BigPtrArray::Move( aDelIdx.GetIndex(), rInsPos.GetIndex() );
-
-            if( rNd.IsTxtNode() )
-            {
-                SwTxtNode& rTxtNd = (SwTxtNode&)rNd;
-                rTxtNd.AddToList();
-
-                if( bInsOutlineIdx &&
-                    //NO_NUMBERING != rTxtNd.GetTxtColl()->GetOutlineLevel() )//#outline level,zhaojianwei
-                    0 != rTxtNd.GetAttrOutlineLevel() )//<-end,zhaojianwei
-                {
-                    const SwNodePtr pSrch = (SwNodePtr)&rNd;
-                    pOutlineNds->Insert( pSrch );
-                }
-                rTxtNd.InvalidateNumRule();
-
-//FEATURE::CONDCOLL
-				if( RES_CONDTXTFMTCOLL == rTxtNd.GetTxtColl()->Which() )
-					rTxtNd.ChkCondColl();
-//FEATURE::CONDCOLL
-			}
-			else if( rNd.IsCntntNode() )
-				((SwCntntNode&)rNd).InvalidateNumRule();
-		}
-	}
-	else
-	{
-        bool bSavePersData(GetDoc()->GetIDocumentUndoRedo().IsUndoNodes(rNds));
-        bool bRestPersData(GetDoc()->GetIDocumentUndoRedo().IsUndoNodes(*this));
-		SwDoc* pDestDoc = rNds.GetDoc() != GetDoc() ? rNds.GetDoc() : 0;
-        OSL_ENSURE(!pDestDoc, "SwNodes::ChgNode(): "
-            "the code to handle text fields here looks broken\n"
-            "if the target is in a different document.");
-		if( !bRestPersData && !bSavePersData && pDestDoc )
-			bSavePersData = bRestPersData = sal_True;
-
-		String sNumRule;
-		SwNodeIndex aInsPos( rInsPos );
-		for( sal_uLong n = 0; n < nSz; n++ )
-		{
-			SwNode* pNd = &rDelPos.GetNode();
-
-			// NoTextNode muessen ihre Persitenten Daten mitnehmen
-			if( pNd->IsNoTxtNode() )
-			{
-				if( bSavePersData )
-					((SwNoTxtNode*)pNd)->SavePersistentData();
-			}
-			else if( pNd->IsTxtNode() )
-			{
-				SwTxtNode* pTxtNd = (SwTxtNode*)pNd;
-
-				// loesche die Gliederungs-Indizies aus dem alten Nodes-Array
-				//if( NO_NUMBERING != pTxtNd->GetTxtColl()->GetOutlineLevel() )//#outline level,zhaojianwei
-				if( 0 != pTxtNd->GetAttrOutlineLevel() )//<-end,zhaojianwei
-					pOutlineNds->Remove( pNd );
-
-				// muss die Rule kopiere werden?
-				if( pDestDoc )
-				{
-					const SwNumRule* pNumRule = pTxtNd->GetNumRule();
-					if( pNumRule && sNumRule != pNumRule->GetName() )
-					{
-						sNumRule = pNumRule->GetName();
-						SwNumRule* pDestRule = pDestDoc->FindNumRulePtr( sNumRule );
-						if( pDestRule )
-							pDestRule->SetInvalidRule( sal_True );
-						else
-							pDestDoc->MakeNumRule( sNumRule, pNumRule );
-					}
-				}
-				else
-					// wenns ins UndoNodes-Array gemoved wird, sollten die
-					// Numerierungen auch aktualisiert werden.
-					pTxtNd->InvalidateNumRule();
-
-                pTxtNd->RemoveFromList();
-            }
-
-			RemoveNode( rDelPos.GetIndex(), 1, sal_False );		// Indizies verschieben !!
-			SwCntntNode * pCNd = pNd->GetCntntNode();
-            rNds.InsertNode( pNd, aInsPos );
-
-			if( pCNd )
-			{
-				SwTxtNode* pTxtNd = pCNd->GetTxtNode();
-				if( pTxtNd )
-                {
-                    SwpHints * const pHts = pTxtNd->GetpSwpHints();
-					// setze die OultineNodes im neuen Nodes-Array
-					//if( bInsOutlineIdx && NO_NUMBERING !=	//#outline level,removed by zhaojianwei
-					//	pTxtNd->GetTxtColl()->GetOutlineLevel() )
-                    if( bInsOutlineIdx &&
-                        0 != pTxtNd->GetAttrOutlineLevel() ) //#outline level,added by zhaojianwei
-                    {
-						rNds.pOutlineNds->Insert( pTxtNd );
-                    }
-
-                    pTxtNd->AddToList();
-
-                    // Sonderbehandlung fuer die Felder!
-                    if( pHts && pHts->Count() )
-                    {
-                        // this looks fishy if pDestDoc != 0
-                        bool const bToUndo = !pDestDoc &&
-                            GetDoc()->GetIDocumentUndoRedo().IsUndoNodes(rNds);
-                        for( sal_uInt16 i = pHts->Count(); i; )
-                        {
-                            sal_uInt16 nDelMsg = 0;
-                            SwTxtAttr * const pAttr = pHts->GetTextHint( --i );
-                            switch ( pAttr->Which() )
-                            {
-                            case RES_TXTATR_FIELD:
-                            case RES_TXTATR_ANNOTATION:
-                            case RES_TXTATR_INPUTFIELD:
-                                {
-                                    SwTxtFld* pTxtFld = static_cast<SwTxtFld*>(pAttr);
-                                    rNds.GetDoc()->InsDelFldInFldLst( !bToUndo, *pTxtFld );
-
-                                    const SwFieldType* pTyp = pTxtFld->GetFmtFld().GetField()->GetTyp();
-                                    if ( RES_POSTITFLD == pTyp->Which() )
-                                    {
-                                        rNds.GetDoc()->GetDocShell()->Broadcast(
-                                            SwFmtFldHint(
-                                                &pTxtFld->GetFmtFld(),
-                                                ( pTxtFld->GetFmtFld().IsFldInDoc()
-                                                  ? SWFMTFLD_INSERTED
-                                                  : SWFMTFLD_REMOVED ) ) );
-                                    }
-                                    else
-                                        if( RES_DDEFLD == pTyp->Which() )
-                                        {
-                                            if( bToUndo )
-                                                ((SwDDEFieldType*)pTyp)->DecRefCnt();
-                                            else
-                                                ((SwDDEFieldType*)pTyp)->IncRefCnt();
-                                        }
-                                        nDelMsg = RES_FIELD_DELETED;
-                                }
-                                break;
-
-                            case RES_TXTATR_FTN:
-                                nDelMsg = RES_FOOTNOTE_DELETED;
-                                break;
-
-                            case RES_TXTATR_TOXMARK:
-                                static_cast<SwTOXMark&>(pAttr->GetAttr())
-                                    .InvalidateTOXMark();
-                                break;
-
-                            case RES_TXTATR_REFMARK:
-                                nDelMsg = RES_REFMARK_DELETED;
-                                break;
-
-                            case RES_TXTATR_META:
-                            case RES_TXTATR_METAFIELD:
-                                {
-                                    SwTxtMeta *const pTxtMeta(
-                                        static_cast<SwTxtMeta*>(pAttr));
-                                    // force removal of UNO object
-                                    pTxtMeta->ChgTxtNode(0);
-                                    pTxtMeta->ChgTxtNode(pTxtNd);
-                                }
-                                break;
-
-                            default:
-                                break;
-                            }
-
-                            if( nDelMsg && bToUndo )
-                            {
-                                SwPtrMsgPoolItem aMsgHint( nDelMsg,
-                                    (void*)&pAttr->GetAttr() );
-                                rNds.GetDoc()->GetUnoCallBack()->
-                                    ModifyNotification( &aMsgHint, &aMsgHint );
-                            }
-                        }
-                    }
-                    //FEATURE::CONDCOLL
-                    if( RES_CONDTXTFMTCOLL == pTxtNd->GetTxtColl()->Which() )
-                        pTxtNd->ChkCondColl();
-                    //FEATURE::CONDCOLL
-                }
-                else
-                {
-                    // in unterschiedliche Docs gemoved ?
-                    // dann die Daten wieder persistent machen
-                    if( pCNd->IsNoTxtNode() && bRestPersData )
-                        ((SwNoTxtNode*)pCNd)->RestorePersistentData();
-                }
-            }
-        }
-    }
-
-    //JP 03.02.99: alle Felder als invalide erklaeren, aktu. erfolgt im
-    //				Idle-Handler des Docs
-    GetDoc()->SetFieldsDirty( true, NULL, 0 );
-    if( rNds.GetDoc() != GetDoc() )
-        rNds.GetDoc()->SetFieldsDirty( true, NULL, 0 );
-
-
-	if( bNewFrms )
-		bNewFrms = &GetDoc()->GetNodes() == (const SwNodes*)&rNds &&
-					GetDoc()->GetCurrentViewShell();	//swmod 071108//swmod 071225
-	if( bNewFrms )
-	{
-		// Frames besorgen:
-		SwNodeIndex aIdx( *pPrevInsNd, 1 );
-		SwNodeIndex aFrmNdIdx( aIdx );
-		SwNode* pFrmNd = rNds.FindPrvNxtFrmNode( aFrmNdIdx,
-										rNds[ rInsPos.GetIndex() - 1 ] );
-
-		if( !pFrmNd && aFrmNdIdx > rNds.GetEndOfExtras().GetIndex() )
-		{
-			ASSERT( sal_False, "if that is correct ??" );
-			aFrmNdIdx = rNds.GetEndOfContent();
-			pFrmNd = rNds.GoPrevSection( &aFrmNdIdx, sal_True, sal_False );
-			if( pFrmNd && !((SwCntntNode*)pFrmNd)->GetDepends() )
-				pFrmNd = 0;
-
-#ifdef DBG_UTIL
-			if( !pFrmNd )
-				ASSERT( sal_False, "ChgNode() - no FrameNode found" );
-#endif
-		}
-		if( pFrmNd )
-			while( aIdx != rInsPos )
-			{
-				SwCntntNode* pCNd = aIdx.GetNode().GetCntntNode();
-				if( pCNd )
-				{
-					if( pFrmNd->IsTableNode() )
-						((SwTableNode*)pFrmNd)->MakeFrms( aIdx );
-					else if( pFrmNd->IsSectionNode() )
-						((SwSectionNode*)pFrmNd)->MakeFrms( aIdx );
-					else
-						((SwCntntNode*)pFrmNd)->MakeFrms( *pCNd );
-					pFrmNd = pCNd;
-				}
-				aIdx++;
-			}
-	}
-}
 
 
 /***********************************************************************
@@ -1696,33 +1313,8 @@ void SwNodes::DelNodes( const SwNodeIndex & rStart, sal_uLong nCnt )
 |*
 *************************************************************************/
 
-struct HighLevel
-{
-	sal_uInt16 nLevel, nTop;
-	HighLevel( sal_uInt16 nLv ) : nLevel( nLv ), nTop( nLv ) {}
 
-};
 
-sal_Bool _HighestLevel( const SwNodePtr& rpNode, void * pPara )
-{
-	HighLevel * pHL = (HighLevel*)pPara;
-	if( rpNode->GetStartNode() )
-		pHL->nLevel++;
-	else if( rpNode->GetEndNode() )
-		pHL->nLevel--;
-	if( pHL->nTop > pHL->nLevel )
-		pHL->nTop = pHL->nLevel;
-	return sal_True;
-
-}
-
-sal_uInt16 HighestLevel( SwNodes & rNodes, const SwNodeRange & rRange )
-{
-	HighLevel aPara( rNodes.GetSectionLevel( rRange.aStart ));
-	rNodes.ForEach( rRange.aStart, rRange.aEnd, _HighestLevel, &aPara );
-	return aPara.nTop;
-
-}
 
 /*************************************************************************
 |*
@@ -1770,61 +1362,6 @@ void SwNodes::MoveRange( SwPaM & rPam, SwPosition & rPos, SwNodes& rNodes )
 
 		// verschiebe jetzt noch den Inhalt in den neuen Node
 		sal_Bool bOneNd = pStt->nNode == pEnd->nNode;
-        const xub_StrLen nLen =
-                ( (bOneNd) ? pEnd->nContent.GetIndex() : pSrcNd->Len() )
-                - pStt->nContent.GetIndex();
-
-		if( !pEnd->nNode.GetNode().IsCntntNode() )
-		{
-			bOneNd = sal_True;
-            sal_uLong nSttNdIdx = pStt->nNode.GetIndex() + 1;
-            const sal_uLong nEndNdIdx = pEnd->nNode.GetIndex();
-			for( ; nSttNdIdx < nEndNdIdx; ++nSttNdIdx )
-            {
-				if( (*this)[ nSttNdIdx ]->IsCntntNode() )
-				{
-					bOneNd = sal_False;
-					break;
-				}
-            }
-		}
-
-		// das kopieren / setzen der Vorlagen darf erst nach
-		// dem Splitten erfolgen
-		if( !bOneNd && bSplitDestNd )
-		{
-            if( !rPos.nContent.GetIndex() )
-            {
-                bCopyCollFmt = sal_True;
-            }
-			if( rNodes.IsDocNodes() )
-			{
-                SwDoc* const pInsDoc = pDestNd->GetDoc();
-                ::sw::UndoGuard const ug(pInsDoc->GetIDocumentUndoRedo());
-				pInsDoc->SplitNode( rPos, false );
-            }
-            else
-            {
-                pDestNd->SplitCntntNode( rPos );
-            }
-
-			if( rPos.nNode == aEndIdx )
-            {
-				aEndIdx--;
-            }
-			bSplitDestNd = sal_True;
-
-			pDestNd = rNodes[ rPos.nNode.GetIndex() - 1 ]->GetTxtNode();
-			if( nLen )
-            {
-                pSrcNd->CutText( pDestNd, SwIndex( pDestNd, pDestNd->Len()),
-                            pStt->nContent, nLen );
-            }
-        }
-        else if ( nLen )
-        {
-            pSrcNd->CutText( pDestNd, rPos.nContent, pStt->nContent, nLen );
-        }
 
 		if( bCopyCollFmt )
 		{
@@ -1866,66 +1403,6 @@ void SwNodes::MoveRange( SwPaM & rPam, SwPosition & rPos, SwNodes& rNodes )
 				if( rNodes.IsDocNodes() )
 				{
                     SwDoc* const pInsDoc = pDestNd->GetDoc();
-                    ::sw::UndoGuard const ug(pInsDoc->GetIDocumentUndoRedo());
-					pInsDoc->SplitNode( rPos, false );
-                }
-                else
-                {
-                    pDestNd->SplitCntntNode( rPos );
-                }
-
-				pDestNd = rPos.nNode.GetNode().GetTxtNode();
-
-                if ( bCorrEnd )
-                {
-					aEndIdx--;
-                }
-			}
-		}
-		// am Ende steht noch ein leerer Text Node herum.
-		bSplitDestNd = sal_True;
-	}
-
-    SwTxtNode* const pEndSrcNd = aEndIdx.GetNode().GetTxtNode();
-    if ( pEndSrcNd )
-	{
-		{
-			// am Bereichsende entsteht ein neuer TextNode
-			if( !bSplitDestNd )
-			{
-				if( rPos.nNode < rNodes.GetEndOfContent().GetIndex() )
-                {
-					rPos.nNode++;
-                }
-
-                pDestNd =
-                    rNodes.MakeTxtNode( rPos.nNode, pEndSrcNd->GetTxtColl() );
-				rPos.nNode--;
-				rPos.nContent.Assign( pDestNd, 0 );
-			}
-			else
-            {
-                pDestNd = rPos.nNode.GetNode().GetTxtNode();
-            }
-
-			if( pDestNd && pEnd->nContent.GetIndex() )
-			{
-				// verschiebe jetzt noch den Inhalt in den neuen Node
-                SwIndex aIdx( pEndSrcNd, 0 );
-                pEndSrcNd->CutText( pDestNd, rPos.nContent, aIdx,
-								pEnd->nContent.GetIndex());
-			}
-
-			if( bCopyCollFmt )
-			{
-                SwDoc* const pInsDoc = pDestNd->GetDoc();
-                ::sw::UndoGuard const ug(pInsDoc->GetIDocumentUndoRedo());
-                pEndSrcNd->CopyCollFmt( *pDestNd );
-            }
-        }
-    }
-    else
-    {
         if ( pSrcNd && aEndIdx.GetNode().IsCntntNode() )
         {
 			aEndIdx++;
@@ -1986,10 +1463,6 @@ void SwNodes::MoveRange( SwPaM & rPam, SwPosition & rPos, SwNodes& rNodes )
 |*
 *************************************************************************/
 
-inline sal_uInt8 MaxLvl( sal_uInt8 nMin, sal_uInt8 nMax, short nNew )
-{
-	return (sal_uInt8)(nNew < nMin ? nMin : nNew > nMax ? nMax : nNew);
-}
 
 void SwNodes::_CopyNodes( const SwNodeRange& rRange,
 			const SwNodeIndex& rIndex, sal_Bool bNewFrms, sal_Bool bTblInsDummyNode ) const
@@ -2062,29 +1535,6 @@ void SwNodes::_CopyNodes( const SwNodeRange& rRange,
 					( pAktNode->EndOfSectionIndex() -
 						aRg.aStart.GetIndex() );
 
-				// dann alle Nodes der Tabelle in die akt. Zelle kopieren
-				// fuer den TabellenNode einen DummyNode einfuegen?
-				if( bTblInsDummyNode )
-					new SwNode( aInsPos, ND_SECTIONDUMMY );
-
-				for( aRg.aStart++; aRg.aStart.GetIndex() <
-					pAktNode->EndOfSectionIndex();
-					aRg.aStart++ )
-				{
-					// fuer den Box-StartNode einen DummyNode einfuegen?
-					if( bTblInsDummyNode )
-						new SwNode( aInsPos, ND_SECTIONDUMMY );
-
-					SwStartNode* pSttNd = aRg.aStart.GetNode().GetStartNode();
-					_CopyNodes( SwNodeRange( *pSttNd, + 1,
-											*pSttNd->EndOfSectionNode() ),
-								aInsPos, bNewFrms, sal_False );
-
-					// fuer den Box-EndNode einen DummyNode einfuegen?
-					if( bTblInsDummyNode )
-						new SwNode( aInsPos, ND_SECTIONDUMMY );
-					aRg.aStart = *pSttNd->EndOfSectionNode();
-				}
 				// fuer den TabellenEndNode einen DummyNode einfuegen?
 				if( bTblInsDummyNode )
 					new SwNode( aInsPos, ND_SECTIONDUMMY );
@@ -2183,12 +1633,6 @@ void SwNodes::_CopyNodes( const SwNodeRange& rRange,
 		default:
 			ASSERT( sal_False, "weder Start-/End-/Content-Node, unbekannter Typ" );
 		}
-		aRg.aStart++;
-	}
-
-
-#ifdef JP_DEBUG
-	{
 extern Writer* GetDebugWriter(const String&);
 
 		Writer* pWriter = GetDebugWriter(aEmptyStr);
@@ -2224,16 +1668,6 @@ SwStartNode* SwNodes::MakeEmptySection( const SwNodeIndex& rIdx,
 }
 
 
-SwStartNode* SwNodes::MakeTextSection( const SwNodeIndex & rWhere,
-										SwStartNodeType eSttNdTyp,
-										SwTxtFmtColl *pColl,
-										SwAttrSet* pAutoAttr )
-{
-	SwStartNode* pSttNd = new SwStartNode( rWhere, ND_STARTNODE, eSttNdTyp );
-	new SwEndNode( rWhere, *pSttNd );
-	MakeTxtNode( SwNodeIndex( rWhere, - 1 ), pColl, pAutoAttr );
-	return pSttNd;
-}
 
 	// zum naechsten Content-Node, der nicht geschuetzt oder versteckt ist
 	// (beides auf sal_False ==> GoNext/GoPrevious!!!)
@@ -2290,61 +1724,6 @@ SwCntntNode* SwNodes::GoNextSection( SwNodeIndex * pIdx,
 	return 0;
 }
 
-SwCntntNode* SwNodes::GoPrevSection( SwNodeIndex * pIdx,
-							int bSkipHidden, int bSkipProtect ) const
-{
-	int bFirst = sal_True;
-	SwNodeIndex aTmp( *pIdx );
-	const SwNode* pNd;
-	while( aTmp > 0 )
-	{
-        pNd = & aTmp.GetNode();
-        if (ND_ENDNODE == pNd->GetNodeType())
-		{
-			if( pNd->pStartOfSection->IsSectionNode() )
-			{
-				const SwSection& rSect = ((SwSectionNode*)pNd->
-											pStartOfSection)->GetSection();
-				if( (bSkipHidden && rSect.IsHiddenFlag()) ||
-					(bSkipProtect && rSect.IsProtectFlag()) )
-					// dann diese Section ueberspringen
-					aTmp = *pNd->StartOfSectionNode();
-			}
-			bFirst = sal_False;
-		}
-		else if( bFirst )
-		{
-			bFirst = sal_False;
-			if( pNd->pStartOfSection->IsSectionNode() )
-			{
-				const SwSection& rSect = ((SwSectionNode*)pNd->
-								pStartOfSection)->GetSection();
-				if( (bSkipHidden && rSect.IsHiddenFlag()) ||
-					(bSkipProtect && rSect.IsProtectFlag()) )
-					// dann diese Section ueberspringen
-					aTmp = *pNd->StartOfSectionNode();
-			}
-		}
-		else if( ND_CONTENTNODE & pNd->GetNodeType() )
-		{
-			const SwSectionNode* pSectNd;
-			if( ( bSkipHidden || bSkipProtect ) &&
-				0 != (pSectNd = pNd->FindSectionNode() ) &&
-				( ( bSkipHidden && pSectNd->GetSection().IsHiddenFlag() ) ||
-				  ( bSkipProtect && pSectNd->GetSection().IsProtectFlag() )) )
-			{
-				aTmp = *pSectNd;
-			}
-			else
-			{
-				(*pIdx) = aTmp;
-				return (SwCntntNode*)pNd;
-			}
-		}
-		aTmp--;
-	}
-	return 0;
-}
 
 
 	// suche den vorhergehenden [/nachfolgenden ] ContentNode oder
@@ -2367,113 +1746,6 @@ SwNode* SwNodes::FindPrvNxtFrmNode( SwNodeIndex& rFrmIdx,
 		SwSectionNode* pSectNd = pSttNd->IsSectionNode()
                     ? pSttNd->StartOfSectionNode()->FindSectionNode()
 					: pSttNd->FindSectionNode();
-		if( !( pSectNd && pSectNd->GetSection().CalcHiddenFlag()/*IsHiddenFlag()*/ ) )
-		{
-            // #130650# in a table in table situation we have to assure that we don't leave the
-            // outer table cell when the inner table is looking for a PrvNxt...
-            SwTableNode* pTableNd = pSttNd->IsTableNode()
-					? pSttNd->StartOfSectionNode()->FindTableNode()
-					: pSttNd->FindTableNode();
-			SwNodeIndex aIdx( rFrmIdx );
-			SwNode* pNd;
-			if( pEnd )
-			{
-				aIdx--;
-				pNd = &aIdx.GetNode();
-			}
-			else
-				pNd = pSttNd;
-
-			if( ( pFrmNd = pNd )->IsCntntNode() )
-				rFrmIdx = aIdx;
-
-				// suche nach vorne/hinten nach einem Content Node
-			else if( 0 != ( pFrmNd = GoPrevSection( &aIdx, sal_True, sal_False )) &&
-					::CheckNodesRange( aIdx, rFrmIdx, sal_True ) &&
-					// nach vorne nie aus der Tabelle hinaus!
-					pFrmNd->FindTableNode() == pTableNd &&
-					// Bug 37652: nach hinten nie aus der Tabellenzelle hinaus!
-					(!pFrmNd->FindTableNode() || pFrmNd->FindTableBoxStartNode()
-						== pSttNd->FindTableBoxStartNode() ) &&
-					 (!pSectNd || pSttNd->IsSectionNode() ||
-					  pSectNd->GetIndex() < pFrmNd->GetIndex())
-					)
-			{
-				rFrmIdx = aIdx;
-			}
-			else
-			{
-				if( pEnd )
-					aIdx = pEnd->GetIndex() + 1;
-				else
-					aIdx = rFrmIdx;
-
-				// JP 19.09.93: aber nie die Section dafuer verlassen !!
-				if( ( pEnd && ( pFrmNd = &aIdx.GetNode())->IsCntntNode() ) ||
-					( 0 != ( pFrmNd = GoNextSection( &aIdx, sal_True, sal_False )) &&
-					::CheckNodesRange( aIdx, rFrmIdx, sal_True ) &&
-					( pFrmNd->FindTableNode() == pTableNd &&
-						// Bug 37652: nach hinten nie aus der Tabellenzelle hinaus!
-						(!pFrmNd->FindTableNode() || pFrmNd->FindTableBoxStartNode()
-						== pSttNd->FindTableBoxStartNode() ) ) &&
-					 (!pSectNd || pSttNd->IsSectionNode() ||
-					  pSectNd->EndOfSectionIndex() > pFrmNd->GetIndex())
-					))
-				{
-					//JP 18.02.99: Undo von Merge einer Tabelle mit der
-					// der vorherigen, wenn dahinter auch noch eine steht
-					// falls aber der Node in einer Tabelle steht, muss
-					// natuerlich dieser returnt werden, wenn der SttNode eine
-					// Section oder Tabelle ist!
-					SwTableNode* pTblNd;
-					if( pSttNd->IsTableNode() &&
-						0 != ( pTblNd = pFrmNd->FindTableNode() ) &&
-                        // TABLE IN TABLE:
-                        pTblNd != pSttNd->StartOfSectionNode()->FindTableNode() )
-					{
-						pFrmNd = pTblNd;
-						rFrmIdx = *pFrmNd;
-					}
-					else
-						rFrmIdx = aIdx;
-				}
-                else if( pNd->IsEndNode() && pNd->StartOfSectionNode()->IsTableNode() )
-				{
-                    pFrmNd = pNd->StartOfSectionNode();
-					rFrmIdx = *pFrmNd;
-				}
-				else
-				{
-					if( pEnd )
-						aIdx = pEnd->GetIndex() + 1;
-					else
-						aIdx = rFrmIdx.GetIndex() + 1;
-
-					if( (pFrmNd = &aIdx.GetNode())->IsTableNode() )
-						rFrmIdx = aIdx;
-					else
-					{
-						pFrmNd = 0;
-
-						// is there some sectionnodes before a tablenode?
-						while( aIdx.GetNode().IsSectionNode() )
-						{
-							const SwSection& rSect = aIdx.GetNode().
-								GetSectionNode()->GetSection();
-							if( rSect.IsHiddenFlag() )
-								aIdx = aIdx.GetNode().EndOfSectionIndex()+1;
-							else
-								aIdx++;
-						}
-						if( aIdx.GetNode().IsTableNode() )
-						{
-							rFrmIdx = aIdx;
-							pFrmNd = &aIdx.GetNode();
-						}
-					}
-				}
-			}
-		}
 	}
 	return pFrmNd;
 }
@@ -2485,10 +1757,6 @@ void SwNodes::ForEach( const SwNodeIndex& rStart, const SwNodeIndex& rEnd,
 							(FnForEach) fnForEach, pArgs );
 }
 
-struct _TempBigPtrEntry : public BigPtrEntry
-{
-	_TempBigPtrEntry() {}
-};
 
 
 void SwNodes::RemoveNode( sal_uLong nDelPos, sal_uLong nSz, sal_Bool bDel )
@@ -2597,14 +1865,6 @@ void SwNodes::DeRegisterIndex( SwNodeIndex& rIdx )
 		pP->pNext = pN;
 	if( pN )
 		pN->pPrev = pP;
-
-	rIdx.pNext = 0;
-	rIdx.pPrev = 0;
-}
-
-void SwNodes::InsertNode( const SwNodePtr pNode,
-                          const SwNodeIndex& rPos )
-{
 	const ElementPtr pIns = pNode;
     BigPtrArray::Insert( pIns, rPos.GetIndex() );
 }
@@ -2633,20 +1893,5 @@ SwNode * SwNodes::DocumentSectionStartNode(SwNode * pNode) const
     }
 
     return pNode;
-}
-
-SwNode * SwNodes::DocumentSectionEndNode(SwNode * pNode) const
-{
-    return DocumentSectionStartNode(pNode)->EndOfSectionNode();
-}
-
-//SwNode * SwNodes::operator[](int n) const
-//{
-//    return operator[]((sal_uLong) n);
-//}
-// <-#112139#
-
-sal_Bool SwNodes::IsDocNodes() const
-{
     return this == &pMyDoc->GetNodes();
 }

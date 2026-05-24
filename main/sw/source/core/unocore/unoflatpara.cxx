@@ -110,22 +110,6 @@ void SAL_CALL SwXFlatParagraph::release() throw()
     SwXTextMarkup::release();
 }
 
-const SwTxtNode* SwXFlatParagraph::getTxtNode() const
-{
-    return mpTxtNode;
-}
-
-css::uno::Reference< css::container::XStringKeyMap > SAL_CALL SwXFlatParagraph::getMarkupInfoContainer() throw (css::uno::RuntimeException)
-{
-    return SwXTextMarkup::getMarkupInfoContainer();
-}
-
-void SAL_CALL SwXFlatParagraph::commitTextRangeMarkup(::sal_Int32 nType, const ::rtl::OUString & aIdentifier, const uno::Reference< text::XTextRange> & xRange,
-                                                      const css::uno::Reference< css::container::XStringKeyMap > & xMarkupInfoContainer) throw (uno::RuntimeException)
-{
-    vos::OGuard aGuard(Application::GetSolarMutex());
-    SwXTextMarkup::commitTextRangeMarkup( nType, aIdentifier, xRange,  xMarkupInfoContainer );
-}
 
 
 void SAL_CALL SwXFlatParagraph::commitStringMarkup(::sal_Int32 nType, const ::rtl::OUString & rIdentifier, ::sal_Int32 nStart, ::sal_Int32 nLength, const css::uno::Reference< css::container::XStringKeyMap > & rxMarkupInfoContainer) throw (css::uno::RuntimeException)

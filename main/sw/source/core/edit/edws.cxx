@@ -231,25 +231,6 @@ SwMvContext::~SwMvContext()
 }
 
 
-SwFrmFmt *SwEditShell::GetTableFmt()	// OPT: schnellster Test auf Tabelle?
-{
-	const SwTableNode* pTblNd = IsCrsrInTbl();
-	return pTblNd ? (SwFrmFmt*)pTblNd->GetTable().GetFrmFmt() : 0;
-}
-
-// OPT: wieso 3x beim neuen Dokument
-
-
-sal_uInt16 SwEditShell::GetTOXTypeCount(TOXTypes eTyp) const
-{
-	return pDoc->GetTOXTypeCount(eTyp);
-}
-
-
-void SwEditShell::InsertTOXType(const SwTOXType& rTyp)
-{
-	pDoc->InsertTOXType(rTyp);
-}
 
 
 
@@ -299,30 +280,9 @@ bool     SwEditShell::GetLastUndoInfo(::rtl::OUString *const o_pStr,
 bool     SwEditShell::GetFirstRedoInfo(::rtl::OUString *const o_pStr) const
 { return GetDoc()->GetIDocumentUndoRedo().GetFirstRedoInfo(o_pStr); }
 
-SwUndoId SwEditShell::GetRepeatInfo(::rtl::OUString *const o_pStr) const
-{ return GetDoc()->GetIDocumentUndoRedo().GetRepeatInfo(o_pStr); }
 
 
 
-// AutoKorrektur - JP 27.01.94
-void SwEditShell::AutoCorrect( SvxAutoCorrect& rACorr, sal_Bool bInsert,
-								sal_Unicode cChar )
-{
-	SET_CURR_SHELL( this );
-
-	StartAllAction();
-
-	SwPaM* pCrsr = getShellCrsr( true );
-	SwTxtNode* pTNd = pCrsr->GetNode()->GetTxtNode();
-
-	SwAutoCorrDoc aSwAutoCorrDoc( *this, *pCrsr, cChar );
-	rACorr.AutoCorrect( aSwAutoCorrDoc,
-					pTNd->GetTxt(), pCrsr->GetPoint()->nContent.GetIndex(),
-					cChar, bInsert );
-	if( cChar )
-		SaveTblBoxCntnt( pCrsr->GetPoint() );
-	EndAllAction();
-}
 
 
 void SwEditShell::SetNewDoc(sal_Bool bNew)
@@ -333,26 +293,10 @@ void SwEditShell::SetNewDoc(sal_Bool bNew)
 
 sal_Bool SwEditShell::GetPrevAutoCorrWord( SvxAutoCorrect& rACorr, String& rWord )
 {
-	SET_CURR_SHELL( this );
-
-	sal_Bool bRet;
-	SwPaM* pCrsr = getShellCrsr( true );
-	xub_StrLen nPos = pCrsr->GetPoint()->nContent.GetIndex();
-	SwTxtNode* pTNd = pCrsr->GetNode()->GetTxtNode();
-	if( pTNd && nPos )
-	{
-		SwAutoCorrDoc aSwAutoCorrDoc( *this, *pCrsr, 0 );
-		bRet = rACorr.GetPrevAutoCorrWord( aSwAutoCorrDoc,
-											pTNd->GetTxt(), nPos, rWord );
-	}
 	else
 		bRet = sal_False;
 	return bRet;
 }
 
-SwAutoCompleteWord& SwEditShell::GetAutoCompleteWords()
-{
-	return SwDoc::GetAutoCompleteWords();
-}
 
 /* vim: set noet sw=4 ts=4: */

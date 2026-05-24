@@ -127,56 +127,10 @@ using ::rtl::OUString;
 using ::rtl::OUStringBuffer;
 
 
-/****************************************************************************
-	static methods
-****************************************************************************/
-uno::Sequence< sal_Int8 >  CreateUnoTunnelId()
-{
-	static osl::Mutex aCreateMutex;
-	osl::Guard<osl::Mutex> aGuard( aCreateMutex );
-	uno::Sequence< sal_Int8 > aSeq( 16 );
-    rtl_createUuid( (sal_uInt8*)aSeq.getArray(), 0,	sal_True );
-	return aSeq;
-}
-/****************************************************************************
-	Hilfsklassen
-****************************************************************************/
-
-/* -----------------13.05.98 12:15-------------------
- *
- * --------------------------------------------------*/
-SwUnoInternalPaM::SwUnoInternalPaM(SwDoc& rDoc) :
-	SwPaM(rDoc.GetNodes())
-{
-}
 SwUnoInternalPaM::~SwUnoInternalPaM()
 {
-	while( GetNext() != this)
-	{
-		delete GetNext();
-	}
 }
 
-SwUnoInternalPaM&	SwUnoInternalPaM::operator=(const SwPaM& rPaM)
-{
-	const SwPaM* pTmp = &rPaM;
-	*GetPoint() = *rPaM.GetPoint();
-	if(rPaM.HasMark())
-	{
-		SetMark();
-		*GetMark() = *rPaM.GetMark();
-	}
-	else
-		DeleteMark();
-	while(&rPaM != (pTmp = (const SwPaM*)pTmp->GetNext()))
-	{
-		if(pTmp->HasMark())
-			new SwPaM(*pTmp->GetMark(), *pTmp->GetPoint(), this);
-		else
-			new SwPaM(*pTmp->GetPoint(), this);
-	}
-	return *this;
-}
 
 /*-----------------09.03.98 08:29-------------------
 
@@ -188,10 +142,6 @@ void SwUnoCursorHelper::SelectPam(SwPaM & rPam, const bool bExpand)
         if (!rPam.HasMark())
         {
             rPam.SetMark();
-        }
-    }
-    else if (rPam.HasMark())
-    {
         rPam.DeleteMark();
     }
 }
@@ -203,19 +153,6 @@ void SwUnoCursorHelper::GetTextFromPam(SwPaM & rPam, OUString & rBuffer)
 {
     if (!rPam.HasMark())
     {
-		return;
-    }
-	SvCacheStream aStream( 20480 );
-#ifdef OSL_BIGENDIAN
-    aStream.SetNumberFormatInt( NUMBERFORMAT_INT_BIGENDIAN );
-#else
-    aStream.SetNumberFormatInt( NUMBERFORMAT_INT_LITTLEENDIAN );
-#endif
-    WriterRef xWrt;
-    // TODO/MBA: looks like a BaseURL doesn't make sense here
-    SwReaderWriter::GetWriter( C2S(FILTER_TEXT_DLG), String(), xWrt );
-	if( xWrt.Is() )
-	{
         SwWriter aWriter( aStream, rPam );
 		xWrt->bASCII_NoLastLineEnd = sal_True;
 		xWrt->bExportPargraphNumbering = sal_False;
@@ -292,35 +229,6 @@ throw (lang::IllegalArgumentException)
         rSet.Put(aFmt);
 	}
 };
-/* -----------------08.06.06 10:43-------------------
- *
- * --------------------------------------------------*/
-static void
-lcl_setAutoStyle(IStyleAccess & rStyleAccess, const uno::Any & rValue,
-        SfxItemSet & rSet, const bool bPara)
-throw (lang::IllegalArgumentException)
-{
-    OUString uStyle;
-    if (!(rValue >>= uStyle))
-    {
-         throw lang::IllegalArgumentException();
-    }
-    StylePool::SfxItemSet_Pointer_t pStyle = bPara ?
-        rStyleAccess.getByName(uStyle, IStyleAccess::AUTO_STYLE_PARA ):
-        rStyleAccess.getByName(uStyle, IStyleAccess::AUTO_STYLE_CHAR );
-    if(pStyle.get())
-    {
-        SwFmtAutoFmt aFmt( (bPara)
-            ? sal::static_int_cast< sal_uInt16 >(RES_AUTO_STYLE)
-            : sal::static_int_cast< sal_uInt16 >(RES_TXTATR_AUTOFMT) );
-        aFmt.SetStyleHandle( pStyle );
-        rSet.Put(aFmt);
-    }
-    else
-    {
-         throw lang::IllegalArgumentException();
-    }
-};
 /* -----------------30.06.98 08:46-------------------
  *
  * --------------------------------------------------*/
@@ -355,192 +263,10 @@ throw (lang::IllegalArgumentException)
     pDoc->GetIDocumentUndoRedo().EndUndo( UNDO_END, NULL );
 }
 
-/* -----------------06.07.98 07:38-------------------
- *
- * --------------------------------------------------*/
-bool
-SwUnoCursorHelper::SetPageDesc(
-        const uno::Any& rValue, SwDoc & rDoc, SfxItemSet & rSet)
-{
-    OUString uDescName;
-    if (!(rValue >>= uDescName))
-    {
-        return false;
-    }
-    ::std::auto_ptr<SwFmtPageDesc> pNewDesc;
-	const SfxPoolItem* pItem;
-	if(SFX_ITEM_SET == rSet.GetItemState( RES_PAGEDESC, sal_True, &pItem ) )
-    {
-        pNewDesc.reset(new SwFmtPageDesc(
-                    *static_cast<const SwFmtPageDesc*>(pItem)));
-    }
-    if (!pNewDesc.get())
-    {
-        pNewDesc.reset(new SwFmtPageDesc());
-    }
-	String sDescName;
-    SwStyleNameMapper::FillUIName(uDescName, sDescName,
-            nsSwGetPoolIdFromName::GET_POOLID_PAGEDESC, sal_True);
-    if (!pNewDesc->GetPageDesc() ||
-        (pNewDesc->GetPageDesc()->GetName() != sDescName))
-	{
-		sal_Bool bPut = sal_False;
-		if(sDescName.Len())
-		{
-            SwPageDesc *const pPageDesc =
-                ::GetPageDescByName_Impl(rDoc, sDescName);
-            if (!pPageDesc)
-            {
-                throw lang::IllegalArgumentException();
-            }
-            pNewDesc.get()->RegisterToPageDesc( *pPageDesc );
-            bPut = sal_True;
-		}
-		if(!bPut)
-		{
-			rSet.ClearItem(RES_BREAK);
-			rSet.Put(SwFmtPageDesc());
-		}
-		else
-        {
-			rSet.Put(*pNewDesc);
-        }
-	}
-    return true;
-}
 
-/* -----------------30.06.98 10:29-------------------
- *
- * --------------------------------------------------*/
-static void
-lcl_SetNodeNumStart(SwPaM & rCrsr, uno::Any const& rValue)
-{
-	sal_Int16 nTmp = 1;
-	rValue >>= nTmp;
-	sal_uInt16 nStt = (nTmp < 0 ? USHRT_MAX : (sal_uInt16)nTmp);
-	SwDoc* pDoc = rCrsr.GetDoc();
-	UnoActionContext aAction(pDoc);
 
-	if( rCrsr.GetNext() != &rCrsr )			// Mehrfachselektion ?
-	{
-        pDoc->GetIDocumentUndoRedo().StartUndo( UNDO_START, NULL );
-		SwPamRanges aRangeArr( rCrsr );
-		SwPaM aPam( *rCrsr.GetPoint() );
-		for( sal_uInt16 n = 0; n < aRangeArr.Count(); ++n )
-		{
-		  pDoc->SetNumRuleStart(*aRangeArr.SetPam( n, aPam ).GetPoint());
-		  pDoc->SetNodeNumStart(*aRangeArr.SetPam( n, aPam ).GetPoint(),
-					nStt );
-        }
-        pDoc->GetIDocumentUndoRedo().EndUndo( UNDO_END, NULL );
-    }
-    else
-    {
-        pDoc->SetNumRuleStart( *rCrsr.GetPoint());
-		pDoc->SetNodeNumStart( *rCrsr.GetPoint(), nStt );
-    }
-}
 
-static bool
-lcl_setCharFmtSequence(SwPaM & rPam, uno::Any const& rValue)
-{
-    uno::Sequence<OUString> aCharStyles;
-    if (!(rValue >>= aCharStyles))
-    {
-        return false;
-    }
 
-    for (sal_Int32 nStyle = 0; nStyle < aCharStyles.getLength(); nStyle++)
-    {
-        uno::Any aStyle;
-        rPam.GetDoc()->GetIDocumentUndoRedo().StartUndo(UNDO_START, NULL);
-        aStyle <<= aCharStyles.getConstArray()[nStyle];
-        // create a local set and apply each format directly
-        SfxItemSet aSet(rPam.GetDoc()->GetAttrPool(),
-                RES_TXTATR_CHARFMT, RES_TXTATR_CHARFMT);
-        lcl_setCharStyle(rPam.GetDoc(), aStyle, aSet);
-        // the first style should replace the current attributes,
-        // all other have to be added
-        SwUnoCursorHelper::SetCrsrAttr(rPam, aSet, (nStyle)
-                ? nsSetAttrMode::SETATTR_DONTREPLACE
-                : nsSetAttrMode::SETATTR_DEFAULT);
-        rPam.GetDoc()->GetIDocumentUndoRedo().EndUndo(UNDO_START, NULL);
-    }
-    return true;
-}
-
-static void
-lcl_setDropcapCharStyle(SwPaM & rPam, SfxItemSet & rItemSet,
-        uno::Any const& rValue)
-{
-    OUString uStyle;
-    if (!(rValue >>= uStyle))
-    {
-        throw lang::IllegalArgumentException();
-    }
-    String sStyle;
-    SwStyleNameMapper::FillUIName(uStyle, sStyle,
-            nsSwGetPoolIdFromName::GET_POOLID_CHRFMT, sal_True);
-    SwDoc *const pDoc = rPam.GetDoc();
-    //default character style must not be set as default format
-    SwDocStyleSheet *const pStyle = static_cast<SwDocStyleSheet*>(
-            pDoc->GetDocShell()
-            ->GetStyleSheetPool()->Find(sStyle, SFX_STYLE_FAMILY_CHAR));
-    if (!pStyle ||
-        (static_cast<SwDocStyleSheet*>(pStyle)->GetCharFmt() ==
-             pDoc->GetDfltCharFmt()))
-    {
-        throw lang::IllegalArgumentException();
-    }
-    ::std::auto_ptr<SwFmtDrop> pDrop;
-    SfxPoolItem const* pItem(0);
-    if (SFX_ITEM_SET ==
-            rItemSet.GetItemState(RES_PARATR_DROP, sal_True, &pItem))
-    {
-        pDrop.reset(new SwFmtDrop(*static_cast<const SwFmtDrop*>(pItem)));
-    }
-    if (!pDrop.get())
-    {
-        pDrop.reset(new SwFmtDrop);
-    }
-    const rtl::Reference<SwDocStyleSheet> xStyle(new SwDocStyleSheet(*pStyle));
-    pDrop->SetCharFmt(xStyle->GetCharFmt());
-    rItemSet.Put(*pDrop);
-}
-
-static void
-lcl_setRubyCharstyle(SfxItemSet & rItemSet, uno::Any const& rValue)
-{
-    OUString sTmp;
-    if (!(rValue >>= sTmp))
-    {
-        throw lang::IllegalArgumentException();
-    }
-
-    ::std::auto_ptr<SwFmtRuby> pRuby;
-    const SfxPoolItem* pItem;
-    if (SFX_ITEM_SET ==
-            rItemSet.GetItemState(RES_TXTATR_CJK_RUBY, sal_True, &pItem))
-    {
-        pRuby.reset(new SwFmtRuby(*static_cast<const SwFmtRuby*>(pItem)));
-    }
-    if (!pRuby.get())
-    {
-        pRuby.reset(new SwFmtRuby(aEmptyStr));
-    }
-    String sStyle;
-    SwStyleNameMapper::FillUIName(sTmp, sStyle,
-            nsSwGetPoolIdFromName::GET_POOLID_CHRFMT, sal_True );
-    pRuby->SetCharFmtName(sStyle);
-    pRuby->SetCharFmtId(0);
-    if (sStyle.Len() > 0)
-    {
-        const sal_uInt16 nId = SwStyleNameMapper::GetPoolIdFromUIName(
-                sStyle, nsSwGetPoolIdFromName::GET_POOLID_CHRFMT);
-        pRuby->SetCharFmtId(nId);
-    }
-    rItemSet.Put(*pRuby);
-}
 
 /* -----------------17.09.98 09:44-------------------
  *
@@ -551,11 +277,6 @@ SwUnoCursorHelper::SetCursorPropertyValue(
         SwPaM & rPam, SfxItemSet & rItemSet)
 throw (lang::IllegalArgumentException)
 {
-    if (!(rEntry.nFlags & beans::PropertyAttribute::MAYBEVOID) &&
-        (rValue.getValueType() == ::getCppuVoidType()))
-    {
-        return false;
-    }
     bool bRet = true;
     switch (rEntry.nWID)
     {
@@ -601,10 +322,6 @@ throw (lang::IllegalArgumentException)
                 {
                     pTxtNd->SetAttrListLevel(nLevel);
                 }
-            }
-            // --> OD 2008-07-14 #i91601#
-            else if (FN_UNO_LIST_ID == rEntry.nWID)
-            {
                 ::rtl::OUString sListId;
                 if (rValue >>= sListId)
                 {
@@ -629,10 +346,6 @@ throw (lang::IllegalArgumentException)
         case FN_NUMBER_NEWSTART:
         {
             sal_Bool bVal = sal_False;
-            if (!(rValue >>= bVal))
-            {
-                throw lang::IllegalArgumentException();
-            }
             rPam.GetDoc()->SetNumRuleStart(*rPam.GetPoint(), bVal);
         }
         break;
@@ -657,10 +370,6 @@ throw (lang::IllegalArgumentException)
             {
                 lcl_setRubyCharstyle(rItemSet, rValue);
             }
-            else
-            {
-                bRet = false;
-            }
         }
         break;
         case RES_PAGEDESC:
@@ -682,154 +391,6 @@ throw (lang::IllegalArgumentException)
     return bRet;
 }
 
-/* -----------------30.06.98 08:39-------------------
- *
- * --------------------------------------------------*/
-SwFmtColl *
-SwUnoCursorHelper::GetCurTxtFmtColl(SwPaM & rPaM, const bool bConditional)
-{
-	static const sal_uInt16 nMaxLookup = 1000;
-	SwFmtColl *pFmt = 0;
-
-//	if ( GetCrsrCnt() > nMaxLookup )
-//		return 0;
-    bool bError = false;
-    SwPaM *pTmpCrsr = &rPaM;
-    do
-    {
-        const sal_uLong nSttNd = pTmpCrsr->Start()->nNode.GetIndex();
-        const sal_uLong nEndNd = pTmpCrsr->End()->nNode.GetIndex();
-
-		if( nEndNd - nSttNd >= nMaxLookup )
-		{
-			pFmt = 0;
-			break;
-		}
-
-        const SwNodes& rNds = rPaM.GetDoc()->GetNodes();
-		for( sal_uLong n = nSttNd; n <= nEndNd; ++n )
-		{
-            SwTxtNode const*const pNd = rNds[ n ]->GetTxtNode();
-			if( pNd )
-			{
-                SwFmtColl *const pNdFmt = (bConditional)
-                    ? pNd->GetFmtColl() : &pNd->GetAnyFmtColl();
-				if( !pFmt )
-                {
-					pFmt = pNdFmt;
-                }
-				else if( pFmt != pNdFmt )
-				{
-                    bError = true;
-					break;
-				}
-			}
-		}
-
-        pTmpCrsr = static_cast<SwPaM*>(pTmpCrsr->GetNext());
-    } while ( pTmpCrsr != &rPaM );
-    return (bError) ? 0 : pFmt;
-}
-
-/* -----------------26.06.98 16:20-------------------
- * 	Hilfsfunktion fuer PageDesc
- * --------------------------------------------------*/
-SwPageDesc*	GetPageDescByName_Impl(SwDoc& rDoc, const String& rName)
-{
-	SwPageDesc* pRet = 0;
-	sal_uInt16 nDCount = rDoc.GetPageDescCnt();
-	sal_uInt16 i;
-
-	for( i = 0; i < nDCount; i++ )
-	{
-		SwPageDesc* pDsc = &rDoc._GetPageDesc( i );
-		if(pDsc->GetName() == rName)
-		{
-			pRet = pDsc;
-			break;
-		}
-	}
-	if(!pRet)
-	{
-        for(i = RC_POOLPAGEDESC_BEGIN; i <= STR_POOLPAGE_LANDSCAPE; ++i)
-		{
-			const String aFmtName(SW_RES(i));
-			if(aFmtName == rName)
-			{
-                pRet = rDoc.GetPageDescFromPool( static_cast< sal_uInt16 >(
-                            RES_POOLPAGE_BEGIN + i - RC_POOLPAGEDESC_BEGIN) );
-				break;
-			}
-		}
-	}
-
-	return pRet;
- }
-
-/******************************************************************
- * SwXTextCursor
- ******************************************************************/
-
-class SwXTextCursor::Impl
-    : public SwClient
-{
-
-public:
-
-    const SfxItemPropertySet &  m_rPropSet;
-    const enum CursorType       m_eType;
-    const uno::Reference< text::XText > m_xParentText;
-    SwEventListenerContainer    m_ListenerContainer;
-    bool                        m_bIsDisposed;
-
-    Impl(   SwXTextCursor & rThis,
-            SwDoc & rDoc,
-            const enum CursorType eType,
-            uno::Reference<text::XText> xParent,
-            SwPosition const& rPoint, SwPosition const*const pMark)
-        : SwClient(rDoc.CreateUnoCrsr(rPoint, sal_False))
-        , m_rPropSet(*aSwMapProvider.GetPropertySet(PROPERTY_MAP_TEXT_CURSOR))
-        , m_eType(eType)
-        , m_xParentText(xParent)
-        , m_ListenerContainer(static_cast< ::cppu::OWeakObject* >(&rThis))
-        , m_bIsDisposed(false)
-    {
-        if (pMark)
-        {
-            GetCursor()->SetMark();
-            *GetCursor()->GetMark() = *pMark;
-        }
-    }
-
-    ~Impl() {
-        // Impl owns the cursor; delete it here: SolarMutex is locked
-        delete GetRegisteredIn();
-    }
-
-    SwUnoCrsr * GetCursor() {
-        return (m_bIsDisposed) ? 0 :
-            static_cast<SwUnoCrsr*>(const_cast<SwModify*>(GetRegisteredIn()));
-    }
-
-    SwUnoCrsr & GetCursorOrThrow() {
-        SwUnoCrsr *const pUnoCursor( GetCursor() );
-        if (!pUnoCursor) {
-            throw uno::RuntimeException(OUString(RTL_CONSTASCII_USTRINGPARAM(
-                        "SwXTextCursor: disposed or invalid")), 0);
-        }
-        return *pUnoCursor;
-    }
-
-    void Invalidate() {
-        m_bIsDisposed = true;
-        m_ListenerContainer.Disposing();
-    }
-protected:
-    // SwClient
-    virtual void Modify(const SfxPoolItem *pOld, const SfxPoolItem *pNew);
-
-};
-
 void SwXTextCursor::Impl::Modify(const SfxPoolItem *pOld, const SfxPoolItem *pNew)
 {
     ClientModify(this, pOld, pNew);
@@ -846,25 +407,9 @@ void SwXTextCursor::Impl::Modify(const SfxPoolItem *pOld, const SfxPoolItem *pNe
 SwUnoCrsr const* SwXTextCursor::GetCursor() const
 {
     return m_pImpl->GetCursor();
-}
-
-SwUnoCrsr * SwXTextCursor::GetCursor()
-{
     return m_pImpl->GetCursor();
 }
 
-/*-- 09.12.98 14:19:01---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-SwPaM const* SwXTextCursor::GetPaM() const
-{
-    return m_pImpl->GetCursor();
-}
-
-SwPaM * SwXTextCursor::GetPaM()
-{
-    return m_pImpl->GetCursor();
-}
 
 /*-- 09.12.98 14:19:02---------------------------------------------------
 
@@ -875,11 +420,6 @@ SwDoc const* SwXTextCursor::GetDoc() const
 }
 /* -----------------22.07.99 13:52-------------------
 
- --------------------------------------------------*/
-SwDoc * SwXTextCursor::GetDoc()
-{
-    return m_pImpl->GetCursor() ? m_pImpl->GetCursor()->GetDoc() : 0;
-}
 
 
 /*-- 09.12.98 14:19:19---------------------------------------------------
@@ -896,16 +436,6 @@ SwXTextCursor::SwXTextCursor(
 {
 }
 
-/* -----------------04.03.99 09:02-------------------
- *
- * --------------------------------------------------*/
-SwXTextCursor::SwXTextCursor(uno::Reference< text::XText > const& xParent,
-        SwPaM const& rSourceCursor, const enum CursorType eType)
-    : m_pImpl( new SwXTextCursor::Impl(*this, *rSourceCursor.GetDoc(), eType,
-                xParent, *rSourceCursor.GetPoint(),
-                rSourceCursor.HasMark() ? rSourceCursor.GetMark() : 0) )
-{
-}
 
 /*-- 09.12.98 14:19:20---------------------------------------------------
 
@@ -987,11 +517,6 @@ lcl_ForceIntoMeta(SwPaM & rCursor,
         case META_CHECK_BOTH:
             if (*rCursor.Start() < start)
             {
-                *rCursor.Start() = start;
-                bRet = sal_False;
-            }
-            if (*rCursor.End() > end)
-            {
                 *rCursor.End() = end;
                 bRet = sal_False;
             }
@@ -1036,13 +561,6 @@ bool SwXTextCursor::IsAtEndOfMeta() const
 OUString SwXTextCursor::getImplementationName() throw (uno::RuntimeException)
 {
 	return C2U("SwXTextCursor");
-}
-
-/*-- 09.12.98 14:19:19---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-static char const*const g_ServicesTextCursor[] =
-{
     "com.sun.star.text.TextCursor",
     "com.sun.star.style.CharacterProperties",
     "com.sun.star.style.CharacterPropertiesAsian",
@@ -1084,27 +602,9 @@ sal_Int64 SAL_CALL
 SwXTextCursor::getSomething(const uno::Sequence< sal_Int8 >& rId)
 throw (uno::RuntimeException)
 {
-    const sal_Int64 nRet( ::sw::UnoTunnelImpl<SwXTextCursor>(rId, this) );
-    return (nRet) ? nRet : OTextCursorHelper::getSomething(rId);
-}
-
-/*-- 09.12.98 14:18:12---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-void SAL_CALL SwXTextCursor::collapseToStart() throw (uno::RuntimeException)
-{
 	vos::OGuard aGuard(Application::GetSolarMutex());
 
     SwUnoCrsr & rUnoCursor( m_pImpl->GetCursorOrThrow() );
-
-    if (rUnoCursor.HasMark())
-    {
-        if (*rUnoCursor.GetPoint() > *rUnoCursor.GetMark())
-        {
-            rUnoCursor.Exchange();
-        }
-        rUnoCursor.DeleteMark();
-    }
 }
 /*-- 09.12.98 14:18:14---------------------------------------------------
 
@@ -1142,28 +642,8 @@ sal_Bool SAL_CALL SwXTextCursor::isCollapsed() throw (uno::RuntimeException)
 
 /*-- 09.12.98 14:18:42---------------------------------------------------
 
-  -----------------------------------------------------------------------*/
-sal_Bool SAL_CALL
-SwXTextCursor::goLeft(sal_Int16 nCount, sal_Bool Expand)
-throw (uno::RuntimeException)
-{
-	vos::OGuard aGuard(Application::GetSolarMutex());
-
-    SwUnoCrsr & rUnoCursor( m_pImpl->GetCursorOrThrow() );
-
-    SwUnoCursorHelper::SelectPam(rUnoCursor, Expand);
-    sal_Bool bRet = rUnoCursor.Left( nCount, CRSR_SKIP_CHARS, sal_False, sal_False);
-    if (CURSOR_META == m_pImpl->m_eType)
-    {
-        bRet = lcl_ForceIntoMeta(rUnoCursor, m_pImpl->m_xParentText,
-                    META_CHECK_BOTH)
-            && bRet;
-    }
-	return bRet;
-}
 /*-- 09.12.98 14:18:42---------------------------------------------------
 
-  -----------------------------------------------------------------------*/
 sal_Bool SAL_CALL
 SwXTextCursor::goRight(sal_Int16 nCount, sal_Bool Expand)
 throw (uno::RuntimeException)
@@ -1176,19 +656,6 @@ throw (uno::RuntimeException)
     sal_Bool bRet = rUnoCursor.Right(nCount, CRSR_SKIP_CHARS, sal_False, sal_False);
     if (CURSOR_META == m_pImpl->m_eType)
     {
-        bRet = lcl_ForceIntoMeta(rUnoCursor, m_pImpl->m_xParentText,
-                    META_CHECK_BOTH)
-            && bRet;
-    }
-	return bRet;
-}
-
-/*-- 09.12.98 14:18:43---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-void SAL_CALL
-SwXTextCursor::gotoStart(sal_Bool Expand) throw (uno::RuntimeException)
-{
 	vos::OGuard aGuard(Application::GetSolarMutex());
 
     SwUnoCrsr & rUnoCursor( m_pImpl->GetCursorOrThrow() );
@@ -1216,15 +683,6 @@ SwXTextCursor::gotoStart(sal_Bool Expand) throw (uno::RuntimeException)
         {
             SwSectionNode const*const pSectionStartNode =
                 static_cast<SwSectionNode const*>(pTmp);
-            if (pSectionStartNode->GetSection().IsHiddenFlag())
-            {
-                pCNode = GetDoc()->GetNodes().GoNextSection(
-                        &rUnoCursor.GetPoint()->nNode, sal_True, sal_False);
-                if (pCNode)
-                {
-                    rUnoCursor.GetPoint()->nContent.Assign(pCNode, 0);
-                }
-            }
         }
     }
     else if (   (CURSOR_FRAME   == m_pImpl->m_eType)
@@ -1283,22 +741,6 @@ throw (uno::RuntimeException)
         throw uno::RuntimeException();
     }
 
-    SwUnoCrsr & rOwnCursor( m_pImpl->GetCursorOrThrow() );
-
-    uno::Reference<lang::XUnoTunnel> xRangeTunnel( xRange, uno::UNO_QUERY);
-    SwXTextRange* pRange = 0;
-    OTextCursorHelper* pCursor = 0;
-    if(xRangeTunnel.is())
-    {
-        pRange  = ::sw::UnoTunnelGetImplementation<SwXTextRange>(xRangeTunnel);
-        pCursor =
-            ::sw::UnoTunnelGetImplementation<OTextCursorHelper>(xRangeTunnel);
-    }
-
-    if (!pRange && !pCursor)
-    {
-        throw uno::RuntimeException();
-    }
 
     SwPaM aPam(GetDoc()->GetNodes());
     const SwPaM * pPam(0);
@@ -1310,12 +752,6 @@ throw (uno::RuntimeException)
     {
         if (pRange->GetPositions(aPam))
         {
-            pPam = & aPam;
-        }
-    }
-
-    if (!pPam)
-    {
         throw uno::RuntimeException();
     }
 
@@ -2218,28 +1654,6 @@ throw (beans::UnknownPropertyException, uno::RuntimeException)
 }
 /* -----------------------------03.05.00 13:20--------------------------------
 
- ---------------------------------------------------------------------------*/
-static void
-lcl_SelectParaAndReset( SwPaM &rPaM, SwDoc & rDoc,
-        SvUShortsSort const*const pWhichIds = 0 )
-{
-	// if we are reseting paragraph attributes, we need to select the full paragraph first
-	SwPosition aStart = *rPaM.Start();
-	SwPosition aEnd = *rPaM.End();
-    ::std::auto_ptr< SwUnoCrsr > pTemp ( rDoc.CreateUnoCrsr(aStart, sal_False) );
-	if(!SwUnoCursorHelper::IsStartOfPara(*pTemp))
-    {
-		pTemp->MovePara(fnParaCurr, fnParaStart);
-    }
-	pTemp->SetMark();
-	*pTemp->GetPoint() = aEnd;
-    SwUnoCursorHelper::SelectPam(*pTemp, true);
-	if(!SwUnoCursorHelper::IsEndOfPara(*pTemp))
-    {
-		pTemp->MovePara(fnParaCurr, fnParaEnd);
-    }
-    rDoc.ResetAttrs(*pTemp, sal_True, pWhichIds);
-}
 
 
 void SwUnoCursorHelper::SetPropertyToDefault(
@@ -2544,43 +1958,6 @@ static sal_uInt16 g_ResetableSetRange[] = {
     0
 };
 
-static void
-lcl_EnumerateIds(sal_uInt16 const* pIdRange, SvUShortsSort & rWhichIds)
-{
-    while (*pIdRange)
-    {
-        const sal_uInt16 nStart = sal::static_int_cast<sal_uInt16>(*pIdRange++);
-        const sal_uInt16 nEnd   = sal::static_int_cast<sal_uInt16>(*pIdRange++);
-        for (sal_uInt16 nId = nStart + 1;  nId <= nEnd;  ++nId)
-        {
-            rWhichIds.Insert( nId );
-        }
-    }
-}
-
-void SAL_CALL
-SwXTextCursor::setAllPropertiesToDefault()
-throw (uno::RuntimeException)
-{
-	vos::OGuard aGuard(Application::GetSolarMutex());
-
-    SwUnoCrsr & rUnoCursor( m_pImpl->GetCursorOrThrow() );
-
-    SvUShortsSort aParaWhichIds;
-    SvUShortsSort aWhichIds;
-    lcl_EnumerateIds(g_ParaResetableSetRange, aParaWhichIds);
-    lcl_EnumerateIds(g_ResetableSetRange, aWhichIds);
-    if (aParaWhichIds.Count())
-    {
-        lcl_SelectParaAndReset(rUnoCursor, *rUnoCursor.GetDoc(),
-            &aParaWhichIds);
-    }
-    if (aWhichIds.Count())
-    {
-        rUnoCursor.GetDoc()->ResetAttrs(rUnoCursor, sal_True, &aWhichIds);
-    }
-}
-
 void SAL_CALL
 SwXTextCursor::setPropertiesToDefault(
         const uno::Sequence< OUString >& rPropertyNames)
@@ -2712,12 +2089,6 @@ throw (uno::RuntimeException)
     SwTxtNode* txtNode = node->GetTxtNode();
 
     if (txtNode == 0) return;
-
-    if ( text::TextMarkupType::SPELLCHECK == nType )
-    {
-        txtNode->SetWrongDirty(true);
-        txtNode->SetWrong(0, true);
-    }
     else if( text::TextMarkupType::PROOFREADING == nType )
     {
         txtNode->SetGrammarCheckDirty(true);
@@ -2881,9 +2252,6 @@ sal_Bool SwUnoCursorHelper::ConvertSortProperties(
 
     SwSortKey* pKey3 = new SwSortKey;
     pKey3->nColumnId = USHRT_MAX;
-    pKey3->bIsNumeric = sal_True;
-    pKey3->eSortOrder = SRT_ASCENDING;
-    SwSortKey* aKeys[3] = {pKey1, pKey2, pKey3};
 
     sal_Bool bOldSortdescriptor(sal_False);
     sal_Bool bNewSortdescriptor(sal_False);
@@ -3040,9 +2408,6 @@ sal_Bool SwUnoCursorHelper::ConvertSortProperties(
             {
                 sal_Bool bTemp = *(sal_Bool*)aValue.getValue();
                 rSortOpt.eDirection = bTemp ? SRT_COLUMNS : SRT_ROWS;
-            }
-            else
-            {
                 bRet = sal_False;
             }
         }

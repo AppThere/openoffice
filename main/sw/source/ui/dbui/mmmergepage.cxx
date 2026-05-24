@@ -61,33 +61,6 @@ SwMailMergeMergePage::SwMailMergeMergePage( SwMailMergeWizard* _pParent) :
 #ifdef MSC
 #pragma warning (default : 4355)
 #endif
-    m_pWizard(_pParent)
-{
-    FreeResource();
-    String sTemp(m_aEditFI.GetText());
-    sTemp.SearchAndReplace(String::CreateFromAscii("%1"), m_aEditPB.GetText());
-    m_aEditFI.SetText(sTemp);
-    m_aEditPB.SetClickHdl( LINK( this, SwMailMergeMergePage, EditDocumentHdl_Impl));
-    m_aFindPB.SetClickHdl( LINK( this, SwMailMergeMergePage, FindHdl_Impl ));
-
-    m_aFindED.SetReturnActionLink( LINK(this, SwMailMergeMergePage, EnteredFindStringHdl_Impl ));
-
-}
-/*-- 02.04.2004 16:38:45---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-SwMailMergeMergePage::~SwMailMergeMergePage()
-{
-}
-/*-- 25.05.2004 16:14:49---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-IMPL_LINK( SwMailMergeMergePage, EditDocumentHdl_Impl, PushButton*, EMPTYARG)
-{
-    m_pWizard->SetRestartPage(MM_MERGEPAGE);
-    m_pWizard->EndDialog(RET_EDIT_RESULT_DOC);
-    return 0;
-}
 /*-- 25.05.2004 16:14:49---------------------------------------------------
 
   -----------------------------------------------------------------------*/
@@ -110,10 +83,5 @@ IMPL_LINK( SwMailMergeMergePage, FindHdl_Impl, PushButton*, EMPTYARG)
             FID_SEARCH_NOW, SFX_CALLMODE_SYNCHRON, &aSearchItem, &aQuiet, 0L );
     }
 
-    return 0;
-}
-IMPL_LINK( SwMailMergeMergePage, EnteredFindStringHdl_Impl, void*, EMPTYARG )
-{
-    m_aFindPB.GetClickHdl().Call( &m_aFindPB );
     return 0;
 }

@@ -1085,190 +1085,6 @@ void SwNavigationPI::StateChanged( sal_uInt16 nSID, SfxItemState /*eState*/,
 	Bechreibung: NumericField aus der Toolbox holen
 ------------------------------------------------------------------------*/
 
-NumEditAction& SwNavigationPI::GetPageEdit()
-{
-	return *(NumEditAction*)aContentToolBox.GetItemWindow(FN_PAGENUMBER);
-}
-
-/*------------------------------------------------------------------------
- Beschreibung:
-------------------------------------------------------------------------*/
-
-SfxChildAlignment SwNavigationPI::CheckAlignment
-	(
-		SfxChildAlignment eActAlign,
-		SfxChildAlignment eAlign
-	)
-{
-SfxChildAlignment eRetAlign;
-
-	if(_IsZoomedIn())
-		eRetAlign = SFX_ALIGN_NOALIGNMENT;
-	else
-		switch (eAlign)
-		{
-			case SFX_ALIGN_BOTTOM:
-			case SFX_ALIGN_LOWESTBOTTOM:
-			case SFX_ALIGN_HIGHESTBOTTOM:
-				eRetAlign = eActAlign;
-				break;
-
-			case SFX_ALIGN_TOP:
-			case SFX_ALIGN_HIGHESTTOP:
-			case SFX_ALIGN_LOWESTTOP:
-			case SFX_ALIGN_LEFT:
-			case SFX_ALIGN_RIGHT:
-			case SFX_ALIGN_FIRSTLEFT:
-			case SFX_ALIGN_LASTLEFT:
-			case SFX_ALIGN_FIRSTRIGHT:
-			case SFX_ALIGN_LASTRIGHT:
-				eRetAlign = eAlign;
-				break;
-
-			default:
-				eRetAlign = eAlign;
-				break;
-		}
-	return eRetAlign;
-
-}
-
-/*--------------------------------------------------------------------
-	Beschreibung: 	Benachrichtigung bei geaenderter DocInfo
- --------------------------------------------------------------------*/
-
-void SwNavigationPI::Notify( SfxBroadcaster& rBrdc, const SfxHint& rHint )
-{
-    if(&rBrdc == pCreateView)
-    {
-        if(rHint.ISA(SfxSimpleHint) && ((SfxSimpleHint&)rHint).GetId() == SFX_HINT_DYING)
-        {
-            pCreateView = 0;
-        }
-    }
-    else
-    {
-        if(rHint.ISA(SfxEventHint))
-        {
-            if( pxObjectShell &&
-                        ((SfxEventHint&) rHint).GetEventId() == SFX_EVENT_CLOSEAPP)
-            {
-                DELETEZ(pxObjectShell);
-            }
-            else if(((SfxEventHint&) rHint).GetEventId() == SFX_EVENT_OPENDOC)
-            {
-
-                SwView *pActView = GetCreateView();
-                if(pActView)
-                {
-                    SwWrtShell* pWrtShell = pActView->GetWrtShellPtr();
-                    aContentTree.SetActiveShell(pWrtShell);
-                    if(aGlobalTree.IsVisible())
-                    {
-                        if(aGlobalTree.Update( sal_False ))
-                            aGlobalTree.Display();
-                        else
-                        // wenn kein Update notwendig, dann zumindest painten
-                        // wg. der roten Eintraege fuer broken links
-                            aGlobalTree.Invalidate();
-                    }
-                }
-            }
-        }
-    }
-}
-
-/*--------------------------------------------------------------------
-	Beschreibung:
- --------------------------------------------------------------------*/
-
-IMPL_LINK( SwNavigationPI, MenuSelectHdl, Menu *, pMenu )
-{
-	sal_uInt16 nMenuId = pMenu->GetCurItemId();
-	if(nMenuId != USHRT_MAX)
-	{
-		if(nMenuId < 100)
-			SetRegionDropMode( --nMenuId);
-		else
-            aContentTree.SetOutlineLevel( static_cast< sal_uInt8 >(nMenuId - 100) );
-	}
-	return 0;
-}
-
-
-/*--------------------------------------------------------------------
-	Beschreibung:
- --------------------------------------------------------------------*/
-
-void SwNavigationPI::UpdateListBox()
-{
-	aDocListBox.SetUpdateMode(sal_False);
-	aDocListBox.Clear();
-    SwView *pActView = GetCreateView();
-	sal_Bool bDisable = pActView == 0;
-	SwView *pView = SwModule::GetFirstView();
-	sal_uInt16 nCount = 0;
-	sal_uInt16 nAct = 0;
-	sal_uInt16 nConstPos = 0;
-	const SwView* pConstView = aContentTree.IsConstantView() &&
-								aContentTree.GetActiveWrtShell() ?
-									&aContentTree.GetActiveWrtShell()->GetView():
-										0;
-	while (pView)
-	{
-        SfxObjectShell* pDoc = pView->GetDocShell();
-        // pb: #i53333# don't show help pages here
-        if ( !pDoc->IsHelpDocument() )
-        {
-            String sEntry = pDoc->GetTitle();
-            sEntry += C2S(" (");
-            if (pView == pActView)
-            {
-                nAct = nCount;
-                sEntry += aStatusArr[ST_ACTIVE - ST_STATUS_FIRST];
-            }
-            else
-                sEntry += aStatusArr[ST_INACTIVE - ST_STATUS_FIRST];
-            sEntry += ')';
-            aDocListBox.InsertEntry(sEntry);
-
-
-            if (pConstView && pView == pConstView)
-                nConstPos = nCount;
-
-            nCount++;
-        }
-        pView = SwModule::GetNextView(pView);
-	}
-	aDocListBox.InsertEntry(aStatusArr[3]); //"Aktives Fenster"
-	nCount++;
-
-	if(aContentTree.GetHiddenWrtShell())
-	{
-		String sEntry = aContentTree.GetHiddenWrtShell()->GetView().
-										GetDocShell()->GetTitle();
-		sEntry += C2S(" (");
-		sEntry += aStatusArr[ST_HIDDEN - ST_STATUS_FIRST];
-		sEntry += ')';
-		aDocListBox.InsertEntry(sEntry);
-		bDisable = sal_False;
-	}
-	if(aContentTree.IsActiveView())
-	{
-		//entweder den Namen des akt. Docs oder "Aktives Dokument"
-		sal_uInt16 nTmp = pActView ? nAct : --nCount;
-		aDocListBox.SelectEntryPos( nTmp );
-	}
-	else if(aContentTree.IsHiddenView())
-	{
-		aDocListBox.SelectEntryPos(nCount);
-	}
-	else
-		aDocListBox.SelectEntryPos(nConstPos);
-
-	aDocListBox.Enable( !bDisable );
-	aDocListBox.SetUpdateMode(sal_True);
-}
 
 /*-----------------16.06.97 15:05-------------------
 
@@ -1472,38 +1288,9 @@ IMPL_LINK( SwNavigationPI, ChangePageHdl, Timer*, EMPTYARG )
 	GetPageEdit().GrabFocus();
 	return 0;
 }
-/* -----------------26.10.98 08:14-------------------
- *
- * --------------------------------------------------*/
-IMPL_LINK( SwNavigationPI, PageEditModifyHdl, Edit*, EMPTYARG )
-{
-	if(aPageChgTimer.IsActive())
-		aPageChgTimer.Stop();
-	aPageChgTimer.Start();
-	return 0;
-}
 
 /* -----------------------------23.04.01 07:34--------------------------------
 
- ---------------------------------------------------------------------------*/
-SwView*  SwNavigationPI::GetCreateView() const
-{
-    if(!pCreateView)
-    {
-        SwView* pView = SwModule::GetFirstView();
-        while(pView)
-        {
-            if(&pView->GetViewFrame()->GetBindings() == &rBindings)
-            {
-                ((SwNavigationPI*)this)->pCreateView = pView;
-                ((SwNavigationPI*)this)->StartListening(*pCreateView);
-                break;
-            }
-            pView = SwModule::GetNextView(pView);
-        }
-    }
-    return pCreateView;
-}
 
 
 /*------------------------------------------------------------------------
@@ -1546,7 +1333,6 @@ void SwNavigationPI::DataChanged( const DataChangedEvent& rDCEvt )
     if ( (rDCEvt.GetType() == DATACHANGED_SETTINGS) &&
          (rDCEvt.GetFlags() & SETTINGS_STYLE) )
     {
-        InitImageList();
         const StyleSettings& rStyleSettings = Application::GetSettings().GetStyleSettings();
         Color aBgColor = rStyleSettings.GetFaceColor();
         Wallpaper aBack( aBgColor );
@@ -1555,26 +1341,3 @@ void SwNavigationPI::DataChanged( const DataChangedEvent& rDCEvt )
 }
 /* -----------------------------06.05.2002 10:07------------------------------
 
- ---------------------------------------------------------------------------*/
-void SwNavigationPI::InitImageList()
-{
-    sal_uInt16 k;
-
-    ImageList& rImgLst = aContentToolBox.GetSettings().GetStyleSettings().GetHighContrastMode() ?
-                aContentImageListH : aContentImageList;
-    for( k = 0; k < aContentToolBox.GetItemCount(); k++)
-			aContentToolBox.SetItemImage(aContentToolBox.GetItemId(k),
-                    rImgLst.GetImage(aContentToolBox.GetItemId(k)));
-
-	for( k = 0; k < aGlobalToolBox.GetItemCount(); k++)
-			aGlobalToolBox.SetItemImage(aGlobalToolBox.GetItemId(k),
-                    rImgLst.GetImage(aGlobalToolBox.GetItemId(k)));
-
-    sal_uInt16 nDropId = FN_DROP_REGION;
-	if(nRegionMode == REGION_MODE_LINK)
-        nDropId = FN_DROP_REGION_LINK;
-	else if(nRegionMode == REGION_MODE_EMBEDDED)
-        nDropId = FN_DROP_REGION_COPY;
-    aContentToolBox.SetItemImage( FN_DROP_REGION,
-                                    rImgLst.GetImage(nDropId));
-}

@@ -317,104 +317,12 @@ bool SwUndoFmtAttr::IsFmtInDoc( SwDoc* pDoc )
     return 0 != m_pFmt;
 }
 
-// prueft, ob es noch im Doc ist!
-SwFmt* SwUndoFmtAttr::GetFmt( SwDoc& rDoc )
-{
-    return m_pFmt && IsFmtInDoc( &rDoc ) ? m_pFmt : 0;
-}
 
-void SwUndoFmtAttr::RedoImpl(::sw::UndoRedoContext & rContext)
-{
-    // --> OD 2004-10-26 #i35443# - Because the undo stores the attributes for
-    // redo, the same code as for <Undo(..)> can be applied for <Redo(..)>
-    UndoImpl(rContext);
-    // <--
-}
 
-void SwUndoFmtAttr::RepeatImpl(::sw::RepeatContext & rContext)
-{
-    if ( !m_pOldSet.get() )
-        return;
-
-    SwDoc & rDoc(rContext.GetDoc());
-
-    switch ( m_nFmtWhich )
-    {
-	case RES_GRFFMTCOLL:
-		{
-            SwNoTxtNode *const pNd =
-                rContext.GetRepeatPaM().GetNode()->GetNoTxtNode();
-			if( pNd )
-            {
-                rDoc.SetAttr( m_pFmt->GetAttrSet(), *pNd->GetFmtColl() );
-            }
-        }
-		break;
-
-	case RES_TXTFMTCOLL:
-		{
-            SwTxtNode *const pNd =
-                rContext.GetRepeatPaM().GetNode()->GetTxtNode();
-			if( pNd )
-            {
-                rDoc.SetAttr( m_pFmt->GetAttrSet(), *pNd->GetFmtColl() );
-            }
-        }
-		break;
-
-//	case RES_CHRFMT:
-//	case RES_FRMFMT:
-
-	case RES_FLYFRMFMT:
-		{
-			// erstal pruefen, ob der Cursor ueberhaupt in einem fliegenden
-			// Rahmen steht. Der Weg ist: suche in allen FlyFrmFormaten
-			// nach dem FlyCntnt-Attribut und teste ob der Cursor in der
-			// entsprechenden Section liegt.
-            SwFrmFmt *const pFly =
-                rContext.GetRepeatPaM().GetNode()->GetFlyFmt();
-			if( pFly )
-			{
-				// Bug 43672: es duerfen nicht alle Attribute gesetzt werden!
-                if (SFX_ITEM_SET ==
-                        m_pFmt->GetAttrSet().GetItemState( RES_CNTNT ))
-                {
-                    SfxItemSet aTmpSet( m_pFmt->GetAttrSet() );
-					aTmpSet.ClearItem( RES_CNTNT );
-					if( aTmpSet.Count() )
-                    {
-						rDoc.SetAttr( aTmpSet, *pFly );
-                    }
-                }
-                else
-                {
-                    rDoc.SetAttr( m_pFmt->GetAttrSet(), *pFly );
-                }
-            }
-			break;
-		}
-	}
-}
-
-SwRewriter SwUndoFmtAttr::GetRewriter() const
-{
-    SwRewriter aRewriter;
-
-    if (m_pFmt)
-    {
-        aRewriter.AddRule(UNDO_ARG1, m_pFmt->GetName());
-    }
-
-    return aRewriter;
-}
 
 void SwUndoFmtAttr::PutAttr( const SfxPoolItem& rItem )
 {
     m_pOldSet->Put( rItem );
-    if ( RES_ANCHOR == rItem.Which() )
-    {
-        SaveFlyAnchor( m_bSaveDrawPt );
-    }
 }
 
 void SwUndoFmtAttr::SaveFlyAnchor( bool bSvDrwPt )
@@ -422,13 +330,6 @@ void SwUndoFmtAttr::SaveFlyAnchor( bool bSvDrwPt )
 	// das Format ist gueltig, sonst wuerde man gar bis hier kommen
 	if( bSvDrwPt )
     {
-        if ( RES_DRAWFRMFMT == m_pFmt->Which() )
-        {
-            Point aPt( static_cast<SwFrmFmt*>(m_pFmt)->FindSdrObject()
-                            ->GetRelativePos() );
-            // store old value as attribute, to keep SwUndoFmtAttr small
-            m_pOldSet->Put( SwFmtFrmSize( ATT_VAR_SIZE, aPt.X(), aPt.Y() ) );
-        }
 /*		else
 		{
 			pOldSet->Put( pFmt->GetVertOrient() );

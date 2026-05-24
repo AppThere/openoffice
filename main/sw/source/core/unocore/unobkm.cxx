@@ -51,72 +51,10 @@ using ::rtl::OUString;
 
 namespace
 {
-    static OUString lcl_QuoteName(const OUString& rName)
-    {
-        static const OUString sStart = OUString(String(SW_RES(STR_START_QUOTE)));
-        static const OUString sEnd = OUString(String(SW_RES(STR_END_QUOTE)));
-        ::rtl::OUStringBuffer sBuf(64);
-        return sBuf.append(sStart).append(rName).append(sEnd).makeStringAndClear();
-    }
-}
-
-/******************************************************************
- * SwXBookmark
- ******************************************************************/
-
-class SwXBookmark::Impl
-    : public SwClient
-{
-
-public:
-    SwEventListenerContainer    m_ListenerContainer;
-    SwDoc *                     m_pDoc;
-    ::sw::mark::IMark *         m_pRegisteredBookmark;
-    ::rtl::OUString             m_sMarkName;
-
-
-    Impl(   SwXBookmark & rThis,
-            SwDoc *const pDoc, ::sw::mark::IMark *const /*pBookmark*/)
-        : SwClient()
-        , m_ListenerContainer(static_cast< ::cppu::OWeakObject* >(&rThis))
-        , m_pDoc(pDoc)
-        , m_pRegisteredBookmark(0)
-    {
-        // DO NOT regiserInMark here! (because SetXBookmark would delete rThis)
-    }
-
-    void registerInMark(SwXBookmark & rThis, ::sw::mark::IMark *const pBkmk);
-protected:
-    // SwClient
-    virtual void Modify( const SfxPoolItem *pOld, const SfxPoolItem *pNew);
-
-};
-
-void SwXBookmark::Impl::Modify(const SfxPoolItem *pOld, const SfxPoolItem *pNew)
-{
-    ClientModify(this, pOld, pNew);
-    if (!GetRegisteredIn())
-    {
-        m_pRegisteredBookmark = NULL;
-        m_pDoc = NULL;
-        m_ListenerContainer.Disposing();
-    }
-}
-
-void SwXBookmark::Impl::registerInMark(
-    SwXBookmark & rThis,
-    ::sw::mark::IMark *const pBkmk)
-{
     if (pBkmk)
     {
         pBkmk->Add(this);
         ::sw::mark::MarkBase *const pMarkBase(dynamic_cast< ::sw::mark::MarkBase * >(pBkmk));
-        OSL_ENSURE(pMarkBase, "registerInMark: no MarkBase?");
-        if (pMarkBase)
-        {
-            const uno::Reference<text::XTextContent> xBookmark(& rThis);
-            pMarkBase->SetXBookmark(xBookmark);
-        }
     }
     else if (m_pRegisteredBookmark)
     {

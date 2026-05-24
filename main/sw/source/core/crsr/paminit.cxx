@@ -97,31 +97,3 @@ SwPosRegion fnRegionEnd = &aBwrd;
 SwMoveFn fnMoveBackward	= &aBwrd;
 SwMoveFn fnMoveForward	= &aFwrd;
 
-SwWhichPara GetfnParaCurr()
-{
-	return fnParaCurr;
-}
-SwPosPara GetfnParaStart()
-{
-	 return  fnParaStart;
-}
-SwWhichTable GetfnTablePrev()
-{
-    return fnTablePrev;
-}
-SwPosPara GetfnParaEnd()
-{
-	 return  fnParaEnd;
-}
-SwPosTable GetfnTableStart()
-{
-	return fnTableStart;
-}
-SwWhichTable GetfnTableCurr()
-{
-	return fnTableCurr;
-}
-SwPosTable GetfnTableEnd()
-{
-	return fnTableEnd;
-}

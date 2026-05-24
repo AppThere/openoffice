@@ -65,43 +65,7 @@ using ::rtl::OUString;
 
 /* -----------------------------01.12.00 18:09--------------------------------
 
- ---------------------------------------------------------------------------*/
-class SwParaSelection
-{
-    SwCursor & m_rCursor;
-public:
-    SwParaSelection(SwCursor & rCursor);
-    ~SwParaSelection();
-};
 
-SwParaSelection::SwParaSelection(SwCursor & rCursor)
-    : m_rCursor(rCursor)
-{
-    if (m_rCursor.HasMark())
-    {
-        m_rCursor.DeleteMark();
-    }
-    // is it at the start?
-    if (m_rCursor.GetPoint()->nContent != 0)
-    {
-        m_rCursor.MovePara(fnParaCurr, fnParaStart);
-    }
-    // or at the end already?
-    if (m_rCursor.GetPoint()->nContent != m_rCursor.GetCntntNode()->Len())
-    {
-        m_rCursor.SetMark();
-        m_rCursor.MovePara(fnParaCurr, fnParaEnd);
-    }
-}
-
-SwParaSelection::~SwParaSelection()
-{
-    if (m_rCursor.GetPoint()->nContent != 0)
-    {
-        m_rCursor.DeleteMark();
-        m_rCursor.MovePara(fnParaCurr, fnParaStart);
-    }
-}
 
 
 /******************************************************************
@@ -133,21 +97,6 @@ public:
     ::rtl::OUString             m_sText;
     uno::Reference<text::XText> m_xParentText;
 
-    Impl(   SwXParagraph & rThis,
-            SwTxtNode *const pTxtNode = 0,
-            uno::Reference< text::XText > const & xParent = 0,
-            const sal_Int32 nSelStart = -1, const sal_Int32 nSelEnd = -1)
-        : SwClient(pTxtNode)
-        , m_rThis(rThis)
-        , m_ListenerContainer(static_cast< ::cppu::OWeakObject* >(&rThis))
-        , m_rPropSet(*aSwMapProvider.GetPropertySet(PROPERTY_MAP_PARAGRAPH))
-        // #i111177# unxsols4 (Sun C++ 5.9 SunOS_sparc) may generate wrong code
-        , m_bIsDescriptor((0 == pTxtNode) ? true : false)
-        , m_nSelectionStartPos(nSelStart)
-        , m_nSelectionEndPos(nSelEnd)
-        , m_xParentText(xParent)
-    {
-    }
 
     const SwTxtNode * GetTxtNode() const {
         return static_cast<const SwTxtNode*>(GetRegisteredIn());
@@ -156,14 +105,6 @@ public:
         return static_cast<SwTxtNode*>(GetRegisteredInNonConst());
     }
 
-    SwTxtNode & GetTxtNodeOrThrow() {
-        SwTxtNode *const pTxtNode( GetTxtNode() );
-        if (!pTxtNode) {
-            throw uno::RuntimeException(OUString(RTL_CONSTASCII_USTRINGPARAM(
-                    "SwXParagraph: disposed or invalid")), 0);
-        }
-        return *pTxtNode;
-    }
 
     bool IsDescriptor() const { return m_bIsDescriptor; }
 
@@ -180,29 +121,6 @@ public:
         throw (beans::UnknownPropertyException, lang::WrappedTargetException,
                 uno::RuntimeException);
 
-    //UUUU
-    void GetSinglePropertyValue_Impl(
-        const SfxItemPropertySimpleEntry& rEntry,
-        const SfxItemSet& rSet,
-        uno::Any& rAny ) const
-    throw(uno::RuntimeException);
-
-    uno::Sequence< beans::GetDirectPropertyTolerantResult >
-        GetPropertyValuesTolerant_Impl(
-            const uno::Sequence< ::rtl::OUString >& rPropertyNames,
-            bool bDirectValuesOnly)
-        throw (uno::RuntimeException);
-protected:
-    // SwClient
-    virtual void Modify(const SfxPoolItem *pOld, const SfxPoolItem *pNew);
-
-};
-
-/*-- 11.12.98 08:12:58---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-void SwXParagraph::Impl::Modify( const SfxPoolItem *pOld, const SfxPoolItem *pNew )
-{
     ClientModify(this, pOld, pNew);
     if (!GetRegisteredIn())
     {
@@ -237,10 +155,6 @@ SwXParagraph::~SwXParagraph()
 {
 }
 
-const SwTxtNode * SwXParagraph::GetTxtNode() const
-{
-    return m_pImpl->GetTxtNode();
-}
 
 bool SwXParagraph::IsDescriptor() const
 {
@@ -264,13 +178,6 @@ SwXParagraph::CreateXParagraph(SwDoc & rDoc, SwTxtNode& rTxtNode,
         return xParagraph;
     }
 
-    // create new SwXParagraph
-    uno::Reference<text::XText> xParentText(i_xParent);
-    if (!xParentText.is())
-    {
-        SwPosition Pos( rTxtNode );
-        xParentText.set(::sw::CreateParentXText( rDoc, Pos ));
-    }
     SwXParagraph *const pXPara(
             new SwXParagraph(xParentText, rTxtNode, nSelStart, nSelEnd) );
     // this is why the constructor is private: need to acquire pXPara here
@@ -297,15 +204,6 @@ bool SwXParagraph::SelectPaM(SwPaM & rPaM)
     rPaM.SetMark();
     rPaM.GetMark()->nContent = pTxtNode->GetTxt().Len();
     return true;
-}
-
-/* -----------------------------13.03.00 12:15--------------------------------
-
- ---------------------------------------------------------------------------*/
-const uno::Sequence< sal_Int8 > & SwXParagraph::getUnoTunnelId()
-{
-    static uno::Sequence< sal_Int8 > aSeq = ::CreateUnoTunnelId();
-	return aSeq;
 }
 /* -----------------------------10.03.00 18:04--------------------------------
 
@@ -1035,111 +933,6 @@ throw (beans::UnknownPropertyException, lang::WrappedTargetException,
         "SwXParagraph::removeVetoableChangeListener(): not implemented");
 }
 
-//-----------------------------------------------------------------------------
-beans::PropertyState lcl_SwXParagraph_getPropertyState(
-    // SwUnoCrsr& rUnoCrsr,
-    const SwTxtNode& rTxtNode,
-    const SwAttrSet** ppSet,
-    const SfxItemPropertySimpleEntry& rEntry,
-    sal_Bool &rAttrSetFetched)
-    throw (beans::UnknownPropertyException)
-{
-    beans::PropertyState eRet(beans::PropertyState_DEFAULT_VALUE);
-
-    if(!(*ppSet) && !rAttrSetFetched)
-    {
-        (*ppSet) = rTxtNode.GetpSwAttrSet();
-        rAttrSetFetched = sal_True;
-    }
-
-    SwPosition aPos(rTxtNode);
-    SwPaM aPam(aPos);
-    bool bDone(false);
-
-    switch(rEntry.nWID)
-    {
-        case FN_UNO_NUM_RULES:
-        {
-            // if numbering is set, return it; else do nothing
-            SwUnoCursorHelper::getNumberingProperty(aPam,eRet,NULL);
-            bDone = true;
-            break;
-        }
-        case FN_UNO_ANCHOR_TYPES:
-        {
-            bDone = true;
-            break;
-        }
-        case RES_ANCHOR:
-        {
-            bDone = (MID_SURROUND_SURROUNDTYPE == rEntry.nMemberId);
-            break;
-        }
-        case RES_SURROUND:
-        {
-            bDone = (MID_ANCHOR_ANCHORTYPE == rEntry.nMemberId);
-            break;
-        }
-        case FN_UNO_PARA_STYLE:
-        case FN_UNO_PARA_CONDITIONAL_STYLE_NAME:
-        {
-            SwFmtColl* pFmt = SwUnoCursorHelper::GetCurTxtFmtColl(aPam,rEntry.nWID == FN_UNO_PARA_CONDITIONAL_STYLE_NAME);
-            eRet = pFmt ? beans::PropertyState_DIRECT_VALUE : beans::PropertyState_AMBIGUOUS_VALUE;
-            bDone = true;
-            break;
-        }
-        case FN_UNO_PAGE_STYLE:
-        {
-            String sVal;
-            SwUnoCursorHelper::GetCurPageStyle(aPam,sVal);
-            eRet = sVal.Len() ? beans::PropertyState_DIRECT_VALUE : beans::PropertyState_AMBIGUOUS_VALUE;
-            bDone = true;
-            break;
-        }
-
-        //UUUU DrawingLayer PropertyStyle support
-        case OWN_ATTR_FILLBMP_MODE:
-        {
-            if(*ppSet)
-            {
-                if(SFX_ITEM_SET == (*ppSet)->GetItemState(XATTR_FILLBMP_STRETCH, false)
-                    || SFX_ITEM_SET == (*ppSet)->GetItemState(XATTR_FILLBMP_TILE, false))
-                {
-                    eRet = beans::PropertyState_DIRECT_VALUE;
-                }
-                else
-                {
-                    eRet = beans::PropertyState_AMBIGUOUS_VALUE;
-                }
-
-                bDone = true;
-            }
-            break;
-        }
-        case RES_BACKGROUND:
-        {
-            if(*ppSet)
-            {
-                if(SWUnoHelper::needToMapFillItemsToSvxBrushItemTypes(**ppSet))
-                {
-                    eRet = beans::PropertyState_DIRECT_VALUE;
-                    bDone = true;
-                }
-            }
-            break;
-        }
-    }
-
-    if(!bDone)
-    {
-        if((*ppSet) && SFX_ITEM_SET == (*ppSet)->GetItemState(rEntry.nWID,sal_False))
-        {
-            eRet = beans::PropertyState_DIRECT_VALUE;
-        }
-    }
-
-    return eRet;
-}
 
 /*-- 05.03.99 11:37:30---------------------------------------------------
 
@@ -1166,52 +959,6 @@ throw (beans::UnknownPropertyException, uno::RuntimeException)
     const beans::PropertyState eRet =
         lcl_SwXParagraph_getPropertyState(rTxtNode, &pSet, *pEntry, bDummy);
 	return eRet;
-}
-/*-- 05.03.99 11:37:32---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-
-uno::Sequence< beans::PropertyState > SAL_CALL
-SwXParagraph::getPropertyStates(
-		const uno::Sequence< OUString >& PropertyNames)
-throw (beans::UnknownPropertyException, uno::RuntimeException)
-{
-	vos::OGuard aGuard(Application::GetSolarMutex());
-
-    SwTxtNode & rTxtNode(m_pImpl->GetTxtNodeOrThrow());
-
-	const OUString* pNames = PropertyNames.getConstArray();
-	uno::Sequence< beans::PropertyState > aRet(PropertyNames.getLength());
-	beans::PropertyState* pStates = aRet.getArray();
-    SfxItemPropertyMap const*const pMap = m_pImpl->m_rPropSet.getPropertyMap();
-    const SwAttrSet* pSet = 0;
-    sal_Bool bAttrSetFetched = sal_False;
-
-    for (sal_Int32 i = 0, nEnd = PropertyNames.getLength(); i < nEnd;
-            ++i, ++pStates, ++pNames)
-    {
-        SfxItemPropertySimpleEntry const*const pEntry =
-            pMap->getByName( *pNames );
-        if (!pEntry)
-        {
-            throw beans::UnknownPropertyException(
-                OUString(RTL_CONSTASCII_USTRINGPARAM("Unknown property: "))
-                    + *pNames,
-                static_cast<cppu::OWeakObject *>(this));
-        }
-
-        if (bAttrSetFetched && !pSet && isATR(pEntry->nWID))
-        {
-            *pStates = beans::PropertyState_DEFAULT_VALUE;
-        }
-        else
-        {
-            *pStates = lcl_SwXParagraph_getPropertyState(
-                rTxtNode, &pSet, *pEntry, bAttrSetFetched );
-        }
-    }
-
-	return aRet;
 }
 
 /*-- 05.03.99 11:37:33---------------------------------------------------
@@ -1247,17 +994,6 @@ throw (beans::UnknownPropertyException, uno::RuntimeException)
     }
 
     if (pEntry->nFlags & beans::PropertyAttribute::READONLY)
-    {
-        throw uno::RuntimeException(
-            OUString(RTL_CONSTASCII_USTRINGPARAM("Property is read-only: "))
-                + rPropertyName,
-            static_cast<cppu::OWeakObject *>(this));
-    }
-
-    const bool bBelowFrmAtrEnd(pEntry->nWID < RES_FRMATR_END);
-    const bool bDrawingLayerRange(XATTR_FILL_FIRST <= pEntry->nWID && XATTR_FILL_LAST >= pEntry->nWID);
-
-    if(bBelowFrmAtrEnd || bDrawingLayerRange)
     {
         SvUShortsSort aWhichIds;
 

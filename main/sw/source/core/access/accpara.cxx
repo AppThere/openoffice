@@ -139,28 +139,6 @@ namespace com { namespace sun { namespace star {
 const sal_Char sServiceName[] = "com.sun.star.text.AccessibleParagraphView";
 const sal_Char sImplementationName[] = "com.sun.star.comp.Writer.SwAccessibleParagraphView";
 const xub_StrLen MAX_DESC_TEXT_LEN = 40;
-const SwTxtNode* SwAccessibleParagraph::GetTxtNode() const
-{
-    const SwFrm* pFrm = GetFrm();
-    DBG_ASSERT( pFrm->IsTxtFrm(), "The text frame has mutated!" );
-
-    const SwTxtNode* pNode = static_cast<const SwTxtFrm*>(pFrm)->GetTxtNode();
-    DBG_ASSERT( pNode != NULL, "A text frame without a text node." );
-
-    return pNode;
-}
-
-::rtl::OUString SwAccessibleParagraph::GetString()
-{
-    return GetPortionData().GetAccessibleString();
-}
-
-::rtl::OUString SwAccessibleParagraph::GetDescription()
-{
-    // --> OD 2004-09-29 #117933# - provide empty description for paragraphs
-    return ::rtl::OUString();
-    // <--
-}
 
 sal_Int32 SwAccessibleParagraph::GetCaretPos()
 {
@@ -349,32 +327,6 @@ sal_Bool SwAccessibleParagraph::GetSelection(
     return bRet;
 }
 
-// --> OD 2005-12-20 #i27301# - new parameter <_bForSelection>
-SwPaM* SwAccessibleParagraph::GetCursor( const bool _bForSelection )
-{
-    // get the cursor shell; if we don't have any, we don't have a
-    // cursor/selection either
-    SwPaM* pCrsr = NULL;
-    SwCrsrShell* pCrsrShell = SwAccessibleParagraph::GetCrsrShell();
-    // --> OD 2005-12-20 #i27301#
-    // - if cursor is retrieved for selection, the cursors for a table selection
-    //   has to be returned.
-    if ( pCrsrShell != NULL &&
-         ( _bForSelection || !pCrsrShell->IsTableMode() ) )
-    // <--
-    {
-		SwFEShell *pFESh = pCrsrShell->ISA( SwFEShell )
-							? static_cast< SwFEShell * >( pCrsrShell ) : 0;
-		if( !pFESh ||
-			!(pFESh->IsFrmSelected() || pFESh->IsObjSelected() > 0) )
-		{
-			// get the selection, and test whether it affects our text node
-			pCrsr = pCrsrShell->GetCrsr( sal_False /* ??? */ );
-		}
-    }
-
-    return pCrsr;
-}
 
 sal_Bool SwAccessibleParagraph::IsHeading() const
 {
@@ -386,69 +338,11 @@ void SwAccessibleParagraph::GetStates(
 		::utl::AccessibleStateSetHelper& rStateSet )
 {
 	SwAccessibleContext::GetStates( rStateSet );
-
-	// MULTILINE
-	rStateSet.AddState( AccessibleStateType::MULTI_LINE );
-
-	// MULTISELECTABLE
-	SwCrsrShell *pCrsrSh = GetCrsrShell();
-	if( pCrsrSh )
-		rStateSet.AddState( AccessibleStateType::MULTI_SELECTABLE );
-
-	// FOCUSABLE
-	if( pCrsrSh )
-		rStateSet.AddState( AccessibleStateType::FOCUSABLE );
-
-	// FOCUSED (simulates node index of cursor)
-    // --> OD 2005-12-20 #i27301# - consider adjusted method signature
-    SwPaM* pCaret = GetCursor( false );
-    // <--
-	const SwTxtNode* pTxtNd = GetTxtNode();
-	if( pCaret != 0 && pTxtNd != 0 &&
-		pTxtNd->GetIndex() == pCaret->GetPoint()->nNode.GetIndex() &&
-		nOldCaretPos != -1)
-	{
-		Window *pWin = GetWindow();
-		if( pWin && pWin->HasFocus() )
-			rStateSet.AddState( AccessibleStateType::FOCUSED );
-		::vos::ORef < SwAccessibleContext > xThis( this );
-		GetMap()->SetCursorContext( xThis );
-	}
 }
 
 void SwAccessibleParagraph::_InvalidateContent( sal_Bool bVisibleDataFired )
 {
     ::rtl::OUString sOldText( GetString() );
-
-	ClearPortionData();
-
-    const ::rtl::OUString& rText = GetString();
-
-	if( rText != sOldText )
-	{
-		// The text is changed
-		AccessibleEventObject aEvent;
-		aEvent.EventId = AccessibleEventId::TEXT_CHANGED;
-
-        // determine exact changes between sOldText and rText
-        comphelper::OCommonAccessibleText::implInitTextChangedEvent(
-            sOldText, rText,
-            aEvent.OldValue, aEvent.NewValue );
-
-		FireAccessibleEvent( aEvent );
-		uno::Reference< XAccessible > xparent = getAccessibleParent();
-		uno::Reference< XAccessibleContext > xAccContext(xparent,uno::UNO_QUERY);
-		if (xAccContext.is() && xAccContext->getAccessibleRole() == AccessibleRole::TABLE_CELL)
-		{
-			SwAccessibleContext* pPara = static_cast< SwAccessibleContext* >(xparent.get());
-			if(pPara)
-			{
-				AccessibleEventObject aParaEvent;
-				aParaEvent.EventId = AccessibleEventId::VALUE_CHANGED;
-				pPara->FireAccessibleEvent(aParaEvent);
-			}
-		}
-	}
 	else if( !bVisibleDataFired )
 	{
 		FireVisibleDataEvent();
@@ -662,35 +556,6 @@ void SwAccessibleParagraph::ExecuteAtViewShell( sal_uInt16 nSlot )
 	pDispatcher->Execute( nSlot );
 }
 
-SwXTextPortion* SwAccessibleParagraph::CreateUnoPortion(
-    sal_Int32 nStartIndex,
-    sal_Int32 nEndIndex )
-{
-    DBG_ASSERT( (IsValidChar(nStartIndex, GetString().getLength()) &&
-                 (nEndIndex == -1)) ||
-                IsValidRange(nStartIndex, nEndIndex, GetString().getLength()),
-                "please check parameters before calling this method" );
-
-    sal_uInt16 nStart = GetPortionData().GetModelPosition( nStartIndex );
-    sal_uInt16 nEnd = (nEndIndex == -1) ? (nStart + 1) :
-                        GetPortionData().GetModelPosition( nEndIndex );
-
-    // create UNO cursor
-    SwTxtNode* pTxtNode = const_cast<SwTxtNode*>( GetTxtNode() );
-    SwIndex aIndex( pTxtNode, nStart );
-    SwPosition aStartPos( *pTxtNode, aIndex );
-    SwUnoCrsr* pUnoCursor = pTxtNode->GetDoc()->CreateUnoCrsr( aStartPos );
-    pUnoCursor->SetMark();
-    pUnoCursor->GetMark()->nContent = nEnd;
-
-    // create a (dummy) text portion to be returned
-    uno::Reference<text::XText> aEmpty;
-    SwXTextPortion* pPortion =
-        new SwXTextPortion ( pUnoCursor, aEmpty, PORTION_TEXT);
-    delete pUnoCursor;
-
-    return pPortion;
-}
 
 
 //
@@ -714,37 +579,6 @@ sal_Bool SwAccessibleParagraph::IsValidRange(
 {
     return IsValidPosition(nBegin, nLength) && IsValidPosition(nEnd, nLength);
 }
-SwTOXSortTabBase* SwAccessibleParagraph::GetTOXSortTabBase()
-{
-	const SwTxtNode* pTxtNd = GetTxtNode();
-	if( pTxtNd )
-	{
-		const SwSectionNode * pSectNd = pTxtNd->FindSectionNode();
-		if( pSectNd )
-		{
-			const SwSection * pSect = &pSectNd->GetSection();
-			SwTOXBaseSection *pTOXBaseSect = (SwTOXBaseSection *)pSect;
-			if( pSect->GetType() == TOX_CONTENT_SECTION )
-			{
-				SwTOXSortTabBase* pSortBase = 0;
-				int nSize = pTOXBaseSect->GetTOXSortTabBases()->Count();
-
-				for(int nIndex = 0; nIndex<nSize; nIndex++ )
-				{
-					pSortBase = (*(pTOXBaseSect->GetTOXSortTabBases()))[nIndex];
-					if( pSortBase->pTOXNd == pTxtNd )
-						break;
-				}
-
-				if (pSortBase)
-				{
-					return pSortBase;
-				}
-			}
-		}
-	}
-	return NULL;
-}
 
 short SwAccessibleParagraph::GetTOCLevel()
 {
@@ -757,42 +591,6 @@ short SwAccessibleParagraph::GetTOCLevel()
 		else
 			return -1;
 	}
-	else
-		return -1;
-}
-
-//the function is to check whether the position is in a redline range.
-const SwRedline* SwAccessibleParagraph::GetRedlineAtIndex( sal_Int32 )
-{
-	const SwRedline* pRedline = NULL;
-	SwPaM* pCrSr = GetCursor( true );
-	if ( pCrSr )
-	{
-		SwPosition* pStart = pCrSr->Start();
-		const SwTxtNode* pNode = GetTxtNode();
-		if ( pNode )
-		{
-			const SwDoc* pDoc = pNode->GetDoc();
-			if ( pDoc )
-			{
-				pRedline = pDoc->GetRedline( *pStart, NULL );
-			}
-		}
-	}
-
-	return pRedline;
-}
-
-//
-// text boundaries
-//
-
-
-sal_Bool SwAccessibleParagraph::GetCharBoundary(
-    i18n::Boundary& rBound,
-    const ::rtl::OUString&,
-    sal_Int32 nPos )
-{
     if( GetPortionData().FillBoundaryIFDateField( rBound,  nPos) )
 		return sal_True;
 
@@ -827,24 +625,6 @@ sal_Bool SwAccessibleParagraph::GetWordBoundary(
 		sal_Unicode SpaceChar(' ');
 		if (rText.getCodePointAt(nPos) == SpaceChar)
 		{
-			int nStartPos = nPos;
-			int nEndPos = nPos+1;
-			while (nStartPos >= 0 && rText.getCodePointAt(nStartPos) == SpaceChar)
-				--nStartPos;
-			while (nEndPos < rText.getLength() && rText.getCodePointAt(nEndPos) == SpaceChar)
-				++nEndPos;
-			//Get the previous word boundary + the followed space characters
-			if (nStartPos >= 0)
-			{
-				rBound = pBreakIt->xBreak->getWordBoundary( rText, nStartPos, aLocale, nWordType, sal_True );
-				rBound.endPos += (nEndPos-nStartPos - 1);
-			}
-			//When the frontal characters are whitespace, return the all space characters directly.
-			else
-			{
-				rBound.startPos = 0;
-				rBound.endPos = nEndPos;
-			}
 		}
 		// add the " " into the word boundary
 		else
@@ -878,20 +658,6 @@ sal_Bool SwAccessibleParagraph::GetWordBoundary(
     return bRet;
 }
 
-sal_Bool SwAccessibleParagraph::GetSentenceBoundary(
-    i18n::Boundary& rBound,
-    const ::rtl::OUString& rText,
-    sal_Int32 nPos )
-{
-	const sal_Unicode* pStr = rText.getStr();
-	if (pStr)
-	{
-		while( pStr[nPos] == sal_Unicode(' ') && nPos < rText.getLength())
-			nPos++;
-	}
-    GetPortionData().GetSentenceBoundary( rBound, nPos );
-    return sal_True;
-}
 
 sal_Bool SwAccessibleParagraph::GetLineBoundary(
     i18n::Boundary& rBound,
@@ -900,16 +666,6 @@ sal_Bool SwAccessibleParagraph::GetLineBoundary(
 {
 	if( rText.getLength() == nPos )
 		GetPortionData().GetLastLineBoundary( rBound );
-	else
-		GetPortionData().GetLineBoundary( rBound, nPos );
-    return sal_True;
-}
-
-sal_Bool SwAccessibleParagraph::GetParagraphBoundary(
-    i18n::Boundary& rBound,
-    const ::rtl::OUString& rText,
-    sal_Int32 )
-{
     rBound.startPos = 0;
     rBound.endPos = rText.getLength();
     return sal_True;
@@ -949,13 +705,6 @@ sal_Bool SwAccessibleParagraph::GetGlyphBoundary(
              rText, nPos, aLocale, nIterMode, 1, nDone );
         rBound.startPos = pBreakIt->GetBreakIter()->previousCharacters(
              rText, rBound.endPos, aLocale, nIterMode, 1, nDone );
-
-        bRet = ((rBound.startPos <= nPos) && (nPos <= rBound.endPos));
-        DBG_ASSERT( rBound.startPos <= nPos, "start pos too high" );
-        DBG_ASSERT( rBound.endPos >= nPos, "end pos too low" );
-    }
-    else
-    {
         // no break Iterator -> no glyph
         rBound.startPos = nPos;
         rBound.endPos = nPos;
@@ -1294,74 +1043,7 @@ uno::Sequence< ::rtl::OUString > SAL_CALL SwAccessibleParagraph::getSupportedSer
 	return aRet;
 }
 
-uno::Sequence< ::rtl::OUString > getAttributeNames()
-{
-    static uno::Sequence< ::rtl::OUString >* pNames = NULL;
 
-    if( pNames == NULL )
-    {
-        // Add the font name to attribute list
-        uno::Sequence< ::rtl::OUString >* pSeq = new uno::Sequence< ::rtl::OUString >( 13 );
-
-        ::rtl::OUString* pStrings = pSeq->getArray();
-
-        // sorted list of strings
-        sal_Int32 i = 0;
-
-#define STR(x) pStrings[i++] = OUString::createFromAscii(x)
-        STR( GetPropName( UNO_NAME_CHAR_BACK_COLOR ).pName );
-        STR( GetPropName( UNO_NAME_CHAR_COLOR ).pName );
-       	STR( GetPropName( UNO_NAME_CHAR_CONTOURED ).pName );
-		STR( GetPropName( UNO_NAME_CHAR_EMPHASIS ).pName );
-        STR( GetPropName( UNO_NAME_CHAR_ESCAPEMENT ).pName );
-        STR( GetPropName( UNO_NAME_CHAR_FONT_NAME ).pName );
-        STR( GetPropName( UNO_NAME_CHAR_HEIGHT ).pName );
-        STR( GetPropName( UNO_NAME_CHAR_POSTURE ).pName );
-        STR( GetPropName( UNO_NAME_CHAR_SHADOWED ).pName );
-        STR( GetPropName( UNO_NAME_CHAR_STRIKEOUT ).pName );
-        STR( GetPropName( UNO_NAME_CHAR_UNDERLINE ).pName );
-		STR( GetPropName( UNO_NAME_CHAR_UNDERLINE_COLOR ).pName );
-        STR( GetPropName( UNO_NAME_CHAR_WEIGHT ).pName );
-#undef STR
-        DBG_ASSERT( i == pSeq->getLength(), "Please adjust length" );
-        if( i != pSeq->getLength() )
-            pSeq->realloc( i );
-        pNames = pSeq;
-    }
-    return *pNames;
-}
-
-uno::Sequence< ::rtl::OUString > getSupplementalAttributeNames()
-{
-    static uno::Sequence< ::rtl::OUString >* pNames = NULL;
-
-    if( pNames == NULL )
-    {
-        uno::Sequence< ::rtl::OUString >* pSeq = new uno::Sequence< ::rtl::OUString >( 9 );
-
-        ::rtl::OUString* pStrings = pSeq->getArray();
-
-        // sorted list of strings
-        sal_Int32 i = 0;
-
-#define STR(x) pStrings[i++] = OUString::createFromAscii(x)
-        STR( GetPropName( UNO_NAME_NUMBERING_LEVEL ).pName );
-		STR( GetPropName( UNO_NAME_NUMBERING_RULES ).pName );
-        STR( GetPropName( UNO_NAME_PARA_ADJUST ).pName );
-        STR( GetPropName( UNO_NAME_PARA_BOTTOM_MARGIN ).pName );
-        STR( GetPropName( UNO_NAME_PARA_FIRST_LINE_INDENT ).pName );
-        STR( GetPropName( UNO_NAME_PARA_LEFT_MARGIN ).pName );
-        STR( GetPropName( UNO_NAME_PARA_LINE_SPACING ).pName );
-        STR( GetPropName( UNO_NAME_PARA_RIGHT_MARGIN ).pName );
-        STR( GetPropName( UNO_NAME_TABSTOPS ).pName );
-#undef STR
-        DBG_ASSERT( i == pSeq->getLength(), "Please adjust length" );
-        if( i != pSeq->getLength() )
-            pSeq->realloc( i );
-        pNames = pSeq;
-    }
-    return *pNames;
-}
 //
 //=====  XInterface  =======================================================
 //
@@ -1478,15 +1160,6 @@ sal_Int32 SwAccessibleParagraph::getCaretPosition()
     throw (uno::RuntimeException)
 {
 	vos::OGuard aGuard(Application::GetSolarMutex());
-
-	CHECK_FOR_DEFUNC_THIS( XAccessibleText, *this );
-
-    sal_Int32 nRet = GetCaretPos();
-	{
-        vos::OGuard aOldCaretPosGuard( aMutex );
-		ASSERT( nRet == nOldCaretPos, "caret pos out of sync" );
-		nOldCaretPos = nRet;
-	}
 	if( -1 != nRet )
 	{
 		::vos::ORef < SwAccessibleContext > xThis( this );
@@ -1514,17 +1187,6 @@ sal_Bool SAL_CALL SwAccessibleParagraph::setCaretPosition( sal_Int32 nIndex )
 
     // get cursor shell
     SwCrsrShell* pCrsrShell = GetCrsrShell();
-    if( pCrsrShell != NULL )
-    {
-        // create pam for selection
-        SwTxtNode* pNode = const_cast<SwTxtNode*>( GetTxtNode() );
-        SwIndex aIndex( pNode, GetPortionData().GetModelPosition(nIndex));
-        SwPosition aStartPos( *pNode, aIndex );
-        SwPaM aPaM( aStartPos );
-
-        // set PaM at cursor shell
-        bRet = Select( aPaM );
-    }
 
     return bRet;
 }
@@ -1568,21 +1230,6 @@ vos::OGuard aGuard(Application::GetSolarMutex());
     // get model position & prepare GetCharRect() arguments
     SwCrsrMoveState aMoveState;
     aMoveState.bRealHeight = sal_True;
-    aMoveState.bRealWidth = sal_True;
-    SwSpecialPos aSpecialPos;
-    SwTxtNode* pNode = const_cast<SwTxtNode*>( GetTxtNode() );
-
-    sal_uInt16 nPos = 0;
-
-    /*  #i12332# FillSpecialPos does not accept nIndex ==
-         GetString().getLength(). In that case nPos is set to the
-         length of the string in the core. This way GetCharRect
-         returns the rectangle for a cursor at the end of the
-         paragraph. */
-    if (bBehindText)
-    {
-        nPos = pNode->GetTxt().Len();
-    }
     else
         nPos = GetPortionData().FillSpecialPos
             (nIndex, aSpecialPos, aMoveState.pSpecialPos );
@@ -1605,10 +1252,6 @@ vos::OGuard aGuard(Application::GetSolarMutex());
 	{
 		SwFrm* pTFrm = const_cast<SwFrm*>(GetFrm());
 		tabs = pTFrm->GetTabStopInfo(aCoreRect.Left());
-	}
-
-	if( tabs.hasElements() )
-	{
 		// translate core coordinates into accessibility coordinates
 		Window *pWin = GetWindow();
 		CHECK_FOR_WINDOW( XAccessibleComponent, pWin );
@@ -3372,31 +3015,6 @@ SwHyperlinkIter_Impl::SwHyperlinkIter_Impl( const SwTxtFrm *pTxtFrm ) :
 	nEnd = pFollFrm ? pFollFrm->GetOfst() : pTxtFrm->GetTxtNode()->Len();
 }
 
-const SwTxtAttr *SwHyperlinkIter_Impl::next()
-{
-	const SwTxtAttr *pAttr = 0;
-	if( pHints )
-	{
-		while( !pAttr && nPos < pHints->Count() )
-		{
-			const SwTxtAttr *pHt = (*pHints)[nPos];
-			if( RES_TXTATR_INETFMT == pHt->Which() )
-			{
-				xub_StrLen nHtStt = *pHt->GetStart();
-				xub_StrLen nHtEnd = *pHt->GetAnyEnd();
-				if( nHtEnd > nHtStt &&
-					( (nHtStt >= nStt && nHtStt < nEnd) ||
-					  (nHtEnd > nStt && nHtEnd <= nEnd) ) )
-				{
-					pAttr = pHt;
-				}
-			}
-			++nPos;
-		}
-	}
-
-	return pAttr;
-};
 
 sal_Int32 SAL_CALL SwAccessibleParagraph::getHyperLinkCount()
     throw (uno::RuntimeException)
@@ -3580,19 +3198,6 @@ uno::Reference< XAccessibleHyperlink > SAL_CALL
 			nARIndex++;
 		else if(bTOC)
 			continue;
-		else
-			// no candidate, exit
-			break;
-	}
-	/*
-		const SwTxtFrm *pTxtFrm = static_cast<const SwTxtFrm*>( GetFrm() );
-		SwHyperlinkIter_Impl aHIter( pTxtFrm );
-		while( nLinkIndex-- )
-			aHIter.next();
-
-		const SwTxtAttr *pHt = aHIter.next();
-		if( pHt )
-		{
 			if( !pHyperTextData )
 				pHyperTextData = new SwAccessibleHyperTextData;
 			SwAccessibleHyperTextData::iterator aIter =
@@ -3681,13 +3286,6 @@ sal_Int32 SAL_CALL SwAccessibleParagraph::getTextMarkupCount( sal_Int32 nTextMar
         case text::TextMarkupType::TRACK_CHANGE_INSERTION:
         case text::TextMarkupType::TRACK_CHANGE_DELETION:
         case text::TextMarkupType::TRACK_CHANGE_FORMATCHANGE:
-        {
-            pTextMarkupHelper.reset( new SwTextMarkupHelper(
-                GetPortionData(),
-                *(mpParaChangeTrackInfo->getChangeTrackingTextMarkupList( nTextMarkupType ) )) );
-        }
-        break;
-        default:
         {
             pTextMarkupHelper.reset( new SwTextMarkupHelper( GetPortionData(), *GetTxtNode() ) );
         }

@@ -173,88 +173,8 @@ static const sal_uInt16 VF_COUNT		= sizeof(aGetFmt) / sizeof(sal_uInt16);
 static const sal_uInt16 VF_USR_COUNT	= sizeof(aUsrFmt) / sizeof(sal_uInt16);
 static const sal_uInt16 VF_DB_COUNT		= sizeof(aDBFmt)  / sizeof(sal_uInt16);
 
-/*--------------------------------------------------------------------
-	Beschreibung: Feldtypen und Subtypes
- --------------------------------------------------------------------*/
-struct SwFldPack
-{
-	sal_uInt16  nTypeId;
 
-	sal_uInt16	nSubTypeStart;
-	sal_uInt16  nSubTypeEnd;
 
-	sal_uLong	nFmtBegin;
-	sal_uLong	nFmtEnd;
-};
-
-/*--------------------------------------------------------------------
-	Beschreibung: Strings und Formate
- --------------------------------------------------------------------*/
-static const SwFldPack __FAR_DATA aSwFlds[] =
-{
-	// Dokument
-	{ TYP_EXTUSERFLD,	 	FLD_EU_BEGIN,	 	FLD_EU_END,	    0,     				0 },
-	{ TYP_AUTHORFLD,	 	0,					0,				FMT_AUTHOR_BEGIN,	FMT_AUTHOR_END },
-	{ TYP_DATEFLD,			FLD_DATE_BEGIN,		FLD_DATE_END,	0,					0 },
-	{ TYP_TIMEFLD,			FLD_TIME_BEGIN,		FLD_TIME_END,	0,					0 },
-	{ TYP_PAGENUMBERFLD,	0,					0,				FMT_NUM_BEGIN,   	FMT_NUM_END-1 },
-	{ TYP_NEXTPAGEFLD,		0,					0,				FMT_NUM_BEGIN,		FMT_NUM_END },
-	{ TYP_PREVPAGEFLD,		0,					0,				FMT_NUM_BEGIN,		FMT_NUM_END },
-	{ TYP_FILENAMEFLD,		0,					0,				FMT_FF_BEGIN,    	FMT_FF_END },
-	{ TYP_DOCSTATFLD,	 	FLD_STAT_BEGIN,		FLD_STAT_END,	FMT_NUM_BEGIN,		FMT_NUM_END-1 },
-
-	{ TYP_CHAPTERFLD,	 	0,					0,				FMT_CHAPTER_BEGIN, 	FMT_CHAPTER_END },
-	{ TYP_TEMPLNAMEFLD,		0,					0,				FMT_FF_BEGIN,    	FMT_FF_END },
-
-	// Funktion
-	{ TYP_CONDTXTFLD,	 	0,					0,				0,					0 },
-    { TYP_DROPDOWN,       	0,                  0,              0,                  0 },
-	{ TYP_INPUTFLD,			FLD_INPUT_BEGIN,	FLD_INPUT_END,	0,   				0 },
-	{ TYP_MACROFLD,			0,					0,				0,					0 },
-	{ TYP_JUMPEDITFLD, 		0,					0,				FMT_MARK_BEGIN,		FMT_MARK_END },
-	{ TYP_COMBINED_CHARS,	0,					0,				0,					0 },
-	{ TYP_HIDDENTXTFLD,		0,					0,				0,					0 },
-	{ TYP_HIDDENPARAFLD, 	0,			   		0,				0,					0 },
-
-	// Referenzen
-	{ TYP_SETREFFLD,	 	0,					0,				0,					0 },
-	{ TYP_GETREFFLD,	 	0,					0,				FMT_REF_BEGIN,		FMT_REF_END },
-
-	// Ablage
-	{ TYP_DOCINFOFLD,	 	0,					0,				FMT_REG_BEGIN, 		FMT_REG_END },
-
-	// Datenbank
-	{ TYP_DBFLD,		 	0,					0,				FMT_DBFLD_BEGIN,	FMT_DBFLD_END },
-	{ TYP_DBNEXTSETFLD,		0,					0,				0,					0 },
-	{ TYP_DBNUMSETFLD,		0,					0,				0,					0 },
-	{ TYP_DBSETNUMBERFLD, 	0,					0,				FMT_NUM_BEGIN,	    FMT_NUM_END-2 },
-	{ TYP_DBNAMEFLD, 	 	0,					0,				0,					0 },
-
-	// Variablen
-	{ TYP_SETFLD,		 	0,					0,				FMT_SETVAR_BEGIN,   FMT_SETVAR_END },
-
-	{ TYP_GETFLD,		 	0,					0, 				FMT_GETVAR_BEGIN,	FMT_GETVAR_END },
-	{ TYP_DDEFLD,		 	0,					0,				FMT_DDE_BEGIN, 		FMT_DDE_END },
-	{ TYP_FORMELFLD,  		0,					0,				FMT_GETVAR_BEGIN,	FMT_GETVAR_END },
-	{ TYP_INPUTFLD,			FLD_INPUT_BEGIN,	FLD_INPUT_END,	0,   				0 },
-	{ TYP_SEQFLD,		 	0,					0,				FMT_NUM_BEGIN,		FMT_NUM_END-2 },
-	{ TYP_SETREFPAGEFLD,	FLD_PAGEREF_BEGIN,	FLD_PAGEREF_END,0,   				0 },
-	{ TYP_GETREFPAGEFLD,	0,					0,				FMT_NUM_BEGIN,   	FMT_NUM_END-1 },
-	{ TYP_USERFLD,			0,					0,				FMT_USERVAR_BEGIN,	FMT_USERVAR_END }
-};
-
-/*--------------------------------------------------------------------
-	Beschreibung: Zugriff auf die Shell
- --------------------------------------------------------------------*/
-
-static SwWrtShell* lcl_GetShell()
-{
-	SwView* pView;
-	if ( 0 != (pView = ::GetActiveView()) )
-		return pView->GetWrtShellPtr();
-	DBG_ERROR("no current shell found!");
-	return 0;
-}
 
 inline sal_uInt16 GetPackCount() {	return sizeof(aSwFlds) / sizeof(SwFldPack); }
 
@@ -328,118 +248,19 @@ SwFieldType* SwFldMgr::GetFldType(sal_uInt16 nResId, sal_uInt16 nId) const
 }
 
 
-SwFieldType* SwFldMgr::GetFldType(sal_uInt16 nResId, const String& rName) const
-{
-    SwWrtShell * pSh = pWrtShell ? pWrtShell : lcl_GetShell();
-    DBG_ASSERT(pSh, "no SwWrtShell found");
-    return pSh ? pSh->GetFldType(nResId, rName) : 0;
-}
 
 
-/*--------------------------------------------------------------------
-	Beschreibung: Aktuelles Feld ermitteln
- --------------------------------------------------------------------*/
-SwField* SwFldMgr::GetCurFld()
-{
-	SwWrtShell *pSh = pWrtShell ? pWrtShell : ::lcl_GetShell();
-	if ( pSh )
-		pCurFld = pSh->GetCurFld( true );
-	else
-		pCurFld = NULL;
-
-	// Strings und Format initialisieren
-	//
-	aCurPar1.Erase();
-	aCurPar2.Erase();
-	sCurFrame.Erase();
-	nCurFmt = 0;
-
-	if(!pCurFld)
-		return 0;
-
-	// Aktuelle Werte aufbereiten Parameter 1 und Parameter 2
-	// als auch das Format ermitteln
-	//
-	const sal_uInt16 nTypeId = pCurFld->GetTypeId();
-
-	nCurFmt  	= pCurFld->GetFormat();
-	aCurPar1 	= pCurFld->GetPar1();
-	aCurPar2 	= pCurFld->GetPar2();
-
-	switch( nTypeId )
-	{
-		case TYP_PAGENUMBERFLD:
-		case TYP_NEXTPAGEFLD:
-		case TYP_PREVPAGEFLD:
-		case TYP_GETREFPAGEFLD:
-			if( nCurFmt == SVX_NUM_PAGEDESC )
-				nCurFmt -= 2;
-			break;
-	}
-	return pCurFld;
-}
 
 /*--------------------------------------------------------------------
 	Beschreibung: Gruppen-Bereich liefern
  --------------------------------------------------------------------*/
 
 
-const SwFldGroupRgn& SwFldMgr::GetGroupRange(sal_Bool bHtmlMode, sal_uInt16 nGrpId) const
-{
-static SwFldGroupRgn __READONLY_DATA aRanges[] =
-{
-	{ /* Dokument	*/ 	GRP_DOC_BEGIN, 	GRP_DOC_END },
-	{ /* Funktionen	*/ 	GRP_FKT_BEGIN,  GRP_FKT_END },
-	{ /* Referenzen	*/ 	GRP_REF_BEGIN,  GRP_REF_END },
-	{ /* Ablage		*/ 	GRP_REG_BEGIN,  GRP_REG_END },
-	{ /* DB			*/	GRP_DB_BEGIN,	GRP_DB_END },
-	{ /* User		*/	GRP_VAR_BEGIN,	GRP_VAR_END }
-};
-static SwFldGroupRgn __READONLY_DATA aWebRanges[] =
-{
-	{ /* Dokument	*/ 	GRP_WEB_DOC_BEGIN, 	GRP_WEB_DOC_END },
-	{ /* Funktionen	*/ 	GRP_WEB_FKT_BEGIN,  GRP_WEB_FKT_END },
-	{ /* Referenzen	*/ 	GRP_WEB_REF_BEGIN,  GRP_WEB_REF_END },
-	{ /* Ablage		*/ 	GRP_WEB_REG_BEGIN,  GRP_WEB_REG_END },
-	{ /* DB			*/	GRP_WEB_DB_BEGIN,	GRP_WEB_DB_END },
-	{ /* User		*/	GRP_WEB_VAR_BEGIN,	GRP_WEB_VAR_END }
-};
-
-	if (bHtmlMode)
-		return aWebRanges[(sal_uInt16)nGrpId];
-	else
-		return aRanges[(sal_uInt16)nGrpId];
-}
 
 /*--------------------------------------------------------------------
 	Beschreibung: GroupId bestimmen
  --------------------------------------------------------------------*/
 
-sal_uInt16 SwFldMgr::GetGroup(sal_Bool bHtmlMode, sal_uInt16 nTypeId, sal_uInt16 nSubType) const
-{
-	if (nTypeId == TYP_SETINPFLD)
-		nTypeId = TYP_SETFLD;
-
-	if (nTypeId == TYP_INPUTFLD && (nSubType & INP_USR))
-		nTypeId = TYP_USERFLD;
-
-	if (nTypeId == TYP_FIXDATEFLD)
-		nTypeId = TYP_DATEFLD;
-
-	if (nTypeId == TYP_FIXTIMEFLD)
-		nTypeId = TYP_TIMEFLD;
-
-	for (sal_uInt16 i = GRP_DOC; i <= GRP_VAR; i++)
-	{
-		const SwFldGroupRgn& rRange = GetGroupRange(bHtmlMode, i);
-		for (sal_uInt16 nPos = rRange.nStart; nPos < rRange.nEnd; nPos++)
-		{
-			if (aSwFlds[nPos].nTypeId == nTypeId)
-				return i;
-		}
-	}
-	return USHRT_MAX;
-}
 
 /*--------------------------------------------------------------------
 	Beschreibung: Namen zur TypeId ermitteln
@@ -471,17 +292,6 @@ const String& SwFldMgr::GetTypeStr(sal_uInt16 nPos)
 		static String g_aTime( SW_RES( STR_TIMEFLD ) );
 		return g_aTime;
 	}
-
-	return SwFieldType::GetTypeStr( nFldWh );
-}
-
-/*--------------------------------------------------------------------
-	Beschreibung: Pos in der Liste bestimmen
- --------------------------------------------------------------------*/
-
-
-sal_uInt16 SwFldMgr::GetPos(sal_uInt16 nTypeId)
-{
 	switch( nTypeId )
 	{
 		case TYP_FIXDATEFLD:		nTypeId = TYP_DATEFLD;		break;
@@ -506,7 +316,6 @@ sal_Bool SwFldMgr::GetSubTypes(sal_uInt16 nTypeId, SvStringsDtor& rToFill)
     sal_Bool bRet = sal_False;
     SwWrtShell *pSh = pWrtShell ? pWrtShell : lcl_GetShell();
     DBG_ASSERT(pSh, "no SwWrtShell found");
-    if(pSh)
     {
         const sal_uInt16 nPos = GetPos(nTypeId);
 
@@ -517,10 +326,6 @@ sal_Bool SwFldMgr::GetSubTypes(sal_uInt16 nTypeId, SvStringsDtor& rToFill)
             {
                 // Referenzen sind keine Felder
                 pSh->GetRefMarks( &rToFill );
-                break;
-            }
-            case TYP_MACROFLD:
-            {
                 break;
             }
             case TYP_INPUTFLD:
@@ -562,18 +367,6 @@ sal_Bool SwFldMgr::GetSubTypes(sal_uInt16 nTypeId, SvStringsDtor& rToFill)
                     {
                         String* pNew = new String(pFldType->GetName());
                         rToFill.Insert(pNew, rToFill.Count());
-                    }
-                }
-                break;
-            }
-            case TYP_DBNEXTSETFLD:
-            case TYP_DBNUMSETFLD:
-            case TYP_DBNAMEFLD:
-            case TYP_DBSETNUMBERFLD:
-                break;
-
-            default:
-            {
                 // statische SubTypes
                 if(nPos != USHRT_MAX)
                 {

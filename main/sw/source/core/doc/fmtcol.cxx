@@ -50,86 +50,7 @@ SV_IMPL_PTRARR( SwFmtCollConditions, SwCollConditionPtr );
 namespace TxtFmtCollFunc
 {
 
-    // --> OD 2006-11-22 #i71574#
-    void CheckTxtFmtCollForDeletionOfAssignmentToOutlineStyle(
-                                            SwFmt* pFmt,
-                                            const SwNumRuleItem* pNewNumRuleItem )
-    {
-        SwTxtFmtColl* pTxtFmtColl = dynamic_cast<SwTxtFmtColl*>(pFmt);
-        if ( !pTxtFmtColl )
-        {
-    #if OSL_DEBUG_LEVEL > 1
-            ASSERT( false,
-                    "<TxtFmtCollFunc::CheckTxtFmtCollFuncForDeletionOfAssignmentToOutlineStyle> - misuse of method - it's only for instances of <SwTxtFmtColl>" );
-    #endif
-            return;
-        }
 
-        if ( !pTxtFmtColl->StayAssignedToListLevelOfOutlineStyle()
-             && pTxtFmtColl->IsAssignedToListLevelOfOutlineStyle() )
-        {
-            if ( pNewNumRuleItem == NULL )
-            {
-                pTxtFmtColl->GetItemState( RES_PARATR_NUMRULE, sal_False, (const SfxPoolItem**)&pNewNumRuleItem );
-            }
-            if ( pNewNumRuleItem != NULL )
-            {
-                String sNumRuleName = pNewNumRuleItem->GetValue();
-                if ( sNumRuleName.Len() == 0 ||
-                     sNumRuleName != pTxtFmtColl->GetDoc()->GetOutlineNumRule()->GetName() )
-                {
-                    // delete assignment of paragraph style to list level of outline style.
-                    pTxtFmtColl->DeleteAssignmentToListLevelOfOutlineStyle();
-                }
-            }
-        }
-    }
-
-
-    SwNumRule* GetNumRule( SwTxtFmtColl& rTxtFmtColl )
-    {
-        SwNumRule* pNumRule( 0 );
-
-        const SwNumRuleItem* pNumRuleItem( 0 );
-        rTxtFmtColl.GetItemState( RES_PARATR_NUMRULE, sal_False, (const SfxPoolItem**)&pNumRuleItem );
-        if ( pNumRuleItem )
-        {
-            const String sNumRuleName = pNumRuleItem->GetValue();
-            if ( sNumRuleName.Len() > 0 )
-            {
-                pNumRule = rTxtFmtColl.GetDoc()->FindNumRulePtr( sNumRuleName );
-            }
-        }
-
-        return pNumRule;
-    }
-
-    void AddToNumRule( SwTxtFmtColl& rTxtFmtColl )
-    {
-        SwNumRule* pNumRule = GetNumRule( rTxtFmtColl );
-        if ( pNumRule )
-        {
-            pNumRule->AddParagraphStyle( rTxtFmtColl );
-        }
-    }
-
-    void RemoveFromNumRule( SwTxtFmtColl& rTxtFmtColl )
-    {
-        SwNumRule* pNumRule = GetNumRule( rTxtFmtColl );
-        if ( pNumRule )
-        {
-            pNumRule->RemoveParagraphStyle( rTxtFmtColl );
-        }
-    }
-} // end of namespace TxtFmtCollFunc
-// <--
-
-/*
- * SwTxtFmtColl  TXT
- */
-
-void SwTxtFmtColl::Modify( const SfxPoolItem* pOld, const SfxPoolItem* pNew )
-{
 	if( GetDoc()->IsInDtor() )
 	{
 		SwFmtColl::Modify( pOld, pNew );
@@ -154,44 +75,6 @@ void SwTxtFmtColl::Modify( const SfxPoolItem* pOld, const SfxPoolItem* pNew )
 	case RES_ATTRSET_CHG:
 		// nur neu berechnen, wenn nicht wir der "Versender" sind !!!
 		pNewChgSet = (SwAttrSetChg*)pNew;
-		pOldChgSet = (SwAttrSetChg*)pOld;
-		pNewChgSet->GetChgSet()->GetItemState(
-			RES_LR_SPACE, sal_False, (const SfxPoolItem**)&pNewLRSpace );
-		pNewChgSet->GetChgSet()->GetItemState(
-			RES_UL_SPACE, sal_False, (const SfxPoolItem**)&pNewULSpace );
-		pNewChgSet->GetChgSet()->GetItemState( RES_CHRATR_FONTSIZE,
-						sal_False, (const SfxPoolItem**)&(aFontSizeArr[0]) );
-		pNewChgSet->GetChgSet()->GetItemState( RES_CHRATR_CJK_FONTSIZE,
-						sal_False, (const SfxPoolItem**)&(aFontSizeArr[1]) );
-		pNewChgSet->GetChgSet()->GetItemState( RES_CHRATR_CTL_FONTSIZE,
-						sal_False, (const SfxPoolItem**)&(aFontSizeArr[2]) );
-        // --> OD 2006-10-17 #i70223#
-        // --> OD 2007-12-19 #i84745#
-        // check, if attribute set is applied to this paragraph style
-        if ( bAssignedToListLevelOfOutlineStyle &&
-             pNewChgSet->GetTheChgdSet() == &GetAttrSet() )
-        {
-            pNewChgSet->GetChgSet()->GetItemState( RES_PARATR_NUMRULE, sal_False,
-                                                   (const SfxPoolItem**)&pNewNumRuleItem );
-        }
-        // <--
-
-		break;
-
-	case RES_FMT_CHG:
-		if( GetAttrSet().GetParent() )
-		{
-			const SfxItemSet* pParent = GetAttrSet().GetParent();
-			pNewLRSpace = (SvxLRSpaceItem*)&pParent->Get( RES_LR_SPACE );
-			pNewULSpace = (SvxULSpaceItem*)&pParent->Get( RES_UL_SPACE );
-			aFontSizeArr[0] = (SvxFontHeightItem*)&pParent->Get( RES_CHRATR_FONTSIZE );
-			aFontSizeArr[1] = (SvxFontHeightItem*)&pParent->Get( RES_CHRATR_CJK_FONTSIZE );
-			aFontSizeArr[2] = (SvxFontHeightItem*)&pParent->Get( RES_CHRATR_CTL_FONTSIZE );
-            // --> OD 2006-06-16 #i66431#
-            // modify has to be propagated, because of new parent format.
-            bNewParent = true;
-            // <--
-		}
 		break;
 
 	case RES_LR_SPACE:
@@ -209,21 +92,9 @@ void SwTxtFmtColl::Modify( const SfxPoolItem* pOld, const SfxPoolItem* pNew )
 	case RES_CHRATR_CTL_FONTSIZE:
 		aFontSizeArr[2] = (SvxFontHeightItem*)pNew;
 		break;
-    case RES_PARATR_NUMRULE:
-    {
-        if ( bAssignedToListLevelOfOutlineStyle )
-        {
-            pNewNumRuleItem = (SwNumRuleItem*)pNew;
-        }
-    }
     break;
     default:
         break;
-    }
-
-    if ( bAssignedToListLevelOfOutlineStyle
-         && pNewNumRuleItem != NULL )
-    {
         TxtFmtCollFunc::CheckTxtFmtCollForDeletionOfAssignmentToOutlineStyle( this, pNewNumRuleItem );
     }
 

@@ -485,59 +485,6 @@ void SwHyphStrPortion::HandlePortion( SwPortionHandler& rPH ) const
  *                      class SwSoftHyphPortion
  *************************************************************************/
 
-SwLinePortion *SwSoftHyphPortion::Compress() { return this; }
-
-SwSoftHyphPortion::SwSoftHyphPortion() :
-	bExpand(sal_False), nViewWidth(0), nHyphWidth(0)
-{
-	SetLen(1);
-	SetWhichPor( POR_SOFTHYPH );
-}
-
-KSHORT SwSoftHyphPortion::GetViewWidth( const SwTxtSizeInfo &rInf ) const
-{
-	// Wir stehen zwar im const, aber nViewWidth sollte erst im letzten
-	// Moment errechnet werden:
-	if( !Width() && rInf.OnWin() && rInf.GetOpt().IsSoftHyph() && !IsExpand() )
-	{
-		if( !nViewWidth )
-			((SwSoftHyphPortion*)this)->nViewWidth
-				= rInf.GetTxtSize( '-' ).Width();
-	}
-	else
-		((SwSoftHyphPortion*)this)->nViewWidth = 0;
-	return nViewWidth;
-}
-
-/*  Faelle:
- *  1) SoftHyph steht in der Zeile, ViewOpt aus.
- *     -> unsichtbar, Nachbarn unveraendert
- *  2) SoftHyph steht in der Zeile, ViewOpt an.
- *     -> sichtbar, Nachbarn veraendert
- *  3) SoftHyph steht am Zeilenende, ViewOpt aus/an.
- *     -> immer sichtbar, Nachbarn unveraendert
- */
-
-void SwSoftHyphPortion::Paint( const SwTxtPaintInfo &rInf ) const
-{
-	if( Width() )
-	{
-		rInf.DrawViewOpt( *this, POR_SOFTHYPH );
-		SwExpandPortion::Paint( rInf );
-	}
-}
-
-/*************************************************************************
- *                 virtual SwSoftHyphPortion::Format()
- *************************************************************************/
-
-/* Die endgueltige Breite erhalten wir im FormatEOL().
- * In der Underflow-Phase stellen wir fest, ob ueberhaupt ein
- * alternatives Spelling vorliegt. Wenn ja ...
- *
- * Fall 1: "Au-to"
- * 1) {Au}{-}{to}, {to} passt nicht mehr => Underflow
- * 2) {-} ruft Hyphenate => keine Alternative
  * 3) FormatEOL() und bFull = sal_True
  *
  * Fall 2: "Zuc-ker"

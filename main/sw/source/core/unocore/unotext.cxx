@@ -150,20 +150,6 @@ const SwDoc * SwXText::GetDoc() const
 {
     return m_pImpl->m_pDoc;
 }
-      SwDoc * SwXText::GetDoc()
-{
-    return m_pImpl->m_pDoc;
-}
-
-bool SwXText::IsValid() const
-{
-    return m_pImpl->m_bIsValid;
-}
-
-void SwXText::Invalidate()
-{
-    m_pImpl->m_bIsValid = false;
-}
 
 void SwXText::SetDoc(SwDoc *const pDoc)
 {
@@ -2022,398 +2008,17 @@ void SwXText::Impl::ConvertCell(
 
 typedef uno::Sequence< text::TableColumnSeparator > TableColumnSeparators;
 
-static void
-lcl_ApplyRowProperties(
-    uno::Sequence<beans::PropertyValue> const& rRowProperties,
-    uno::Any const& rRow,
-    TableColumnSeparators & rRowSeparators)
-{
-    uno::Reference< beans::XPropertySet > xRow;
-    rRow >>= xRow;
-    const beans::PropertyValue* pProperties = rRowProperties.getConstArray();
-    for (sal_Int32 nProperty = 0; nProperty < rRowProperties.getLength();
-         ++nProperty)
-    {
-        if (pProperties[ nProperty ].Name.equalsAsciiL(
-                RTL_CONSTASCII_STRINGPARAM("TableColumnSeparators")))
-        {
-            // add the separators to access the cell's positions
-            // for vertical merging later
-            TableColumnSeparators aSeparators;
-            pProperties[ nProperty ].Value >>= aSeparators;
-            rRowSeparators = aSeparators;
-        }
-        xRow->setPropertyValue(
-            pProperties[ nProperty ].Name, pProperties[ nProperty ].Value);
-    }
-}
 
 #ifdef DEBUG
-//-->debug cell properties of all rows
-static void
-lcl_DebugCellProperties(
-    const uno::Sequence< uno::Sequence< uno::Sequence<
-        beans::PropertyValue > > >& rCellProperties)
-{
-    ::rtl::OUString sNames;
-    for (sal_Int32  nDebugRow = 0; nDebugRow < rCellProperties.getLength();
-         ++nDebugRow)
-    {
-        const uno::Sequence< beans::PropertyValues > aDebugCurrentRow =
-            rCellProperties[nDebugRow];
-        sal_Int32 nDebugCells = aDebugCurrentRow.getLength();
-        (void) nDebugCells;
-        for (sal_Int32  nDebugCell = 0; nDebugCell < nDebugCells;
-             ++nDebugCell)
-        {
-            const uno::Sequence< beans::PropertyValue >&
-                rDebugCellProperties = aDebugCurrentRow[nDebugCell];
-            const sal_Int32 nDebugCellProperties =
-                rDebugCellProperties.getLength();
-            for (sal_Int32  nDebugProperty = 0;
-                 nDebugProperty < nDebugCellProperties; ++nDebugProperty)
-            {
-                const ::rtl::OUString sName =
-                    rDebugCellProperties[nDebugProperty].Name;
-                sNames += sName;
-                sNames += ::rtl::OUString('-');
-            }
-            sNames += ::rtl::OUString('+');
-        }
-        sNames += ::rtl::OUString('|');
-    }
-    (void)sNames;
-}
 //--<
 #endif
 
 
-static void
-lcl_ApplyCellProperties(
-    const sal_Int32 nCell,
-    TableColumnSeparators const& rRowSeparators,
-    const uno::Sequence< beans::PropertyValue >& rCellProperties,
-    uno::Reference< uno::XInterface > xCell,
-    ::std::vector<VerticallyMergedCell> & rMergedCells)
-{
-    const sal_Int32 nCellProperties = rCellProperties.getLength();
-    const uno::Reference< beans::XPropertySet > xCellPS(xCell, uno::UNO_QUERY);
-    for (sal_Int32 nProperty = 0; nProperty < nCellProperties; ++nProperty)
-    {
-        const OUString & rName  = rCellProperties[nProperty].Name;
-        const uno::Any & rValue = rCellProperties[nProperty].Value;
-        if (rName.equalsAscii("VerticalMerge"))
-        {
-            // determine left border position
-            // add the cell to a queue of merged cells
-            sal_Bool bMerge = sal_False;
-            rValue >>= bMerge;
-            sal_Int32 nLeftPos = -1;
-            if (!nCell)
-            {
-                nLeftPos = 0;
-            }
-            else if (rRowSeparators.getLength() >= nCell)
-            {
-                const text::TableColumnSeparator* pSeparators =
-                    rRowSeparators.getConstArray();
-                nLeftPos = pSeparators[nCell - 1].Position;
-            }
-            if (bMerge)
-            {
-                // 'close' all the cell with the same left position
-                // if separate vertical merges in the same column exist
-                if (rMergedCells.size())
-                {
-                    std::vector<VerticallyMergedCell>::iterator aMergedIter =
-                        rMergedCells.begin();
-                    while (aMergedIter != rMergedCells.end())
-                    {
-                        if (lcl_SimilarPosition(aMergedIter->nLeftPosition,
-                                    nLeftPos))
-                        {
-                            aMergedIter->bOpen = false;
-                        }
-                        ++aMergedIter;
-                    }
-                }
-                // add the new group of merged cells
-                rMergedCells.push_back(VerticallyMergedCell(xCellPS, nLeftPos));
-            }
-            else
-            {
-                // find the cell that
-                DBG_ASSERT(rMergedCells.size(),
-                        "the first merged cell is missing");
-                if (rMergedCells.size())
-                {
-                    std::vector<VerticallyMergedCell>::iterator aMergedIter =
-                        rMergedCells.begin();
-#if OSL_DEBUG_LEVEL > 1
-                    bool bDbgFound = false;
-#endif
-                    while (aMergedIter != rMergedCells.end())
-                    {
-                        if (aMergedIter->bOpen &&
-                            lcl_SimilarPosition(aMergedIter->nLeftPosition,
-                                nLeftPos))
-                        {
-                            aMergedIter->aCells.push_back( xCellPS );
-#if OSL_DEBUG_LEVEL > 1
-                            bDbgFound = true;
-#endif
-                        }
-                        ++aMergedIter;
-                    }
-#if OSL_DEBUG_LEVEL > 1
-                    DBG_ASSERT( bDbgFound,
-                            "couldn't find first vertically merged cell" );
-#endif
-                }
-            }
-        }
-        else
-        {
-            try
-            {
-                xCellPS->setPropertyValue(rName, rValue);
-            }
-            catch (uno::Exception const& )
-            {
-                // Apply the paragraph and char properties to the cell's content
-                const uno::Reference< text::XText > xCellText(xCell,
-                        uno::UNO_QUERY);
-                const uno::Reference< text::XTextCursor > xCellCurs =
-                    xCellText->createTextCursor();
-                xCellCurs->gotoStart( sal_False );
-                xCellCurs->gotoEnd( sal_True );
-                const uno::Reference< beans::XPropertyState >
-                    xCellTextPropState(xCellCurs, uno::UNO_QUERY);
-                const beans::PropertyState state = xCellTextPropState->getPropertyState(rName);
-                if (state == beans::PropertyState_DEFAULT_VALUE)
-                {
-                    const uno::Reference< beans::XPropertySet >
-                        xCellTextProps(xCellCurs, uno::UNO_QUERY);
-                    xCellTextProps->setPropertyValue(rName, rValue);
-                }
-            }
-        }
-    }
-}
-
-static void
-lcl_MergeCells(::std::vector<VerticallyMergedCell> & rMergedCells)
-{
-    if (rMergedCells.size())
-    {
-        std::vector<VerticallyMergedCell>::iterator aMergedIter =
-            rMergedCells.begin();
-        while (aMergedIter != rMergedCells.end())
-        {
-            sal_Int32 nCellCount =
-                static_cast<sal_Int32>(aMergedIter->aCells.size());
-            std::vector<uno::Reference< beans::XPropertySet > >::iterator
-                aCellIter = aMergedIter->aCells.begin();
-            bool bFirstCell = true;
-            // the first of the cells gets the number of cells set as RowSpan
-            // the others get the inverted number of remaining merged cells
-            // (3,-2,-1)
-            while (aCellIter != aMergedIter->aCells.end())
-            {
-                (*aCellIter)->setPropertyValue(
-                    C2U(SW_PROP_NAME_STR(UNO_NAME_ROW_SPAN)),
-                    uno::makeAny(nCellCount));
-                if (bFirstCell)
-                {
-                    nCellCount *= -1;
-                    bFirstCell = false;
-                }
-                ++nCellCount;
-                ++aCellIter;
-            }
-            ++aMergedIter;
-        }
-    }
-}
-
-uno::Reference< text::XTextTable > SAL_CALL
-SwXText::convertToTable(
-    const uno::Sequence< uno::Sequence< uno::Sequence<
-        uno::Reference< text::XTextRange > > > >& rTableRanges,
-    const uno::Sequence< uno::Sequence< uno::Sequence<
-        beans::PropertyValue > > >& rCellProperties,
-    const uno::Sequence< uno::Sequence< beans::PropertyValue > >&
-        rRowProperties,
-    const uno::Sequence< beans::PropertyValue >& rTableProperties)
-throw (lang::IllegalArgumentException, uno::RuntimeException)
-{
-    vos::OGuard aGuard(Application::GetSolarMutex());
-
-    if(!IsValid())
-    {
-        throw  uno::RuntimeException();
-    }
-
-    //at first collect the text ranges as SwPaMs
-    const uno::Sequence< uno::Sequence< uno::Reference< text::XTextRange > > >*
-        pTableRanges = rTableRanges.getConstArray();
-    std::auto_ptr < SwPaM > pFirstPaM;
-    std::vector< std::vector<SwNodeRange> > aTableNodes;
-    bool bExcept = false;
-    SwPaM aLastPaM(m_pImpl->m_pDoc->GetNodes());
-    for (sal_Int32 nRow = 0; !bExcept && (nRow < rTableRanges.getLength());
-            ++nRow)
-    {
-        std::vector<SwNodeRange> aRowNodes;
-        const uno::Sequence< uno::Reference< text::XTextRange > >* pRow =
-            pTableRanges[nRow].getConstArray();
-        const sal_Int32 nCells(pTableRanges[nRow].getLength());
-
-        for (sal_Int32 nCell = 0; nCell < nCells; ++nCell)
-        {
-            m_pImpl->ConvertCell((nCell == 0) && (nRow == 0), pRow[nCell],
-                aRowNodes, pFirstPaM, aLastPaM, bExcept);
-        }
-        aTableNodes.push_back(aRowNodes);
-    }
-
-    if(bExcept)
-    {
-        m_pImpl->m_pDoc->GetIDocumentUndoRedo().Undo();
-        throw lang::IllegalArgumentException();
-    }
-
-    std::vector< TableColumnSeparators >
-        aRowSeparators(rRowProperties.getLength());
-    std::vector<VerticallyMergedCell> aMergedCells;
-
-    SwTable const*const pTable = m_pImpl->m_pDoc->TextToTable( aTableNodes );
-    SwXTextTable *const pTextTable = new SwXTextTable( *pTable->GetFrmFmt() );
-    const uno::Reference< text::XTextTable > xRet = pTextTable;
-    const uno::Reference< beans::XPropertySet > xPrSet = pTextTable;
-    // set properties to the table
-    // catch lang::WrappedTargetException and lang::IndexOutOfBoundsException
-    try
-    {
-        //apply table properties
-        const beans::PropertyValue* pTableProperties =
-            rTableProperties.getConstArray();
-        for (sal_Int32 nProperty = 0; nProperty < rTableProperties.getLength();
-             ++nProperty)
-        {
-            try
-            {
-                xPrSet->setPropertyValue( pTableProperties[nProperty].Name,
-                        pTableProperties[nProperty].Value );
-            }
-            catch ( uno::Exception const& e )
-            {
-#if DEBUG
-                std::clog << "Exception when setting property: ";
-                std::clog << rtl::OUStringToOString(
-                    pTableProperties[nProperty].Name, RTL_TEXTENCODING_UTF8)
-                    .getStr();
-                std::clog << ". Message: ";
-                std::clog << rtl::OUStringToOString( e.Message,
-                    RTL_TEXTENCODING_UTF8 ).getStr();
-                std::clog << std::endl;
-#endif
-            }
-        }
-
-        //apply row properties
-        const uno::Reference< table::XTableRows >  xRows = xRet->getRows();
-
-        const beans::PropertyValues* pRowProperties =
-            rRowProperties.getConstArray();
-        for (sal_Int32 nRow = 0; nRow < xRows->getCount(); ++nRow)
-        {
-            if( nRow >= rRowProperties.getLength())
-            {
-                break;
-            }
-            lcl_ApplyRowProperties(pRowProperties[nRow],
-                xRows->getByIndex(nRow), aRowSeparators[nRow]);
-        }
-
-#ifdef DEBUG
-        lcl_DebugCellProperties(rCellProperties);
-#endif
-
-        //apply cell properties
-        for (sal_Int32 nRow = 0; nRow < rCellProperties.getLength(); ++nRow)
-        {
-            const uno::Sequence< beans::PropertyValues > aCurrentRow =
-                rCellProperties[nRow];
-            sal_Int32 nCells = aCurrentRow.getLength();
-            for (sal_Int32  nCell = 0; nCell < nCells; ++nCell)
-            {
-                lcl_ApplyCellProperties(nCell,
-                    aRowSeparators[nRow], aCurrentRow[nCell],
-                    pTextTable->getCellByPosition(nCell, nRow),
-                    aMergedCells);
-            }
-        }
-        // now that the cell properties are set the vertical merge values
-        // have to be applied
-        lcl_MergeCells(aMergedCells);
-    }
-    catch( const lang::WrappedTargetException& rWrapped )
-    {
-        (void)rWrapped;
-    }
-    catch ( const lang::IndexOutOfBoundsException& rBounds )
-    {
-        (void)rBounds;
-    }
-
-    return xRet;
-}
 
 
-void SAL_CALL
-SwXText::copyText(
-    const uno::Reference< text::XTextCopy >& xSource )
-throw (uno::RuntimeException)
-{
-    vos::OGuard g(Application::GetSolarMutex());
-
-    uno::Reference< text::XText > const xText(xSource, uno::UNO_QUERY_THROW);
-    uno::Reference< text::XTextCursor > const xCursor =
-        xText->createTextCursor();
-    xCursor->gotoEnd( sal_True );
-
-    uno::Reference< lang::XUnoTunnel > const xCursorTunnel(xCursor,
-        uno::UNO_QUERY_THROW);
-
-    OTextCursorHelper *const pCursor =
-        ::sw::UnoTunnelGetImplementation<OTextCursorHelper>(xCursorTunnel);
-    if (!pCursor)
-    {
-        throw uno::RuntimeException();
-    }
-
-    SwNodeIndex rNdIndex( *GetStartNode( ), 1 );
-    SwPosition rPos( rNdIndex );
-    m_pImpl->m_pDoc->CopyRange( *pCursor->GetPaM(), rPos, false );
-}
-
-
-/******************************************************************
- * SwXBodyText
- ******************************************************************/
-SwXBodyText::SwXBodyText(SwDoc *const pDoc)
-    : SwXText(pDoc, CURSOR_BODY)
-{
-}
 
 /*-- 10.12.98 11:17:27---------------------------------------------------
 
-  -----------------------------------------------------------------------*/
-SwXBodyText::~SwXBodyText()
-{
-
-}
 /* -----------------------------06.04.00 16:33--------------------------------
 
  ---------------------------------------------------------------------------*/
@@ -2444,37 +2049,6 @@ SwXBodyText::getSupportedServiceNames() throw (uno::RuntimeException)
 {
     return ::sw::GetSupportedServiceNamesImpl(
             g_nServicesBodyText, g_ServicesBodyText);
-}
-
-/*-- 10.12.98 11:17:27---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-uno::Any SAL_CALL
-SwXBodyText::queryAggregation(const uno::Type& rType)
-throw (uno::RuntimeException)
-{
-	uno::Any aRet;
-    if (rType == container::XEnumerationAccess::static_type())
-    {
-        aRet <<= uno::Reference< container::XEnumerationAccess >(this);
-    }
-    else if (rType == container::XElementAccess::static_type())
-    {
-        aRet <<= uno::Reference< container::XElementAccess >(this);
-    }
-    else if (rType == lang::XServiceInfo::static_type())
-    {
-        aRet <<= uno::Reference< lang::XServiceInfo >(this);
-    }
-    else
-    {
-        aRet = SwXText::queryInterface( rType );
-    }
-	if(aRet.getValueType() == ::getCppuVoidType())
-    {
-		aRet = OWeakAggObject::queryAggregation( rType );
-    }
-	return aRet;
 }
 
 /*-- 10.12.98 11:17:28---------------------------------------------------
@@ -2517,34 +2091,6 @@ throw (uno::RuntimeException)
 }
 /* -----------------------------05.01.00 11:07--------------------------------
 
- ---------------------------------------------------------------------------*/
-SwXTextCursor * SwXBodyText::CreateTextCursor(const bool bIgnoreTables)
-{
-    if(!IsValid())
-    {
-        return 0;
-    }
-
-    // the cursor has to skip tables contained in this text
-    SwPaM aPam(GetDoc()->GetNodes().GetEndOfContent());
-    aPam.Move( fnMoveBackward, fnGoDoc );
-    if (!bIgnoreTables)
-    {
-        SwTableNode * pTblNode = aPam.GetNode()->FindTableNode();
-        SwCntntNode * pCont = 0;
-        while (pTblNode)
-        {
-            aPam.GetPoint()->nNode = *pTblNode->EndOfSectionNode();
-            pCont = GetDoc()->GetNodes().GoNext(&aPam.GetPoint()->nNode);
-            pTblNode = pCont->FindTableNode();
-        }
-        if (pCont)
-        {
-            aPam.GetPoint()->nContent.Assign(pCont, 0);
-        }
-    }
-    return new SwXTextCursor(*GetDoc(), this, CURSOR_BODY, *aPam.GetPoint());
-}
 
 /*-- 10.12.98 11:17:29---------------------------------------------------
 
@@ -2586,13 +2132,6 @@ throw (uno::RuntimeException)
     if (::sw::XTextRangeToSwPaM(aPam, xTextPosition))
 	{
 		SwNode& rNode = GetDoc()->GetNodes().GetEndOfContent();
-
-        SwStartNode* p1 = aPam.GetNode()->StartOfSectionNode();
-		//document starts with a section?
-		while(p1->IsSectionNode())
-		{
-            p1 = p1->StartOfSectionNode();
-		}
         SwStartNode *const p2 = rNode.StartOfSectionNode();
 
 		if(p1 == p2)
@@ -2673,26 +2212,12 @@ public:
 
     bool                        m_bIsHeader;
 
-    Impl(   SwXHeadFootText & /*rThis*/,
-            SwFrmFmt & rHeadFootFmt, const bool bIsHeader)
-        : SwClient(& rHeadFootFmt)
-        , m_bIsHeader(bIsHeader)
-    {
-    }
 
     SwFrmFmt * GetHeadFootFmt() const {
         return static_cast<SwFrmFmt*>(
                 const_cast<SwModify*>(GetRegisteredIn()));
     }
 
-    SwFrmFmt & GetHeadFootFmtOrThrow() {
-        SwFrmFmt *const pFmt( GetHeadFootFmt() );
-        if (!pFmt) {
-            throw uno::RuntimeException(OUString(RTL_CONSTASCII_USTRINGPARAM(
-                    "SwXHeadFootText: disposed or invalid")), 0);
-        }
-        return *pFmt;
-    }
 protected:
     // SwClient
     virtual void Modify(const SfxPoolItem *pOld, const SfxPoolItem *pNew);
@@ -2769,34 +2294,12 @@ static const size_t g_nServicesHeadFootText(
 sal_Bool SAL_CALL SwXHeadFootText::supportsService(const OUString& rServiceName)
 throw (uno::RuntimeException)
 {
-    return ::sw::SupportsServiceImpl(
-            g_nServicesHeadFootText, g_ServicesHeadFootText, rServiceName);
-}
-
-uno::Sequence< OUString > SAL_CALL
-SwXHeadFootText::getSupportedServiceNames() throw (uno::RuntimeException)
-{
     return ::sw::GetSupportedServiceNamesImpl(
             g_nServicesHeadFootText, g_ServicesHeadFootText);
 }
 
 /*-- 11.12.98 10:14:49---------------------------------------------------
 
-  -----------------------------------------------------------------------*/
-const SwStartNode *SwXHeadFootText::GetStartNode() const
-{
-	const SwStartNode *pSttNd = 0;
-    SwFrmFmt *const pHeadFootFmt = m_pImpl->GetHeadFootFmt();
-	if(pHeadFootFmt)
-	{
-		const SwFmtCntnt& rFlyCntnt = pHeadFootFmt->GetCntnt();
-		if( rFlyCntnt.GetCntntIdx() )
-        {
-			pSttNd = rFlyCntnt.GetCntntIdx()->GetNode().GetStartNode();
-        }
-	}
-	return pSttNd;
-}
 
 uno::Reference< text::XTextCursor >
 SwXHeadFootText::CreateCursor() throw (uno::RuntimeException)
@@ -2939,34 +2442,5 @@ SwXHeadFootText::createEnumeration()
 throw (uno::RuntimeException)
 {
 	vos::OGuard aGuard(Application::GetSolarMutex());
-
-    SwFrmFmt & rHeadFootFmt( m_pImpl->GetHeadFootFmtOrThrow() );
-
-    uno::Reference< container::XEnumeration >  aRef;
-    const SwFmtCntnt& rFlyCntnt = rHeadFootFmt.GetCntnt();
-    const SwNode& rNode = rFlyCntnt.GetCntntIdx()->GetNode();
-    SwPosition aPos(rNode);
-    ::std::auto_ptr<SwUnoCrsr> pUnoCursor(
-        GetDoc()->CreateUnoCrsr(aPos, sal_False));
-    pUnoCursor->Move(fnMoveForward, fnGoNode);
-    aRef = new SwXParagraphEnumeration(this, pUnoCursor,
-                (m_pImpl->m_bIsHeader) ? CURSOR_HEADER : CURSOR_FOOTER);
-
-	return aRef;
-}
-
-/* -----------------19.03.99 15:50-------------------
- *
- * --------------------------------------------------*/
-uno::Type SAL_CALL
-SwXHeadFootText::getElementType() throw (uno::RuntimeException)
-{
-    return text::XTextRange::static_type();
-}
-/* -----------------19.03.99 15:50-------------------
- *
- * --------------------------------------------------*/
-sal_Bool SAL_CALL SwXHeadFootText::hasElements() throw (uno::RuntimeException)
-{
 	return sal_True;
 }

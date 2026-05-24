@@ -28,29 +28,6 @@
 using namespace ::ooo::vba;
 using namespace ::com::sun::star;
 
-uno::Reference< container::XIndexAccess > createVariablesAccess( const uno::Reference< XHelperInterface >& xParent, const uno::Reference< uno::XComponentContext >& xContext, const uno::Reference< beans::XPropertyAccess >& xUserDefined ) throw ( uno::RuntimeException )
-{
-    // FIXME: the performance is poor?
-    XNamedObjectCollectionHelper< word::XVariable >::XNamedVec mVariables;
-    const uno::Sequence< beans::PropertyValue > props = xUserDefined->getPropertyValues();
-    sal_Int32 nCount = props.getLength();
-    mVariables.reserve( nCount );
-    for( sal_Int32 i=0; i < nCount; i++ )
-        mVariables.push_back( uno::Reference< word::XVariable > ( new SwVbaVariable( xParent, xContext, xUserDefined, props[i].Name ) ) );
-
-    uno::Reference< container::XIndexAccess > xVariables( new XNamedObjectCollectionHelper< word::XVariable >( mVariables ) );
-    return xVariables;
-}
-
-SwVbaVariables::SwVbaVariables( const uno::Reference< XHelperInterface >& xParent, const uno::Reference< ::com::sun::star::uno::XComponentContext > & xContext, const uno::Reference< beans::XPropertyAccess >& rUserDefined ): SwVbaVariables_BASE( xParent, xContext, createVariablesAccess( xParent, xContext, rUserDefined ) ),  mxUserDefined( rUserDefined )
-{
-}
-// XEnumerationAccess
-uno::Type
-SwVbaVariables::getElementType() throw (uno::RuntimeException)
-{
-	return word::XVariable::static_type(0);
-}
 uno::Reference< container::XEnumeration >
 SwVbaVariables::createEnumeration() throw (uno::RuntimeException)
 {

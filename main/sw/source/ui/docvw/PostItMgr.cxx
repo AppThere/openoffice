@@ -93,67 +93,6 @@
 using namespace sw::sidebarwindows;
 
 
-bool comp_pos(const SwSidebarItem* a, const SwSidebarItem* b)
-{
-    // sort by anchor position
-    return a->GetAnchorPosition() < b->GetAnchorPosition();
-}
-
-SwPostItMgr::SwPostItMgr(SwView* pView)
-	: mpView(pView)
-	, mpWrtShell(mpView->GetDocShell()->GetWrtShell())
-	, mpEditWin(&mpView->GetEditWin())
-	, mnEventId(0)
-	, mbWaitingForCalcRects(false)
-	, mpActivePostIt(0)
-	, mbLayout(false)
-	, mbLayoutHeight(0)
-	, mbLayouting(false)
-	, mbReadOnly(mpView->GetDocShell()->IsReadOnly())
-	, mbDeleteNote(true)
-	, mpAnswer(0)
-    , mbIsShowAnchor( false )
-    , mpFrmSidebarWinContainer( 0 )
-{
-	if(!mpView->GetDrawView() )
-		mpView->GetWrtShell().MakeDrawView();
-
-	SwNoteProps aProps;
-    mbIsShowAnchor = aProps.IsShowAnchor();
-
-	//make sure we get the color yellow always, even if not the first one of comments or redlining
-	SW_MOD()->GetRedlineAuthor();
-
-	// collect all PostIts and redline comments that exist after loading the document
-	// don't check for existence for any of them, don't focus them
-	AddPostIts(false,false);
-    /*  this code can be used once we want redline comments in the Sidebar
-	AddRedlineComments(false,false);
-	*/
-	// we want to receive stuff like SFX_HINT_DOCCHANGED
-	StartListening(*mpView->GetDocShell());
-	if (!mvPostItFlds.empty())
-	{
-		mbWaitingForCalcRects = true;
-		mnEventId = Application::PostUserEvent( LINK( this, SwPostItMgr, CalcHdl), 0 );
-	}
-}
-
-SwPostItMgr::~SwPostItMgr()
-{
-	if ( mnEventId )
-		Application::RemoveUserEvent( mnEventId );
-    // forget about all our Sidebar windows
-    RemoveSidebarWin();
-	EndListening( *mpView->GetDocShell() );
-
-	for(std::vector<SwPostItPageItem*>::iterator i = mPages.begin(); i!= mPages.end() ; i++)
-		delete (*i);
-	mPages.clear();
-
-    delete mpFrmSidebarWinContainer;
-    mpFrmSidebarWinContainer = 0;
-}
 
 void SwPostItMgr::CheckForRemovedPostIts()
 {
@@ -1383,69 +1322,11 @@ sw::annotation::SwAnnotationWin* SwPostItMgr::GetAnnotationWin(const SwPostItFie
     return NULL;
 }
 
-SwSidebarWin* SwPostItMgr::GetNextPostIt( sal_uInt16 aDirection,
-                                          SwSidebarWin* aPostIt )
-{
-	if (mvPostItFlds.size()>1)
-	{
-        for(SwSidebarItem_iterator i = mvPostItFlds.begin(); i!= mvPostItFlds.end() ; i++)
-		{
-			if ( (*i)->pPostIt ==aPostIt)
-			{
-                SwSidebarItem_iterator iNextPostIt  = i;
-				if (aDirection==KEY_PAGEUP)
-				{
-					if ( iNextPostIt==mvPostItFlds.begin() )
-					{
-						return NULL;
-					}
-					--iNextPostIt;
-				}
-				else
-				{
-					iNextPostIt++;
-					if ( iNextPostIt==mvPostItFlds.end() )
-					{
-						return NULL;
-					}
-				}
-				// let's quit, we are back at the beginning
-				if ( (*iNextPostIt)->pPostIt==aPostIt)
-					return NULL;
-				return (*iNextPostIt)->pPostIt;
-			}
-		}
-		return NULL;
-	}
-	else
-		return NULL;
-}
 
 long SwPostItMgr::GetNextBorder()
 {
 	for (unsigned long n=0;n<mPages.size();n++)
 	{
-        for(SwSidebarItem_iterator b = mPages[n]->mList->begin(); b!= mPages[n]->mList->end(); b++)
-		{
-			if ((*b)->pPostIt == mpActivePostIt)
-			{
-                SwSidebarItem_iterator aNext = b;
-				aNext++;
-				bool bFollow = (aNext == mPages[n]->mList->end()) ? false : (*aNext)->pPostIt->IsFollow();
-				if ( mPages[n]->bScrollbar || bFollow )
-				{
-					return -1;
-				}
-				else
-				{
-					//if this is the last item, return the bottom border otherwise the next item
-					if (aNext == mPages[n]->mList->end())
-						return mpEditWin->LogicToPixel(Point(0,mPages[n]->mPageRect.Bottom())).Y() - GetSpaceBetween();
-					else
-						return (*aNext)->pPostIt->GetPosPixel().Y() - GetSpaceBetween();
-				}
-			}
-		}
 	}
 
 	DBG_ERROR("SwPostItMgr::GetNextBorder(): We have to find a next border here");
@@ -1485,23 +1366,6 @@ void SwPostItMgr::SetShadowState(const SwPostItField* pFld,bool bCursor)
 	}
 	else
 	{
-		if (mShadowState.mpShadowFld)
-		{
-			if (bCursor)
-				mShadowState.bCursor = false;
-			else
-				mShadowState.bMouse = false;
-			if (!mShadowState.bCursor && !mShadowState.bMouse)
-			{
-				// reset old one if still alive
-                sw::annotation::SwAnnotationWin* pOldPostIt = GetAnnotationWin(mShadowState.mpShadowFld);
-				if (pOldPostIt && pOldPostIt->Shadow() && (pOldPostIt->Shadow()->GetShadowState() != SS_EDIT))
-				{
-                    pOldPostIt->SetViewState(VS_NORMAL);
-					mShadowState.mpShadowFld = 0;
-				}
-			}
-		}
 	}
 }
 
@@ -1762,24 +1626,6 @@ void SwPostItMgr::SetActiveSidebarWin( SwSidebarWin* p)
 	}
 }
 
-IMPL_LINK( SwPostItMgr, CalcHdl, void*, /* pVoid*/  )
-{
-	mnEventId = 0;
-	if ( mbLayouting )
-	{
-		DBG_ERROR("Reentrance problem in Layout Manager!");
-		mbWaitingForCalcRects = false;
-		return 0;
-	}
-
-	// do not change order, even if it would seem so in the first place, we need the calcrects always
-	if (CalcRects() || mbLayout)
-	{
-		mbLayout = false;
-		LayoutPostIts();
-	}
-	return 0;
-}
 
 void SwPostItMgr::Rescale()
 {
@@ -1819,13 +1665,6 @@ sal_Int32 SwPostItMgr::GetSidebarScrollerHeight() const
 }
 
 void SwPostItMgr::SetSpellChecking()
-{
-	for(std::list<SwSidebarItem*>::iterator i = mvPostItFlds.begin(); i!= mvPostItFlds.end() ; i++)
-		if ( (*i)->pPostIt )
-			(*i)->pPostIt->SetSpellChecking();
-}
-
-void SwPostItMgr::SetReadOnlyState()
 {
 	for(std::list<SwSidebarItem*>::iterator i = mvPostItFlds.begin(); i!= mvPostItFlds.end() ; i++)
 		if ( (*i)->pPostIt )
@@ -1889,16 +1728,6 @@ sal_uInt16 SwPostItMgr::SearchReplace(const SwFmtFld &pFld, const ::com::sun::st
 
 void SwPostItMgr::AssureStdModeAtShell()
 {
-	//#i103373# #i103645#
-        // deselect any drawing or frame and leave editing mode
-      	SdrView* pSdrView = mpWrtShell->GetDrawView();
-        if ( pSdrView && pSdrView->IsTextEdit() )
-        {
-        	sal_Bool bLockView = mpWrtShell->IsViewLocked();
-       		mpWrtShell->LockView( sal_True );
-        	mpWrtShell->EndTextEdit();
-                mpWrtShell->LockView( bLockView );
-    	}
 
         if( mpWrtShell->IsSelFrmMode() || mpWrtShell->IsObjSelected())
         {
@@ -2006,18 +1835,6 @@ bool SwPostItMgr::HasFrmConnectedSidebarWins( const SwFrm& rFrm )
     return bRet;
 }
 
-Window* SwPostItMgr::GetSidebarWinForFrmByIndex( const SwFrm& rFrm,
-                                                 const sal_Int32 nIndex )
-{
-    Window* pSidebarWin( 0 );
-
-    if ( mpFrmSidebarWinContainer != 0 )
-    {
-        pSidebarWin = mpFrmSidebarWinContainer->get( rFrm, nIndex );
-    }
-
-    return pSidebarWin;
-}
 
 void SwPostItMgr::GetAllSidebarWinForFrm( const SwFrm& rFrm,
                                           std::vector< Window* >* pChildren )

@@ -503,36 +503,3 @@ static int
 #if defined( ICC )
  _Optlink
 #endif
-	CompSprmDumpId( const void *pFirst, const void *pSecond)
-{
-	return( ((SprmDumpInfo*)pFirst )->nId - ((SprmDumpInfo*)pSecond)->nId );
-}
-
-
-SprmDumpInfo& WW8GetSprmDumpInfo( sal_uInt16 nId )
-{
-	// ggfs. Tab sortieren
-	static sal_Bool bInit = sal_False;
-	if( !bInit )
-	{
-		qsort( (void*)aSprmDumpTab,
-			sizeof( aSprmDumpTab      ) / sizeof (aSprmDumpTab[ 0 ]),
-			sizeof( aSprmDumpTab[ 0 ] ),
-			CompSprmDumpId );
-		bInit = sal_True;
-	}
-	// Sprm heraussuchen
-	void* pFound;
-	SprmDumpInfo aSrch;
-	aSrch.nId = nId;
-	if( 0 == ( pFound = bsearch( (char *) &aSrch,
-						(void*) aSprmDumpTab,
-						sizeof( aSprmDumpTab      ) / sizeof (aSprmDumpTab[ 0 ]),
-						sizeof( aSprmDumpTab[ 0 ] ),
-						CompSprmDumpId )))
-	{
-		// im Fehlerfall auf Nulltes Element verweisen
-		pFound = (void*)aSprmDumpTab;
-	}
-	return *(SprmDumpInfo*) pFound;
-}

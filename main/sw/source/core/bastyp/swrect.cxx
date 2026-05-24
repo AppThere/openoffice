@@ -321,10 +321,3 @@ void SwRect::SetLowerLeftCorner(  const Point& rNew )
 
 
 
-SvStream &operator<<( SvStream &rStream, const SwRect &rRect )
-{
-	rStream << '[' << rRect.Top()   << '/' << rRect.Left()
-			<< ',' << rRect.Width() << 'x' << rRect.Height() << "] ";
-	return rStream;
-}
-#endif

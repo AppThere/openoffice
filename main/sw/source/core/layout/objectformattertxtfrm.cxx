@@ -43,284 +43,8 @@ using namespace ::com::sun::star;
 
 // =============================================================================
 
-// --> OD 2004-12-03 #115759# - little helper class to forbid follow formatting
-// for the given text frame
-class SwForbidFollowFormat
-{
-private:
-    SwTxtFrm& mrTxtFrm;
-    const bool bOldFollowFormatAllowed;
-
-public:
-    SwForbidFollowFormat( SwTxtFrm& _rTxtFrm )
-        : mrTxtFrm( _rTxtFrm ),
-          bOldFollowFormatAllowed( _rTxtFrm.FollowFormatAllowed() )
-    {
-        mrTxtFrm.ForbidFollowFormat();
-    }
-
-    ~SwForbidFollowFormat()
-    {
-        if ( bOldFollowFormatAllowed )
-        {
-            mrTxtFrm.AllowFollowFormat();
-        }
-    }
-};
 // <--
 
-// =============================================================================
-// implementation of class <SwObjectFormatterTxtFrm>
-// =============================================================================
-SwObjectFormatterTxtFrm::SwObjectFormatterTxtFrm( SwTxtFrm& _rAnchorTxtFrm,
-                                                  const SwPageFrm& _rPageFrm,
-                                                  SwTxtFrm* _pMasterAnchorTxtFrm,
-                                                  SwLayAction* _pLayAction )
-    : SwObjectFormatter( _rPageFrm, _pLayAction, true ),
-      mrAnchorTxtFrm( _rAnchorTxtFrm ),
-      mpMasterAnchorTxtFrm( _pMasterAnchorTxtFrm )
-{
-}
-
-SwObjectFormatterTxtFrm::~SwObjectFormatterTxtFrm()
-{
-}
-
-SwObjectFormatterTxtFrm* SwObjectFormatterTxtFrm::CreateObjFormatter(
-                                                SwTxtFrm& _rAnchorTxtFrm,
-                                                const SwPageFrm& _rPageFrm,
-                                                SwLayAction* _pLayAction )
-{
-    SwObjectFormatterTxtFrm* pObjFormatter = 0L;
-
-    // determine 'master' of <_rAnchorTxtFrm>, if anchor frame is a follow text frame.
-    SwTxtFrm* pMasterOfAnchorFrm = 0L;
-    if ( _rAnchorTxtFrm.IsFollow() )
-    {
-        pMasterOfAnchorFrm = _rAnchorTxtFrm.FindMaster();
-        while ( pMasterOfAnchorFrm->IsFollow() )
-        {
-            pMasterOfAnchorFrm = pMasterOfAnchorFrm->FindMaster();
-        }
-    }
-
-    // create object formatter, if floating screen objects are registered
-    // at anchor frame (or at 'master' anchor frame)
-    if ( _rAnchorTxtFrm.GetDrawObjs() ||
-         ( pMasterOfAnchorFrm && pMasterOfAnchorFrm->GetDrawObjs() ) )
-    {
-        pObjFormatter =
-            new SwObjectFormatterTxtFrm( _rAnchorTxtFrm, _rPageFrm,
-                                         pMasterOfAnchorFrm, _pLayAction );
-    }
-
-    return pObjFormatter;
-}
-
-SwFrm& SwObjectFormatterTxtFrm::GetAnchorFrm()
-{
-    return mrAnchorTxtFrm;
-}
-
-// --> OD 2005-01-10 #i40147# - add parameter <_bCheckForMovedFwd>.
-bool SwObjectFormatterTxtFrm::DoFormatObj( SwAnchoredObject& _rAnchoredObj,
-                                           const bool _bCheckForMovedFwd )
-{
-    // check, if only as-character anchored object have to be formatted, and
-    // check the anchor type
-    if ( FormatOnlyAsCharAnchored() &&
-         !(_rAnchoredObj.GetFrmFmt().GetAnchor().GetAnchorId() == FLY_AS_CHAR) )
-    {
-        return true;
-    }
-
-    // --> OD 2005-07-13 #124218# - consider, if the layout action has to be
-    // restarted due to a delete of a page frame.
-    if ( GetLayAction() && GetLayAction()->IsAgain() )
-    {
-        return false;
-    }
-    // <--
-
-    bool bSuccess( true );
-
-    if ( _rAnchoredObj.IsFormatPossible() )
-    {
-        _rAnchoredObj.SetRestartLayoutProcess( false );
-
-        _FormatObj( _rAnchoredObj );
-        // --> OD 2005-07-13 #124218# - consider, if the layout action has to be
-        // restarted due to a delete of a page frame.
-        if ( GetLayAction() && GetLayAction()->IsAgain() )
-        {
-            return false;
-        }
-        // <--
-
-        // check, if layout process has to be restarted.
-        // if yes, perform needed invalidations.
-        // --> OD 2004-11-03 #114798# - no restart of layout process,
-        // if anchored object is anchored inside a Writer fly frame,
-        // its position is already locked, and it follows the text flow.
-        const bool bRestart =
-                _rAnchoredObj.RestartLayoutProcess() &&
-                !( _rAnchoredObj.PositionLocked() &&
-                   _rAnchoredObj.GetAnchorFrm()->IsInFly() &&
-                   _rAnchoredObj.GetFrmFmt().GetFollowTextFlow().GetValue() );
-        if ( bRestart )
-        // <--
-        {
-            bSuccess = false;
-            _InvalidatePrevObjs( _rAnchoredObj );
-            _InvalidateFollowObjs( _rAnchoredObj, true );
-        }
-
-        // format anchor text frame, if wrapping style influence of the object
-        // has to be considered and it's <NONE_SUCCESSIVE_POSITIONED>
-        // --> OD 2004-08-25 #i3317# - consider also anchored objects, whose
-        // wrapping style influence is temporarly considered.
-        // --> OD 2005-01-10 #i40147# - consider also anchored objects, for
-        // whose the check of a moved forward anchor frame is requested.
-        // --> OD 2006-07-24 #b6449874# - revise decision made for i3317:
-        // anchored objects, whose wrapping style influence is temporarly considered,
-        // have to be considered in method <SwObjectFormatterTxtFrm::DoFormatObjs()>
-        if ( bSuccess &&
-             _rAnchoredObj.ConsiderObjWrapInfluenceOnObjPos() &&
-             ( _bCheckForMovedFwd ||
-               _rAnchoredObj.GetFrmFmt().GetWrapInfluenceOnObjPos().
-                    // --> OD 2004-10-18 #i35017# - handle ITERATIVE as ONCE_SUCCESSIVE
-                    GetWrapInfluenceOnObjPos( true ) ==
-                        // --> OD 2004-10-18 #i35017# - constant name has changed
-                        text::WrapInfluenceOnPosition::ONCE_SUCCESSIVE ) )
-        // <--
-        {
-            // --> OD 2004-10-11 #i26945# - check conditions for move forward of
-            // anchor text frame
-            // determine, if anchor text frame has previous frame
-            const bool bDoesAnchorHadPrev = ( mrAnchorTxtFrm.GetIndPrev() != 0 );
-
-            // --> OD 2005-01-11 #i40141# - use new method - it also formats the
-            // section the anchor frame is in.
-            _FormatAnchorFrmForCheckMoveFwd();
-            // <--
-
-            // --> OD 2004-10-22 #i35911#
-            if ( _rAnchoredObj.HasClearedEnvironment() )
-            {
-                _rAnchoredObj.SetClearedEnvironment( true );
-                // --> OD 2005-03-08 #i44049# - consider, that anchor frame
-                // could already been marked to move forward.
-                SwPageFrm* pAnchorPageFrm( mrAnchorTxtFrm.FindPageFrm() );
-                if ( pAnchorPageFrm != _rAnchoredObj.GetPageFrm() )
-                {
-                    bool bInsert( true );
-                    sal_uInt32 nToPageNum( 0L );
-                    const SwDoc& rDoc = *(GetPageFrm().GetFmt()->GetDoc());
-                    if ( SwLayouter::FrmMovedFwdByObjPos(
-                                            rDoc, mrAnchorTxtFrm, nToPageNum ) )
-                    {
-                        if ( nToPageNum < pAnchorPageFrm->GetPhyPageNum() )
-                            SwLayouter::RemoveMovedFwdFrm( rDoc, mrAnchorTxtFrm );
-                        else
-                            bInsert = false;
-                    }
-                    if ( bInsert )
-                    {
-                        SwLayouter::InsertMovedFwdFrm( rDoc, mrAnchorTxtFrm,
-                                                       pAnchorPageFrm->GetPhyPageNum() );
-                        mrAnchorTxtFrm.InvalidatePos();
-                        bSuccess = false;
-                        _InvalidatePrevObjs( _rAnchoredObj );
-                        _InvalidateFollowObjs( _rAnchoredObj, true );
-                    }
-                    else
-                    {
-                        ASSERT( false,
-                                "<SwObjectFormatterTxtFrm::DoFormatObj(..)> - anchor frame not marked to move forward" );
-                    }
-                }
-                // <--
-            }
-            else if ( !mrAnchorTxtFrm.IsFollow() && bDoesAnchorHadPrev )
-            // <--
-            {
-                // index of anchored object in collection of page numbers and
-                // anchor types
-                sal_uInt32 nIdx( CountOfCollected() );
-                ASSERT( nIdx > 0,
-                        "<SwObjectFormatterTxtFrm::DoFormatObj(..)> - anchored object not collected!?" );
-                --nIdx;
-
-                sal_uInt32 nToPageNum( 0L );
-                // --> OD 2005-03-30 #i43913#
-                bool bDummy( false );
-                // --> OD 2006-01-27 #i58182# - consider new method signature
-                if ( SwObjectFormatterTxtFrm::CheckMovedFwdCondition( *GetCollectedObj( nIdx ),
-                                              GetPgNumOfCollected( nIdx ),
-                                              IsCollectedAnchoredAtMaster( nIdx ),
-                                              nToPageNum, bDummy ) )
-                // <--
-                {
-                    // --> OD 2005-06-01 #i49987# - consider, that anchor frame
-                    // could already been marked to move forward.
-                    bool bInsert( true );
-                    sal_uInt32 nMovedFwdToPageNum( 0L );
-                    const SwDoc& rDoc = *(GetPageFrm().GetFmt()->GetDoc());
-                    if ( SwLayouter::FrmMovedFwdByObjPos(
-                                            rDoc, mrAnchorTxtFrm, nMovedFwdToPageNum ) )
-                    {
-                        if ( nMovedFwdToPageNum < nToPageNum )
-                            SwLayouter::RemoveMovedFwdFrm( rDoc, mrAnchorTxtFrm );
-                        else
-                            bInsert = false;
-                    }
-                    if ( bInsert )
-                    {
-                        // Indicate that anchor text frame has to move forward and
-                        // invalidate its position to force a re-format.
-                        SwLayouter::InsertMovedFwdFrm( rDoc, mrAnchorTxtFrm,
-                                                       nToPageNum );
-                        mrAnchorTxtFrm.InvalidatePos();
-
-                        // Indicate restart of the layout process
-                        bSuccess = false;
-
-                        // If needed, invalidate previous objects anchored at same anchor
-                        // text frame.
-                        _InvalidatePrevObjs( _rAnchoredObj );
-
-                        // Invalidate object and following objects for the restart of the
-                        // layout process
-                        _InvalidateFollowObjs( _rAnchoredObj, true );
-                    }
-                    else
-                    {
-                        ASSERT( false,
-                                "<SwObjectFormatterTxtFrm::DoFormatObj(..)> - anchor frame not marked to move forward" );
-                    }
-                    // <--
-                }
-            }
-            // <--
-            // --> OD 2005-01-12 #i40155# - mark anchor frame not to wrap around
-            // objects under the condition, that its follow contains all its text.
-            else if ( !mrAnchorTxtFrm.IsFollow() &&
-                      mrAnchorTxtFrm.GetFollow() &&
-                      mrAnchorTxtFrm.GetFollow()->GetOfst() == 0 )
-            {
-                SwLayouter::InsertFrmNotToWrap(
-                                *(mrAnchorTxtFrm.FindPageFrm()->GetFmt()->GetDoc()),
-                                mrAnchorTxtFrm );
-                SwLayouter::RemoveMovedFwdFrm(
-                                *(mrAnchorTxtFrm.FindPageFrm()->GetFmt()->GetDoc()),
-                                mrAnchorTxtFrm );
-            }
-            // <--
-        }
-    }
-
-    return bSuccess;
-}
 
 bool SwObjectFormatterTxtFrm::DoFormatObjs()
 {
@@ -332,12 +56,6 @@ bool SwObjectFormatterTxtFrm::DoFormatObjs()
             // notify layout action, thus is can restart the layout process on
             // a previous page.
             GetLayAction()->SetAgain();
-        }
-        else
-        {
-            // the anchor text frame has to be valid, thus assert.
-            ASSERT( false,
-                    "<SwObjectFormatterTxtFrm::DoFormatObjs()> called for invalidate anchor text frame." );
         }
 
         return false;
@@ -364,18 +82,6 @@ bool SwObjectFormatterTxtFrm::DoFormatObjs()
         }
     }
     else
-    {
-        bSuccess = _FormatObjsAtFrm();
-    }
-
-    // --> OD 2006-07-24 #b449874#
-    // consider anchored objects, whose wrapping style influence are temporarly
-    // considered.
-    if ( bSuccess &&
-         ( ConsiderWrapOnObjPos() ||
-           ( !mrAnchorTxtFrm.IsFollow() &&
-             _AtLeastOneObjIsTmpConsiderWrapInfluence() ) ) )
-    // <--
     {
         const bool bDoesAnchorHadPrev = ( mrAnchorTxtFrm.GetIndPrev() != 0 );
 
@@ -562,46 +268,6 @@ void SwObjectFormatterTxtFrm::_InvalidateFollowObjs( SwAnchoredObject& _rAnchore
     }
 }
 
-SwAnchoredObject* SwObjectFormatterTxtFrm::_GetFirstObjWithMovedFwdAnchor(
-                                    const sal_Int16 _nWrapInfluenceOnPosition,
-                                    sal_uInt32& _noToPageNum,
-                                    bool& _boInFollow )
-{
-    // --> OD 2004-10-18 #i35017# - constant names have changed
-    ASSERT( _nWrapInfluenceOnPosition == text::WrapInfluenceOnPosition::ONCE_SUCCESSIVE ||
-            _nWrapInfluenceOnPosition == text::WrapInfluenceOnPosition::ONCE_CONCURRENT,
-            "<SwObjectFormatterTxtFrm::_GetFirstObjWithMovedFwdAnchor(..)> - invalid value for parameter <_nWrapInfluenceOnPosition>" );
-    // <--
-
-    SwAnchoredObject* pRetAnchoredObj = 0L;
-
-    sal_uInt32 i = 0L;
-    for ( ; i < CountOfCollected(); ++i )
-    {
-        SwAnchoredObject* pAnchoredObj = GetCollectedObj(i);
-        if ( pAnchoredObj->ConsiderObjWrapInfluenceOnObjPos() &&
-             pAnchoredObj->GetFrmFmt().GetWrapInfluenceOnObjPos().
-                    // --> OD 2004-10-18 #i35017# - handle ITERATIVE as ONCE_SUCCESSIVE
-                    GetWrapInfluenceOnObjPos( true ) == _nWrapInfluenceOnPosition )
-                    // <--
-        {
-            // --> OD 2004-10-11 #i26945# - use new method <_CheckMovedFwdCondition(..)>
-            // --> OD 2005-03-30 #i43913#
-            // --> OD 2006-01-27 #i58182# - consider new method signature
-            if ( SwObjectFormatterTxtFrm::CheckMovedFwdCondition( *GetCollectedObj( i ),
-                                          GetPgNumOfCollected( i ),
-                                          IsCollectedAnchoredAtMaster( i ),
-                                          _noToPageNum, _boInFollow ) )
-            {
-                pRetAnchoredObj = pAnchoredObj;
-                break;
-            }
-            // <--
-        }
-    }
-
-    return pRetAnchoredObj;
-}
 
 // --> OD 2006-01-27 #i58182#
 // - replace private method by corresponding static public method
@@ -660,9 +326,6 @@ bool SwObjectFormatterTxtFrm::CheckMovedFwdCondition(
         if ( pAnchorTxtFrm->IsFollow() )
         {
             bCheck = true;
-        }
-        else if( pAnchorTxtFrm->IsInTab() )
-        {
             const SwRowFrm* pMasterRow = pAnchorTxtFrm->IsInFollowFlowRow();
             if ( pMasterRow &&
                  pMasterRow->FindPageFrm() == pPageFrmOfAnchor )
@@ -853,11 +516,6 @@ bool SwObjectFormatterTxtFrm::_AtLeastOneObjIsTmpConsiderWrapInfluence()
         for ( ; i < pObjs->Count(); ++i )
         {
             SwAnchoredObject* pAnchoredObj = (*pObjs)[i];
-            if ( pAnchoredObj->ConsiderObjWrapInfluenceOnObjPos() )
-            {
-                bRet = true;
-                break;
-            }
         }
     }
 

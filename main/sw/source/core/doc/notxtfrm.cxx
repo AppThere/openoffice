@@ -88,126 +88,6 @@ using namespace com::sun::star;
 extern void ClrContourCache( const SdrObject *pObj ); // TxtFly.Cxx
 
 
-inline sal_Bool GetRealURL( const SwGrfNode& rNd, String& rTxt )
-{
-	sal_Bool bRet = rNd.GetFileFilterNms( &rTxt, 0 );
-	if( bRet )
-		rTxt = URIHelper::removePassword( rTxt, INetURLObject::WAS_ENCODED,
-			   							INetURLObject::DECODE_UNAMBIGUOUS);
-	return bRet;
-}
-
-void lcl_PaintReplacement( const SwRect &rRect, const String &rText,
-						   const ViewShell &rSh, const SwNoTxtFrm *pFrm,
-						   sal_Bool bDefect )
-{
-	static Font *pFont = 0;
-	if ( !pFont )
-	{
-		pFont = new Font();
-		pFont->SetWeight( WEIGHT_BOLD );
-		pFont->SetStyleName( aEmptyStr );
-		pFont->SetName( String::CreateFromAscii(
-                            RTL_CONSTASCII_STRINGPARAM( "Arial Unicode" )));
-		pFont->SetFamily( FAMILY_SWISS );
-		pFont->SetTransparent( sal_True );
-	}
-
-	Color aCol( COL_RED );
-	FontUnderline eUnderline = UNDERLINE_NONE;
-	const SwFmtURL &rURL = pFrm->FindFlyFrm()->GetFmt()->GetURL();
-	if( rURL.GetURL().Len() || rURL.GetMap() )
-	{
-		sal_Bool bVisited = sal_False;
-		if ( rURL.GetMap() )
-		{
-			ImageMap *pMap = (ImageMap*)rURL.GetMap();
-			for( sal_uInt16 i = 0; i < pMap->GetIMapObjectCount(); i++ )
-			{
-				IMapObject *pObj = pMap->GetIMapObject( i );
-				if( rSh.GetDoc()->IsVisitedURL( pObj->GetURL() ) )
-				{
-					bVisited = sal_True;
-					break;
-				}
-			}
-		}
-		else if ( rURL.GetURL().Len() )
-			bVisited = rSh.GetDoc()->IsVisitedURL( rURL.GetURL() );
-
-		SwFmt *pFmt = rSh.GetDoc()->GetFmtFromPool( static_cast<sal_uInt16>
-            (bVisited ? RES_POOLCHR_INET_VISIT : RES_POOLCHR_INET_NORMAL ) );
-		aCol = pFmt->GetColor().GetValue();
-		eUnderline = pFmt->GetUnderline().GetLineStyle();
-	}
-
-	pFont->SetUnderline( eUnderline );
-	pFont->SetColor( aCol );
-
-    const BitmapEx& rBmp = ViewShell::GetReplacementBitmap( bDefect != sal_False );
-    Graphic::DrawEx( rSh.GetOut(), rText, *pFont, rBmp, rRect.Pos(), rRect.SSize() );
-}
-
-/*************************************************************************
-|*
-|*	  SwGrfFrm::SwGrfFrm(ViewShell * const,SwGrfNode *)
-|*
-|*	  Beschreibung
-|*	  Ersterstellung	JP 05.03.91
-|*	  Letzte Aenderung	MA 03. Mar. 93
-|*
-*************************************************************************/
-
-
-SwNoTxtFrm::SwNoTxtFrm(SwNoTxtNode * const pNode, SwFrm* pSib )
-	: SwCntntFrm( pNode, pSib )
-{
-	InitCtor();
-}
-
-// Initialisierung: z.Zt. Eintragen des Frames im Cache
-
-
-void SwNoTxtFrm::InitCtor()
-{
-    nType = FRMC_NOTXT;
-	// Das Gewicht der Grafik ist 0, wenn sie noch nicht
-	// gelesen ist, < 0, wenn ein Lesefehler auftrat und
-	// Ersatzdarstellung angewendet werden musste und >0,
-	// wenn sie zur Verfuegung steht.
-	nWeight = 0;
-}
-
-/*************************************************************************
-|*
-|*	  SwNoTxtNode::MakeFrm()
-|*
-|*	  Beschreibung
-|*	  Ersterstellung	JP 05.03.91
-|*	  Letzte Aenderung	MA 03. Mar. 93
-|*
-*************************************************************************/
-
-
-SwCntntFrm *SwNoTxtNode::MakeFrm( SwFrm* pSib )
-{
-	return new SwNoTxtFrm(this, pSib);
-}
-
-/*************************************************************************
-|*
-|*	  SwNoTxtFrm::~SwNoTxtFrm()
-|*
-|*	  Beschreibung
-|*	  Ersterstellung	JP 05.03.91
-|*	  Letzte Aenderung	MA 30. Apr. 96
-|*
-*************************************************************************/
-
-SwNoTxtFrm::~SwNoTxtFrm()
-{
-	StopAnimation();
-}
 
 /*************************************************************************
 |*
@@ -219,52 +99,10 @@ SwNoTxtFrm::~SwNoTxtFrm()
 |*
 *************************************************************************/
 
-void SetOutDev( ViewShell *pSh, OutputDevice *pOut )
-{
-	pSh->pOut = pOut;
-}
 
 
 
 
-void lcl_ClearArea( const SwFrm &rFrm,
-					OutputDevice &rOut, const SwRect& rPtArea,
-					const SwRect &rGrfArea )
-{
-	SwRegionRects aRegion( rPtArea, 4, 4 );
-	aRegion -= rGrfArea;
-
-	if ( aRegion.Count() )
-	{
-		const SvxBrushItem *pItem; const Color *pCol; SwRect aOrigRect;
-
-        //UUUU
-        drawinglayer::attribute::SdrAllFillAttributesHelperPtr aFillAttributes;
-
-		if ( rFrm.GetBackgroundBrush( aFillAttributes, pItem, pCol, aOrigRect, sal_False ) )
-        {
-            const bool bDone(::DrawFillAttributes(aFillAttributes, aOrigRect, rPtArea, rOut));
-
-            if(!bDone)
-            {
-                for( sal_uInt16 i = 0; i < aRegion.Count(); ++i )
-                {
-                    ::DrawGraphic( pItem, &rOut, aOrigRect, aRegion[i] );
-                }
-            }
-        }
-		else
-		{
-            // OD 2004-04-23 #116347#
-            rOut.Push( PUSH_FILLCOLOR|PUSH_LINECOLOR );
-			rOut.SetFillColor( rFrm.getRootFrm()->GetCurrShell()->Imp()->GetRetoucheColor());
-			rOut.SetLineColor();
-			for( sal_uInt16 i = 0; i < aRegion.Count(); ++i )
-				rOut.DrawRect( aRegion[i].SVRect() );
-			rOut.Pop();
-		}
-	}
-}
 
 /*************************************************************************
 |*
@@ -292,58 +130,6 @@ void SwNoTxtFrm::Paint(SwRect const& rRect, SwPrintData const*const) const
             String aTxt( pNd->GetTitle() );
 			if ( !aTxt.Len() && pNd->IsGrfNode() )
 				GetRealURL( *(SwGrfNode*)pNd, aTxt );
-			if( !aTxt.Len() )
-				aTxt = FindFlyFrm()->GetFmt()->GetName();
-			lcl_PaintReplacement( Frm(), aTxt, *pSh, this, sal_False );
-		}
-		return;
-	}
-
-    if( pSh->GetAccessibilityOptions()->IsStopAnimatedGraphics() ||
-    // --> FME 2004-06-21 #i9684# Stop animation during printing/pdf export
-       !pSh->GetWin() )
-    // <--
-        StopAnimation();
-
-	SfxProgress::EnterLock(); //Keine Progress-Reschedules im Paint (SwapIn)
-
-	OutputDevice *pOut = pSh->GetOut();
-	pOut->Push();
-	sal_Bool bClip = sal_True;
-	PolyPolygon aPoly;
-
-    SwNoTxtNode& rNoTNd = *(SwNoTxtNode*)GetNode();
-	SwGrfNode* pGrfNd = rNoTNd.GetGrfNode();
-    if( pGrfNd )
-		pGrfNd->SetFrameInPaint( sal_True );
-
-    // OD 16.04.2003 #i13147# - add 2nd parameter with value <sal_True> to
-    // method call <FindFlyFrm().GetContour(..)> to indicate that it is called
-    // for paint in order to avoid load of the intrinsic graphic.
-    if ( ( !pOut->GetConnectMetaFile() ||
-           !pSh->GetWin() ) &&
-         FindFlyFrm()->GetContour( aPoly, sal_True )
-       )
-	{
-		pOut->SetClipRegion( aPoly );
-		bClip = sal_False;
-	}
-
-	SwRect aOrigPaint( rRect );
-	if ( HasAnimation() && pSh->GetWin() )
-	{
-		aOrigPaint = Frm(); aOrigPaint += Prt().Pos();
-	}
-
-	SwRect aGrfArea( Frm() );
-	SwRect aPaintArea( aGrfArea );
-	aPaintArea._Intersection( aOrigPaint );
-
-	SwRect aNormal( Frm().Pos() + Prt().Pos(), Prt().SSize() );
-	aNormal.Justify(); //Normalisiertes Rechteck fuer die Vergleiche
-
-	if( aPaintArea.IsOver( aNormal ) )
-	{
 		// berechne die 4 zu loeschenden Rechtecke
 		if( pSh->GetWin() )
 			::lcl_ClearArea( *this, *pSh->GetOut(), aPaintArea, aNormal );
@@ -367,166 +153,6 @@ void SwNoTxtFrm::Paint(SwRect const& rRect, SwPrintData const*const) const
 	SfxProgress::LeaveLock();
 }
 
-/*************************************************************************
-|*
-|*    void lcl_CalcRect( Point & aPt, Size & aDim,
-|*                   sal_uInt16 nMirror )
-|*
-|*    Beschreibung      Errechne die Position und die Groesse der Grafik im
-|*                      Frame, entsprechen der aktuellen Grafik-Attribute
-|*
-|*    Parameter         Point&  die Position im Frame  ( auch Return-Wert )
-|*                      Size&   die Groesse der Grafik ( auch Return-Wert )
-|*                      MirrorGrf   akt. Spiegelungs-Attribut
-|*    Ersterstellung    JP 04.03.91
-|*    Letzte Aenderung  JP 31.08.94
-|*
-*************************************************************************/
-
-
-void lcl_CalcRect( Point& rPt, Size& rDim, sal_uInt16 nMirror )
-{
-    if( nMirror == RES_MIRROR_GRAPH_VERT || nMirror == RES_MIRROR_GRAPH_BOTH )
-    {
-        rPt.X() += rDim.Width() -1;
-        rDim.Width() = -rDim.Width();
-    }
-
-    if( nMirror == RES_MIRROR_GRAPH_HOR || nMirror == RES_MIRROR_GRAPH_BOTH )
-    {
-        rPt.Y() += rDim.Height() -1;
-        rDim.Height() = -rDim.Height();
-    }
-}
-
-/*************************************************************************
-|*
-|*	  void SwNoTxtFrm::GetGrfArea()
-|*
-|*	  Beschreibung		Errechne die Position und die Groesse der Bitmap
-|*						innerhalb des uebergebenem Rechtecks.
-|*
-|*	  Ersterstellung	JP 03.09.91
-|*	  Letzte Aenderung	MA 11. Oct. 94
-|*
-*************************************************************************/
-
-void SwNoTxtFrm::GetGrfArea( SwRect &rRect, SwRect* pOrigRect,
-							 sal_Bool ) const
-{
-    // JP 23.01.2001: currently only used for scaling, cropping and mirroring
-    // the contour of graphics!
-	//					all other is handled by the GraphicObject
-
-	//In rRect wird das sichbare Rechteck der Grafik gesteckt.
-	//In pOrigRect werden Pos+Size der Gesamtgrafik gesteck.
-
-	const SwAttrSet& rAttrSet = GetNode()->GetSwAttrSet();
-	const SwCropGrf& rCrop = rAttrSet.GetCropGrf();
-    sal_uInt16 nMirror = rAttrSet.GetMirrorGrf().GetValue();
-
-    if( rAttrSet.GetMirrorGrf().IsGrfToggle() )
-    {
-        if( !(FindPageFrm()->GetVirtPageNum() % 2) )
-        {
-            switch ( nMirror )
-            {
-                case RES_MIRROR_GRAPH_DONT: nMirror = RES_MIRROR_GRAPH_VERT; break;
-                case RES_MIRROR_GRAPH_VERT: nMirror = RES_MIRROR_GRAPH_DONT; break;
-                case RES_MIRROR_GRAPH_HOR: nMirror = RES_MIRROR_GRAPH_BOTH; break;
-                default: nMirror = RES_MIRROR_GRAPH_HOR; break;
-            }
-        }
-    }
-
-	//Grafik wird vom Node eingelesen falls notwendig. Kann aber schiefgehen.
-	long nLeftCrop, nRightCrop, nTopCrop, nBottomCrop;
-	Size aOrigSz( ((SwNoTxtNode*)GetNode())->GetTwipSize() );
-	if ( !aOrigSz.Width() )
-	{
-		aOrigSz.Width() = Prt().Width();
-		nLeftCrop  = -rCrop.GetLeft();
-		nRightCrop = -rCrop.GetRight();
-	}
-	else
-	{
-		nLeftCrop = Max( aOrigSz.Width() -
-							(rCrop.GetRight() + rCrop.GetLeft()), long(1) );
-		const double nScale = double(Prt().Width())  / double(nLeftCrop);
-		nLeftCrop  = long(nScale * -rCrop.GetLeft() );
-		nRightCrop = long(nScale * -rCrop.GetRight() );
-	}
-
-    // crop values have to be mirrored too
-    if( nMirror == RES_MIRROR_GRAPH_VERT || nMirror == RES_MIRROR_GRAPH_BOTH )
-    {
-        long nTmpCrop = nLeftCrop;
-        nLeftCrop = nRightCrop;
-        nRightCrop= nTmpCrop;
-    }
-
-	if( !aOrigSz.Height() )
-	{
-		aOrigSz.Height() = Prt().Height();
-		nTopCrop   = -rCrop.GetTop();
-		nBottomCrop= -rCrop.GetBottom();
-	}
-	else
-	{
-		nTopCrop = Max( aOrigSz.Height() - (rCrop.GetTop() + rCrop.GetBottom()), long(1) );
-		const double nScale = double(Prt().Height()) / double(nTopCrop);
-		nTopCrop   = long(nScale * -rCrop.GetTop() );
-		nBottomCrop= long(nScale * -rCrop.GetBottom() );
-	}
-
-    // crop values have to be mirrored too
-    if( nMirror == RES_MIRROR_GRAPH_HOR || nMirror == RES_MIRROR_GRAPH_BOTH )
-    {
-        long nTmpCrop = nTopCrop;
-        nTopCrop   = nBottomCrop;
-        nBottomCrop= nTmpCrop;
-    }
-
-	Size  aVisSz( Prt().SSize() );
-	Size  aGrfSz( aVisSz );
-	Point aVisPt( Frm().Pos() + Prt().Pos() );
-	Point aGrfPt( aVisPt );
-
-	//Erst das 'sichtbare' Rect einstellen.
-	if ( nLeftCrop > 0 )
-	{
-		aVisPt.X() 	+= nLeftCrop;
-		aVisSz.Width() -= nLeftCrop;
-	}
-	if ( nTopCrop > 0 )
-	{
-		aVisPt.Y() 	 += nTopCrop;
-		aVisSz.Height() -= nTopCrop;
-	}
-	if ( nRightCrop > 0 )
-		aVisSz.Width() -= nRightCrop;
-	if ( nBottomCrop > 0 )
-		aVisSz.Height() -= nBottomCrop;
-
-	rRect.Pos  ( aVisPt );
-	rRect.SSize( aVisSz );
-
-	//Ggf. Die Gesamtgrafik berechnen
-	if ( pOrigRect )
-	{
-		Size aTmpSz( aGrfSz );
-		aGrfPt.X()    += nLeftCrop;
-		aTmpSz.Width() -= nLeftCrop + nRightCrop;
-		aGrfPt.Y()	    += nTopCrop;
-		aTmpSz.Height()-= nTopCrop + nBottomCrop;
-
-        if( RES_MIRROR_GRAPH_DONT != nMirror )
-            lcl_CalcRect( aGrfPt, aTmpSz, nMirror );
-
-		pOrigRect->Pos  ( aGrfPt );
-		pOrigRect->SSize( aTmpSz );
-	}
-}
 
 /*************************************************************************
 |*
@@ -596,30 +222,6 @@ void SwNoTxtFrm::Format( const SwBorderAttrs * )
 {
 	const Size aNewSize( GetSize() );
 
-	// hat sich die Hoehe geaendert?
-	SwTwips nChgHght = IsVertical() ?
-		(SwTwips)(aNewSize.Width() - Prt().Width()) :
-		(SwTwips)(aNewSize.Height() - Prt().Height());
-    if( nChgHght > 0)
-        Grow( nChgHght );
-	else if( nChgHght < 0)
-        Shrink( Min(Prt().Height(), -nChgHght) );
-}
-
-/*************************************************************************
-|*
-|*	  SwNoTxtFrm::GetCharRect()
-|*
-|*	  Beschreibung
-|*	  Ersterstellung	SS 29-Apr-1991
-|*	  Letzte Aenderung	MA 10. Oct. 94
-|*
-|*************************************************************************/
-
-
-sal_Bool SwNoTxtFrm::GetCharRect( SwRect &rRect, const SwPosition& rPos,
-							  SwCrsrMoveState *pCMS ) const
-{
 	if ( &rPos.nNode.GetNode() != (SwNode*)GetNode() )
 		return sal_False;
 
@@ -799,82 +401,7 @@ void SwNoTxtFrm::Modify( const SfxPoolItem* pOld, const SfxPoolItem* pNew )
 	}
 }
 
-void lcl_correctlyAlignRect( SwRect& rAlignedGrfArea, const SwRect& rInArea, OutputDevice* pOut )
-{
 
-    if(!pOut)
-        return;
-    Rectangle aPxRect = pOut->LogicToPixel( rInArea.SVRect() );
-    Rectangle aNewPxRect( aPxRect );
-    while( aNewPxRect.Left() < aPxRect.Left() )
-    {
-        rAlignedGrfArea.Left( rAlignedGrfArea.Left()+1 );
-        aNewPxRect = pOut->LogicToPixel( rAlignedGrfArea.SVRect() );
-    }
-    while( aNewPxRect.Top() < aPxRect.Top() )
-    {
-        rAlignedGrfArea.Top( rAlignedGrfArea.Top()+1 );
-        aNewPxRect = pOut->LogicToPixel( rAlignedGrfArea.SVRect() );
-    }
-    while( aNewPxRect.Bottom() > aPxRect.Bottom() )
-    {
-        rAlignedGrfArea.Bottom( rAlignedGrfArea.Bottom()-1 );
-        aNewPxRect = pOut->LogicToPixel( rAlignedGrfArea.SVRect() );
-    }
-    while( aNewPxRect.Right() > aPxRect.Right() )
-    {
-        rAlignedGrfArea.Right( rAlignedGrfArea.Right()-1 );
-        aNewPxRect = pOut->LogicToPixel( rAlignedGrfArea.SVRect() );
-    }
-}
-
-bool paintUsingPrimitivesHelper(
-    OutputDevice& rOutputDevice,
-    const drawinglayer::primitive2d::Primitive2DSequence& rSequence,
-    const basegfx::B2DRange& rSourceRange,
-    const basegfx::B2DRange& rTargetRange)
-{
-    if(rSequence.hasElements() && !basegfx::fTools::equalZero(rSourceRange.getWidth()) && !basegfx::fTools::equalZero(rSourceRange.getHeight()))
-    {
-        if(!basegfx::fTools::equalZero(rTargetRange.getWidth()) && !basegfx::fTools::equalZero(rTargetRange.getHeight()))
-        {
-            // map graphic range to target range. This will e.g. automatically include
-            // tme mapping from 1/100th mm content to twips if needed when the target
-            // range is defined in twips
-            const basegfx::B2DHomMatrix aMappingTransform(
-                basegfx::tools::createSourceRangeTargetRangeTransform(
-                    rSourceRange,
-                    rTargetRange));
-
-            // Fill ViewInformation. Use MappingTransform here, so there is no need to
-            // embed the primitives to it. Use original TargetRange here so there is also
-            // no need to embed the primitives to a MaskPrimitive for cropping. This works
-            // only in this case where the graphic object cannot be rotated, though.
-            const drawinglayer::geometry::ViewInformation2D aViewInformation2D(
-                aMappingTransform,
-                rOutputDevice.GetViewTransformation(),
-                rTargetRange,
-                0,
-                0.0,
-                uno::Sequence< beans::PropertyValue >());
-
-            // get a primitive processor for rendering
-            drawinglayer::processor2d::BaseProcessor2D* pProcessor2D = drawinglayer::processor2d::createProcessor2DFromOutputDevice(
-                rOutputDevice,
-                aViewInformation2D);
-
-            if(pProcessor2D)
-            {
-                // render and cleanup
-                pProcessor2D->process(rSequence);
-                delete pProcessor2D;
-                return true;
-            }
-        }
-    }
-
-    return false;
-}
 
 // Ausgabe der Grafik. Hier wird entweder eine QuickDraw-Bmp oder
 // eine Grafik vorausgesetzt. Ist nichts davon vorhanden, wird
@@ -992,17 +519,6 @@ void SwNoTxtFrm::PaintPicture( OutputDevice* pOut, const SwRect &rGrfArea ) cons
 						pVout = pOut, pOut = pShell->GetWin();
 					else
 						pVout = 0;
-
-                    ASSERT( OUTDEV_VIRDEV != pOut->GetOutDevType() ||
-                            pShell->GetViewOptions()->IsPDFExport(),
-                            "pOut sollte kein virtuelles Device sein" );
-
-                    pGrfNd->StartGraphicAnimation(pOut, aAlignedGrfArea.Pos(),
-                                        aAlignedGrfArea.SSize(), long(this),
-										0, GRFMGR_DRAW_STANDARD, pVout );
-				}
-                else
-                {
                     // unify using GraphicPrimitive2D
                     // -> the primitive handles all crop and mirror stuff
                     // -> the primitive renderer will create the needed pdf export data
@@ -1017,43 +533,6 @@ void SwNoTxtFrm::PaintPicture( OutputDevice* pOut, const SwRect &rGrfArea ) cons
                     drawinglayer::primitive2d::Primitive2DSequence aContent(1);
                     bool bDone(false);
 
-                    // #i125171# The mechanism to get lossless jpegs into pdf is based on having the original
-                    // file data (not the bitmap data) at the Graphic in the GfxLink (which has *nothing* to
-                    // do with the graphic being linked). This works well for DrawingLayer GraphicObjects (linked
-                    // and unlinked) but fails for linked Writer GraphicObjects. These have the URL in the
-                    // GraphicObject, but no GfxLink with the original file data when it's a linked graphic.
-                    // Since this blows up PDF size by a factor of 10 (the graphics get embedded as pixel maps
-                    // then) it is okay to add this workaround: In the needed case, load the graphic in a way to
-                    // get the GfxLink in the needed form and use that Graphic temporarily. Do this only when
-                    // - we have PDF export
-                    // - the GraphicObject is linked
-                    // - the Graphic has no GfxLink
-                    // - LosslessCompression is activated
-                    // - it's indeed a jpeg graphic (could be checked by the url ending, but is more reliable to check later)
-                    // In all other cases (normal repaint, print, etc...) use the available Graphic with the
-                    // already loaded pixel graphic as before this change.
-                    if(pOut->GetExtOutDevData() && rGrfObj.HasLink() && !rGrfObj.GetGraphic().IsLink())
-                    {
-                        const vcl::PDFExtOutDevData* pPDFExt = dynamic_cast< const vcl::PDFExtOutDevData* >(pOut->GetExtOutDevData());
-
-                        if(pPDFExt && pPDFExt->GetIsLosslessCompression())
-                        {
-                            Graphic aTempGraphic;
-                            INetURLObject aURL(rGrfObj.GetLink());
-
-                            if(GRFILTER_OK == GraphicFilter::GetGraphicFilter()->ImportGraphic(aTempGraphic, aURL))
-                            {
-                                if(aTempGraphic.IsLink() && GFX_LINK_TYPE_NATIVE_JPG == aTempGraphic.GetLink().GetType())
-                                {
-                                    aContent[0] = new drawinglayer::primitive2d::GraphicPrimitive2D(
-                                        aTargetTransform,
-                                        aTempGraphic,
-                                        aGrfAttr);
-                                    bDone = true;
-                                }
-                            }
-                        }
-                    }
 
                     if(!bDone)
                     {
@@ -1135,21 +614,6 @@ void SwNoTxtFrm::PaintPicture( OutputDevice* pOut, const SwRect &rGrfArea ) cons
 
                 if(aSequence.hasElements() && !aSourceRange.isEmpty())
                 {
-                    const basegfx::B2DRange aTargetRange(
-                        aAlignedGrfArea.Left(), aAlignedGrfArea.Top(),
-                        aAlignedGrfArea.Right(), aAlignedGrfArea.Bottom());
-
-                    bDone = paintUsingPrimitivesHelper(
-                        *pOut,
-                        aSequence,
-                        aSourceRange,
-                        aTargetRange);
-                }
-            }
-        }
-
-        if(!bDone && pOLENd)
-	    {
             Point aPosition(aAlignedGrfArea.Pos());
             Size aSize(aAlignedGrfArea.SSize());
 
@@ -1164,27 +628,6 @@ void SwNoTxtFrm::PaintPicture( OutputDevice* pOut, const SwRect &rGrfArea ) cons
 		    // The reason for #114233# is gone, so i remove it again
             //TODO/LATER: is it a problem that the JopSetup isn't used?
             //xRef->DoDraw( pOut, aAlignedGrfArea.Pos(), aAlignedGrfArea.SSize(), *pJobSetup );
-
-            // get hi-contrast image, but never for printing
-		    Graphic* pGraphic = NULL;
-            if (pOut && !bPrn && Application::GetSettings().GetStyleSettings().GetHighContrastMode() )
-			    pGraphic = pOLENd->GetHCGraphic();
-
-		    // when it is not possible to get HC-representation, the original image should be used
-		    if ( !pGraphic )
-           	    pGraphic = pOLENd->GetGraphic();
-
-            if ( pGraphic && pGraphic->GetType() != GRAPHIC_NONE )
-		    {
-			    pGraphic->Draw( pOut, aPosition, aSize );
-
-			    // shade the representation if the object is activated outplace
-			    uno::Reference < embed::XEmbeddedObject > xObj = pOLENd->GetOLEObj().GetOleRef();
-			    if ( xObj.is() && xObj->getCurrentState() == embed::EmbedStates::ACTIVE )
-			    {
-				    ::svt::EmbeddedObjectRef::DrawShading( Rectangle( aPosition, aSize ), pOut );
-			    }
-		    }
             else
                 ::svt::EmbeddedObjectRef::DrawPaintReplacement( Rectangle( aPosition, aSize ), pOLENd->GetOLEObj().GetCurrentPersistName(), pOut );
 

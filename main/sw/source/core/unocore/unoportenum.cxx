@@ -92,164 +92,15 @@ namespace
     static const sal_uInt8 BKM_TYPE_END = 1;
     static const sal_uInt8 BKM_TYPE_START_END = 2;
 
-    struct SwXBookmarkPortion_Impl
-    {
-        Reference<XTextContent>		xBookmark;
-        sal_uInt8						nBkmType;
-        const SwPosition 			aPosition;
-
-        SwXBookmarkPortion_Impl(uno::Reference<text::XTextContent> const& xMark,
-                const sal_uInt8 nType, SwPosition const& rPosition)
-        : xBookmark ( xMark )
-        , nBkmType  ( nType )
-        , aPosition ( rPosition )
-        {
-        }
-        xub_StrLen getIndex ()
-        {
-            return aPosition.nContent.GetIndex();
-        }
-    };
-    typedef boost::shared_ptr < SwXBookmarkPortion_Impl > SwXBookmarkPortion_ImplSharedPtr;
-    struct BookmarkCompareStruct
-    {
-        bool operator () ( const SwXBookmarkPortion_ImplSharedPtr &r1,
-                           const SwXBookmarkPortion_ImplSharedPtr &r2 )
-        {
-            // #i16896# for bookmark portions at the same position, the start should
-            // always precede the end. Hence compare positions, and use bookmark type
-            // as tie-breaker for same position.
-            // return ( r1->nIndex   == r2->nIndex )
-            //	 ? ( r1->nBkmType <  r2->nBkmType )
-            //	 : ( r1->nIndex   <  r2->nIndex );
-
-            // MTG: 25/11/05: Note that the above code does not correctly handle
-            // the case when one bookmark ends, and another begins in the same
-            // position. When this occurs, the above code will return the
-            // the start of the 2nd bookmark BEFORE the end of the first bookmark
-            // See bug #i58438# for more details. The below code is correct and
-            // fixes both #i58438 and #i16896#
-            return r1->aPosition < r2->aPosition;
-        }
-    };
-    typedef std::multiset < SwXBookmarkPortion_ImplSharedPtr, BookmarkCompareStruct > SwXBookmarkPortion_ImplList;
 
 
     static void lcl_FillBookmarkArray(SwDoc& rDoc, SwUnoCrsr& rUnoCrsr, SwXBookmarkPortion_ImplList& rBkmArr)
     {
         IDocumentMarkAccess* const pMarkAccess = rDoc.getIDocumentMarkAccess();
-        if(!pMarkAccess->getBookmarksCount())
-            return;
-
-        // no need to consider marks starting after aEndOfPara
-        SwPosition aEndOfPara(*rUnoCrsr.GetPoint());
-        aEndOfPara.nContent = aEndOfPara.nNode.GetNode().GetTxtNode()->Len();
-        const IDocumentMarkAccess::const_iterator_t pCandidatesEnd = upper_bound(
-            pMarkAccess->getBookmarksBegin(),
-            pMarkAccess->getBookmarksEnd(),
-            aEndOfPara,
-            bind(&::sw::mark::IMark::StartsAfter, _2, _1)); // finds the first that starts after
-
-        // search for all bookmarks that start or end in this paragraph
-        const SwNodeIndex nOwnNode = rUnoCrsr.GetPoint()->nNode;
-        for(IDocumentMarkAccess::const_iterator_t ppMark = pMarkAccess->getBookmarksBegin();
-            ppMark != pCandidatesEnd;
-            ++ppMark)
-        {
-            ::sw::mark::IMark* const pBkmk = ppMark->get();
-            ::sw::mark::CrossRefBookmark *const pCrossRefMark(
-                    dynamic_cast< ::sw::mark::CrossRefBookmark*>(pBkmk));
-            bool const hasOther = pBkmk->IsExpanded();
-
-            const SwPosition& rStartPos = pBkmk->GetMarkStart();
-            if(rStartPos.nNode == nOwnNode)
-            {
-                // #i109272#: cross reference marks: need special handling!
-                sal_uInt8 const nType = (hasOther || pCrossRefMark)
-                    ? BKM_TYPE_START : BKM_TYPE_START_END;
-                rBkmArr.insert(SwXBookmarkPortion_ImplSharedPtr(
-                    new SwXBookmarkPortion_Impl(
-                            SwXBookmark::CreateXBookmark(rDoc, *pBkmk),
-                            nType, rStartPos)));
-            }
-
-            const SwPosition& rEndPos = pBkmk->GetMarkEnd();
-            if(rEndPos.nNode == nOwnNode)
-            {
-                auto_ptr<SwPosition> pCrossRefEndPos;
-                const SwPosition* pEndPos = NULL;
-                if(hasOther)
-                {
-                    pEndPos = &rEndPos;
-                }
-                else if (pCrossRefMark)
-                {
-                    // Crossrefbookmarks only remember the start position but have to span the whole paragraph
-                    pCrossRefEndPos = auto_ptr<SwPosition>(new SwPosition(rEndPos));
-                    pCrossRefEndPos->nContent = pCrossRefEndPos->nNode.GetNode().GetTxtNode()->Len();
-                    pEndPos = pCrossRefEndPos.get();
-                }
-                if(pEndPos)
-                {
-                    rBkmArr.insert(SwXBookmarkPortion_ImplSharedPtr(
-                        new SwXBookmarkPortion_Impl(
-                                SwXBookmark::CreateXBookmark(rDoc, *pBkmk),
-                                BKM_TYPE_END, *pEndPos)));
-                }
-            }
-        }
-    }
-
-    struct SwAnnotationStartPortion_Impl
-    {
-
-        uno::Reference< text::XTextField > mxAnnotationField;
-        const SwPosition maPosition;
-
-        SwAnnotationStartPortion_Impl(
-            uno::Reference< text::XTextField > const& xAnnotationField,
-            SwPosition const& rPosition)
-        : mxAnnotationField ( xAnnotationField )
-        , maPosition ( rPosition )
-        {
-        }
-
-        xub_StrLen getIndex ()
-        {
-            return maPosition.nContent.GetIndex();
-        }
-    };
-    typedef boost::shared_ptr < SwAnnotationStartPortion_Impl > SwAnnotationStartPortion_ImplSharedPtr;
-    struct AnnotationStartCompareStruct
-    {
-        bool operator () ( const SwAnnotationStartPortion_ImplSharedPtr &r1,
-                           const SwAnnotationStartPortion_ImplSharedPtr &r2 )
-        {
-            return r1->maPosition < r2->maPosition;
-        }
-    };
-    typedef std::multiset < SwAnnotationStartPortion_ImplSharedPtr, AnnotationStartCompareStruct > SwAnnotationStartPortion_ImplList;
-
-    static void lcl_FillAnnotationStartArray(
-        SwDoc& rDoc,
-        SwUnoCrsr& rUnoCrsr,
-        SwAnnotationStartPortion_ImplList& rAnnotationStartArr )
-    {
-        IDocumentMarkAccess* const pMarkAccess = rDoc.getIDocumentMarkAccess();
-        if ( pMarkAccess->getAnnotationMarksCount() == 0 )
-        {
-            return;
-        }
 
         // no need to consider annotation marks starting after aEndOfPara
         SwPosition aEndOfPara(*rUnoCrsr.GetPoint());
         aEndOfPara.nContent = aEndOfPara.nNode.GetNode().GetTxtNode()->Len();
-        const IDocumentMarkAccess::const_iterator_t pCandidatesEnd = upper_bound(
-            pMarkAccess->getAnnotationMarksBegin(),
-            pMarkAccess->getAnnotationMarksEnd(),
-            aEndOfPara,
-            bind(&::sw::mark::IMark::StartsAfter, _2, _1)); // finds the first that starts after
-
         // search for all annotation marks that have its start position in this paragraph
         const SwNodeIndex nOwnNode = rUnoCrsr.GetPoint()->nNode;
         for( IDocumentMarkAccess::const_iterator_t ppMark = pMarkAccess->getAnnotationMarksBegin();
@@ -265,41 +116,10 @@ namespace
             }
 
             const SwPosition& rStartPos = pAnnotationMark->GetMarkStart();
-            if ( rStartPos.nNode == nOwnNode )
-            {
                 const SwFmtFld* pAnnotationFmtFld = pAnnotationMark->GetAnnotationFmtFld();
                 ASSERT( pAnnotationFmtFld != NULL, "<lcl_FillAnnotationStartArray(..)> - annotation fmt fld instance missing!" );
                 if ( pAnnotationFmtFld != NULL )
                 {
-                    rAnnotationStartArr.insert(
-                        SwAnnotationStartPortion_ImplSharedPtr(
-                            new SwAnnotationStartPortion_Impl(
-                            SwXTextField::CreateSwXTextField( rDoc, *pAnnotationFmtFld ),
-                            rStartPos ) ) );
-                }
-            }
-        }
-    }
-}
-
-/******************************************************************
- *	SwXTextPortionEnumeration
- ******************************************************************/
-/* -----------------------------13.03.00 12:15--------------------------------
-
- ---------------------------------------------------------------------------*/
-const uno::Sequence< sal_Int8 > & SwXTextPortionEnumeration::getUnoTunnelId()
-{
-    static uno::Sequence< sal_Int8 > aSeq = ::CreateUnoTunnelId();
-	return aSeq;
-}
-/* -----------------------------10.03.00 18:04--------------------------------
-
- ---------------------------------------------------------------------------*/
-sal_Int64 SAL_CALL SwXTextPortionEnumeration::getSomething(
-        const uno::Sequence< sal_Int8 >& rId )
-throw(uno::RuntimeException)
-{
     if( rId.getLength() == 16
         && 0 == rtl_compareMemory( getUnoTunnelId().getConstArray(),
 										rId.getConstArray(), 16 ) )
@@ -369,35 +189,8 @@ SwXTextPortionEnumeration::SwXTextPortionEnumeration(
     SwUnoCrsr* const pUnoCrsr =
        rParaCrsr.GetDoc()->CreateUnoCrsr(*rParaCrsr.GetPoint(), sal_False);
     pUnoCrsr->Add(this);
-}
-
-/*-- 27.01.99 10:44:44---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-SwXTextPortionEnumeration::~SwXTextPortionEnumeration()
-{
-    vos::OGuard aGuard(Application::GetSolarMutex());
-
-    SwUnoCrsr* pUnoCrsr = GetCursor();
-    delete pUnoCrsr;
-}
-/*-- 27.01.99 10:44:44---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-sal_Bool SwXTextPortionEnumeration::hasMoreElements()
-throw( uno::RuntimeException )
-{
 	vos::OGuard aGuard(Application::GetSolarMutex());
 
-    return (m_Portions.size() > 0) ? sal_True : sal_False;
-}
-/*-- 27.01.99 10:44:45---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-uno::Any SwXTextPortionEnumeration::nextElement()
-throw( container::NoSuchElementException, lang::WrappedTargetException,
-       uno::RuntimeException )
-{
 	vos::OGuard aGuard(Application::GetSolarMutex());
 
     if (!m_Portions.size())
@@ -696,40 +489,10 @@ lcl_ExportSoftPageBreak(
 #define REDLINE_PORTION_INSERT_START 3
 #define REDLINE_PORTION_INSERT_END   4
 
-struct SwXRedlinePortion_Impl
-{
-    const SwRedline*    m_pRedline;
-    const bool          m_bStart;
-
-    SwXRedlinePortion_Impl ( const SwRedline* pRed, const bool bIsStart )
-    : m_pRedline(pRed)
-    , m_bStart(bIsStart)
-    {
-    }
-
-    xub_StrLen getRealIndex ()
-    {
-        return m_bStart ? m_pRedline->Start()->nContent.GetIndex()
-                        : m_pRedline->End()  ->nContent.GetIndex();
-    }
-};
 
 typedef boost::shared_ptr < SwXRedlinePortion_Impl >
     SwXRedlinePortion_ImplSharedPtr;
 
-struct RedlineCompareStruct
-{
-	const SwPosition& getPosition ( const SwXRedlinePortion_ImplSharedPtr &r )
-    {
-        return *(r->m_bStart ? r->m_pRedline->Start() : r->m_pRedline->End());
-    }
-
-	bool operator () ( const SwXRedlinePortion_ImplSharedPtr &r1,
-					   const SwXRedlinePortion_ImplSharedPtr &r2 )
-	{
-		return getPosition ( r1 ) < getPosition ( r2 );
-	}
-};
 
 typedef std::multiset < SwXRedlinePortion_ImplSharedPtr, RedlineCompareStruct >
 SwXRedlinePortion_ImplList;
@@ -791,41 +554,6 @@ lcl_ExportHints(
                         lcl_InsertRubyPortion( *rPortionStack.top().first,
                                 xParent, pUnoCrsr, *pAttr, sal_True);
 					break;
-                    case RES_TXTATR_META:
-                    case RES_TXTATR_METAFIELD:
-                    {
-                        ASSERT(*pAttr->GetStart() != *pAttr->GetEnd(),
-                                "empty meta?");
-                        if ((i_nStartPos > 0) &&
-                            (*pAttr->GetStart() < i_nStartPos))
-                        {
-                            // force skip pAttr and rest of attribute ends
-                            // at nCurrentIndex
-                            // because they are not contained in the meta pAttr
-                            // and the meta pAttr itself is outside selection!
-                            // (necessary for SwXMeta::createEnumeration)
-                            if (*pAttr->GetStart() + 1 == i_nStartPos)
-                            {
-                                nEndIndex = pHints->GetEndCount() - 1;
-                            }
-                            break;
-                        }
-                        PortionList_t Top = rPortionStack.top();
-                        if (Top.second != pAttr)
-                        {
-                            ASSERT(false, "ExportHints: stack error" );
-                        }
-                        else
-                        {
-                            ::std::auto_ptr<const TextRangeList_t>
-                                pCurrentPortions(Top.first);
-                            rPortionStack.pop();
-                            const uno::Reference<text::XTextRange> xPortion(
-                                lcl_CreateMetaPortion(xParent, pUnoCrsr,
-                                    *pAttr, pCurrentPortions));
-                            rPortionStack.top().first->push_back(xPortion);
-                        }
-                    }
                     break;
 				}
 			}
@@ -930,44 +658,6 @@ lcl_ExportHints(
                                 pUnoCrsr, xParent, PORTION_FOOTNOTE);
                             Reference<XFootnote> xContent =
                                 SwXFootnotes::GetObject(*pDoc, pAttr->GetFtn());
-                            pPortion->SetFootnote(xContent);
-                        }
-                    }
-                    break;
-
-                case RES_TXTATR_TOXMARK:
-                case RES_TXTATR_REFMARK:
-                {
-                    bool bIsPoint = !(pAttr->GetEnd());
-                    if (!bRightMoveForbidden || !bIsPoint)
-                    {
-                        if (bIsPoint)
-                        {
-                            pUnoCrsr->Right(1,CRSR_SKIP_CHARS,sal_False,sal_False);
-                        }
-                        Reference<XTextRange> xTmp =
-                                (RES_TXTATR_REFMARK == nAttrWhich)
-                            ? lcl_CreateRefMarkPortion(
-                                xParent, pUnoCrsr, *pAttr, false)
-                            : lcl_CreateTOXMarkPortion(
-                                xParent, pUnoCrsr, *pAttr, false);
-                        if (bIsPoint) // consume CH_TXTATR!
-                        {
-                            pUnoCrsr->Normalize(sal_False);
-                            pUnoCrsr->DeleteMark();
-                            xRef = xTmp;
-                        }
-                        else // just insert it
-                        {
-                            rPortionStack.top().first->push_back(xTmp);
-                        }
-                    }
-                }
-				break;
-				case RES_TXTATR_CJK_RUBY:
-                    //#i91534# GetEnd() == 0 mixes the order of ruby start/end
-                    if(pAttr->GetEnd() && (*pAttr->GetEnd() != *pAttr->GetStart()))
-                    {
                         lcl_InsertRubyPortion( *rPortionStack.top().first,
                             xParent, pUnoCrsr, *pAttr, sal_False);
 					}
@@ -1258,166 +948,6 @@ static sal_Int32 lcl_GetNextIndex(
 	return nRet;
 };
 
-//-----------------------------------------------------------------------------
-static void lcl_CreatePortions(
-    TextRangeList_t & i_rPortions,
-    uno::Reference< text::XText > const & i_xParentText,
-    SwUnoCrsr * const pUnoCrsr,
-    FrameDependSortList_t & i_rFrames,
-    const sal_Int32 i_nStartPos,
-    const sal_Int32 i_nEndPos )
-{
-    if (!pUnoCrsr)
-        return;
-
-    // set the start if a selection should be exported
-    if ((i_nStartPos > 0) &&
-        (pUnoCrsr->Start()->nContent.GetIndex() != i_nStartPos))
-    {
-        pUnoCrsr->DeleteMark();
-        DBG_ASSERT(pUnoCrsr->Start()->nNode.GetNode().GetTxtNode() &&
-            (i_nStartPos <= pUnoCrsr->Start()->nNode.GetNode().GetTxtNode()->
-                                GetTxt().Len()), "Incorrect start position" );
-        // ??? should this be i_nStartPos - current position ?
-        pUnoCrsr->Right(static_cast<xub_StrLen>(i_nStartPos),
-                CRSR_SKIP_CHARS, sal_False, sal_False);
-    }
-
-    SwDoc * const pDoc = pUnoCrsr->GetDoc();
-
-    FieldMarks_t FieldMarks;
-    lcl_FillFieldMarkArray(FieldMarks, *pUnoCrsr, i_nStartPos);
-
-    SwXBookmarkPortion_ImplList Bookmarks;
-    lcl_FillBookmarkArray(*pDoc, *pUnoCrsr, Bookmarks);
-
-    SwXRedlinePortion_ImplList Redlines;
-    lcl_FillRedlineArray(*pDoc, *pUnoCrsr, Redlines);
-
-    SwSoftPageBreakList SoftPageBreaks;
-    lcl_FillSoftPageBreakArray(*pUnoCrsr, SoftPageBreaks);
-
-    SwAnnotationStartPortion_ImplList AnnotationStarts;
-    lcl_FillAnnotationStartArray( *pDoc, *pUnoCrsr, AnnotationStarts );
-
-    PortionStack_t PortionStack;
-    PortionStack.push( PortionList_t(&i_rPortions, 0) );
-
-    bool bAtEnd( false );
-    while (!bAtEnd) // every iteration consumes at least current character!
-    {
-        if (pUnoCrsr->HasMark())
-        {
-            pUnoCrsr->Normalize(sal_False);
-            pUnoCrsr->DeleteMark();
-        }
-
-        SwTxtNode * const pTxtNode = pUnoCrsr->GetNode()->GetTxtNode();
-        if (!pTxtNode)
-        {
-            DBG_ERROR("lcl_CreatePortions: no TextNode - what now ?");
-            return;
-        }
-
-        SwpHints * const pHints = pTxtNode->GetpSwpHints();
-        const xub_StrLen nCurrentIndex =
-            pUnoCrsr->GetPoint()->nContent.GetIndex();
-        // this contains the portion which consumes the character in the
-        // text at nCurrentIndex; i.e. it must be set _once_ per iteration
-        uno::Reference< XTextRange > xRef;
-
-        SwUnoCursorHelper::SelectPam(*pUnoCrsr, true); // set mark
-
-        const sal_Int32 nFirstFrameIndex =
-            lcl_ExportFrames( *PortionStack.top().first,
-                i_xParentText, pUnoCrsr, i_rFrames, nCurrentIndex);
-
-        lcl_ExportBkmAndRedline( *PortionStack.top().first, i_xParentText,
-            pUnoCrsr, Bookmarks, Redlines, SoftPageBreaks, nCurrentIndex );
-
-        lcl_ExportAnnotationStarts(
-            *PortionStack.top().first,
-            i_xParentText,
-            pUnoCrsr,
-            AnnotationStarts,
-            nCurrentIndex );
-
-        bool bCursorMoved( false );
-        sal_Int32 nNextAttrIndex = -1;
-        // #111716# the cursor must not move right at the
-        //          end position of a selection!
-        bAtEnd = ((i_nEndPos >= 0) && (nCurrentIndex >= i_nEndPos))
-              || (nCurrentIndex >= pTxtNode->Len());
-        if (pHints)
-        {
-            // N.B.: side-effects nNextAttrIndex, bCursorMoved; may move cursor
-            xRef = lcl_ExportHints(PortionStack, i_xParentText, pUnoCrsr,
-                        pHints, i_nStartPos, i_nEndPos, nCurrentIndex, bAtEnd,
-                        bCursorMoved, nNextAttrIndex);
-            if (PortionStack.empty())
-            {
-                ASSERT(false, "CreatePortions: stack underflow");
-                return;
-            }
-        }
-
-        if (!xRef.is() && !bCursorMoved)
-        {
-            if (!bAtEnd &&
-                FieldMarks.size() && (FieldMarks.front() == nCurrentIndex))
-            {
-                // moves cursor
-                xRef = lcl_ExportFieldMark(i_xParentText, pUnoCrsr, pTxtNode);
-                FieldMarks.pop_front();
-            }
-        }
-        else
-        {
-            ASSERT(!FieldMarks.size() ||
-                   (FieldMarks.front() != nCurrentIndex),
-                   "fieldmark and hint with CH_TXTATR at same pos?");
-        }
-
-        if (!bAtEnd && !xRef.is() && !bCursorMoved)
-        {
-            const sal_Int32 nNextPortionIndex =
-                lcl_GetNextIndex(Bookmarks, Redlines, SoftPageBreaks);
-
-            sal_Int32 nNextMarkIndex = ( FieldMarks.size() ? FieldMarks.front() : -1 );
-            if ( AnnotationStarts.size() > 0
-                 && ( nNextMarkIndex == -1
-                      || (*AnnotationStarts.begin())->getIndex() < nNextMarkIndex ) )
-            {
-                nNextMarkIndex = (*AnnotationStarts.begin())->getIndex();
-            }
-
-            lcl_MoveCursor(
-                pUnoCrsr,
-                nCurrentIndex,
-                nFirstFrameIndex,
-                nNextPortionIndex,
-                nNextAttrIndex,
-                nNextMarkIndex,
-                i_nEndPos );
-
-            xRef = new SwXTextPortion(pUnoCrsr, i_xParentText, PORTION_TEXT);
-        }
-        else if (bAtEnd && !xRef.is() && !pTxtNode->Len())
-        {
-            // special case: for an empty paragraph, we better put out a
-            // text portion because there may be a hyperlink attribute
-            xRef = new SwXTextPortion(pUnoCrsr, i_xParentText, PORTION_TEXT);
-        }
-
-        if (xRef.is())
-        {
-            PortionStack.top().first->push_back(xRef);
-        }
-    }
-
-    ASSERT((PortionStack.size() == 1) && !PortionStack.top().second,
-            "CreatePortions: stack error" );
-}
 
 /*-- 27.01.99 10:44:45---------------------------------------------------
 

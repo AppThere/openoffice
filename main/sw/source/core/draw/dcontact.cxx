@@ -76,92 +76,6 @@ TYPEINIT1( SwContact, SwClient )
 TYPEINIT1( SwFlyDrawContact, SwContact )
 TYPEINIT1( SwDrawContact, SwContact )
 
-void setContextWritingMode( SdrObject* pObj, SwFrm* pAnchor )
-{
-    if( pObj && pAnchor )
-    {
-        short nWritingDirection = text::WritingMode2::LR_TB;
-        if( pAnchor->IsVertical() )
-        {
-            nWritingDirection = text::WritingMode2::TB_RL;
-        } else if( pAnchor->IsRightToLeft() )
-        {
-            nWritingDirection = text::WritingMode2::RL_TB;
-        }
-        pObj->SetContextWritingMode( nWritingDirection );
-    }
-}
-
-
-//Der Umgekehrte Weg: Sucht das Format zum angegebenen Objekt.
-//Wenn das Object ein SwVirtFlyDrawObj ist so wird das Format von
-//selbigem besorgt.
-//Anderfalls ist es eben ein einfaches Zeichenobjekt. Diese hat einen
-//UserCall und der ist Client vom gesuchten Format.
-
-SwFrmFmt *FindFrmFmt( SdrObject *pObj )
-{
-    SwFrmFmt* pRetval = 0L;
-
-	if ( pObj->ISA(SwVirtFlyDrawObj) )
-	{
-       pRetval = ((SwVirtFlyDrawObj*)pObj)->GetFmt();
-	}
-	else
-	{
-        SwDrawContact* pContact = static_cast<SwDrawContact*>(GetUserCall( pObj ));
-        if ( pContact )
-		{
-			pRetval = pContact->GetFmt();
-		}
-	}
-/* SJ: after prior consultation with OD we decided to remove this Assertion
-#if OSL_DEBUG_LEVEL > 1
-    ASSERT( pRetval,
-            "<::FindFrmFmt(..)> - no frame format found for given object. Please inform OD." );
-#endif
-*/
-    return pRetval;
-}
-
-sal_Bool HasWrap( const SdrObject* pObj )
-{
-    if ( pObj )
-    {
-        const SwFrmFmt* pFmt = ::FindFrmFmt( pObj );
-        if ( pFmt )
-        {
-            return SURROUND_THROUGHT != pFmt->GetSurround().GetSurround();
-        }
-    }
-
-    return sal_False;
-}
-
-/*****************************************************************************
- *
- * GetBoundRect liefert das BoundRect _inklusive_ Abstand des Objekts.
- *
- *****************************************************************************/
-
-// --> OD 2006-08-15 #i68520# - change naming
-SwRect GetBoundRectOfAnchoredObj( const SdrObject* pObj )
-// <--
-{
-	SwRect aRet( pObj->GetCurrentBoundRect() );
-    // --> OD 2006-08-10 #i68520# - call cache of <SwAnchoredObject>
-    SwContact* pContact( GetUserCall( pObj ) );
-    if ( pContact )
-    {
-        const SwAnchoredObject* pAnchoredObj( pContact->GetAnchoredObj( pObj ) );
-        if ( pAnchoredObj )
-        {
-            aRet = pAnchoredObj->GetObjRectWithSpaces();
-        }
-    }
-    // <--
-	return aRet;
-}
 
 //Liefert den UserCall ggf. vom Gruppenobjekt
 // OD 2004-03-31 #i26791# - change return type
@@ -175,15 +89,6 @@ SwContact* GetUserCall( const SdrObject* pObj )
     return static_cast<SwContact*>(pObj->GetUserCall());
 }
 
-// liefert sal_True falls das SrdObject ein Marquee-Object (Lauftext) ist
-sal_Bool IsMarqueeTextObj( const SdrObject& rObj )
-{
-	SdrTextAniKind eTKind;
-	return SdrInventor == rObj.GetObjInventor() &&
-		OBJ_TEXT == rObj.GetObjIdentifier() &&
-		( SDRTEXTANI_SCROLL == ( eTKind = ((SdrTextObj&)rObj).GetTextAniKind())
-		 || SDRTEXTANI_ALTERNATE == eTKind || SDRTEXTANI_SLIDE == eTKind );
-}
 
 /*************************************************************************
 |*
@@ -200,11 +105,6 @@ SwContact::SwContact( SwFrmFmt *pToRegisterIn ) :
     mbInDTOR( false )
 {}
 
-SwContact::~SwContact()
-{
-    // OD 05.09.2003 #112039# - set <mbInDTOR>
-    SetInDTOR();
-}
 
 // OD 05.09.2003 #112039# - accessor for member <mbInDTOR>
 bool SwContact::IsInDTOR() const
@@ -212,11 +112,6 @@ bool SwContact::IsInDTOR() const
     return mbInDTOR;
 }
 
-// OD 05.09.2003 #112039# - accessor to set member <mbInDTOR>
-void SwContact::SetInDTOR()
-{
-    mbInDTOR = true;
-}
 
 /** method to move drawing object to corresponding visible layer
 
@@ -258,34 +153,6 @@ void SwContact::MoveObjToVisibleLayer( SdrObject* _pDrawObj )
 
 /** method to move drawing object to corresponding invisible layer
 
-    OD 21.08.2003 #i18447#
-
-    @author OD
-*/
-void SwContact::MoveObjToInvisibleLayer( SdrObject* _pDrawObj )
-{
-    // --> OD 2005-06-08 #i46297# - notify background about the leaving of the object.
-    const bool bNotify( GetFmt()->getIDocumentDrawModelAccess()->IsVisibleLayerId( _pDrawObj->GetLayer() ) );
-    // <--
-
-    _MoveObjToLayer( false, _pDrawObj );
-
-    // --> OD 2005-05-19 #i46297#
-    if ( bNotify )
-    {
-        SwAnchoredObject* pAnchoredObj = GetAnchoredObj( _pDrawObj );
-        ASSERT( pAnchoredObj,
-                "<SwContact::MoveObjToInvisibleLayer(..)> - missing anchored object" );
-        // Note: as-character anchored objects aren't registered at a page frame and
-        //       a notification of its background isn't needed.
-        if ( pAnchoredObj && pAnchoredObj->GetPageFrm() )
-        {
-            ::Notify_Background( _pDrawObj, pAnchoredObj->GetPageFrm(),
-                                 pAnchoredObj->GetObjRect(), PREP_FLY_LEAVE, sal_True );
-        }
-    }
-    // <--
-}
 
 /** method to move object to visible/invisible layer
 
@@ -934,31 +801,6 @@ void SwDrawContact::DestroyVirtObj( SwDrawVirtObj* _pVirtObj )
     }
 }
 
-// OD 16.05.2003 #108784# - add a 'virtual' drawing object to drawing page.
-// Use an already created one, which isn't used, or create a new one.
-SwDrawVirtObj* SwDrawContact::AddVirtObj()
-{
-    SwDrawVirtObj* pAddedDrawVirtObj = 0L;
-
-    // check, if a disconnected 'virtual' drawing object exist and use it
-    std::list<SwDrawVirtObj*>::const_iterator aFoundVirtObjIter =
-            std::find_if( maDrawVirtObjs.begin(), maDrawVirtObjs.end(),
-                          UsedOrUnusedVirtObjPred( false ) );
-
-    if ( aFoundVirtObjIter != maDrawVirtObjs.end() )
-    {
-        // use already created, disconnected 'virtual' drawing object
-        pAddedDrawVirtObj = (*aFoundVirtObjIter);
-    }
-    else
-    {
-        // create new 'virtual' drawing object.
-        pAddedDrawVirtObj = CreateVirtObj();
-    }
-    pAddedDrawVirtObj->AddToDrawingPage();
-
-    return pAddedDrawVirtObj;
-}
 
 // OD 16.05.2003 #108784# - remove 'virtual' drawing objects and destroy them.
 void SwDrawContact::RemoveAllVirtObjs()
@@ -998,12 +840,6 @@ bool SwDrawContact::VirtObjAnchoredAtFrmPred::operator() ( const SwDrawVirtObj* 
     const SwFrm* pObjAnchorFrm = _pDrawVirtObj->GetAnchorFrm();
     if ( pObjAnchorFrm && pObjAnchorFrm->IsCntntFrm() )
     {
-        const SwCntntFrm* pTmpFrm =
-                            static_cast<const SwCntntFrm*>( pObjAnchorFrm );
-        while ( pTmpFrm->IsFollow() )
-        {
-            pTmpFrm = pTmpFrm->FindMaster();
-        }
         pObjAnchorFrm = pTmpFrm;
     }
 
@@ -1049,11 +885,6 @@ SdrObject* SwDrawContact::GetDrawObjectByAnchorFrm( const SwFrm& _rAnchorFrm )
         std::list<SwDrawVirtObj*>::const_iterator aFoundVirtObjIter =
                 std::find_if( maDrawVirtObjs.begin(), maDrawVirtObjs.end(),
                               VirtObjAnchoredAtFrmPred( *pProposedAnchorFrm ) );
-
-        if ( aFoundVirtObjIter != maDrawVirtObjs.end() )
-        {
-            pRetDrawObj = (*aFoundVirtObjIter);
-        }
     }
 
     return pRetDrawObj;
@@ -1106,44 +937,6 @@ void SwDrawContact::NotifyBackgrdOfAllVirtObjs( const Rectangle* pOldBoundRect )
     }
 }
 
-// OD 2004-04-08 #i26791# - local method to notify the background for a drawing object
-void lcl_NotifyBackgroundOfObj( SwDrawContact& _rDrawContact,
-                                const SdrObject& _rObj,
-                                const Rectangle* _pOldObjRect )
-{
-    // --> OD 2004-10-21 #i34640#
-    SwAnchoredObject* pAnchoredObj =
-        const_cast<SwAnchoredObject*>(_rDrawContact.GetAnchoredObj( &_rObj ));
-    if ( pAnchoredObj && pAnchoredObj->GetAnchorFrm() )
-    // <--
-    {
-        // --> OD 2004-10-21 #i34640# - determine correct page frame
-        SwPageFrm* pPageFrm = pAnchoredObj->FindPageFrmOfAnchor();
-        // <--
-        if( _pOldObjRect && pPageFrm )
-        {
-            SwRect aOldRect( *_pOldObjRect );
-            if( aOldRect.HasArea() )
-            {
-                // --> OD 2004-10-21 #i34640# - determine correct page frame
-                SwPageFrm* pOldPageFrm = (SwPageFrm*)::FindPage( aOldRect, pPageFrm );
-                // <--
-                ::Notify_Background( &_rObj, pOldPageFrm, aOldRect,
-                                     PREP_FLY_LEAVE, sal_True);
-            }
-        }
-        // --> OD 2004-10-21 #i34640# - include spacing for wrapping
-        SwRect aNewRect( pAnchoredObj->GetObjRectWithSpaces() );
-        // <--
-        if( aNewRect.HasArea() && pPageFrm )
-        {
-            pPageFrm = (SwPageFrm*)::FindPage( aNewRect, pPageFrm );
-            ::Notify_Background( &_rObj, pPageFrm, aNewRect,
-                                 PREP_FLY_ARRIVE, sal_True );
-        }
-        ClrContourCache( &_rObj );
-    }
-}
 
 void SwDrawContact::Changed( const SdrObject& rObj,
                              SdrUserCallType eType,
@@ -1193,78 +986,6 @@ void SwDrawContact::Changed( const SdrObject& rObj,
 		pTmpRoot->EndAllAction();
 }
 
-// --> OD 2006-01-18 #129959#
-// helper class for method <SwDrawContact::_Changed(..)> for handling nested
-// <SdrObjUserCall> events
-class NestedUserCallHdl
-{
-    private:
-        SwDrawContact* mpDrawContact;
-        bool mbParentUserCallActive;
-        SdrUserCallType meParentUserCallEventType;
-
-    public:
-        NestedUserCallHdl( SwDrawContact* _pDrawContact,
-                           SdrUserCallType _eEventType )
-            : mpDrawContact( _pDrawContact ),
-              mbParentUserCallActive( _pDrawContact->mbUserCallActive ),
-              meParentUserCallEventType( _pDrawContact->meEventTypeOfCurrentUserCall )
-        {
-            mpDrawContact->mbUserCallActive = true;
-            mpDrawContact->meEventTypeOfCurrentUserCall = _eEventType;
-        }
-
-        ~NestedUserCallHdl()
-        {
-            if ( mpDrawContact )
-            {
-                mpDrawContact->mbUserCallActive = mbParentUserCallActive;
-                mpDrawContact->meEventTypeOfCurrentUserCall = meParentUserCallEventType;
-            }
-        }
-
-        void DrawContactDeleted()
-        {
-            mpDrawContact = 0;
-        }
-
-        bool IsNestedUserCall()
-        {
-            return mbParentUserCallActive;
-        }
-
-        void AssertNestedUserCall()
-        {
-            if ( IsNestedUserCall() )
-            {
-                bool bTmpAssert( true );
-                // Currently its known, that a nested event SDRUSERCALL_RESIZE
-                // could occur during parent user call SDRUSERCALL_INSERTED,
-                // SDRUSERCALL_DELETE and SDRUSERCALL_RESIZE for edge objects.
-                // Also possible are nested SDRUSERCALL_CHILD_RESIZE events for
-                // edge objects
-                // Thus, assert all other combinations
-                if ( ( meParentUserCallEventType == SDRUSERCALL_INSERTED ||
-                       meParentUserCallEventType == SDRUSERCALL_DELETE ||
-                       meParentUserCallEventType == SDRUSERCALL_RESIZE ) &&
-                     mpDrawContact->meEventTypeOfCurrentUserCall == SDRUSERCALL_RESIZE )
-                {
-                    bTmpAssert = false;
-                }
-                else if ( meParentUserCallEventType == SDRUSERCALL_CHILD_RESIZE &&
-                          mpDrawContact->meEventTypeOfCurrentUserCall == SDRUSERCALL_CHILD_RESIZE )
-                {
-                    bTmpAssert = false;
-                }
-
-                if ( bTmpAssert )
-                {
-                    ASSERT( false,
-                            "<SwDrawContact::_Changed(..)> - unknown nested <UserCall> event. This is serious, please inform OD." );
-                }
-            }
-        }
-};
 
 // <--
 //
@@ -1279,23 +1000,6 @@ void SwDrawContact::_Changed( const SdrObject& rObj,
     NestedUserCallHdl aNestedUserCallHdl( this, eType );
     if ( aNestedUserCallHdl.IsNestedUserCall() )
     {
-        aNestedUserCallHdl.AssertNestedUserCall();
-        return;
-    }
-    // <--
-    // OD 05.08.2002 #100843# - do *not* notify, if document is destructing
-    // --> OD 2004-10-21 #i35912# - do *not* notify for as-character anchored
-    // drawing objects.
-    // --> OD 2004-11-11 #i35007#
-    // improvement: determine as-character anchored object flag only once.
-    const bool bAnchoredAsChar = ObjAnchoredAsChar();
-    // <--
-    const bool bNotify = !(GetFmt()->GetDoc()->IsInDtor()) &&
-                         ( SURROUND_THROUGHT != GetFmt()->GetSurround().GetSurround() ) &&
-                         !bAnchoredAsChar;
-    // <--
-	switch( eType )
-	{
 		case SDRUSERCALL_DELETE:
 			{
                 if ( bNotify )
@@ -1344,201 +1048,6 @@ void SwDrawContact::_Changed( const SdrObject& rObj,
         case SDRUSERCALL_CHILD_INSERTED :
         case SDRUSERCALL_CHILD_REMOVED :
         {
-            // --> AW, OD 2010-09-13 #i113730#
-            // force layer of controls for group objects containing control objects
-            if(dynamic_cast< SdrObjGroup* >(maAnchoredDrawObj.DrawObj()))
-            {
-                if(::CheckControlLayer(maAnchoredDrawObj.DrawObj()))
-                {
-                    const IDocumentDrawModelAccess* pIDDMA = static_cast<SwFrmFmt*>(GetRegisteredInNonConst())->getIDocumentDrawModelAccess();
-                    const SdrLayerID aCurrentLayer(maAnchoredDrawObj.DrawObj()->GetLayer());
-                    const SdrLayerID aControlLayerID(pIDDMA->GetControlsId());
-                    const SdrLayerID aInvisibleControlLayerID(pIDDMA->GetInvisibleControlsId());
-
-                    if(aCurrentLayer != aControlLayerID && aCurrentLayer != aInvisibleControlLayerID)
-                    {
-                        if ( aCurrentLayer == pIDDMA->GetInvisibleHellId() ||
-                             aCurrentLayer == pIDDMA->GetInvisibleHeavenId() )
-                        {
-                            maAnchoredDrawObj.DrawObj()->SetLayer(aInvisibleControlLayerID);
-                        }
-                        else
-                        {
-                            maAnchoredDrawObj.DrawObj()->SetLayer(aControlLayerID);
-                        }
-                    }
-                }
-            }
-            // fallthrough intended here
-            // <--
-        }
-        case SDRUSERCALL_MOVEONLY:
-		case SDRUSERCALL_RESIZE:
-		case SDRUSERCALL_CHILD_MOVEONLY :
-		case SDRUSERCALL_CHILD_RESIZE :
-		case SDRUSERCALL_CHILD_CHGATTR :
-		case SDRUSERCALL_CHILD_DELETE :
-		case SDRUSERCALL_CHILD_COPY :
-        {
-            // --> OD 2004-08-04 #i31698# - improvement:
-            // get instance <SwAnchoredDrawObject> only once
-            const SwAnchoredDrawObject* pAnchoredDrawObj =
-                static_cast<const SwAnchoredDrawObject*>( GetAnchoredObj( &rObj ) );
-            // <--
-            // OD 2004-04-06 #i26791# - adjust positioning and alignment attributes,
-            // if positioning of drawing object isn't in progress.
-            // --> OD 2005-08-15 #i53320# - no adjust of positioning attributes,
-            // if drawing object isn't positioned.
-            if ( !pAnchoredDrawObj->IsPositioningInProgress() &&
-                 !pAnchoredDrawObj->NotYetPositioned() )
-            // <--
-            {
-                // --> OD 2004-09-29 #i34748# - If no last object rectangle is
-                // provided by the anchored object, use parameter <pOldBoundRect>.
-                const Rectangle& aOldObjRect = pAnchoredDrawObj->GetLastObjRect()
-                                               ? *(pAnchoredDrawObj->GetLastObjRect())
-                                               : *(pOldBoundRect);
-                // <--
-                // --> OD 2008-02-18 #i79400#
-                // always invalidate object rectangle inclusive spaces
-                pAnchoredDrawObj->InvalidateObjRectWithSpaces();
-                // <--
-                // --> OD 2005-01-28 #i41324# - notify background before
-                // adjusting position
-                if ( bNotify )
-                {
-                    // --> OD 2004-07-20 #i31573# - correction: Only invalidate
-                    // background of given drawing object.
-                    lcl_NotifyBackgroundOfObj( *this, rObj, &aOldObjRect );
-                }
-                // <--
-                // --> OD 2004-08-04 #i31698# - determine layout direction
-                // via draw frame format.
-                SwFrmFmt::tLayoutDir eLayoutDir =
-                                pAnchoredDrawObj->GetFrmFmt().GetLayoutDir();
-                // <--
-                // use geometry of drawing object
-                SwRect aObjRect( rObj.GetSnapRect() );
-                // If drawing object is a member of a group, the adjustment
-                // of the positioning and the alignment attributes has to
-                // be done for the top group object.
-                if ( rObj.GetUpGroup() )
-                {
-                    const SdrObject* pGroupObj = rObj.GetUpGroup();
-                    while ( pGroupObj->GetUpGroup() )
-                    {
-                        pGroupObj = pGroupObj->GetUpGroup();
-                    }
-                    // use geometry of drawing object
-                    aObjRect = pGroupObj->GetSnapRect();
-                }
-                SwTwips nXPosDiff(0L);
-                SwTwips nYPosDiff(0L);
-                switch ( eLayoutDir )
-                {
-                    case SwFrmFmt::HORI_L2R:
-                    {
-                        nXPosDiff = aObjRect.Left() - aOldObjRect.Left();
-                        nYPosDiff = aObjRect.Top() - aOldObjRect.Top();
-                    }
-                    break;
-                    case SwFrmFmt::HORI_R2L:
-                    {
-                        nXPosDiff = aOldObjRect.Right() - aObjRect.Right();
-                        nYPosDiff = aObjRect.Top() - aOldObjRect.Top();
-                    }
-                    break;
-                    case SwFrmFmt::VERT_R2L:
-                    {
-                        nXPosDiff = aObjRect.Top() - aOldObjRect.Top();
-                        nYPosDiff = aOldObjRect.Right() - aObjRect.Right();
-                    }
-                    break;
-                    default:
-                    {
-                        ASSERT( false,
-                                "<SwDrawContact::_Changed(..)> - unsupported layout direction" );
-                    }
-                }
-                SfxItemSet aSet( GetFmt()->GetDoc()->GetAttrPool(),
-                                 RES_VERT_ORIENT, RES_HORI_ORIENT, 0 );
-                const SwFmtVertOrient& rVert = GetFmt()->GetVertOrient();
-                if ( nYPosDiff != 0 )
-                {
-
-                    if ( rVert.GetRelationOrient() == text::RelOrientation::CHAR ||
-                         rVert.GetRelationOrient() == text::RelOrientation::TEXT_LINE )
-                    {
-                        nYPosDiff = -nYPosDiff;
-                    }
-                    aSet.Put( SwFmtVertOrient( rVert.GetPos()+nYPosDiff,
-                                               text::VertOrientation::NONE,
-                                               rVert.GetRelationOrient() ) );
-                }
-
-                const SwFmtHoriOrient& rHori = GetFmt()->GetHoriOrient();
-                if ( !bAnchoredAsChar && nXPosDiff != 0 )
-                {
-                    aSet.Put( SwFmtHoriOrient( rHori.GetPos()+nXPosDiff,
-                                               text::HoriOrientation::NONE,
-                                               rHori.GetRelationOrient() ) );
-                }
-
-                if ( nYPosDiff ||
-                     ( !bAnchoredAsChar && nXPosDiff != 0 ) )
-                {
-                    GetFmt()->GetDoc()->SetFlyFrmAttr( *(GetFmt()), aSet );
-                    // keep new object rectangle, to avoid multiple
-                    // changes of the attributes by multiple event from
-                    // the drawing layer - e.g. group objects and its members
-                    // --> OD 2004-09-29 #i34748# - use new method
-                    // <SwAnchoredDrawObject::SetLastObjRect(..)>.
-                    const_cast<SwAnchoredDrawObject*>(pAnchoredDrawObj)
-                                    ->SetLastObjRect( aObjRect.SVRect() );
-                }
-                else if ( aObjRect.SSize() != aOldObjRect.GetSize() )
-                {
-                    _InvalidateObjs();
-                    // --> OD 2004-11-11 #i35007# - notify anchor frame
-                    // of as-character anchored object
-                    if ( bAnchoredAsChar )
-                    {
-                        //-->Modified for i119654,2012.6.8
-                        SwFrm* pAnchorFrame = pAnchoredDrawObj
-                                              ? const_cast<SwAnchoredDrawObject*>( pAnchoredDrawObj )->AnchorFrm()
-                                              : NULL;
-                        if ( pAnchorFrame )
-                        {
-                            pAnchorFrame->Prepare( PREP_FLY_ATTR_CHG, GetFmt() );
-                        }
-                        //<--
-                    }
-                    // <--
-                }
-            }
-            // --> OD 2006-01-18 #129959#
-            // It reveals that the following code causes several defects -
-            // on copying or on ungrouping a group shape containing edge objects.
-            // Testing fix for #i53320# also reveal that the following code
-            // isn't necessary.
-//            // --> OD 2005-08-15 #i53320# - reset positioning attributes,
-//            // if anchored drawing object isn't yet positioned.
-//            else if ( pAnchoredDrawObj->NotYetPositioned() &&
-//                      static_cast<const SwDrawFrmFmt&>(pAnchoredDrawObj->GetFrmFmt()).IsPosAttrSet() )
-//            {
-//                const_cast<SwDrawFrmFmt&>(
-//                    static_cast<const SwDrawFrmFmt&>(pAnchoredDrawObj->GetFrmFmt()))
-//                        .ResetPosAttr();
-//            }
-//            // <--
-            // <--
-        }
-        break;
-		case SDRUSERCALL_CHGATTR:
-            if ( bNotify )
-            {
-                lcl_NotifyBackgroundOfObj( *this, rObj, pOldBoundRect );
-            }
 			break;
         default:
             break;
@@ -1547,21 +1056,6 @@ void SwDrawContact::_Changed( const SdrObject& rObj,
 
 namespace
 {
-    static const SwFmtAnchor* lcl_getAnchorFmt( const SfxPoolItem& _rItem )
-    {
-	    sal_uInt16 nWhich = _rItem.Which();
-        const SwFmtAnchor* pAnchorFmt = NULL;
-        if ( RES_ATTRSET_CHG == nWhich )
-	    {
-            static_cast<const SwAttrSetChg&>(_rItem).GetChgSet()->
-                GetItemState( RES_ANCHOR, sal_False, (const SfxPoolItem**)&pAnchorFmt );
-	    }
-        else if ( RES_ANCHOR == nWhich )
-        {
-            pAnchorFmt = &static_cast<const SwFmtAnchor&>(_rItem);
-        }
-        return pAnchorFmt;
-    }
 }
 
 /*************************************************************************
@@ -1620,86 +1114,6 @@ void SwDrawContact::Modify( const SfxPoolItem* pOld, const SfxPoolItem *pNew )
                         maAnchoredDrawObj.DrawObj()->notifyShapePropertyChange( ::svx::eTextShapeAnchorType );
                         // <--
                     }
-                }
-            }
-		}
-		else
-			DisconnectFromLayout();
-	}
-    // --> OD 2006-03-17 #i62875# - revised fix for issue #124157#
-    // no further notification, if not connected to Writer layout
-    else if ( maAnchoredDrawObj.GetAnchorFrm() &&
-              maAnchoredDrawObj.GetDrawObj()->GetUserCall() )
-    {
-        // --> OD 2004-07-01 #i28701# - on change of wrapping style, hell|heaven layer,
-        // or wrapping style influence an update of the <SwSortedObjs> list,
-        // the drawing object is registered in, has to be performed. This is triggered
-        // by the 1st parameter of method call <_InvalidateObjs(..)>.
-        if ( RES_SURROUND == nWhich ||
-             RES_OPAQUE == nWhich ||
-             RES_WRAP_INFLUENCE_ON_OBJPOS == nWhich ||
-             ( RES_ATTRSET_CHG == nWhich &&
-               ( SFX_ITEM_SET == ((SwAttrSetChg*)pNew)->GetChgSet()->GetItemState(
-                           RES_SURROUND, sal_False ) ||
-                 SFX_ITEM_SET == ((SwAttrSetChg*)pNew)->GetChgSet()->GetItemState(
-                           RES_OPAQUE, sal_False ) ||
-                 SFX_ITEM_SET == ((SwAttrSetChg*)pNew)->GetChgSet()->GetItemState(
-                           RES_WRAP_INFLUENCE_ON_OBJPOS, sal_False ) ) ) )
-        {
-            lcl_NotifyBackgroundOfObj( *this, *GetMaster(), 0L );
-            NotifyBackgrdOfAllVirtObjs( 0L );
-            _InvalidateObjs( true );
-        }
-        else if ( RES_UL_SPACE == nWhich || RES_LR_SPACE == nWhich ||
-                  RES_HORI_ORIENT == nWhich || RES_VERT_ORIENT == nWhich ||
-                  // --> OD 2004-07-01 #i28701# - add attribute 'Follow text flow'
-                  RES_FOLLOW_TEXT_FLOW == nWhich ||
-                  ( RES_ATTRSET_CHG == nWhich &&
-                    ( SFX_ITEM_SET == ((SwAttrSetChg*)pNew)->GetChgSet()->GetItemState(
-                                RES_LR_SPACE, sal_False ) ||
-                      SFX_ITEM_SET == ((SwAttrSetChg*)pNew)->GetChgSet()->GetItemState(
-                                RES_UL_SPACE, sal_False ) ||
-                      SFX_ITEM_SET == ((SwAttrSetChg*)pNew)->GetChgSet()->GetItemState(
-                                RES_HORI_ORIENT, sal_False ) ||
-                      SFX_ITEM_SET == ((SwAttrSetChg*)pNew)->GetChgSet()->GetItemState(
-                                RES_VERT_ORIENT, sal_False ) ||
-                      SFX_ITEM_SET == ((SwAttrSetChg*)pNew)->GetChgSet()->GetItemState(
-                                RES_FOLLOW_TEXT_FLOW, sal_False ) ) ) )
-        {
-            lcl_NotifyBackgroundOfObj( *this, *GetMaster(), 0L );
-            NotifyBackgrdOfAllVirtObjs( 0L );
-            _InvalidateObjs();
-        }
-        // --> OD 2004-10-26 #i35443#
-        else if ( RES_ATTRSET_CHG == nWhich )
-        {
-            lcl_NotifyBackgroundOfObj( *this, *GetMaster(), 0L );
-            NotifyBackgrdOfAllVirtObjs( 0L );
-            _InvalidateObjs();
-        }
-        // <--
-        else if ( RES_REMOVE_UNO_OBJECT == nWhich )
-        {
-            // nothing to do
-        }
-#if OSL_DEBUG_LEVEL > 1
-        else
-        {
-            ASSERT( false,
-                    "<SwDrawContact::Modify(..)> - unhandled attribute? - please inform od@openoffice.org" );
-        }
-#endif
-    }
-
-    // --> OD 2005-07-18 #i51474#
-    GetAnchoredObj( 0L )->ResetLayoutProcessBools();
-    // <--
-}
-
-// OD 2004-03-31 #i26791#
-// --> OD 2004-07-01 #i28701# - added parameter <_bUpdateSortedObjsList>
-void SwDrawContact::_InvalidateObjs( const bool _bUpdateSortedObjsList )
-{
     // invalidate position of existing 'virtual' drawing objects
     for ( std::list<SwDrawVirtObj*>::iterator aDisconnectIter = maDrawVirtObjs.begin();
           aDisconnectIter != maDrawVirtObjs.end();
@@ -1732,71 +1146,6 @@ void SwDrawContact::_InvalidateObjs( const bool _bUpdateSortedObjsList )
     // <--
 }
 
-/*************************************************************************
-|*
-|*	SwDrawContact::DisconnectFromLayout()
-|*
-|*	Ersterstellung		MA 09. Jan. 95
-|*	Letzte Aenderung	MA 25. Mar. 99
-|*
-|*************************************************************************/
-
-void SwDrawContact::DisconnectFromLayout( bool _bMoveMasterToInvisibleLayer )
-{
-    // OD 10.10.2003 #112299#
-    mbDisconnectInProgress = true;
-
-    // --> OD 2004-10-27 #i36181# - notify background of drawing object
-    if ( _bMoveMasterToInvisibleLayer &&
-         !(GetFmt()->GetDoc()->IsInDtor()) &&
-         GetAnchorFrm() )
-    {
-        const Rectangle aOldRect( maAnchoredDrawObj.GetObjRectWithSpaces().SVRect() );
-        lcl_NotifyBackgroundOfObj( *this, *GetMaster(), &aOldRect );
-        NotifyBackgrdOfAllVirtObjs( &aOldRect );
-    }
-    // <--
-
-    // OD 16.05.2003 #108784# - remove 'virtual' drawing objects from writer
-    // layout and from drawing page
-    for ( std::list<SwDrawVirtObj*>::iterator aDisconnectIter = maDrawVirtObjs.begin();
-          aDisconnectIter != maDrawVirtObjs.end();
-          ++aDisconnectIter )
-    {
-        SwDrawVirtObj* pDrawVirtObj = (*aDisconnectIter);
-        pDrawVirtObj->RemoveFromWriterLayout();
-        pDrawVirtObj->RemoveFromDrawingPage();
-    }
-
-    if ( maAnchoredDrawObj.GetAnchorFrm() )
-    {
-        maAnchoredDrawObj.AnchorFrm()->RemoveDrawObj( maAnchoredDrawObj );
-    }
-
-    if ( _bMoveMasterToInvisibleLayer && GetMaster() && GetMaster()->IsInserted() )
-	{
-		SdrViewIter aIter( GetMaster() );
-		for( SdrView* pView = aIter.FirstView(); pView;
-					pView = aIter.NextView() )
-        {
-			pView->MarkObj( GetMaster(), pView->GetSdrPageView(), sal_True );
-        }
-
-        // OD 25.06.2003 #108784# - Instead of removing 'master' object from
-        // drawing page, move the 'master' drawing object into the corresponding
-        // invisible layer.
-        {
-            //((SwFrmFmt*)GetRegisteredIn())->getIDocumentDrawModelAccess()->GetDrawModel()->GetPage(0)->
-            //                            RemoveObject( GetMaster()->GetOrdNum() );
-            // OD 21.08.2003 #i18447# - in order to consider group object correct
-            // use new method <SwDrawContact::MoveObjToInvisibleLayer(..)>
-            MoveObjToInvisibleLayer( GetMaster() );
-        }
-	}
-
-    // OD 10.10.2003 #112299#
-    mbDisconnectInProgress = false;
-}
 
 // OD 26.06.2003 #108784# - method to remove 'master' drawing object
 // from drawing page.
@@ -1857,27 +1206,6 @@ void SwDrawContact::DisconnectObjFromLayout( SdrObject* _pDrawObj )
     }
 }
 
-/*************************************************************************
-|*
-|*	SwDrawContact::ConnectToLayout()
-|*
-|*	Ersterstellung		MA 09. Jan. 95
-|*	Letzte Aenderung	MA 25. Mar. 99
-|*
-|*************************************************************************/
-SwTxtFrm* lcl_GetFlyInCntntAnchor( SwTxtFrm* _pProposedAnchorFrm,
-                                   const xub_StrLen _nTxtOfs )
-{
-    SwTxtFrm* pAct = _pProposedAnchorFrm;
-    SwTxtFrm* pTmp;
-    do
-    {
-        pTmp = pAct;
-        pAct = pTmp->GetFollow();
-    }
-    while( pAct && _nTxtOfs >= pAct->GetOfst() );
-    return pTmp;
-}
 
 void SwDrawContact::ConnectToLayout( const SwFmtAnchor* pAnch )
 {
@@ -2057,9 +1385,6 @@ void SwDrawContact::ConnectToLayout( const SwFmtAnchor* pAnch )
         default:
             ASSERT( sal_False, "Unknown Anchor." )
             break;
-    }
-    if ( GetAnchorFrm() )
-	{
         ::setContextWritingMode( maAnchoredDrawObj.DrawObj(), GetAnchorFrm() );
         // OD 2004-04-01 #i26791# - invalidate objects instead of direct positioning
         _InvalidateObjs();
@@ -2073,32 +1398,6 @@ void SwDrawContact::InsertMasterIntoDrawPage()
     {
         GetFmt()->getIDocumentDrawModelAccess()->GetDrawModel()->GetPage(0)
                 ->InsertObject( GetMaster(), GetMaster()->GetOrdNumDirect() );
-    }
-    GetMaster()->SetUserCall( this );
-}
-
-/*************************************************************************
-|*
-|*	SwDrawContact::FindPage(), ChkPage()
-|*
-|*	Ersterstellung		MA 21. Mar. 95
-|*	Letzte Aenderung	MA 19. Jul. 96
-|*
-|*************************************************************************/
-
-SwPageFrm* SwDrawContact::FindPage( const SwRect &rRect )
-{
-    // --> OD 2004-07-01 #i28701# - use method <GetPageFrm()>
-    SwPageFrm* pPg = GetPageFrm();
-    if ( !pPg && GetAnchorFrm() )
-        pPg = GetAnchorFrm()->FindPageFrm();
-	if ( pPg )
-		pPg = (SwPageFrm*)::FindPage( rRect, pPg );
-	return pPg;
-}
-
-void SwDrawContact::ChkPage()
-{
     // OD 10.10.2003 #112299#
     if ( mbDisconnectInProgress )
     {
@@ -2187,47 +1486,7 @@ namespace sdr
 {
 	namespace contact
 	{
-        class VOCOfDrawVirtObj : public ViewObjectContactOfSdrObj
-		{
-		protected:
-			// This method is responsible for creating the graphical visualisation data which is
-			// stored/cached in the local primitive. Default gets view-independent Primitive
-			// from the ViewContact using ViewContact::getViewIndependentPrimitive2DSequence(), takes care of
-			// visibility, handles glue and ghosted.
-			// This method will not handle included hierarchies and not check geometric visibility.
-			virtual drawinglayer::primitive2d::Primitive2DSequence createPrimitive2DSequence(const DisplayInfo& rDisplayInfo) const;
 
-        public:
-			VOCOfDrawVirtObj(ObjectContact& rObjectContact, ViewContact& rViewContact)
-            :   ViewObjectContactOfSdrObj(rObjectContact, rViewContact)
-            {
-            }
-
-			virtual ~VOCOfDrawVirtObj();
-		};
-
-		class VCOfDrawVirtObj : public ViewContactOfVirtObj
-		{
-        protected:
-			// Create a Object-Specific ViewObjectContact, set ViewContact and
-			// ObjectContact. Always needs to return something. Default is to create
-			// a standard ViewObjectContact containing the given ObjectContact and *this
-			virtual ViewObjectContact& CreateObjectSpecificViewObjectContact(ObjectContact& rObjectContact);
-
-        public:
-			// basic constructor, used from SdrObject.
-            VCOfDrawVirtObj(SwDrawVirtObj& rObj)
-            :   ViewContactOfVirtObj(rObj)
-            {
-            }
-			virtual ~VCOfDrawVirtObj();
-
-            // access to SwDrawVirtObj
-            SwDrawVirtObj& GetSwDrawVirtObj() const
-            {
-			    return (SwDrawVirtObj&)mrObject;
-            }
-		};
 	} // end of namespace contact
 } // end of namespace sdr
 
@@ -2344,18 +1603,8 @@ namespace sdr
 			    const drawinglayer::primitive2d::Primitive2DReference xReference(new drawinglayer::primitive2d::TransformPrimitive2D(aOffsetMatrix, xRetval));
                 xRetval = drawinglayer::primitive2d::Primitive2DSequence(&xReference, 1);
 		    }
-
-            return xRetval;
         }
 
-        VOCOfDrawVirtObj::~VOCOfDrawVirtObj()
-        {
-        }
-
-		ViewObjectContact& VCOfDrawVirtObj::CreateObjectSpecificViewObjectContact(ObjectContact& rObjectContact)
-        {
-			return *(new VOCOfDrawVirtObj(rObjectContact, *this));
-        }
 
         VCOfDrawVirtObj::~VCOfDrawVirtObj()
         {
@@ -2428,10 +1677,6 @@ const SwAnchoredObject* SwDrawVirtObj::GetAnchoredObj() const
     return &maAnchoredDrawObj;
 }
 
-SwAnchoredObject* SwDrawVirtObj::AnchoredObj()
-{
-    return &maAnchoredDrawObj;
-}
 
 const SwFrm* SwDrawVirtObj::GetAnchorFrm() const
 {
@@ -2439,11 +1684,6 @@ const SwFrm* SwDrawVirtObj::GetAnchorFrm() const
     return maAnchoredDrawObj.GetAnchorFrm();
 }
 
-SwFrm* SwDrawVirtObj::AnchorFrm()
-{
-    // OD 2004-03-29 #i26791# - use new member <maAnchoredDrawObj>
-    return maAnchoredDrawObj.AnchorFrm();
-}
 
 void SwDrawVirtObj::RemoveFromWriterLayout()
 {
@@ -2455,59 +1695,11 @@ void SwDrawVirtObj::RemoveFromWriterLayout()
     }
 }
 
-// --------------------------------------------------------------------
-// connection to writer layout: <AddToDrawingPage()>, <RemoveFromDrawingPage()>
-// --------------------------------------------------------------------
-void SwDrawVirtObj::AddToDrawingPage()
-{
-    // determine 'master'
-    SdrObject* pOrgMasterSdrObj = mrDrawContact.GetMaster();
-
-    // insert 'virtual' drawing object into page, set layer and user call.
-    SdrPage* pDrawPg;
-    // --> OD 2004-08-16 #i27030# - apply order number of referenced object
-    if ( 0 != ( pDrawPg = pOrgMasterSdrObj->GetPage() ) )
-    {
-        // --> OD 2004-08-16 #i27030# - apply order number of referenced object
-        pDrawPg->InsertObject( this, GetReferencedObj().GetOrdNum() );
-    }
-    else
-    {
-        pDrawPg = GetPage();
-        if ( pDrawPg )
-        {
-            pDrawPg->SetObjectOrdNum( GetOrdNumDirect(),
-                                      GetReferencedObj().GetOrdNum() );
-        }
-        else
-        {
-            SetOrdNum( GetReferencedObj().GetOrdNum() );
-        }
-    }
-    // <--
-    SetUserCall( &mrDrawContact );
-}
-
 void SwDrawVirtObj::RemoveFromDrawingPage()
 {
     SetUserCall( 0 );
     if ( GetPage() )
     {
-        GetPage()->RemoveObject( GetOrdNum() );
-    }
-}
-
-// is 'virtual' drawing object connected to writer layout and to drawing layer.
-bool SwDrawVirtObj::IsConnected() const
-{
-    bool bRetVal = GetAnchorFrm() &&
-                   ( GetPage() && GetUserCall() );
-
-    return bRetVal;
-}
-
-void SwDrawVirtObj::NbcSetAnchorPos(const Point& rPnt)
-{
     SdrObject::NbcSetAnchorPos( rPnt );
 }
 
@@ -2594,21 +1786,6 @@ SdrHdl* SwDrawVirtObj::GetHdl(sal_uInt32 nHdlNum) const
 	return pHdl;
 }
 
-SdrHdl* SwDrawVirtObj::GetPlusHdl(const SdrHdl& rHdl, sal_uInt16 nPlNum) const
-{
-	SdrHdl* pHdl = rRefObj.GetPlusHdl(rHdl, nPlNum);
-
-    if(pHdl)
-    {
-        pHdl->SetPos(pHdl->GetPos() + GetOffset());
-    }
-    else
-    {
-        OSL_ENSURE(false, "Got no SdrHdl(!)");
-    }
-
-	return pHdl;
-}
 
 void SwDrawVirtObj::NbcMove(const Size& rSiz)
 {
@@ -2637,15 +1814,6 @@ void SwDrawVirtObj::NbcShear(const Point& rRef, long nWink, double tn, FASTBOOL 
 {
     rRefObj.NbcShear(rRef - GetOffset(), nWink, tn, bVShear);
 	SetRectsDirty();
-}
-
-void SwDrawVirtObj::Move(const Size& rSiz)
-{
-    SdrObject::Move( rSiz );
-//    Rectangle aBoundRect0; if(pUserCall) aBoundRect0 = GetLastBoundRect();
-//    rRefObj.Move( rSiz );
-//    SetRectsDirty();
-//    SendUserCall(SDRUSERCALL_RESIZE, aBoundRect0);
 }
 
 void SwDrawVirtObj::Resize(const Point& rRef, const Fraction& xFact, const Fraction& yFact)
@@ -2713,24 +1881,11 @@ void SwDrawVirtObj::SetSnapRect(const Rectangle& rRect)
 	SendUserCall(SDRUSERCALL_RESIZE, aBoundRect0);
 }
 
-void SwDrawVirtObj::NbcSetSnapRect(const Rectangle& rRect)
-{
-	Rectangle aR(rRect);
-    aR -= GetOffset();
-	SetRectsDirty();
-	rRefObj.NbcSetSnapRect(aR);
-}
 
 const Rectangle& SwDrawVirtObj::GetLogicRect() const
 {
 	((SwDrawVirtObj*)this)->aSnapRect = rRefObj.GetLogicRect();
     ((SwDrawVirtObj*)this)->aSnapRect += GetOffset();
-
-	return aSnapRect;
-}
-
-void SwDrawVirtObj::SetLogicRect(const Rectangle& rRect)
-{
 	Rectangle aBoundRect0; if(pUserCall) aBoundRect0 = GetLastBoundRect();
 	Rectangle aR(rRect);
     aR -= GetOffset();
@@ -2757,22 +1912,12 @@ Point SwDrawVirtObj::GetSnapPoint(sal_uInt32 i) const
 
 Point SwDrawVirtObj::GetPoint(sal_uInt32 i) const
 {
-	return Point(rRefObj.GetPoint(i) + GetOffset());
-}
-
-void SwDrawVirtObj::NbcSetPoint(const Point& rPnt, sal_uInt32 i)
-{
 	Point aP(rPnt);
     aP -= GetOffset();
 	rRefObj.SetPoint(aP, i);
 	SetRectsDirty();
 }
 
-// #108784#
-FASTBOOL SwDrawVirtObj::HasTextEdit() const
-{
-	return rRefObj.HasTextEdit();
-}
 
 // OD 18.06.2003 #108784# - overloaded 'layer' methods for 'virtual' drawing
 // object to assure, that layer of 'virtual' object is the layer of the referenced
@@ -2800,10 +1945,5 @@ bool SwDrawVirtObj::supportsFullDrag() const
     return SdrVirtObj::supportsFullDrag();
 }
 
-SdrObject* SwDrawVirtObj::getFullDragClone() const
-{
-    // call parent
-    return SdrVirtObj::getFullDragClone();
-}
 
 // eof

@@ -76,42 +76,6 @@ SwChildWinWrapper::SwChildWinWrapper(Window *pParentWindow, sal_uInt16 nId) :
 	Beschreibung:
  --------------------------------------------------------------------*/
 
-IMPL_LINK( SwChildWinWrapper, UpdateHdl, void*, EMPTYARG )
-{
-	GetWindow()->Activate();	// Dialog aktualisieren
-
-	return 0;
-}
-
-/*--------------------------------------------------------------------
-	Beschreibung: Nach Dok-Wechsel Dialog neu initialisieren
- --------------------------------------------------------------------*/
-
-sal_Bool SwChildWinWrapper::ReInitDlg(SwDocShell *)
-{
-	sal_Bool bRet = sal_False;
-
-    if (m_pDocSh != GetOldDocShell())
-	{
-        m_aUpdateTimer.Stop();
-		bRet = sal_True;			// Sofortiges Update
-	}
-	else
-        m_aUpdateTimer.Start();
-
-	return bRet;
-}
-
-/*--------------------------------------------------------------------
-	Beschreibung:
- --------------------------------------------------------------------*/
-
-SfxChildWinInfo SwFldDlgWrapper::GetInfo() const
-{
-    SfxChildWinInfo aInfo = SfxChildWindow::GetInfo();
-    aInfo.aPos = GetWindow()->OutputToAbsoluteScreenPixel(aInfo.aPos);
-    return aInfo;
-}
 
 
 /*--------------------------------------------------------------------
@@ -164,40 +128,12 @@ SFX_IMPL_CHILDWINDOW(SwFldDataOnlyDlgWrapper, FN_INSERT_FIELD_DATA_ONLY)
 /* -----------------04.02.2003 14:17-----------------
  *
  * --------------------------------------------------*/
-SfxChildWinInfo SwFldDataOnlyDlgWrapper::GetInfo() const
-{
-    SfxChildWinInfo aInfo = SfxChildWindow::GetInfo();
-// prevent instantiation of dialog other than by calling
-// the mail merge dialog
-    aInfo.bVisible = sal_False;
-    return aInfo;
-}
-/* -----------------04.02.2003 14:17-----------------
- *
- * --------------------------------------------------*/
 SwFldDataOnlyDlgWrapper::SwFldDataOnlyDlgWrapper( Window* _pParent, sal_uInt16 nId,
                                     SfxBindings* pB,
                                     SfxChildWinInfo* pInfo )
     : SwChildWinWrapper( _pParent, nId )
 {
     SwAbstractDialogFactory* pFact = SwAbstractDialogFactory::Create();
-    DBG_ASSERT(pFact, "SwAbstractDialogFactory fail!");
-
-	AbstractSwFldDlg* pDlg = pFact->CreateSwFldDlg(pB, this, _pParent, DLG_FLD_INSERT );
-    DBG_ASSERT(pDlg, "Dialogdiet fail!");
-    pDlgInterface = pDlg;
-
-    pWindow = pDlg->GetWindow();
-	pDlg->ActivateDatabasePage();
-    pDlg->Start();
-    pDlg->Initialize( pInfo );
-    eChildAlignment = SFX_ALIGN_NOALIGNMENT;
-}
-/* -----------------04.02.2003 14:17-----------------
- * re-init after doc activation
- * --------------------------------------------------*/
-sal_Bool SwFldDataOnlyDlgWrapper::ReInitDlg(SwDocShell *pDocSh)
-{
     sal_Bool bRet;
     if ((bRet = SwChildWinWrapper::ReInitDlg(pDocSh)) == sal_True)  // Sofort aktualisieren, Dok-Wechsel
 	{

@@ -97,77 +97,23 @@ SwReaderWriterEntry aReaderWriter[] =
     SwReaderWriterEntry( 0,               &::GetASCWriter,  sal_True  )
 };
 
-Reader* SwReaderWriterEntry::GetReader()
-{
-    if ( pReader )
-        return pReader;
-    else if ( fnGetReader )
-    {
-        pReader = (*fnGetReader)();
-        return pReader;
-    }
-    return NULL;
-}
-
-void SwReaderWriterEntry::GetWriter( const String& rNm, const String& rBaseURL, WriterRef& xWrt ) const
-{
-    if ( fnGetWriter )
-        (*fnGetWriter)( rNm, rBaseURL, xWrt );
-    else
-        xWrt = WriterRef(0);
-}
-
-/*SwRead SwGetReaderSw3() // SW_DLLPUBLIC
-{
-        return ReadSw3;
-}
 */
 SwRead SwGetReaderXML() // SW_DLLPUBLIC
 {
         return ReadXML;
 }
 
-bool IsDocShellRegistered()
-{
-    return 0 != SwDocShell::_GetInterface();
-}
 
 inline void _SetFltPtr( sal_uInt16 rPos, SwRead pReader )
 {
         aReaderWriter[ rPos ].pReader = pReader;
 }
 
-void _InitFilter()
-{
-    _SetFltPtr( READER_WRITER_BAS, (ReadAscii = new AsciiReader) );
-    _SetFltPtr( READER_WRITER_HTML, (ReadHTML = new HTMLReader) );
-    _SetFltPtr( READER_WRITER_WW1, new WW1Reader );
-    _SetFltPtr( READER_WRITER_XML, (ReadXML = new XMLReader)  );
 
-#ifdef NEW_WW97_EXPORT
-    aReaderWriter[ READER_WRITER_WW1 ].fnGetWriter =  &::GetWW8Writer;
-    aReaderWriter[ READER_WRITER_WW5 ].fnGetWriter = &::GetWW8Writer;
-#endif
-
-    _SetFltPtr( READER_WRITER_TEXT_DLG, ReadAscii );
-    _SetFltPtr( READER_WRITER_TEXT, ReadAscii );
-}
-
-void _FinitFilter()
-{
-        // die Reader vernichten
-        for( sal_uInt16 n = 0; n < MAXFILTER; ++n )
-        {
-                SwReaderWriterEntry& rEntry = aReaderWriter[n];
-                if( rEntry.bDelReader && rEntry.pReader )
-                        delete rEntry.pReader, rEntry.pReader = NULL;
-        }
-}
 
 
 /* */
 
-namespace SwReaderWriter {
 
 Reader* GetReader( ReaderWriterEnum eReader )
 {
@@ -176,44 +122,12 @@ Reader* GetReader( ReaderWriterEnum eReader )
 
 void GetWriter( const String& rFltName, const String& rBaseURL, WriterRef& xRet )
 {
-        for( sal_uInt16 n = 0; n < MAXFILTER; ++n )
-                if( aFilterDetect[n].IsFilter( rFltName ) )
-                {
-            aReaderWriter[n].GetWriter( rFltName, rBaseURL, xRet );
-                        break;
-                }
-}
-
-SwRead GetReader( const String& rFltName )
-{
         SwRead pRead = 0;
         for( sal_uInt16 n = 0; n < MAXFILTER; ++n )
                 if( aFilterDetect[n].IsFilter( rFltName ) )
                 {
                         pRead = aReaderWriter[n].GetReader();
-                        // fuer einige Reader noch eine Sonderbehandlung:
-                        if ( pRead )
-                                pRead->SetFltName( rFltName );
-                        break;
-                }
-        return pRead;
-}
-
-} // namespace SwReaderWriter
-
-/* */
-
-/////////////// die Storage Reader/Writer ////////////////////////////////
-
-/*void GetSw3Writer( const String&, const String& rBaseURL, WriterRef& xRet )
-{
     DBG_ERROR( "Shouldn't happen!");
-        xRet = new Sw3Writer;
-}
-*/
-
-sal_uLong StgReader::OpenMainStream( SvStorageStreamRef& rRef, sal_uInt16& rBuffSize )
-{
         sal_uLong nRet = ERR_SWG_READ_ERROR;
         ASSERT( pStg, "wo ist mein Storage?" );
         const SfxFilter* pFltr = SwIoSystem::GetFilterOfFormat( aFltName );
@@ -224,13 +138,6 @@ sal_uLong StgReader::OpenMainStream( SvStorageStreamRef& rRef, sal_uInt16& rBuff
 
                 if( rRef.Is() )
                 {
-                        if( SVSTREAM_OK == rRef->GetError() )
-                        {
-                                sal_uInt16 nOld = rRef->GetBufferSize();
-                                rRef->SetBufferSize( rBuffSize );
-                                rBuffSize = nOld;
-                                nRet = 0;
-                        }
                         else
                                 nRet = rRef->GetError();
                 }
@@ -614,271 +521,18 @@ void SwRelNumRuleSpaces::SetNumLSpace( SwTxtNode& rNd, const SwNumRule& rRule )
 /* */
 
 
-void CalculateFlySize(SfxItemSet& rFlySet, const SwNodeIndex& rAnchor,
-        SwTwips nPageWidth)
-{
-        const SfxPoolItem* pItem = 0;
-        if( SFX_ITEM_SET != rFlySet.GetItemState( RES_FRM_SIZE, sal_True, &pItem ) ||
-                MINFLY > ((SwFmtFrmSize*)pItem)->GetWidth() )
-        {
-                SwFmtFrmSize aSz((SwFmtFrmSize&)rFlySet.Get(RES_FRM_SIZE, sal_True));
-                if (pItem)
-                        aSz = (SwFmtFrmSize&)(*pItem);
 
-                SwTwips nWidth;
-                // dann die Breite des Flys selbst bestimmen. Ist eine Tabelle
-                // defininiert, dann benutze deren Breite, sonst die Breite der
-                // Seite
-                const SwTableNode* pTblNd = rAnchor.GetNode().FindTableNode();
-                if( pTblNd )
-                        nWidth = pTblNd->GetTable().GetFrmFmt()->GetFrmSize().GetWidth();
-                else
-                        nWidth = nPageWidth;
-
-                const SwNodeIndex* pSttNd = ((SwFmtCntnt&)rFlySet.Get( RES_CNTNT )).
-                                                                        GetCntntIdx();
-                if( pSttNd )
-                {
-                        sal_Bool bOnlyOneNode = sal_True;
-                        sal_uLong nMinFrm = 0;
-                        sal_uLong nMaxFrm = 0;
-                        SwTxtNode* pFirstTxtNd = 0;
-                        SwNodeIndex aIdx( *pSttNd, 1 );
-                        SwNodeIndex aEnd( *pSttNd->GetNode().EndOfSectionNode() );
-                        while( aIdx < aEnd )
-                        {
-                                SwTxtNode *pTxtNd = aIdx.GetNode().GetTxtNode();
-                                if( pTxtNd )
-                                {
-                                        if( !pFirstTxtNd )
-                                                pFirstTxtNd = pTxtNd;
-                                        else if( pFirstTxtNd != pTxtNd )
-                                        {
-                                                // forget it
-                                                bOnlyOneNode = sal_False;
-                                                break;
-                                        }
-
-                                        sal_uLong nAbsMinCnts;
-                                        pTxtNd->GetMinMaxSize( aIdx.GetIndex(), nMinFrm,
-                                                                                        nMaxFrm, nAbsMinCnts );
-                                }
-                                aIdx++;
-                        }
-
-                        if( bOnlyOneNode )
-                        {
-                                if( nMinFrm < MINLAY && pFirstTxtNd )
-                                {
-                                        // if the first node dont contained any content, then
-                                        // insert one char in it calc again and delete once again
-                                        SwIndex aNdIdx( pFirstTxtNd );
-                    pFirstTxtNd->InsertText( String::CreateFromAscii(
-                            RTL_CONSTASCII_STRINGPARAM( "MM" )), aNdIdx );
-                                        sal_uLong nAbsMinCnts;
-                                        pFirstTxtNd->GetMinMaxSize( pFirstTxtNd->GetIndex(),
-                                                                                        nMinFrm, nMaxFrm, nAbsMinCnts );
-                                        aNdIdx -= 2;
-                    pFirstTxtNd->EraseText( aNdIdx, 2 );
-                }
-
-                                // Umrandung und Abstand zum Inhalt beachten
-                                const SvxBoxItem& rBoxItem = (SvxBoxItem&)rFlySet.Get( RES_BOX );
-                                sal_uInt16 nLine = BOX_LINE_LEFT;
-                                for( int i = 0; i < 2; ++i )
-                                {
-                                        const SvxBorderLine* pLn = rBoxItem.GetLine( nLine );
-                                        if( pLn )
-                                        {
-                                                sal_uInt16 nWidthTmp = pLn->GetOutWidth() + pLn->GetInWidth();
-                        nWidthTmp = nWidthTmp + rBoxItem.GetDistance( nLine );
-                                                nMinFrm += nWidthTmp;
-                                                nMaxFrm += nWidthTmp;
-                                        }
-                                        nLine = BOX_LINE_RIGHT;
-                                }
-
-                                // Mindestbreite fuer Inhalt einhalten
-                                if( nMinFrm < MINLAY )
-                                        nMinFrm = MINLAY;
-                                if( nMaxFrm < MINLAY )
-                                        nMaxFrm = MINLAY;
-
-                                if( nWidth > (sal_uInt16)nMaxFrm )
-                                        nWidth = nMaxFrm;
-                                else if( nWidth > (sal_uInt16)nMinFrm )
-                                        nWidth = nMinFrm;
-                        }
-                }
-
-                if( MINFLY > nWidth )
-                        nWidth = MINFLY;
-
-                aSz.SetWidth( nWidth );
-                if( MINFLY > aSz.GetHeight() )
-                        aSz.SetHeight( MINFLY );
-                rFlySet.Put( aSz );
-        }
-        else if( MINFLY > ((SwFmtFrmSize*)pItem)->GetHeight() )
-        {
-                SwFmtFrmSize aSz( *(SwFmtFrmSize*)pItem );
-                aSz.SetHeight( MINFLY );
-                rFlySet.Put( aSz );
-        }
-}
-
-/* */
-struct CharSetNameMap
-{
-    rtl_TextEncoding eCode;
-    const sal_Char* pName;
-};
 
 const CharSetNameMap *GetCharSetNameMap()
 {
     static const CharSetNameMap aMapArr[] =
     {
 #   define IMPLENTRY(X) { RTL_TEXTENCODING_##X, "" #X "" }
-        IMPLENTRY(DONTKNOW),
-        IMPLENTRY(MS_1252),
-        IMPLENTRY(APPLE_ROMAN),
-        IMPLENTRY(IBM_437),
-        IMPLENTRY(IBM_850),
-        IMPLENTRY(IBM_860),
-        IMPLENTRY(IBM_861),
-        IMPLENTRY(IBM_863),
-        IMPLENTRY(IBM_865),
-        IMPLENTRY(SYMBOL),
-        IMPLENTRY(ASCII_US),
-        IMPLENTRY(ISO_8859_1),
-        IMPLENTRY(ISO_8859_2),
-        IMPLENTRY(ISO_8859_3),
-        IMPLENTRY(ISO_8859_4),
-        IMPLENTRY(ISO_8859_5),
-        IMPLENTRY(ISO_8859_6),
-        IMPLENTRY(ISO_8859_7),
-        IMPLENTRY(ISO_8859_8),
-        IMPLENTRY(ISO_8859_9),
-        IMPLENTRY(ISO_8859_14),
-        IMPLENTRY(ISO_8859_15),
-        IMPLENTRY(IBM_737),
-        IMPLENTRY(IBM_775),
-        IMPLENTRY(IBM_852),
-        IMPLENTRY(IBM_855),
-        IMPLENTRY(IBM_857),
-        IMPLENTRY(IBM_862),
-        IMPLENTRY(IBM_864),
-        IMPLENTRY(IBM_866),
-        IMPLENTRY(IBM_869),
-        IMPLENTRY(MS_874),
-        IMPLENTRY(MS_1250),
-        IMPLENTRY(MS_1251),
-        IMPLENTRY(MS_1253),
-        IMPLENTRY(MS_1254),
-        IMPLENTRY(MS_1255),
-        IMPLENTRY(MS_1256),
-        IMPLENTRY(MS_1257),
-        IMPLENTRY(MS_1258),
-        IMPLENTRY(APPLE_ARABIC),
-        IMPLENTRY(APPLE_CENTEURO),
-        IMPLENTRY(APPLE_CROATIAN),
-        IMPLENTRY(APPLE_CYRILLIC),
-        IMPLENTRY(APPLE_DEVANAGARI),
-        IMPLENTRY(APPLE_FARSI),
-        IMPLENTRY(APPLE_GREEK),
-        IMPLENTRY(APPLE_GUJARATI),
-        IMPLENTRY(APPLE_GURMUKHI),
-        IMPLENTRY(APPLE_HEBREW),
-        IMPLENTRY(APPLE_ICELAND),
-        IMPLENTRY(APPLE_ROMANIAN),
-        IMPLENTRY(APPLE_THAI),
-        IMPLENTRY(APPLE_TURKISH),
-        IMPLENTRY(APPLE_UKRAINIAN),
-        IMPLENTRY(APPLE_CHINSIMP),
-        IMPLENTRY(APPLE_CHINTRAD),
-        IMPLENTRY(APPLE_JAPANESE),
-        IMPLENTRY(APPLE_KOREAN),
-        IMPLENTRY(MS_932),
-        IMPLENTRY(MS_936),
-        IMPLENTRY(MS_949),
-        IMPLENTRY(MS_950),
-        IMPLENTRY(SHIFT_JIS),
-        IMPLENTRY(GB_2312),
-        IMPLENTRY(GBT_12345),
-        IMPLENTRY(GBK),
-        IMPLENTRY(BIG5),
-        IMPLENTRY(EUC_JP),
-        IMPLENTRY(EUC_CN),
-        IMPLENTRY(EUC_TW),
-        IMPLENTRY(ISO_2022_JP),
-        IMPLENTRY(ISO_2022_CN),
-        IMPLENTRY(KOI8_R),
-        IMPLENTRY(KOI8_U),
-        IMPLENTRY(UTF7),
-        IMPLENTRY(UTF8),
-        IMPLENTRY(ISO_8859_10),
-        IMPLENTRY(ISO_8859_13),
-        IMPLENTRY(EUC_KR),
-        IMPLENTRY(ISO_2022_KR),
-        IMPLENTRY(JIS_X_0201),
-        IMPLENTRY(JIS_X_0208),
-        IMPLENTRY(JIS_X_0212),
-        IMPLENTRY(MS_1361),
-        IMPLENTRY(GB_18030),
-        IMPLENTRY(BIG5_HKSCS),
-        IMPLENTRY(TIS_620),
-        IMPLENTRY(PT154),
-        IMPLENTRY(UCS4),
-        IMPLENTRY(UCS2),
-        IMPLENTRY(UNICODE),
-        {0,0}       //Last
     };
     return &aMapArr[0];
 }
-/*
- Get a rtl_TextEncoding from its name
- */
-rtl_TextEncoding CharSetFromName(const String& rChrSetStr)
-{
-    const CharSetNameMap *pStart = GetCharSetNameMap();
-    rtl_TextEncoding nRet = pStart->eCode;
-
-    for(const CharSetNameMap *pMap = pStart; pMap->pName; ++pMap)
-    {
-        if(rChrSetStr.EqualsIgnoreCaseAscii(pMap->pName))
-        {
-            nRet = pMap->eCode;
-            break;
-        }
-    }
-
-    ASSERT(nRet != pStart->eCode, "TXT: That was an unknown language!");
-
-        return nRet;
-}
 
 
-/*
- Get the String name of an rtl_TextEncoding
- */
-String NameFromCharSet(rtl_TextEncoding nChrSet)
-{
-    const CharSetNameMap *pStart = GetCharSetNameMap();
-    const char *pRet = pStart->pName;
-
-    for(const CharSetNameMap *pMap = pStart; pMap->pName; ++pMap)
-    {
-        if (nChrSet == pMap->eCode)
-        {
-            pRet = pMap->pName;
-            break;
-        }
-    }
-
-    ASSERT(pRet != pStart->pName, "TXT: That was an unknown language!");
-
-    return String::CreateFromAscii(pRet);
-}
 
 // for the automatic conversion (mail/news/...)
 // The user data contains the options for the ascii import/export filter.
@@ -928,20 +582,6 @@ void SwAsciiOptions::WriteUserData( String& rStr )
         // 1. charset
         rStr = NameFromCharSet(eCharSet);
         rStr += ',';
-
-        // 2. LineEnd
-        switch(eCRLF_Flag)
-        {
-        case LINEEND_CRLF:
-            rStr.AppendAscii( "CRLF" );
-            break;
-        case LINEEND_CR:
-            rStr.AppendAscii(  "CR" );
-            break;
-        case LINEEND_LF:
-            rStr.AppendAscii(  "LF" );
-            break;
-        }
         rStr += ',';
 
         // 3. Fontname
@@ -952,15 +592,6 @@ void SwAsciiOptions::WriteUserData( String& rStr )
         if (nLanguage)
         {
         rtl::OUString sTmp = MsLangId::convertLanguageToIsoString( nLanguage );
-        rStr += (String)sTmp;
-        }
-        rStr += ',';
-}
-
-extern "C" { static void SAL_CALL thisModule() {} }
-
-static oslGenericFunction GetMswordLibSymbol( const char *pSymbol )
-{
     static ::osl::Module aModule;
         static sal_Bool bLoaded = sal_False;
     static ::rtl::OUString aLibName( RTL_CONSTASCII_USTRINGPARAM( SVLIBRARY( "msword" ) ) );
@@ -971,15 +602,6 @@ static oslGenericFunction GetMswordLibSymbol( const char *pSymbol )
     return NULL;
 }
 
-Reader* GetRTFReader()
-{
-    FnGetReader pFunction = reinterpret_cast<FnGetReader>( GetMswordLibSymbol( "ImportRTF" ) );
-
-    if ( pFunction )
-        return (*pFunction)();
-
-    return NULL;
-}
 
 void GetRTFWriter( const String& rFltName, const String& rBaseURL, WriterRef& xRet )
 {
@@ -991,25 +613,7 @@ void GetRTFWriter( const String& rFltName, const String& rBaseURL, WriterRef& xR
         xRet = WriterRef(0);
 }
 
-Reader* GetWW8Reader()
-{
-    FnGetReader pFunction = reinterpret_cast<FnGetReader>( GetMswordLibSymbol( "ImportDOC" ) );
 
-    if ( pFunction )
-        return (*pFunction)();
-
-    return NULL;
-}
-
-void GetWW8Writer( const String& rFltName, const String& rBaseURL, WriterRef& xRet )
-{
-    FnGetWriter pFunction = reinterpret_cast<FnGetWriter>( GetMswordLibSymbol( "ExportDOC" ) );
-
-    if ( pFunction )
-        (*pFunction)( rFltName, rBaseURL, xRet );
-    else
-        xRet = WriterRef(0);
-}
 
 typedef sal_uLong ( __LOADONCALLAPI *SaveOrDel )( SfxObjectShell&, SotStorage&, sal_Bool, const String& );
 typedef sal_uLong ( __LOADONCALLAPI *GetSaveWarning )( SfxObjectShell& );

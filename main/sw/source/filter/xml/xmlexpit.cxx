@@ -263,52 +263,10 @@ void SvXMLExportItemMapper::exportElementItems(
 		rExport.IgnorableWhitespace();
 }
 
-/** returns the item with the givin WhichId from the given ItemSet if its
-    set or its default item if its not set and the XML_EXPORT_FLAG_DEEP
-	is set in the flags
-*/
-const SfxPoolItem* SvXMLExportItemMapper::GetItem( const SfxItemSet& rSet,
-												   sal_uInt16 nWhichId,
-												   sal_uInt16 nFlags )
-{
-	// first get item from itemset
-	const SfxPoolItem* pItem;
-	SfxItemState eState =
-		rSet.GetItemState( nWhichId,
-						   ( nFlags & XML_EXPORT_FLAG_DEEP ) != 0,
-						   &pItem );
-
-	if( SFX_ITEM_SET == eState )
-	{
-		return pItem;
-	}
-	else if( (nFlags & XML_EXPORT_FLAG_DEFAULTS) != 0 &&
-			  SFX_WHICH_MAX > nWhichId )
-	{
-		// if its not set, try the pool if we export defaults
-		return &rSet.GetPool()->GetDefaultItem(nWhichId);
-	}
-	else
-	{
-		return NULL;
-	}
-}
 
 SvXMLExportItemMapper::SvXMLExportItemMapper( SvXMLItemMapEntriesRef rMapEntries )
 {
 	mrMapEntries = rMapEntries;
-}
-
-SvXMLExportItemMapper::~SvXMLExportItemMapper()
-{
-}
-
-void SvXMLExportItemMapper::exportXML( SvXMLExport& rExport,
-					const SfxItemSet& rSet,
-					const SvXMLUnitConverter& rUnitConverter,
-					XMLTokenEnum ePropToken,
-					sal_uInt16 nFlags ) const
-{
 	SvUShorts aIndexArray;
 
 	exportXML( rExport, rExport.GetAttrList(), rSet, rUnitConverter,

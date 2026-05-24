@@ -76,13 +76,3 @@ SwFontAccess::SwFontAccess( const void *pOwn, ViewShell *pSh ) :
 {
 }
 
-SwFontObj *SwFontAccess::Get( )
-{
-	return (SwFontObj *) SwCacheAccess::Get( );
-}
-
-SwCacheObj *SwFontAccess::NewObj( )
-{
-	((SwTxtFmtColl*)pOwner)->SetInSwFntCache( sal_True );
-	return new SwFontObj( pOwner, pShell );
-}

@@ -79,34 +79,6 @@ SwMailMergePrepareMergePage::SwMailMergePrepareMergePage( SwMailMergeWizard* _pP
 #ifdef MSC
 #pragma warning (default : 4355)
 #endif
-    m_pWizard(_pParent)
-{
-    FreeResource();
-    m_aEditPB.SetClickHdl( LINK( this, SwMailMergePrepareMergePage, EditDocumentHdl_Impl));
-    Link aMoveLink(LINK( this, SwMailMergePrepareMergePage, MoveHdl_Impl));
-    m_aFirstPB.SetClickHdl( aMoveLink );
-    m_aPrevPB.SetClickHdl( aMoveLink );
-    m_aNextPB.SetClickHdl( aMoveLink );
-    m_aLastPB.SetClickHdl( aMoveLink );
-    m_aRecordED.SetActionHdl( aMoveLink );
-    m_ExcludeCB.SetClickHdl(LINK(this, SwMailMergePrepareMergePage, ExcludeHdl_Impl));
-    aMoveLink.Call(&m_aRecordED);
-}
-/*-- 02.04.2004 16:42:49---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-SwMailMergePrepareMergePage::~SwMailMergePrepareMergePage()
-{
-}
-/*-- 13.05.2004 15:36:48---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-IMPL_LINK( SwMailMergePrepareMergePage, EditDocumentHdl_Impl, PushButton*, EMPTYARG)
-{
-    m_pWizard->SetRestartPage(MM_PREPAREMERGEPAGE);
-    m_pWizard->EndDialog(RET_EDIT_DOC);
-    return 0;
-}
 /*-- 27.05.2004 14:16:37---------------------------------------------------
 
   -----------------------------------------------------------------------*/
@@ -170,13 +142,6 @@ IMPL_LINK( SwMailMergePrepareMergePage, MoveHdl_Impl, void*, pCtrl)
 }
 /*-- 27.05.2004 14:46:28---------------------------------------------------
 
-  -----------------------------------------------------------------------*/
-IMPL_LINK( SwMailMergePrepareMergePage, ExcludeHdl_Impl, CheckBox*, pBox)
-{
-    SwMailMergeConfigItem& rConfigItem = m_pWizard->GetConfigItem();
-    rConfigItem.ExcludeRecord( rConfigItem.GetResultSetPosition(), pBox->IsChecked());
-    return 0;
-};
 /*-- 18.08.2004 10:36:25---------------------------------------------------
 
   -----------------------------------------------------------------------*/
@@ -190,11 +155,5 @@ void  SwMailMergePrepareMergePage::ActivatePage()
 sal_Bool  SwMailMergePrepareMergePage::commitPage( ::svt::WizardTypes::CommitPageReason _eReason )
 {
     SwMailMergeConfigItem& rConfigItem = m_pWizard->GetConfigItem();
-    if(::svt::WizardTypes::eTravelForward == _eReason && !rConfigItem.IsMergeDone())
-    {
-        m_pWizard->CreateTargetDocument();
-        m_pWizard->SetRestartPage(MM_MERGEPAGE);
-        m_pWizard->EndDialog(RET_TARGET_CREATED);
-    }
     return sal_True;
 }

@@ -61,42 +61,6 @@ SwCustomizeAddressListDialog::SwCustomizeAddressListDialog(
 #ifdef MSC
 #pragma warning (default : 4355)
 #endif
-    m_pNewData( new SwCSVData(rOldData))
-{
-    FreeResource();
-    m_aFieldsLB.SetSelectHdl(LINK(this, SwCustomizeAddressListDialog, ListBoxSelectHdl_Impl));
-    Link aAddRenameLk = LINK(this, SwCustomizeAddressListDialog, AddRenameHdl_Impl );
-    m_aAddPB.SetClickHdl(aAddRenameLk);
-    m_aRenamePB.SetClickHdl(aAddRenameLk);
-    m_aDeletePB.SetClickHdl(LINK(this, SwCustomizeAddressListDialog, DeleteHdl_Impl ));
-    Link aUpDownLk = LINK(this, SwCustomizeAddressListDialog, UpDownHdl_Impl);
-    m_aUpPB.SetClickHdl(aUpDownLk);
-    m_aDownPB.SetClickHdl(aUpDownLk);
-
-    ::std::vector< ::rtl::OUString >::iterator aHeaderIter;
-
-    for(aHeaderIter = m_pNewData->aDBColumnHeaders.begin();
-                aHeaderIter != m_pNewData->aDBColumnHeaders.end(); ++aHeaderIter)
-        m_aFieldsLB.InsertEntry(*aHeaderIter);
-
-    m_aFieldsLB.SelectEntryPos(0);
-    UpdateButtons();
-}
-/*-- 13.04.2004 14:34:07---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-SwCustomizeAddressListDialog::~SwCustomizeAddressListDialog()
-{
-}
-
-/*-- 12.08.2004 12:58:00---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-IMPL_LINK(SwCustomizeAddressListDialog, ListBoxSelectHdl_Impl, ListBox*, EMPTYARG)
-{
-    UpdateButtons();
-    return 0;
-}
 /*-- 13.04.2004 15:02:14---------------------------------------------------
 
   -----------------------------------------------------------------------*/
@@ -206,11 +170,6 @@ void SwCustomizeAddressListDialog::UpdateButtons()
 }
 /*-- 19.04.2004 14:51:49---------------------------------------------------
 
-  -----------------------------------------------------------------------*/
-SwCSVData*    SwCustomizeAddressListDialog::GetNewData()
-{
-    return m_pNewData;
-}
 
 /*-- 13.04.2004 13:48:41---------------------------------------------------
 
@@ -229,42 +188,7 @@ SwAddRenameEntryDialog::SwAddRenameEntryDialog(
 #ifdef MSC
 #pragma warning (default : 4355)
 #endif
-    m_rCSVHeader(rCSVHeader)
-{
-    if(bRename)
-        SetText(String(SW_RES(ST_RENAME_TITLE)));
-    else
-        m_aOK.SetText(String(SW_RES(ST_ADD_BUTTON)));
-    FreeResource();
-    m_aFieldNameED.SetModifyHdl(LINK(this, SwAddRenameEntryDialog, ModifyHdl_Impl));
-    ModifyHdl_Impl( &m_aFieldNameED );
-}
 /*-- 13.04.2004 13:48:41---------------------------------------------------
 
-  -----------------------------------------------------------------------*/
-SwAddRenameEntryDialog::~SwAddRenameEntryDialog()
-{
-}
 /*-- 19.04.2004 15:31:34---------------------------------------------------
 
-  -----------------------------------------------------------------------*/
-IMPL_LINK(SwAddRenameEntryDialog, ModifyHdl_Impl, Edit*, pEdit)
-{
-    ::rtl::OUString sEntry = pEdit->GetText();
-    sal_Bool bFound = sEntry.getLength() ? sal_False : sal_True;
-
-    if(!bFound)
-    {
-        ::std::vector< ::rtl::OUString >::const_iterator aHeaderIter;
-        for(aHeaderIter = m_rCSVHeader.begin();
-                    aHeaderIter != m_rCSVHeader.end();
-                    ++aHeaderIter)
-            if(*aHeaderIter == sEntry)
-            {
-                bFound = sal_True;
-                break;
-            }
-    }
-    m_aOK.Enable(!bFound);
-    return 0;
-}

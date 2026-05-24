@@ -40,73 +40,8 @@ namespace css = ::com::sun::star;
 
     helper class for FinalThreadManager
 
-    @author OD
-*/
-class CancelJobsThread : public osl::Thread
-{
-    public:
-        CancelJobsThread( std::list< css::uno::Reference< css::util::XCancellable > > aJobs )
-            : osl::Thread(),
-              maMutex(),
-              maJobs( aJobs ),
-              mbAllJobsCancelled( false ),
-              mbStopped( false )
-        {
-        }
 
-        virtual ~CancelJobsThread() {}
 
-        void addJobs( std::list< css::uno::Reference< css::util::XCancellable > >& rJobs );
-
-        bool allJobsCancelled() const;
-
-        void stopWhenAllJobsCancelled();
-
-    private:
-
-        bool existJobs() const;
-
-        css::uno::Reference< css::util::XCancellable > getNextJob();
-
-        bool stopped() const;
-
-        virtual void SAL_CALL run();
-
-        mutable osl::Mutex maMutex;
-
-        std::list< css::uno::Reference< css::util::XCancellable > > maJobs;
-
-        bool mbAllJobsCancelled;
-        bool mbStopped;
-};
-
-void CancelJobsThread::addJobs( std::list< css::uno::Reference< css::util::XCancellable > >& rJobs )
-{
-    osl::MutexGuard aGuard(maMutex);
-
-    maJobs.insert( maJobs.end(), rJobs.begin(), rJobs.end() );
-    mbAllJobsCancelled = !maJobs.empty();
-}
-
-bool CancelJobsThread::existJobs() const
-{
-    osl::MutexGuard aGuard(maMutex);
-
-    return !maJobs.empty();
-}
-
-bool CancelJobsThread::allJobsCancelled() const
-{
-    osl::MutexGuard aGuard(maMutex);
-
-    return maJobs.empty() && mbAllJobsCancelled;
-}
-void CancelJobsThread::stopWhenAllJobsCancelled()
-{
-    osl::MutexGuard aGuard(maMutex);
-
-    mbStopped = true;
-}
 
 css::uno::Reference< css::util::XCancellable > CancelJobsThread::getNextJob()
 {
@@ -160,42 +95,6 @@ void SAL_CALL CancelJobsThread::run()
 
     helper class for FinalThreadManager
 
-    @author OD
-*/
-class TerminateOfficeThread : public osl::Thread
-{
-    public:
-        TerminateOfficeThread( CancelJobsThread& rCancelJobsThread,
-                               css::uno::Reference< css::uno::XComponentContext > const & xContext )
-            : osl::Thread(),
-              maMutex(),
-              mrCancelJobsThread( rCancelJobsThread ),
-              mbStopOfficeTermination( false ),
-              mxContext( xContext )
-        {
-        }
-
-        virtual ~TerminateOfficeThread() {}
-
-        void StopOfficeTermination();
-
-    private:
-
-        virtual void SAL_CALL run();
-        virtual void SAL_CALL onTerminated();
-
-        bool OfficeTerminationStopped();
-
-        void PerformOfficeTermination();
-
-        osl::Mutex maMutex;
-
-        const CancelJobsThread& mrCancelJobsThread;
-
-        bool mbStopOfficeTermination;
-
-        css::uno::Reference< css::uno::XComponentContext > mxContext;
-};
 
 void TerminateOfficeThread::StopOfficeTermination()
 {
@@ -236,18 +135,6 @@ void TerminateOfficeThread::PerformOfficeTermination()
             ::rtl::OUString( RTL_CONSTASCII_USTRINGPARAM("com.sun.star.frame.Desktop") ),
             mxContext ),
         css::uno::UNO_QUERY );
-    if ( !xTasksSupplier.is() )
-    {
-        ASSERT( false, "<TerminateOfficeThread::PerformOfficeTermination()> - no XFramesSupplier!" );
-        return;
-    }
-
-    css::uno::Reference< css::container::XElementAccess > xList( xTasksSupplier->getFrames(), css::uno::UNO_QUERY );
-    if ( !xList.is() )
-    {
-        ASSERT( false, "<TerminateOfficeThread::PerformOfficeTermination()> - no XElementAccess!" );
-        return;
-    }
 
     if ( !xList->hasElements() )
     {
@@ -263,29 +150,6 @@ void SAL_CALL TerminateOfficeThread::onTerminated()
 {
     if ( OfficeTerminationStopped() )
     {
-        delete this;
-    }
-}
-
-
-/** class FinalThreadManager
-
-    @author OD
-*/
-FinalThreadManager::FinalThreadManager(css::uno::Reference< css::uno::XComponentContext > const & context)
-    : m_xContext(context),
-      maMutex(),
-      maThreads(),
-      mpCancelJobsThread( 0 ),
-      mpTerminateOfficeThread( 0 ),
-      mpPauseThreadStarting( 0 ),
-      mbRegisteredAtDesktop( false )
-{
-
-}
-
-void FinalThreadManager::registerAsListenerAtDesktop()
-{
     css::uno::Reference< css::frame::XDesktop > xDesktop(
         m_xContext->getServiceManager()->createInstanceWithContext(
             ::rtl::OUString( RTL_CONSTASCII_USTRINGPARAM("com.sun.star.frame.Desktop") ),
@@ -521,19 +385,7 @@ void SAL_CALL FinalThreadManager::disposing( const css::lang::EventObject& ) thr
 // component helper namespace
 namespace comp_FinalThreadManager {
 
-    ::rtl::OUString SAL_CALL _getImplementationName()
-    {
-        return ::rtl::OUString(RTL_CONSTASCII_USTRINGPARAM(
-            "com.sun.star.util.comp.FinalThreadManager"));
-    }
 
-    css::uno::Sequence< ::rtl::OUString > SAL_CALL _getSupportedServiceNames()
-    {
-        css::uno::Sequence< ::rtl::OUString > s(1);
-        s[0] = ::rtl::OUString(RTL_CONSTASCII_USTRINGPARAM(
-            "com.sun.star.util.JobManager"));
-        return s;
-    }
 
     css::uno::Reference< css::uno::XInterface > SAL_CALL _create(
         const css::uno::Reference< css::uno::XComponentContext > & context)

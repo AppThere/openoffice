@@ -49,57 +49,6 @@
 
 using namespace com::sun::star;
 
-SwFlyFrm *SwFEShell::FindFlyFrm( const uno::Reference < embed::XEmbeddedObject >& xObj ) const
-{
-	SwFlyFrm *pFly = FindFlyFrm();
-	if ( pFly && pFly->Lower() && pFly->Lower()->IsNoTxtFrm() )
-	{
-		SwOLENode *pNd = ((SwNoTxtFrm*)pFly->Lower())->GetNode()->GetOLENode();
-        if ( !pNd || pNd->GetOLEObj().GetOleRef() != xObj )
-			pFly = 0;
-	}
-	else
-		pFly = 0;
-
-	if ( !pFly )
-	{
-		//Kein Fly oder der falsche selektiert. Ergo muessen wir leider suchen.
-		sal_Bool bExist = sal_False;
-		SwStartNode *pStNd;
-		sal_uLong nSttIdx = GetNodes().GetEndOfAutotext().StartOfSectionIndex() + 1,
-			  nEndIdx = GetNodes().GetEndOfAutotext().GetIndex();
-		while( nSttIdx < nEndIdx &&
-				0 != (pStNd = GetNodes()[ nSttIdx ]->GetStartNode()) )
-		{
-			SwNode *pNd = GetNodes()[ nSttIdx+1 ];
-			if ( pNd->IsOLENode() &&
-                 ((SwOLENode*)pNd)->GetOLEObj().GetOleRef() == xObj )
-			{
-				bExist = sal_True;
-				SwFrm *pFrm = ((SwOLENode*)pNd)->getLayoutFrm( GetLayout() );
-				if ( pFrm )
-					pFly = pFrm->FindFlyFrm();
-				break;
-			}
-			nSttIdx = pStNd->EndOfSectionIndex() + 1;
-		}
-
-		ASSERT( bExist, "OLE-Object unknown and FlyFrm not found." );
-	}
-	return pFly;
-}
-
-
-String SwFEShell::GetUniqueOLEName() const
-{
-	return GetDoc()->GetUniqueOLEName();
-}
-
-
-String SwFEShell::GetUniqueFrameName() const
-{
-	return GetDoc()->GetUniqueFrameName();
-}
 
 
 void SwFEShell::MakeObjVisible( const uno::Reference < embed::XEmbeddedObject >& xObj ) const

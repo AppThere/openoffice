@@ -419,78 +419,24 @@ void SwDoc::setLinkUpdateMode( /*[in]*/sal_uInt16 eMode )
     nLinkUpdMode = eMode;
 }
 
-SwFldUpdateFlags SwDoc::getFieldUpdateFlags( /*[in]*/bool bGlobalSettings ) const
-{
-    SwFldUpdateFlags eRet = eFldUpdMode;
-    if( bGlobalSettings && AUTOUPD_GLOBALSETTING == eRet )
-        eRet = SW_MOD()->GetFldUpdateFlags(get(IDocumentSettingAccess::HTML_MODE));
-    return eRet;
-}
-
-void SwDoc::setFieldUpdateFlags(/*[in]*/SwFldUpdateFlags eMode )
-{
-    eFldUpdMode = eMode;
-}
-
-SwCharCompressType SwDoc::getCharacterCompressionType() const
-{
-    return eChrCmprType;
-}
 
 void SwDoc::setCharacterCompressionType( /*[in]*/SwCharCompressType n )
 {
     if( eChrCmprType != n )
     {
         eChrCmprType = n;
-        if( pDrawModel )
-        {
-            pDrawModel->SetCharCompressType( static_cast<sal_uInt16>(n) );
-            if( !mbInReading )
-                pDrawModel->ReformatAllTextObjects();
-        }
 
 		SwRootFrm* pTmpRoot = GetCurrentLayout();
 		if( pTmpRoot && !mbInReading )
         {
 			pTmpRoot->StartAllAction();
 			std::set<SwRootFrm*> aAllLayouts = GetAllLayouts();
-			std::for_each( aAllLayouts.begin(), aAllLayouts.end(), std::bind2nd(std::mem_fun(&SwRootFrm::InvalidateAllCntnt), INV_SIZE));
-			pTmpRoot->EndAllAction();
-		}//swmod 080310
-        SetModified();
-    }
-}
-
-/** IDocumentDeviceAccess
-*/
-SfxPrinter* SwDoc::getPrinter(/*[in]*/ bool bCreate ) const
-{
-    SfxPrinter* pRet = 0;
-    if ( !bCreate || pPrt )
-        pRet = pPrt;
-    else
-        pRet = &CreatePrinter_();
-
-    return pRet;
-}
-
-void SwDoc::setPrinter(/*[in]*/ SfxPrinter *pP,/*[in]*/ bool bDeleteOld,/*[in]*/ bool bCallPrtDataChanged )
-{
     if ( pP != pPrt )
     {
         if ( bDeleteOld )
             delete pPrt;
         pPrt = pP;
 
-        // our printer should always use TWIP. Don't rely on this being set in ViewShell::InitPrt, there
-        // are situations where this isn't called.
-        // #i108712# / 2010-02-26 / frank.schoenheit@sun.com
-        if ( pPrt )
-        {
-            MapMode aMapMode( pPrt->GetMapMode() );
-            aMapMode.SetMapUnit( MAP_TWIP );
-            pPrt->SetMapMode( aMapMode );
-        }
 
         if ( pDrawModel && !get( IDocumentSettingAccess::USE_VIRTUAL_DEVICE ) )
             pDrawModel->SetRefDevice( pPrt );
@@ -504,49 +450,8 @@ void SwDoc::setPrinter(/*[in]*/ SfxPrinter *pP,/*[in]*/ bool bDeleteOld,/*[in]*/
         PrtDataChanged();
 }
 
-VirtualDevice* SwDoc::getVirtualDevice(/*[in]*/ bool bCreate ) const
-{
-    VirtualDevice* pRet = 0;
-    if ( !bCreate || pVirDev )
-        pRet = pVirDev;
-    else
-        pRet = &CreateVirtualDevice_();
 
-    return pRet;
-}
 
-void SwDoc::setVirtualDevice(/*[in]*/ VirtualDevice* pVd,/*[in]*/ bool bDeleteOld, /*[in]*/ bool )
-{
-    if ( pVirDev != pVd )
-    {
-        if ( bDeleteOld )
-            delete pVirDev;
-        pVirDev = pVd;
-
-        if ( pDrawModel && get( IDocumentSettingAccess::USE_VIRTUAL_DEVICE ) )
-            pDrawModel->SetRefDevice( pVirDev );
-    }
-}
-
-OutputDevice* SwDoc::getReferenceDevice(/*[in]*/ bool bCreate ) const
-{
-    OutputDevice* pRet = 0;
-    if ( !get(IDocumentSettingAccess::USE_VIRTUAL_DEVICE) )
-    {
-        pRet = getPrinter( bCreate );
-
-        if ( bCreate && !pPrt->IsValid() )
-        {
-            pRet = getVirtualDevice( sal_True );
-        }
-    }
-    else
-    {
-        pRet = getVirtualDevice( bCreate );
-    }
-
-    return pRet;
-}
 
 void SwDoc::setReferenceDeviceType(/*[in]*/ bool bNewVirtual,/*[in]*/ bool bNewHiRes )
 {
@@ -556,16 +461,6 @@ void SwDoc::setReferenceDeviceType(/*[in]*/ bool bNewVirtual,/*[in]*/ bool bNewH
         if ( bNewVirtual )
         {
             VirtualDevice* pMyVirDev = getVirtualDevice( true );
-            if ( !bNewHiRes )
-                pMyVirDev->SetReferenceDevice( VirtualDevice::REFDEV_MODE06 );
-            else
-                pMyVirDev->SetReferenceDevice( VirtualDevice::REFDEV_MODE_MSO1 );
-
-            if( pDrawModel )
-                pDrawModel->SetRefDevice( pMyVirDev );
-        }
-        else
-        {
             // --> FME 2005-01-21 #i41075#
             // We have to take care that a printer exists before calling
             // PrtDataChanged() in order to prevent that PrtDataChanged()
@@ -580,31 +475,11 @@ void SwDoc::setReferenceDeviceType(/*[in]*/ bool bNewVirtual,/*[in]*/ bool bNewH
 
         set(IDocumentSettingAccess::USE_VIRTUAL_DEVICE, bNewVirtual );
         set(IDocumentSettingAccess::USE_HIRES_VIRTUAL_DEVICE, bNewHiRes );
-        PrtDataChanged();
-        SetModified();
-    }
-}
-
-const JobSetup* SwDoc::getJobsetup() const
-{
-    return pPrt ? &pPrt->GetJobSetup() : 0;
-}
-
-void SwDoc::setJobsetup(/*[in]*/ const JobSetup &rJobSetup )
-{
     sal_Bool bCheckPageDescs = 0 == pPrt;
     sal_Bool bDataChanged = sal_False;
 
     if ( pPrt )
     {
-        if ( pPrt->GetName() == rJobSetup.GetPrinterName() )
-        {
-            if ( pPrt->GetJobSetup() != rJobSetup )
-            {
-                pPrt->SetJobSetup( rJobSetup );
-                bDataChanged = sal_True;
-            }
-        }
         else
             delete pPrt, pPrt = 0;
     }
@@ -621,34 +496,11 @@ void SwDoc::setJobsetup(/*[in]*/ const JobSetup &rJobSetup )
         SfxPrinter *p = new SfxPrinter( pSet, rJobSetup );
         if ( bCheckPageDescs )
             setPrinter( p, true, true );
-        else
-        {
-            pPrt = p;
-            bDataChanged = sal_True;
-        }
     }
     if ( bDataChanged && !get(IDocumentSettingAccess::USE_VIRTUAL_DEVICE) )
         PrtDataChanged();
 }
 
-const SwPrintData & SwDoc::getPrintData() const
-{
-    if(!pPrtData)
-    {
-        SwDoc * pThis = const_cast< SwDoc * >(this);
-        pThis->pPrtData = new SwPrintData;
-
-        // SwPrintData should be initialized from the configuration,
-        // the respective config item is implemented by SwPrintOptions which
-        // is also derived from SwPrintData
-        const SwDocShell *pDocSh = GetDocShell();
-        DBG_ASSERT( pDocSh, "pDocSh is 0, can't determine if this is a WebDoc or not" );
-        bool bWeb = 0 != dynamic_cast< const SwWebDocShell * >(pDocSh);
-        SwPrintOptions aPrintOptions( bWeb );
-        *pThis->pPrtData = aPrintOptions;
-    }
-    return *pPrtData;
-}
 
 void SwDoc::setPrintData(/*[in]*/ const SwPrintData& rPrtData )
 {
@@ -657,22 +509,6 @@ void SwDoc::setPrintData(/*[in]*/ const SwPrintData& rPrtData )
     *pPrtData = rPrtData;
 }
 
-/** Implementations the next Interface here
-*/
-
-/*
- * Document editing (Doc-SS) to fill the documents
- * by the RTF parser and for the EditShell.
- */
-void SwDoc::ChgDBData(const SwDBData& rNewData)
-{
-	if( rNewData != aDBData )
-	{
-		aDBData = rNewData;
-		SetModified();
-	}
-	GetSysFldType(RES_DBNAMEFLD)->UpdateFlds();
-}
 
 bool SwDoc::SplitNode( const SwPosition &rPos, bool bChkTableStart )
 {
@@ -705,69 +541,6 @@ bool SwDoc::SplitNode( const SwPosition &rPos, bool bChkTableStart )
 	if( bChkTableStart && !rPos.nContent.GetIndex() && pNode->IsTxtNode() )
 	{
 		sal_uLong nPrevPos = rPos.nNode.GetIndex() - 1;
-		const SwTableNode* pTblNd;
-		const SwNode* pNd = GetNodes()[ nPrevPos ];
-		if( pNd->IsStartNode() &&
-			SwTableBoxStartNode == ((SwStartNode*)pNd)->GetStartNodeType() &&
-			0 != ( pTblNd = GetNodes()[ --nPrevPos ]->GetTableNode() ) &&
-			((( pNd = GetNodes()[ --nPrevPos ])->IsStartNode() &&
-			   SwTableBoxStartNode != ((SwStartNode*)pNd)->GetStartNodeType() )
-               || ( pNd->IsEndNode() && pNd->StartOfSectionNode()->IsTableNode() )
-			   || pNd->IsCntntNode() ))
-		{
-			if( pNd->IsCntntNode() )
-			{
-				//JP 30.04.99 Bug 65660:
-				// Outside of the normal BodyArea there are no page breaks,
-				// therefore this is no valid condition for inserting a paragraph
-				if( nPrevPos < GetNodes().GetEndOfExtras().GetIndex() )
-					pNd = 0;
-				else
-				{
-					// only when the table has breaks!
-					const SwFrmFmt* pFrmFmt = pTblNd->GetTable().GetFrmFmt();
-					if( SFX_ITEM_SET != pFrmFmt->GetItemState(RES_PAGEDESC, sal_False) &&
-						SFX_ITEM_SET != pFrmFmt->GetItemState( RES_BREAK, sal_False ) )
-						pNd = 0;
-				}
-			}
-
-			if( pNd )
-			{
-				SwTxtNode* pTxtNd = GetNodes().MakeTxtNode(
-										SwNodeIndex( *pTblNd ),
-										GetTxtCollFromPool( RES_POOLCOLL_TEXT ));
-				if( pTxtNd )
-				{
-					((SwPosition&)rPos).nNode = pTblNd->GetIndex()-1;
-					((SwPosition&)rPos).nContent.Assign( pTxtNd, 0 );
-
-					// only move the page break/page style inside the BodyArea
-					if( nPrevPos > GetNodes().GetEndOfExtras().GetIndex() )
-					{
-						SwFrmFmt* pFrmFmt = pTblNd->GetTable().GetFrmFmt();
-						const SfxPoolItem *pItem;
-						if( SFX_ITEM_SET == pFrmFmt->GetItemState( RES_PAGEDESC,
-							sal_False, &pItem ) )
-						{
-                            pTxtNd->SetAttr( *pItem );
-                            pFrmFmt->ResetFmtAttr( RES_PAGEDESC );
-						}
-						if( SFX_ITEM_SET == pFrmFmt->GetItemState( RES_BREAK,
-							sal_False, &pItem ) )
-						{
-                            pTxtNd->SetAttr( *pItem );
-                            pFrmFmt->ResetFmtAttr( RES_BREAK );
-						}
-					}
-
-					if( pUndo )
-						pUndo->SetTblFlag();
-					SetModified();
-                    return true;
-                }
-            }
-        }
     }
 
 	SvULongs aBkmkArr( 15, 15 );
@@ -776,23 +549,6 @@ bool SwDoc::SplitNode( const SwPosition &rPos, bool bChkTableStart )
     // FIXME: only SwTxtNode has a valid implementation of SplitCntntNode!
     ASSERT(pNode->IsTxtNode(), "splitting non-text node?");
     pNode = pNode->SplitCntntNode( rPos );
-    if (pNode)
-	{
-		// now move all Bookmarks/TOXMarks/FlyAtCnt
-		if( aBkmkArr.Count() )
-			_RestoreCntntIdx( this, aBkmkArr, rPos.nNode.GetIndex()-1, 0, sal_True );
-
-		if( IsRedlineOn() || (!IsIgnoreRedline() && pRedlineTbl->Count() ))
-		{
-			SwPaM aPam( rPos );
-			aPam.SetMark();
-			aPam.Move( fnMoveBackward );
-			if( IsRedlineOn() )
-				AppendRedline( new SwRedline( nsRedlineType_t::REDLINE_INSERT, aPam ), true);
-			else
-				SplitRedline( aPam );
-		}
-	}
 
 	SetModified();
     return true;
@@ -822,22 +578,6 @@ bool SwDoc::AppendTxtNode( SwPosition& rPos )
 
 	if( IsRedlineOn() || (!IsIgnoreRedline() && pRedlineTbl->Count() ))
 	{
-		SwPaM aPam( rPos );
-		aPam.SetMark();
-		aPam.Move( fnMoveBackward );
-		if( IsRedlineOn() )
-			AppendRedline( new SwRedline( nsRedlineType_t::REDLINE_INSERT, aPam ), true);
-		else
-			SplitRedline( aPam );
-	}
-
-	SetModified();
-	return sal_True;
-}
-
-bool SwDoc::InsertString( const SwPaM &rRg, const String &rStr,
-        const enum InsertFlags nInsertMode )
-{
     if (GetIDocumentUndoRedo().DoesUndo())
     {
         GetIDocumentUndoRedo().ClearRedo(); // AppendUndo not always called!
@@ -1013,38 +753,12 @@ SwFlyFrmFmt* SwDoc::Insert(const SwPaM &rRg, const svt::EmbeddedObjectRef& xObj,
 							pFrmFmt );
 }
 
-SwFlyFrmFmt* SwDoc::InsertOLE(const SwPaM &rRg, const String& rObjName,
-						sal_Int64 nAspect,
-						const SfxItemSet* pFlyAttrSet,
-						const SfxItemSet* pGrfAttrSet,
-						SwFrmFmt* pFrmFmt )
-{
-	if( !pFrmFmt )
-		pFrmFmt = GetFrmFmtFromPool( RES_POOLFRM_OLE );
-
-	return _InsNoTxtNode( *rRg.GetPoint(),
-							GetNodes().MakeOLENode(
-								SwNodeIndex( GetNodes().GetEndOfAutotext() ),
-								rObjName,
-								nAspect,
-								pDfltGrfFmtColl,
-								0 ),
-							pFlyAttrSet, pGrfAttrSet,
-							pFrmFmt );
-}
 
 /*************************************************************************
 |*				  SwDoc::GetFldType()
 |*	  Description: delivers the field type back which is arranged at the Doc
 *************************************************************************/
 
-SwFieldType *SwDoc::GetSysFldType( const sal_uInt16 eWhich ) const
-{
-	for( sal_uInt16 i = 0; i < INIT_FLDTYPES; ++i )
-		if( eWhich == (*pFldTypes)[i]->Which() )
-			return (*pFldTypes)[i];
-	return 0;
-}
 /*************************************************************************
  *			   void SetDocStat( const SwDocStat& rStat );
  *************************************************************************/
@@ -1054,28 +768,10 @@ void SwDoc::SetDocStat( const SwDocStat& rStat )
 	*pDocStat = rStat;
 }
 
-const SwDocStat& SwDoc::GetDocStat() const
-{
-	return *pDocStat;
-}
 
 /*************************************************************************/
 
 
-struct _PostItFld : public _SetGetExpFld
-{
-    _PostItFld( const SwNodeIndex& rNdIdx, const SwTxtFld* pFld, const SwIndex* pIdx = 0 )
-        : _SetGetExpFld( rNdIdx, pFld, pIdx ) {}
-
-    sal_uInt16 GetPageNo( const StringRangeEnumerator &rRangeEnum,
-            const std::set< sal_Int32 > &rPossiblePages,
-            sal_uInt16& rVirtPgNo, sal_uInt16& rLineNo );
-
-    SwPostItField* GetPostIt() const
-    {
-        return (SwPostItField*) GetTxtFld()->GetFmtFld().GetField();
-    }
-};
 
 
 sal_uInt16 _PostItFld::GetPageNo(
@@ -1131,235 +827,6 @@ bool lcl_GetPostIts(
                 bHasPostIts = true;
                 if (pSrtLst)
                 {
-                    SwNodeIndex aIdx( pTxtFld->GetTxtNode() );
-                    _PostItFld* pNew = new _PostItFld( aIdx, pTxtFld );
-                    pSrtLst->Insert( pNew );
-                }
-                else
-                    break;  // we just wanted to check for the existence of postits ...
-            }
-        }
-    }
-
-    return bHasPostIts;
-}
-
-
-static void lcl_FormatPostIt(
-    IDocumentContentOperations* pIDCO,
-    SwPaM& aPam,
-    SwPostItField* pField,
-    bool bNewPage, bool bIsFirstPostIt,
-    sal_uInt16 nPageNo, sal_uInt16 nLineNo )
-{
-    static char __READONLY_DATA sTmp[] = " : ";
-
-    DBG_ASSERT( ViewShell::GetShellRes(), "missing ShellRes" );
-
-    if (bNewPage)
-    {
-        pIDCO->InsertPoolItem( aPam, SvxFmtBreakItem( SVX_BREAK_PAGE_AFTER, RES_BREAK ), 0 );
-        pIDCO->SplitNode( *aPam.GetPoint(), false );
-    }
-    else if (!bIsFirstPostIt)
-    {
-        // add an empty line between different notes
-        pIDCO->SplitNode( *aPam.GetPoint(), false );
-        pIDCO->SplitNode( *aPam.GetPoint(), false );
-    }
-
-    String aStr( ViewShell::GetShellRes()->aPostItPage );
-    aStr.AppendAscii(sTmp);
-
-    aStr += XubString::CreateFromInt32( nPageNo );
-    aStr += ' ';
-    if( nLineNo )
-    {
-        aStr += ViewShell::GetShellRes()->aPostItLine;
-        aStr.AppendAscii(sTmp);
-        aStr += XubString::CreateFromInt32( nLineNo );
-        aStr += ' ';
-    }
-    aStr += ViewShell::GetShellRes()->aPostItAuthor;
-    aStr.AppendAscii(sTmp);
-    aStr += pField->GetPar1();
-    aStr += ' ';
-	SvtSysLocale aSysLocale;
-    aStr += /*(LocaleDataWrapper&)*/aSysLocale.GetLocaleData().getDate( pField->GetDate() );
-    pIDCO->InsertString( aPam, aStr );
-
-    pIDCO->SplitNode( *aPam.GetPoint(), false );
-    aStr = pField->GetPar2();
-#if defined( WNT ) || defined( PM2 )
-    // Bei Windows und Co alle CR rausschmeissen
-    aStr.EraseAllChars( '\r' );
-#endif
-    pIDCO->InsertString( aPam, aStr );
-}
-
-
-// provide the paper tray to use according to the page style in use,
-// but do that only if the respective item is NOT just the default item
-static sal_Int32 lcl_GetPaperBin( const SwPageFrm *pStartFrm )
-{
-    sal_Int32 nRes = -1;
-
-    const SwFrmFmt &rFmt = pStartFrm->GetPageDesc()->GetMaster();
-    const SfxPoolItem *pItem = NULL;
-    SfxItemState eState = rFmt.GetItemState( RES_PAPER_BIN, sal_False, &pItem );
-    const SvxPaperBinItem *pPaperBinItem = dynamic_cast< const SvxPaperBinItem * >(pItem);
-    if (eState > SFX_ITEM_DEFAULT && pPaperBinItem)
-        nRes = pPaperBinItem->GetValue();
-
-    return nRes;
-}
-
-
-void SwDoc::CalculatePagesForPrinting(
-    const SwRootFrm& rLayout,
-    /* out */ SwRenderData &rData,
-    const SwPrintUIOptions &rOptions,
-    bool bIsPDFExport,
-    sal_Int32 nDocPageCount )
-{
-    const sal_Int64 nContent = rOptions.getIntValue( "PrintContent", 0 );
-    const bool bPrintSelection = nContent == 2;
-
-    // properties to take into account when calculating the set of pages
-    // (PDF export UI does not allow for selecting left or right pages only)
-    bool bPrintLeftPages    = bIsPDFExport ? true : rOptions.IsPrintLeftPages();
-    bool bPrintRightPages   = bIsPDFExport ? true : rOptions.IsPrintRightPages();
-    // #i103700# printing selections should not allow for automatic inserting empty pages
-    bool bPrintEmptyPages   = bPrintSelection ? false : rOptions.IsPrintEmptyPages( bIsPDFExport );
-
-    Range aPages( 1, nDocPageCount );
-
-    MultiSelection aMulti( aPages );
-    aMulti.SetTotalRange( Range( 0, RANGE_MAX ) );
-    aMulti.Select( aPages );
-
-    const SwPageFrm *pStPage  = dynamic_cast<const SwPageFrm*>( rLayout.Lower() );
-    const SwFrm     *pEndPage = pStPage;
-
-    sal_uInt16 nFirstPageNo = 0;
-    sal_uInt16 nLastPageNo  = 0;
-    sal_uInt16 nPageNo      = 1;
-
-    for( sal_uInt16 i = 1; i <= (sal_uInt16)aPages.Max(); ++i )
-    {
-        if( i < (sal_uInt16)aPages.Min() )
-        {
-            if( !pStPage->GetNext() )
-                break;
-            pStPage = (SwPageFrm*)pStPage->GetNext();
-            pEndPage= pStPage;
-        }
-        else if( i == (sal_uInt16)aPages.Min() )
-        {
-            nFirstPageNo = i;
-            nLastPageNo = nFirstPageNo;
-            if( !pStPage->GetNext() || (i == (sal_uInt16)aPages.Max()) )
-                break;
-            pEndPage = pStPage->GetNext();
-        }
-        else if( i > (sal_uInt16)aPages.Min() )
-        {
-            nLastPageNo = i;
-            if( !pEndPage->GetNext() || (i == (sal_uInt16)aPages.Max()) )
-                break;
-            pEndPage = pEndPage->GetNext();
-        }
-    }
-
-    DBG_ASSERT( nFirstPageNo, "first page not found!  Should not happen!" );
-    if (nFirstPageNo)
-    {
-// Start of HACK:
-// Here an acceptable possibility has to be created by the MultiSelection,
-// to deselect all pages starting from page x.
-// E.g., with SetTotalRange ....
-
-// aMulti.Select( Range( nLastPageNo+1, SELECTION_MAX ), sal_False );
-        MultiSelection aTmpMulti( Range( 1, nLastPageNo ) );
-        long nTmpIdx = aMulti.FirstSelected();
-        static long nEndOfSelection = SFX_ENDOFSELECTION;
-        while ( nEndOfSelection != nTmpIdx && nTmpIdx <= long(nLastPageNo) )
-        {
-            aTmpMulti.Select( nTmpIdx );
-            nTmpIdx = aMulti.NextSelected();
-        }
-        aMulti = aTmpMulti;
-// End of HACK
-
-        nPageNo = nFirstPageNo;
-
-        std::map< sal_Int32, sal_Int32 > &rPrinterPaperTrays = rData.GetPrinterPaperTrays();
-        std::set< sal_Int32 > &rValidPages = rData.GetValidPagesSet();
-        std::map< sal_Int32, const SwPageFrm * > &rValidStartFrms = rData.GetValidStartFrames();
-        rValidPages.clear();
-        rValidStartFrms.clear();
-        while ( pStPage )
-        {
-            const sal_Bool bRightPg = pStPage->OnRightPage();
-            if ( aMulti.IsSelected( nPageNo ) &&
-                ( (bRightPg && bPrintRightPages) ||
-                    (!bRightPg && bPrintLeftPages) ) )
-            {
-                // --> FME 2005-12-12 #b6354161# Feature - Print empty pages
-                if ( bPrintEmptyPages || pStPage->Frm().Height() )
-                // <--
-                {
-                    rValidPages.insert( nPageNo );
-                    rValidStartFrms[ nPageNo ] = pStPage;
-
-                    rPrinterPaperTrays[ nPageNo ] = lcl_GetPaperBin( pStPage );
-                }
-            }
-
-            if ( pStPage == pEndPage )
-            {
-                pStPage = 0;
-            }
-            else
-            {   ++nPageNo;
-                pStPage = (SwPageFrm*)pStPage->GetNext();
-            }
-        }
-    }
-
-    // now that we have identified the valid pages for printing according
-    // to the print settings we need to get the PageRange to use and
-    // use both results to get the actual pages to be printed
-    // (post-it settings need to be taken into account later on!)
-
-    // get PageRange value to use
-    OUString aPageRange;
-    // --> PL, OD #i116085# - adjusting fix for i113919
-//    if (bIsPDFExport)
-//    {
-//        aPageRange = rOptions.getStringValue( "PageRange", OUString() );
-//    }
-//    else
-    if ( !bIsPDFExport )
-    // <--
-    {
-        // PageContent :
-        // 0 -> print all pages (default if aPageRange is empty)
-        // 1 -> print range according to PageRange
-        // 2 -> print selection
-        if (1 == nContent)
-            aPageRange = rOptions.getStringValue( "PageRange", OUString() );
-        if (2 == nContent)
-        {
-            // note that printing selections is actually implemented by copying
-            // the selection to a new temporary document and printing all of that one.
-            // Thus for Writer "PrintContent" must never be 2.
-            // See SwXTextDocument::GetRenderDoc for evaluating if a selection is to be
-            // printed and for creating the temporary document.
-        }
-
-        // please note
-    }
     if (aPageRange.getLength() == 0)    // empty string -> print all
     {
         // set page range to print to 'all pages'
@@ -1384,180 +851,6 @@ void SwDoc::UpdatePagesForPrintingWithPostItData(
     sal_Int32 nDocPageCount )
 {
 
-    sal_Int16 nPostItMode = (sal_Int16) rOptions.getIntValue( "PrintAnnotationMode", 0 );
-    DBG_ASSERT(nPostItMode == POSTITS_NONE || rData.HasPostItData(),
-            "print post-its without post-it data?" );
-    const sal_uInt16 nPostItCount = rData.HasPostItData() ? rData.m_pPostItFields->Count() : 0;
-    if (nPostItMode != POSTITS_NONE && nPostItCount > 0)
-    {
-        SET_CURR_SHELL( rData.m_pPostItShell );
-
-        // clear document and move to end of it
-        SwPaM aPam( rData.m_pPostItDoc->GetNodes().GetEndOfContent() );
-        aPam.Move( fnMoveBackward, fnGoDoc );
-        aPam.SetMark();
-        aPam.Move( fnMoveForward, fnGoDoc );
-        rData.m_pPostItDoc->DeleteRange( aPam );
-
-        const StringRangeEnumerator aRangeEnum( rData.GetPageRange(), 1, nDocPageCount, 0 );
-
-        // For mode POSTITS_ENDPAGE:
-        // maps a physical page number to the page number in post-it document that holds
-        // the first post-it for that physical page . Needed to relate the correct start frames
-        // from the post-it doc to the physical page of the document
-        std::map< sal_Int32, sal_Int32 > aPostItLastStartPageNum;
-
-        // add all post-its on valid pages within the page range to the
-        // temporary post-it document.
-        // Since the array of post-it fields is sorted by page and line number we will
-        // already get them in the correct order
-        sal_uInt16 nVirtPg = 0, nLineNo = 0, nLastPageNum = 0, nPhyPageNum = 0;
-        bool bIsFirstPostIt = true;
-        for (sal_uInt16 i = 0; i < nPostItCount; ++i)
-        {
-            _PostItFld& rPostIt = (_PostItFld&)*(*rData.m_pPostItFields)[ i ];
-            nLastPageNum = nPhyPageNum;
-            nPhyPageNum = rPostIt.GetPageNo(
-                    aRangeEnum, rData.GetValidPagesSet(), nVirtPg, nLineNo );
-            if (nPhyPageNum)
-            {
-                // need to insert a page break?
-                // In POSTITS_ENDPAGE mode for each document page the following
-                // post-it page needs to start on a new page
-                const bool bNewPage = nPostItMode == POSTITS_ENDPAGE &&
-                        !bIsFirstPostIt && nPhyPageNum != nLastPageNum;
-
-                lcl_FormatPostIt( rData.m_pPostItShell->GetDoc(), aPam,
-                        rPostIt.GetPostIt(), bNewPage, bIsFirstPostIt, nVirtPg, nLineNo );
-                bIsFirstPostIt = false;
-
-                if (nPostItMode == POSTITS_ENDPAGE)
-                {
-                    // get the correct number of current pages for the post-it document
-                    rData.m_pPostItShell->CalcLayout();
-                    const sal_Int32 nPages = rData.m_pPostItShell->GetPageCount();
-                    aPostItLastStartPageNum[ nPhyPageNum ] = nPages;
-                }
-            }
-        }
-
-        // format post-it doc to get correct number of pages
-        rData.m_pPostItShell->CalcLayout();
-        const sal_Int32 nPostItDocPageCount = rData.m_pPostItShell->GetPageCount();
-
-        if (nPostItMode == POSTITS_ONLY || nPostItMode == POSTITS_ENDDOC)
-        {
-            // now add those post-it pages to the vector of pages to print
-            // or replace them if only post-its should be printed
-
-            rData.GetPostItStartFrames().clear();
-            if (nPostItMode == POSTITS_ENDDOC)
-            {
-                // set all values up to number of pages to print currently known to NULL,
-                // meaning none of the pages currently in the vector is from the
-                // post-it document, they are the documents pages.
-                rData.GetPostItStartFrames().resize( rData.GetPagesToPrint().size() );
-            }
-            else if (nPostItMode == POSTITS_ONLY)
-            {
-                // no document page to be printed
-                rData.GetPagesToPrint().clear();
-            }
-
-            // now we just need to add the post-it pages to be printed to the end
-            // of the vector of pages to print and keep the GetValidStartFrames
-            // data conform with it
-            sal_Int32 nPageNum = 0;
-            const SwPageFrm * pPageFrm = (SwPageFrm*)rData.m_pPostItShell->GetLayout()->Lower();
-            while( pPageFrm && nPageNum < nPostItDocPageCount )
-            {
-                DBG_ASSERT( pPageFrm, "Empty page frame. How are we going to print this?" );
-                ++nPageNum;
-                rData.GetPagesToPrint().push_back( 0 ); // a page number of 0 indicates this page is from the post-it doc
-                DBG_ASSERT( pPageFrm, "pPageFrm is NULL!" );
-                rData.GetPostItStartFrames().push_back( pPageFrm );
-                pPageFrm = (SwPageFrm*)pPageFrm->GetNext();
-            }
-            DBG_ASSERT( nPageNum == nPostItDocPageCount, "unexpected number of pages" );
-        }
-        else if (nPostItMode == POSTITS_ENDPAGE)
-        {
-            // the next step is to find all the start frames from the post-it
-            // document that should be printed for a given physical page of the document
-            std::map< sal_Int32, std::vector< const SwPageFrm * > > aPhysPageToPostItFrames;
-
-            // ... thus, first collect all post-it doc start frames in a vector
-            sal_Int32 nPostItPageNum = 0;
-            std::vector< const SwPageFrm * > aAllPostItStartFrames;
-            const SwPageFrm * pPageFrm = (SwPageFrm*)rData.m_pPostItShell->GetLayout()->Lower();
-            while( pPageFrm && sal_Int32(aAllPostItStartFrames.size()) < nPostItDocPageCount )
-            {
-                DBG_ASSERT( pPageFrm, "Empty page frame. How are we going to print this?" );
-                ++nPostItPageNum;
-                aAllPostItStartFrames.push_back( pPageFrm );
-                pPageFrm = (SwPageFrm*)pPageFrm->GetNext();
-            }
-            DBG_ASSERT( sal_Int32(aAllPostItStartFrames.size()) == nPostItDocPageCount,
-                    "unexpected number of frames; does not match number of pages" );
-
-            // get a map that holds all post-it frames to be printed for a
-            // given physical page from the document
-            sal_Int32 nLastStartPageNum = 0;
-            std::map< sal_Int32, sal_Int32 >::const_iterator aIt;
-            for (aIt = aPostItLastStartPageNum.begin(); aIt != aPostItLastStartPageNum.end(); ++aIt)
-            {
-                const sal_Int32 nFrames = aIt->second - nLastStartPageNum;
-                const sal_Int32 nFirstStartPageNum = aIt == aPostItLastStartPageNum.begin() ?
-                        1 : aIt->second - nFrames + 1;
-                DBG_ASSERT( 1 <= nFirstStartPageNum && nFirstStartPageNum <= nPostItDocPageCount,
-                        "page number for first frame out of range" );
-                std::vector<  const SwPageFrm * > aStartFrames;
-                for (sal_Int32 i = 0; i < nFrames; ++i)
-                {
-                    const sal_Int32 nIdx = nFirstStartPageNum - 1 + i;   // -1 because lowest page num is 1
-                    DBG_ASSERT( 0 <= nIdx && nIdx < sal_Int32(aAllPostItStartFrames.size()),
-                            "index out of range" );
-                    aStartFrames.push_back( aAllPostItStartFrames[ nIdx ] );
-                }
-                aPhysPageToPostItFrames[ aIt->first /* phys page num */ ] = aStartFrames;
-                nLastStartPageNum = aIt->second;
-            }
-
-
-            // ok, now that aPhysPageToPostItFrames can give the start frames for all
-            // post-it pages to be printed we need to merge those at the correct
-            // position into the GetPagesToPrint vector and build and maintain the
-            // GetValidStartFrames vector as well.
-            // Since inserting a larger number of entries in the middle of a vector
-            // isn't that efficient we will create new vectors by copying the required data
-            std::vector< sal_Int32 >            aTmpPagesToPrint;
-            std::vector< const SwPageFrm * >    aTmpPostItStartFrames;
-            const size_t nNum = rData.GetPagesToPrint().size();
-            for (size_t i = 0 ;  i < nNum;  ++i)
-            {
-                // add the physical page to print from the document
-                const sal_Int32 nPhysPage = rData.GetPagesToPrint()[i];
-                aTmpPagesToPrint.push_back( nPhysPage );
-                aTmpPostItStartFrames.push_back( NULL );
-
-                // add the post-it document pages to print, i.e. those
-                // post-it pages that have the data for the above physical page
-                const std::vector< const SwPageFrm * > &rPostItFrames = aPhysPageToPostItFrames[ nPhysPage ];
-                const size_t nPostItFrames = rPostItFrames.size();
-                for (size_t k = 0;  k < nPostItFrames;  ++k)
-                {
-                    aTmpPagesToPrint.push_back( 0 );
-                    aTmpPostItStartFrames.push_back( rPostItFrames[k] );
-                }
-            }
-
-            // finally we need to assign those vectors to the resulting ones.
-            // swapping the data should be more efficient than assigning since
-            // we won't need the temporary vectors anymore
-            rData.GetPagesToPrint().swap( aTmpPagesToPrint );
-            rData.GetPostItStartFrames().swap( aTmpPostItStartFrames );
-        }
-    }
 }
 
 
@@ -1652,21 +945,6 @@ void SwDoc::CalculatePagePairsForProspectPrinting(
             aVec.push_back( 0 );
     }
 
-    // now make sure that all pages are in the correct order
-    sal_uInt16 nSPg = 0;
-    sal_uInt32 nEPg = aVec.size();
-    sal_uInt16 nStep = 1;
-    if ( 0 == (nEPg & 1 ))      // there is no odd!
-        --nEPg;
-
-    if ( !bPrintLeftPages )
-        ++nStep;
-    else if ( !bPrintRightPages )
-    {
-        ++nStep;
-        ++nSPg, --nEPg;
-    }
-
     // the number of 'virtual' pages to be printed
     sal_Int32 nCntPage = (( nEPg - nSPg ) / ( 2 * nStep )) + 1;
 
@@ -1676,13 +954,6 @@ void SwDoc::CalculatePagePairsForProspectPrinting(
         pStPage = aVec[ nSPg ];
         const SwPageFrm* pNxtPage = nEPg < aVec.size() ? aVec[ nEPg ] : 0;
 
-        short nRtlOfs = bPrintProspectRTL ? 1 : 0;
-        if ( 0 == (( nSPg + nRtlOfs) & 1 ) )     // switch for odd number in LTR, even number in RTL
-        {
-            const SwPageFrm* pTmp = pStPage;
-            pStPage = pNxtPage;
-            pNxtPage = pTmp;
-        }
 
         sal_Int32 nFirst = -1, nSecond = -1;
         for ( int nC = 0; nC < 2; ++nC )
@@ -1692,128 +963,6 @@ void SwDoc::CalculatePagePairsForProspectPrinting(
                 nPage = pStPage->GetPhyPageNum();
             if (nC == 0)
                 nFirst  = nPage;
-            else
-                nSecond = nPage;
-
-            pStPage = pNxtPage;
-        }
-        rPagePairs.push_back( std::pair< sal_Int32, sal_Int32 >(nFirst, nSecond) );
-
-        nSPg = nSPg + nStep;
-        nEPg = nEPg - nStep;
-    }
-    DBG_ASSERT( size_t(nCntPage) == rPagePairs.size(), "size mismatch for number of page pairs" );
-
-    // luckily prospect printing does not make use of post-its so far,
-    // thus we are done here.
-}
-
-/*************************************************************************
- *			  void UpdateDocStat( const SwDocStat& rStat );
- *************************************************************************/
-
-void SwDoc::UpdateDocStat( SwDocStat& rStat )
-{
-	if( rStat.bModified )
-	{
-		rStat.Reset();
-		rStat.nPara = 0;        // default is 1 !!
-		SwNode* pNd;
-
-        for( sal_uLong i = GetNodes().Count(); i; )
-        {
-            switch( ( pNd = GetNodes()[ --i ])->GetNodeType() )
-			{
-            case ND_TEXTNODE:
-                ((SwTxtNode*)pNd)->CountWords( rStat, 0, ((SwTxtNode*)pNd)->GetTxt().Len() );
-                break;
-			case ND_TABLENODE:		++rStat.nTbl;	break;
-			case ND_GRFNODE:		++rStat.nGrf;	break;
-			case ND_OLENODE:		++rStat.nOLE;	break;
-			case ND_SECTIONNODE:	break;
-			}
-        }
-
-        // #i93174#: notes contain paragraphs that are not nodes
-        {
-            SwFieldType * const pPostits( GetSysFldType(RES_POSTITFLD) );
-            SwIterator<SwFmtFld,SwFieldType> aIter( *pPostits );
-            for( SwFmtFld* pFmtFld = aIter.First(); pFmtFld; pFmtFld = aIter.Next() )
-            {
-                if (pFmtFld->IsFldInDoc())
-                {
-                    SwPostItField const * const pField(
-                        static_cast<SwPostItField const*>(pFmtFld->GetField()));
-                    rStat.nAllPara += pField->GetNumberOfParagraphs();
-                }
-            }
-        }
-
-		rStat.nPage 	= GetCurrentLayout() ? GetCurrentLayout()->GetPageNum() : 0;	//swmod 080218
-		rStat.bModified = sal_False;
-		SetDocStat( rStat );
-
-		com::sun::star::uno::Sequence < com::sun::star::beans::NamedValue > aStat( rStat.nPage ? 7 : 6);
-		sal_Int32 n=0;
-		aStat[n].Name = ::rtl::OUString::createFromAscii("TableCount");
-		aStat[n++].Value <<= (sal_Int32)rStat.nTbl;
-		aStat[n].Name = ::rtl::OUString::createFromAscii("ImageCount");
-		aStat[n++].Value <<= (sal_Int32)rStat.nGrf;
-		aStat[n].Name = ::rtl::OUString::createFromAscii("ObjectCount");
-		aStat[n++].Value <<= (sal_Int32)rStat.nOLE;
-		if ( rStat.nPage )
-		{
-			aStat[n].Name = ::rtl::OUString::createFromAscii("PageCount");
-			aStat[n++].Value <<= (sal_Int32)rStat.nPage;
-		}
-		aStat[n].Name = ::rtl::OUString::createFromAscii("ParagraphCount");
-		aStat[n++].Value <<= (sal_Int32)rStat.nPara;
-		aStat[n].Name = ::rtl::OUString::createFromAscii("WordCount");
-		aStat[n++].Value <<= (sal_Int32)rStat.nWord;
-		aStat[n].Name = ::rtl::OUString::createFromAscii("CharacterCount");
-		aStat[n++].Value <<= (sal_Int32)rStat.nChar;
-
-		// For e.g. autotext documents there is no pSwgInfo (#i79945)
-        SfxObjectShell * const pObjShell( GetDocShell() );
-        if (pObjShell)
-        {
-            const uno::Reference<document::XDocumentPropertiesSupplier> xDPS(
-                pObjShell->GetModel(), uno::UNO_QUERY_THROW);
-            const uno::Reference<document::XDocumentProperties> xDocProps(
-                xDPS->getDocumentProperties());
-            // #i96786#: do not set modified flag when updating statistics
-            const bool bDocWasModified( IsModified() );
-            const ModifyBlocker_Impl b(pObjShell);
-            xDocProps->setDocumentStatistics(aStat);
-            if (!bDocWasModified)
-            {
-                ResetModified();
-            }
-        }
-
-		// if necessary update statistical fields
-		SwFieldType *pType = GetSysFldType(RES_DOCSTATFLD);
-		pType->UpdateFlds();
-	}
-}
-
-
-// Document - Info
-
-void SwDoc::DocInfoChgd( )
-{
-	GetSysFldType( RES_DOCINFOFLD )->UpdateFlds();
-	GetSysFldType( RES_TEMPLNAMEFLD )->UpdateFlds();
-	SetModified();
-}
-
-	// return the reference that is set in the Doc, together with the name
-const SwFmtRefMark* SwDoc::GetRefMark( const String& rName ) const
-{
-	const SfxPoolItem* pItem;
-	sal_uInt32 nMaxItems = GetAttrPool().GetItemCount2( RES_TXTATR_REFMARK );
-	for( sal_uInt32 n = 0; n < nMaxItems; ++n )
-	{
 		if( 0 == (pItem = GetAttrPool().GetItem2( RES_TXTATR_REFMARK, n ) ))
 			continue;
 
@@ -1826,29 +975,6 @@ const SwFmtRefMark* SwDoc::GetRefMark( const String& rName ) const
 	return 0;
 }
 
-	// return the RefMark by Index - for Uno
-const SwFmtRefMark* SwDoc::GetRefMark( sal_uInt16 nIndex ) const
-{
-	const SfxPoolItem* pItem;
-	const SwTxtRefMark* pTxtRef;
-	const SwFmtRefMark* pRet = 0;
-
-	sal_uInt32 nMaxItems = GetAttrPool().GetItemCount2( RES_TXTATR_REFMARK );
-	sal_uInt32 nCount = 0;
-	for( sal_uInt32 n = 0; n < nMaxItems; ++n )
-		if( 0 != (pItem = GetAttrPool().GetItem2( RES_TXTATR_REFMARK, n )) &&
-			0 != (pTxtRef = ((SwFmtRefMark*)pItem)->GetTxtRefMark()) &&
-			&pTxtRef->GetTxtNode().GetNodes() == &GetNodes() )
-		{
-			if(nCount == nIndex)
-			{
-				pRet = (SwFmtRefMark*)pItem;
-				break;
-			}
-			nCount++;
-		}
-	return pRet;
-}
 
 	// return the names of all references that are set in the Doc
 	// JP 24.06.96: If the ArrayPointer is 0 then return only when a RefMark is set in the Doc
@@ -1860,18 +986,6 @@ sal_uInt16 SwDoc::GetRefMarks( SvStringsDtor* pNames ) const
 
     const sal_uInt32 nMaxItems = GetAttrPool().GetItemCount2( RES_TXTATR_REFMARK );
     sal_uInt16 nCount = 0;
-    for( sal_uInt32 n = 0; n < nMaxItems; ++n )
-        if( 0 != (pItem = GetAttrPool().GetItem2( RES_TXTATR_REFMARK, n )) &&
-            0 != (pTxtRef = ((SwFmtRefMark*)pItem)->GetTxtRefMark()) &&
-            &pTxtRef->GetTxtNode().GetNodes() == &GetNodes() )
-        {
-            if( pNames )
-            {
-                String* pTmp = new String( ((SwFmtRefMark*)pItem)->GetRefName() );
-                pNames->Insert( pTmp, nCount );
-            }
-            ++nCount;
-        }
 
 	return nCount;
 }
@@ -1994,51 +1108,7 @@ void SwDoc::ReRead( SwPaM& rPam, const String& rGrfName,
 	}
 }
 
-sal_Bool lcl_SpellAndGrammarAgain( const SwNodePtr& rpNd, void* pArgs )
-{
-	SwTxtNode *pTxtNode = (SwTxtNode*)rpNd->GetTxtNode();
-	sal_Bool bOnlyWrong = *(sal_Bool*)pArgs;
-	if( pTxtNode )
-	{
-		if( bOnlyWrong )
-		{
-			if( pTxtNode->GetWrong() &&
-				pTxtNode->GetWrong()->InvalidateWrong() )
-                pTxtNode->SetWrongDirty( true );
-            if( pTxtNode->GetGrammarCheck() &&
-                pTxtNode->GetGrammarCheck()->InvalidateWrong() )
-                pTxtNode->SetGrammarCheckDirty( true );
-		}
-		else
-		{
-            pTxtNode->SetWrongDirty( true );
-			if( pTxtNode->GetWrong() )
-				pTxtNode->GetWrong()->SetInvalid( 0, STRING_LEN );
-            pTxtNode->SetGrammarCheckDirty( true );
-            if( pTxtNode->GetGrammarCheck() )
-                pTxtNode->GetGrammarCheck()->SetInvalid( 0, STRING_LEN );
-		}
-	}
-	return sal_True;
-}
 
-sal_Bool lcl_CheckSmartTagsAgain( const SwNodePtr& rpNd, void* )
-{
-	SwTxtNode *pTxtNode = (SwTxtNode*)rpNd->GetTxtNode();
-//	sal_Bool bOnlyWrong = *(sal_Bool*)pArgs;
-	if( pTxtNode )
-	{
-        pTxtNode->SetSmartTagDirty( true );
-        if( pTxtNode->GetSmartTags() )
-        {
-//            if ( bOnlyWrong ) // only some smart tag types have been enabled or disabled
-//				pTxtNode->GetSmartTags()->SetInvalid( 0, STRING_LEN );
-//            else // smart tags all have been enabled or disabled
-				pTxtNode->SetSmartTags( NULL );
-        }
-	}
-	return sal_True;
-}
 
 
 /*************************************************************************
@@ -2078,35 +1148,6 @@ void SwDoc::InvalidateAutoCompleteFlag()
 		for( sal_uLong nNd = 1, nCnt = GetNodes().Count(); nNd < nCnt; ++nNd )
         {
             SwTxtNode* pTxtNode = GetNodes()[ nNd ]->GetTxtNode();
-            if ( pTxtNode ) pTxtNode->SetAutoCompleteWordDirty( true );
-        }
-
-		std::for_each( aAllLayouts.begin(), aAllLayouts.end(),std::mem_fun(&SwRootFrm::SetIdleFlags));//swmod 080228
-	}	//swmod 080219
-}
-
-const SwFmtINetFmt* SwDoc::FindINetAttr( const String& rName ) const
-{
-	const SwFmtINetFmt* pItem;
-	const SwTxtINetFmt* pTxtAttr;
-	const SwTxtNode* pTxtNd;
-	sal_uInt32 n, nMaxItems = GetAttrPool().GetItemCount2( RES_TXTATR_INETFMT );
-	for( n = 0; n < nMaxItems; ++n )
-		if( 0 != (pItem = (SwFmtINetFmt*)GetAttrPool().GetItem2(
-			RES_TXTATR_INETFMT, n ) ) &&
-			pItem->GetName().Equals( rName ) &&
-			0 != ( pTxtAttr = pItem->GetTxtINetFmt()) &&
-			0 != ( pTxtNd = pTxtAttr->GetpTxtNode() ) &&
-			&pTxtNd->GetNodes() == &GetNodes() )
-		{
-			return pItem;
-		}
-
-	return 0;
-}
-
-void SwDoc::Summary( SwDoc* pExtDoc, sal_uInt8 nLevel, sal_uInt8 nPara, sal_Bool bImpress )
-{
 	const SwOutlineNodes& rOutNds = GetNodes().GetOutLineNds();
 	if( pExtDoc && rOutNds.Count() )
 	{
@@ -2264,11 +1305,6 @@ bool SwDoc::RemoveInvisibleContent()
             // to reset n:
             if ( bRemoved )
                 n = aPam.GetPoint()->nNode.GetIndex();
-            // <--
-        }
-    }
-
-	{
 		// now delete/empty all hidden sections
 		SwSectionFmts aSectFmts;
 		SwSectionFmts& rSectFmts = GetSections();
@@ -2291,11 +1327,6 @@ bool SwDoc::RemoveInvisibleContent()
 					pParent = pTmp;
 				}
 
-				if( USHRT_MAX == aSectFmts.GetPos( pSect->GetFmt() ) )
-					aSectFmts.Insert( pSect->GetFmt(), 0 );
-			}
-			if( pSect->GetCondition().Len() )
-            {
                 SwSectionData aSectionData( *pSect );
                 aSectionData.SetCondition( aEmptyStr );
                 aSectionData.SetHidden( false );
@@ -2355,30 +1386,6 @@ bool SwDoc::RemoveInvisibleContent()
   -----------------------------------------------------------------------*/
 bool SwDoc::HasInvisibleContent() const
 {
-    sal_Bool bRet = sal_False;
-
-    SwClientIter aIter( *GetSysFldType( RES_HIDDENPARAFLD ) );
-    if( aIter.First( TYPE( SwFmtFld ) ) )
-        bRet = sal_True;
-
-    //
-    // Search for any hidden paragraph (hidden text attribute)
-    //
-    if( ! bRet )
-    {
-        for( sal_uLong n = GetNodes().Count(); !bRet && (n > 0); )
-        {
-            SwTxtNode* pTxtNd = GetNodes()[ --n ]->GetTxtNode();
-            if ( pTxtNd )
-            {
-                SwPaM aPam( *pTxtNd, 0, *pTxtNd, pTxtNd->GetTxt().Len() );
-                if( pTxtNd->HasHiddenCharAttribute( true ) || ( pTxtNd->HasHiddenCharAttribute( false ) ) )
-                {
-                    bRet = sal_True;
-                }
-            }
-        }
-    }
 
     if( ! bRet )
     {
@@ -2523,30 +1530,6 @@ bool SwDoc::LinksUpdated() const
 	return mbLinksUpdated;
 }
 
-	// embed all local links (sections/graphics)
-::sfx2::SvBaseLink* lcl_FindNextRemovableLink( const ::sfx2::SvBaseLinks& rLinks, sfx2::LinkManager& rLnkMgr )
-{
-    for( sal_uInt16 n = 0; n < rLinks.Count(); ++n )
-    {
-        ::sfx2::SvBaseLink* pLnk = &(*rLinks[ n ]);
-        if( pLnk &&
-            ( OBJECT_CLIENT_GRF == pLnk->GetObjType() ||
-              OBJECT_CLIENT_FILE == pLnk->GetObjType() ) &&
-            pLnk->ISA( SwBaseLink ) )
-        {
-                ::sfx2::SvBaseLinkRef xLink = pLnk;
-
-                String sFName;
-                rLnkMgr.GetDisplayNames( xLink, 0, &sFName, 0, 0 );
-
-                INetURLObject aURL( sFName );
-                if( INET_PROT_FILE == aURL.GetProtocol() ||
-                    INET_PROT_CID == aURL.GetProtocol() )
-                    return pLnk;
-        }
-    }
-    return 0;
-}
 bool SwDoc::EmbedAllLinks()
 {
 	sal_Bool bRet = sal_False;
@@ -2620,26 +1603,6 @@ void SwDoc::AppendUndoForInsertFromDB( const SwPaM& rPam, sal_Bool bIsTable )
     }
 }
 
-void SwDoc::ChgTOX(SwTOXBase & rTOX, const SwTOXBase & rNew)
-{
-    if (GetIDocumentUndoRedo().DoesUndo())
-    {
-        GetIDocumentUndoRedo().DelAllUndoObj();
-
-        SwUndo * pUndo = new SwUndoTOXChange(&rTOX, rNew);
-
-        GetIDocumentUndoRedo().AppendUndo(pUndo);
-    }
-
-    rTOX = rNew;
-
-    if (rTOX.ISA(SwTOXBaseSection))
-    {
-        static_cast<SwTOXBaseSection &>(rTOX).Update();
-        static_cast<SwTOXBaseSection &>(rTOX).UpdatePageNum();
-    }
-}
-
 // #111827#
 String SwDoc::GetPaMDescr(const SwPaM & rPam) const
 {
@@ -2679,21 +1642,7 @@ String SwDoc::GetPaMDescr(const SwPaM & rPam) const
     return aResult;
 }
 
-SwField * SwDoc::GetFieldAtPos(const SwPosition & rPos)
-{
-    SwTxtFld * const pAttr = GetTxtFldAtPos(rPos);
 
-    return (pAttr) ? const_cast<SwField *>( pAttr->GetFmtFld().GetField() ) : 0;
-}
-
-SwTxtFld * SwDoc::GetTxtFldAtPos(const SwPosition & rPos)
-{
-    SwTxtNode * const pNode = rPos.nNode.GetNode().GetTxtNode();
-
-    return (pNode != NULL)
-        ? pNode->GetFldTxtAttrAt( rPos.nContent.GetIndex(), true )
-        : 0;
-}
 
 bool SwDoc::ContainsHiddenChars() const
 {
@@ -2708,17 +1657,6 @@ bool SwDoc::ContainsHiddenChars() const
     return false;
 }
 
-SwUnoCrsr* SwDoc::CreateUnoCrsr( const SwPosition& rPos, sal_Bool bTblCrsr )
-{
-	SwUnoCrsr* pNew;
-	if( bTblCrsr )
-		pNew = new SwUnoTableCrsr( rPos );
-	else
-		pNew = new SwUnoCrsr( rPos );
-
-	pUnoCrsrTbl->Insert( pNew, pUnoCrsrTbl->Count() );
-	return pNew;
-}
 
 void SwDoc::ChkCondColls()
 {

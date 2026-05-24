@@ -45,77 +45,6 @@
 #include <calc.hxx>
 
 
-SfxItemSet* lcl_GetAttrSet( const SwSection& rSect )
-{
-	// Attribute des Formate sichern (Spalten, Farbe, ... )
-	// Cntnt- und Protect- Items interessieren nicht (stehen schon in der
-	// Section), muessen also entfernen werden
-	SfxItemSet* pAttr = 0;
-	if( rSect.GetFmt() )
-	{
-		sal_uInt16 nCnt = 1;
-		if( rSect.IsProtect() )
-			++nCnt;
-
-		if( nCnt < rSect.GetFmt()->GetAttrSet().Count() )
-		{
-			pAttr = new SfxItemSet( rSect.GetFmt()->GetAttrSet() );
-			pAttr->ClearItem( RES_PROTECT );
-			pAttr->ClearItem( RES_CNTNT );
-			if( !pAttr->Count() )
-				delete pAttr, pAttr = 0;
-		}
-	}
-	return pAttr;
-}
-
-
-////////////////////////////////////////////////////////////////////////////
-
-SwUndoInsSection::SwUndoInsSection(
-        SwPaM const& rPam, SwSectionData const& rNewData,
-        SfxItemSet const*const pSet, SwTOXBase const*const pTOXBase)
-    : SwUndo( UNDO_INSSECTION ), SwUndRng( rPam )
-    , m_pSectionData(new SwSectionData(rNewData))
-    , m_pTOXBase( (pTOXBase) ? new SwTOXBase(*pTOXBase) : 0 )
-    , m_pAttrSet( (pSet && pSet->Count()) ? new SfxItemSet( *pSet ) : 0 )
-    , m_pHistory(0)
-    , m_pRedlData(0)
-    , m_nSectionNodePos(0)
-    , m_bSplitAtStart(false)
-    , m_bSplitAtEnd(false)
-    , m_bUpdateFtn(false)
-{
-	SwDoc& rDoc = *(SwDoc*)rPam.GetDoc();
-	if( rDoc.IsRedlineOn() )
-    {
-        m_pRedlData.reset(new SwRedlineData( nsRedlineType_t::REDLINE_INSERT,
-                                        rDoc.GetRedlineAuthor() ));
-		SetRedlineMode( rDoc.GetRedlineMode() );
-	}
-
-
-	if( !rPam.HasMark() )
-	{
-		const SwCntntNode* pCNd = rPam.GetPoint()->nNode.GetNode().GetCntntNode();
-        if( pCNd && pCNd->HasSwAttrSet() && (
-			!rPam.GetPoint()->nContent.GetIndex() ||
-			rPam.GetPoint()->nContent.GetIndex() == pCNd->Len() ))
-		{
-			SfxItemSet aBrkSet( rDoc.GetAttrPool(), aBreakSetRange );
-			aBrkSet.Put( *pCNd->GetpSwAttrSet() );
-			if( aBrkSet.Count() )
-            {
-                m_pHistory.reset( new SwHistory );
-                m_pHistory->CopyFmtAttr( aBrkSet, pCNd->GetIndex() );
-            }
-        }
-    }
-}
-
-SwUndoInsSection::~SwUndoInsSection()
-{
-}
 
 void SwUndoInsSection::UndoImpl(::sw::UndoRedoContext & rContext)
 {
@@ -279,32 +208,7 @@ SwUndoInsSection::SaveSplitNode(SwTxtNode *const pTxtNd, bool const bAtStart)
 
 ////////////////////////////////////////////////////////////////////////////
 
-class SwUndoDelSection
-    : public SwUndo
-{
-private:
-    ::std::auto_ptr<SwSectionData> const m_pSectionData; /// section not TOX
-    ::std::auto_ptr<SwTOXBase> const m_pTOXBase; /// set iff section is TOX
-    ::std::auto_ptr<SfxItemSet> const m_pAttrSet;
-    ::boost::shared_ptr< ::sfx2::MetadatableUndo > const m_pMetadataUndo;
-    sal_uLong const m_nStartNode;
-    sal_uLong const m_nEndNode;
 
-public:
-    SwUndoDelSection(
-        SwSectionFmt const&, SwSection const&, SwNodeIndex const*const);
-
-    virtual ~SwUndoDelSection();
-
-    virtual void UndoImpl( ::sw::UndoRedoContext & );
-    virtual void RedoImpl( ::sw::UndoRedoContext & );
-};
-
-SW_DLLPRIVATE SwUndo * MakeUndoDelSection(SwSectionFmt const& rFormat)
-{
-    return new SwUndoDelSection(rFormat, *rFormat.GetSection(),
-                rFormat.GetCntnt().GetCntntIdx());
-}
 
 SwUndoDelSection::SwUndoDelSection(
             SwSectionFmt const& rSectionFmt, SwSection const& rSection,
@@ -327,13 +231,6 @@ SwUndoDelSection::~SwUndoDelSection()
 
 void SwUndoDelSection::UndoImpl(::sw::UndoRedoContext & rContext)
 {
-    SwDoc & rDoc = rContext.GetDoc();
-
-    if (m_pTOXBase.get())
-    {
-        rDoc.InsertTableOf(m_nStartNode, m_nEndNode-2, *m_pTOXBase,
-                m_pAttrSet.get());
-    }
     else
     {
         SwNodeIndex aStt( rDoc.GetNodes(), m_nStartNode );
@@ -348,12 +245,6 @@ void SwUndoDelSection::UndoImpl(::sw::UndoRedoContext & rContext)
         /// remember inserted section node for further calculations
         SwSectionNode* pInsertedSectNd = rDoc.GetNodes().InsertTextSection(
                 aStt, *pFmt, *m_pSectionData, 0, & aEnd);
-
-		if( SFX_ITEM_SET == pFmt->GetItemState( RES_FTN_AT_TXTEND ) ||
-			SFX_ITEM_SET == pFmt->GetItemState( RES_END_AT_TXTEND ))
-        {
-			rDoc.GetFtnIdxs().UpdateFtn( aStt );
-        }
 
         /// OD 04.10.2002 #102894#
         /// consider that section is hidden by condition.
@@ -384,54 +275,8 @@ void SwUndoDelSection::RedoImpl(::sw::UndoRedoContext & rContext)
 
     SwSectionNode *const pNd =
         rDoc.GetNodes()[ m_nStartNode ]->GetSectionNode();
-    OSL_ENSURE(pNd, "SwUndoDelSection::RedoImpl(): no SectionNode?");
-	// einfach das Format loeschen, der Rest erfolgt automatisch
-	rDoc.DelSectionFmt( pNd->GetSection().GetFmt() );
 }
 
-
-////////////////////////////////////////////////////////////////////////////
-
-class SwUndoUpdateSection
-    : public SwUndo
-{
-private:
-    ::std::auto_ptr<SwSectionData> m_pSectionData;
-    ::std::auto_ptr<SfxItemSet> m_pAttrSet;
-    sal_uLong const m_nStartNode;
-    bool const m_bOnlyAttrChanged;
-
-public:
-    SwUndoUpdateSection(
-        SwSection const&, SwNodeIndex const*const, bool const bOnlyAttr);
-
-    virtual ~SwUndoUpdateSection();
-
-    virtual void UndoImpl( ::sw::UndoRedoContext & );
-    virtual void RedoImpl( ::sw::UndoRedoContext & );
-};
-
-SW_DLLPRIVATE SwUndo *
-MakeUndoUpdateSection(SwSectionFmt const& rFormat, bool const bOnlyAttr)
-{
-    return new SwUndoUpdateSection(*rFormat.GetSection(),
-                rFormat.GetCntnt().GetCntntIdx(), bOnlyAttr);
-}
-
-SwUndoUpdateSection::SwUndoUpdateSection(
-        SwSection const& rSection, SwNodeIndex const*const pIndex,
-        bool const bOnlyAttr)
-    : SwUndo( UNDO_CHGSECTION )
-    , m_pSectionData( new SwSectionData(rSection) )
-    , m_pAttrSet( ::lcl_GetAttrSet(rSection) )
-    , m_nStartNode( pIndex->GetIndex() )
-    , m_bOnlyAttrChanged( bOnlyAttr )
-{
-}
-
-SwUndoUpdateSection::~SwUndoUpdateSection()
-{
-}
 
 void SwUndoUpdateSection::UndoImpl(::sw::UndoRedoContext & rContext)
 {
@@ -464,7 +309,6 @@ void SwUndoUpdateSection::UndoImpl(::sw::UndoRedoContext & rContext)
         pFmt->ResetFmtAttr( RES_HEADER, RES_OPAQUE );
         pFmt->ResetFmtAttr( RES_SURROUND, RES_FRMATR_END-1 );
 	}
-    m_pAttrSet.reset(pCur);
 
     if (!m_bOnlyAttrChanged)
     {
@@ -483,13 +327,5 @@ void SwUndoUpdateSection::UndoImpl(::sw::UndoRedoContext & rContext)
 			rNdSect.CreateLink( CREATE_UPDATE );
 		else if( CONTENT_SECTION == rNdSect.GetType() && rNdSect.IsConnected() )
 		{
-			rNdSect.Disconnect();
-			rDoc.GetLinkManager().Remove( &rNdSect.GetBaseLink() );
-		}
-	}
-}
-
-void SwUndoUpdateSection::RedoImpl(::sw::UndoRedoContext & rContext)
-{
     UndoImpl(rContext);
 }

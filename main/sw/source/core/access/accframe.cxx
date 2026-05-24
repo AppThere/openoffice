@@ -440,28 +440,6 @@ SwAccessibleFrame::~SwAccessibleFrame()
 {
 }
 
-/* static */ const SwFrm* SwAccessibleFrame::GetParent( const SwAccessibleChild& rFrmOrObj,
-                                                        sal_Bool bInPagePreview )
-{
-    return rFrmOrObj.GetParent( bInPagePreview );
-}
-
-String SwAccessibleFrame::GetFormattedPageNumber() const
-{
-	sal_uInt16 nPageNum = GetFrm()->GetVirtPageNum();
-	sal_uInt32 nFmt = GetFrm()->FindPageFrm()->GetPageDesc()
-							  ->GetNumType().GetNumberingType();
-	if( SVX_NUM_NUMBER_NONE == nFmt )
-		nFmt = SVX_NUM_ARABIC;
-
-	String sRet( FormatNumber( nPageNum, nFmt ) );
-	return sRet;
-}
-
-sal_Int32 SwAccessibleFrame::GetChildCount( SwAccessibleMap& rAccMap ) const
-{
-    return GetChildCount( rAccMap, maVisArea, mpFrm, IsInPagePreview() );
-}
 
 sw::access::SwAccessibleChild SwAccessibleFrame::GetChild(
                                                 SwAccessibleMap& rAccMap,

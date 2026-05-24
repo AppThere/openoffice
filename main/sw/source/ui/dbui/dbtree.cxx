@@ -77,120 +77,25 @@ using namespace ::com::sun::star::beans;
 
 /* -----------------------------17.07.01 13:10--------------------------------
 
- ---------------------------------------------------------------------------*/
-struct SwConnectionData
-{
-    ::rtl::OUString                sSourceName;
-    Reference<XConnection>  xConnection;
-};
 
-typedef SwConnectionData* SwConnectionDataPtr;
-SV_DECL_PTRARR_DEL( SwConnectionArr, SwConnectionDataPtr, 32, 32 )
 SV_IMPL_PTRARR( SwConnectionArr, SwConnectionDataPtr )
 /* -----------------------------17.07.01 13:24--------------------------------
 
- ---------------------------------------------------------------------------*/
-class SwDBTreeList_Impl : public cppu::WeakImplHelper1 < XContainerListener >
-{
-    Reference< XNameAccess > xDBContext;
-    SwConnectionArr aConnections;
-    SwWrtShell* pWrtSh;
-
-    public:
-        SwDBTreeList_Impl(SwWrtShell* pShell) :
-            pWrtSh(pShell) {}
-        ~SwDBTreeList_Impl();
-
-    virtual void SAL_CALL elementInserted( const ContainerEvent& Event ) throw (RuntimeException);
-    virtual void SAL_CALL elementRemoved( const ContainerEvent& Event ) throw (RuntimeException);
-    virtual void SAL_CALL elementReplaced( const ContainerEvent& Event ) throw (RuntimeException);
-    virtual void SAL_CALL disposing( const EventObject& Source ) throw (RuntimeException);
-
-    sal_Bool                        HasContext();
-    SwWrtShell*                 GetWrtShell() { return pWrtSh;}
-    void                        SetWrtShell(SwWrtShell& rSh) { pWrtSh = &rSh;}
-    Reference< XNameAccess >    GetContext() {return xDBContext;}
-    Reference<XConnection>      GetConnection(const rtl::OUString& rSourceName);
-};
 /* -----------------------------17.07.01 13:24--------------------------------
 
  ---------------------------------------------------------------------------*/
 SwDBTreeList_Impl::~SwDBTreeList_Impl()
 {
     Reference<XContainer> xContainer(xDBContext, UNO_QUERY);
-    if(xContainer.is())
-    {
-        m_refCount++;
-        //block necessary due to solaris' compiler behaviour to
-        //remove temporaries at the block's end
-        {
-            xContainer->removeContainerListener( this );
-        }
-        m_refCount--;
-    }
-}
 /* -----------------------------17.07.01 13:24--------------------------------
 
- ---------------------------------------------------------------------------*/
-void SwDBTreeList_Impl::elementInserted( const ContainerEvent&  ) throw (RuntimeException)
-{
-    // information not needed
-}
 /* -----------------------------17.07.01 13:24--------------------------------
 
- ---------------------------------------------------------------------------*/
-void SwDBTreeList_Impl::elementRemoved( const ContainerEvent& rEvent ) throw (RuntimeException)
-{
-    vos::OGuard aGuard(Application::GetSolarMutex());
-    ::rtl::OUString sSource;
-    rEvent.Accessor >>= sSource;
-    for(sal_uInt16 i = 0; i < aConnections.Count(); i++)
-    {
-        SwConnectionDataPtr pPtr = aConnections[i];
-        if(pPtr->sSourceName == sSource)
-        {
-//            SwConnectionDataPtr pPtr = aConnections[i];
-//            Reference<XComponent> xComp(pPtr->xConnection, UNO_QUERY);
-//            if(xComp.is())
-//                xComp->dispose();
-            aConnections.DeleteAndDestroy(i);
-            break;
-        }
-    }
-}
-/* -----------------------------17.07.01 13:24--------------------------------
-
- ---------------------------------------------------------------------------*/
-void SwDBTreeList_Impl::disposing( const EventObject&  ) throw (RuntimeException)
-{
-    xDBContext = 0;
-}
-/* -----------------------------17.07.01 13:24--------------------------------
-
- ---------------------------------------------------------------------------*/
-void SwDBTreeList_Impl::elementReplaced( const ContainerEvent& rEvent ) throw (RuntimeException)
-{
-    elementRemoved(rEvent);
-}
 /* -----------------------------17.07.01 13:24--------------------------------
 
  ---------------------------------------------------------------------------*/
 sal_Bool SwDBTreeList_Impl::HasContext()
 {
-    if(!xDBContext.is())
-    {
-        Reference< XMultiServiceFactory > xMgr( ::comphelper::getProcessServiceFactory() );
-        if( xMgr.is() )
-        {
-            Reference<XInterface> xInstance = xMgr->createInstance(
-                        C2U( "com.sun.star.sdb.DatabaseContext" ));
-            xDBContext = Reference<XNameAccess>(xInstance, UNO_QUERY) ;
-            Reference<XContainer> xContainer(xDBContext, UNO_QUERY);
-            if(xContainer.is())
-                xContainer->addContainerListener( this );
-        }
-        DBG_ASSERT(xDBContext.is(), "com.sun.star.sdb.DataBaseContext: service not available");
-    }
     return xDBContext.is();
 }
 /* -----------------------------17.07.01 13:24--------------------------------
@@ -478,15 +383,6 @@ void  SwDBTreeList::RequestingChilds(SvLBoxEntry* pParent)
  Beschreibung:
 ------------------------------------------------------------------------*/
 
-IMPL_LINK( SwDBTreeList, DBCompare, SvSortData*, pData )
-{
-	SvLBoxEntry* pRight = (SvLBoxEntry*)(pData->pRight );
-
-	if (GetParent(pRight) && GetParent(GetParent(pRight)))
-		return COMPARE_GREATER;	// Spaltennamen nicht sortieren
-
-	return DefaultCompare(pData);	// Sonst Basisklasse rufen
-}
 
 /*------------------------------------------------------------------------
  Beschreibung:
@@ -514,52 +410,6 @@ String  SwDBTreeList::GetDBName(String& rTableName, String& rColumnName, sal_Boo
 	return sDBName;
 }
 
-/*------------------------------------------------------------------------
- Beschreibung:	Format: Datenbank.Tabelle
-------------------------------------------------------------------------*/
-
-
-void SwDBTreeList::Select(const String& rDBName, const String& rTableName, const String& rColumnName)
-{
-	SvLBoxEntry* pParent;
-	SvLBoxEntry* pChild;
-	sal_uInt16 nParent = 0;
-	sal_uInt16 nChild = 0;
-
-	while ((pParent = GetEntry(nParent++)) != NULL)
-	{
-		if (rDBName == GetEntryText(pParent))
-		{
-			if (!pParent->HasChilds())
-				RequestingChilds(pParent);
-			while ((pChild = GetEntry(pParent, nChild++)) != NULL)
-			{
-				if (rTableName == GetEntryText(pChild))
-				{
-					pParent = pChild;
-
-					if (bShowColumns && rColumnName.Len())
-					{
-						nChild = 0;
-
-						if (!pParent->HasChilds())
-							RequestingChilds(pParent);
-
-						while ((pChild = GetEntry(pParent, nChild++)) != NULL)
-							if (rColumnName == GetEntryText(pChild))
-								break;
-					}
-					if (!pChild)
-						pChild = pParent;
-
-					MakeVisible(pChild);
-					SvTreeListBox::Select(pChild);
-					return;
-				}
-			}
-		}
-	}
-}
 
 /*------------------------------------------------------------------------
  Beschreibung:
@@ -600,13 +450,6 @@ void SwDBTreeList::StartDrag( sal_Int8 /*nAction*/, const Point& /*rPosPixel*/ )
 	}
 }
 
-/*------------------------------------------------------------------------
- Beschreibung:
-------------------------------------------------------------------------*/
-sal_Int8 SwDBTreeList::AcceptDrop( const AcceptDropEvent& /*rEvt*/ )
-{
-	return DND_ACTION_NONE;
-}
 /*-- 07.10.2003 13:28:22---------------------------------------------------
 
   -----------------------------------------------------------------------*/

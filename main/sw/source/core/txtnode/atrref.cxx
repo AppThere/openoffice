@@ -61,38 +61,3 @@ int SwFmtRefMark::operator==( const SfxPoolItem& rAttr ) const
 	return aRefName == ((SwFmtRefMark&)rAttr).aRefName;
 }
 
-SfxPoolItem* SwFmtRefMark::Clone( SfxItemPool* ) const
-{
-	return new SwFmtRefMark( *this );
-}
-
-/*************************************************************************
- *						class SwTxtRefMark
- *************************************************************************/
-
-// Attribut fuer Inhalts-/Positions-Referenzen im Text
-
-SwTxtRefMark::SwTxtRefMark( SwFmtRefMark& rAttr,
-            xub_StrLen const nStartPos, xub_StrLen const*const pEnd)
-    : SwTxtAttrEnd( rAttr, nStartPos, nStartPos )
-    , m_pTxtNode( 0 )
-    , m_pEnd( 0 )
-{
-    rAttr.pTxtAttr = this;
-    if ( pEnd )
-    {
-        m_nEnd = *pEnd;
-        m_pEnd = & m_nEnd;
-    }
-    else
-    {
-        SetHasDummyChar(true);
-    }
-    SetDontMoveAttr( true );
-    SetOverlapAllowedAttr( true );
-}
-
-xub_StrLen* SwTxtRefMark::GetEnd()
-{
-    return m_pEnd;
-}

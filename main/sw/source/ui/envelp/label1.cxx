@@ -260,90 +260,8 @@ SwLabRec* SwLabDlg::GetRecord(const String &rRecName, sal_Bool bCont)
 
 // --------------------------------------------------------------------------
 
-Printer *SwLabDlg::GetPrt()
-{
-	if (pPrtPage)
-		return (pPrtPage->GetPrt());
-	else
-		return (NULL);
-}
-
-// --------------------------------------------------------------------------
-SwLabPage::SwLabPage(Window* pParent, const SfxItemSet& rSet) :
-	SfxTabPage(pParent, SW_RES(TP_LAB_LAB), rSet),
-	pNewDBMgr(NULL),
-	aItem		   ((const SwLabItem&) rSet.Get(FN_LABEL)),
-
-    aWritingFL     (this, SW_RES(FL_WRITING)),
-	aWritingText   (this, SW_RES(TXT_WRITING)),
-	aAddrBox	   (this, SW_RES(BOX_ADDR   )),
-	aWritingEdit   (this, SW_RES(EDT_WRITING)),
-	aDatabaseFT    (this, SW_RES(FT_DATABASE)),
-	aDatabaseLB    (this, SW_RES(LB_DATABASE)),
-	aTableFT       (this, SW_RES(FT_TABLE   )),
-	aTableLB       (this, SW_RES(LB_TABLE   )),
-	aInsertBT      (this, SW_RES(BTN_INSERT )),
-	aDBFieldFT     (this, SW_RES(FT_DBFIELD )),
-	aDBFieldLB     (this, SW_RES(LB_DBFIELD )),
-	aFormatFL      (this, SW_RES(FL_FORMAT )),
-    aContButton    (this, SW_RES(BTN_CONT   )),
-	aSheetButton   (this, SW_RES(BTN_SHEET  )),
-	aMakeText	   (this, SW_RES(TXT_MAKE   )),
-	aMakeBox	   (this, SW_RES(BOX_MAKE   )),
-	aTypeText	   (this, SW_RES(TXT_TYPE   )),
-	aTypeBox	   (this, SW_RES(BOX_TYPE   )),
-    aHiddenSortTypeBox(this, WB_SORT|WB_HIDE),
-	aFormatInfo    (this, SW_RES(INF_FORMAT ))
-   {
-	WaitObject aWait( pParent );
-
-	FreeResource();
-	SetExchangeSupport();
-
-
-	// Handler installieren
-	aAddrBox	   .SetClickHdl (LINK(this, SwLabPage, AddrHdl		   ));
-	aDatabaseLB    .SetSelectHdl(LINK(this, SwLabPage, DatabaseHdl	   ));
-	aTableLB       .SetSelectHdl(LINK(this, SwLabPage, DatabaseHdl	   ));
-	aInsertBT      .SetClickHdl	(LINK(this, SwLabPage, FieldHdl		   ));
-	aContButton    .SetClickHdl (LINK(this, SwLabPage, PageHdl		   ));
-	aSheetButton   .SetClickHdl (LINK(this, SwLabPage, PageHdl		   ));
-	aMakeBox	   .SetSelectHdl(LINK(this, SwLabPage, MakeHdl		   ));
-	aTypeBox	   .SetSelectHdl(LINK(this, SwLabPage, TypeHdl		   ));
-
-	InitDatabaseBox();
-
-	sal_uInt16 nLstGroup = 0;
-
-	const sal_uInt16 nCount = (sal_uInt16)GetParent()->Makes().Count();
-	for (sal_uInt16 i = 0; i < nCount; ++i)
-	{
-		String &rStr = *GetParent()->Makes()[i];
-		aMakeBox.InsertEntry( rStr );
-		if ( rStr == String(aItem.aLstMake) )
-			nLstGroup = i;
-	}
-//	Reset(rSet);
-	aMakeBox.SelectEntryPos( nLstGroup );
-	aMakeBox.GetSelectHdl().Call( &aMakeBox );
-}
-
-// --------------------------------------------------------------------------
-
-
-
-SwLabPage::~SwLabPage()
-{
-}
 /* -----------------29.09.99 09:08-------------------
 
- --------------------------------------------------*/
-void lcl_ChgYPos(Window& rWin, long nDiff)
-{
-	Point aTempPos(rWin.GetPosPixel());
-	aTempPos.Y() += nDiff;
-	rWin.SetPosPixel(aTempPos);
-}
 
 void SwLabPage::SetToBusinessCard()
 {
@@ -352,48 +270,6 @@ void SwLabPage::SetToBusinessCard()
     aSheetButton.SetHelpId(HID_BUSINESS_FMT_PAGE_SHEET);
     aMakeBox.SetHelpId(HID_BUSINESS_FMT_PAGE_BRAND);
     aTypeBox.SetHelpId(HID_BUSINESS_FMT_PAGE_TYPE);
-    m_bLabel = sal_False;
-	aWritingText.Hide();
-	aAddrBox.Hide();
-	aWritingEdit.Hide();
-	aDatabaseFT.Hide();
-	aDatabaseLB.Hide();
-	aTableFT.Hide();
-	aTableLB.Hide();
-	aInsertBT.Hide();
-	aDBFieldFT.Hide();
-	aDBFieldLB.Hide();
-    aWritingFL.Hide();
-
-	//resize the form
-    Point aFLPos(aWritingFL.GetPosPixel());
-    long nDiffPos = aFormatFL.GetPosPixel().Y() - aFLPos.Y();
-    Size aFLSz(aFormatFL.GetSizePixel());
-//  aFLSz.Height() += nDiffPos;
-    aFormatFL.SetPosSizePixel(aFLPos, aFLSz);
-
-	// move all controls up
-	lcl_ChgYPos(aContButton, -nDiffPos);
-	lcl_ChgYPos(aSheetButton, -nDiffPos);
-	lcl_ChgYPos(aMakeText, -nDiffPos);
-
-	lcl_ChgYPos(aTypeText, -nDiffPos);
-	lcl_ChgYPos(aFormatInfo, -nDiffPos);
-
-	Size aTmpSz(3, 3);
-	aTmpSz = LogicToPixel(aTmpSz, MAP_APPFONT);
-
-	lcl_ChgYPos(aMakeBox, - nDiffPos);
-	Point aLBPos(aMakeBox.GetPosPixel());
-	aLBPos.Y() += aMakeBox.GetSizePixel().Height() + aTmpSz.Height();
-	aTypeBox.SetPosPixel(aLBPos);
-};
-
-// --------------------------------------------------------------------------
-
-
-IMPL_LINK( SwLabPage, AddrHdl, Button *, EMPTYARG )
-{
 	String aWriting;
 	if ( aAddrBox.IsChecked() )
 		aWriting = MakeSender();
@@ -453,147 +329,8 @@ IMPL_LINK_INLINE_END( SwLabPage, PageHdl, Button *, EMPTYARG )
 
 
 
-IMPL_LINK( SwLabPage, MakeHdl, ListBox *, EMPTYARG )
-{
-	WaitObject aWait( GetParent() );
-
-	aTypeBox.Clear();
-    aHiddenSortTypeBox.Clear();
-	GetParent()->TypeIds().Remove( 0, GetParent()->TypeIds().Count() );
-
-	const String aMake = aMakeBox.GetSelectEntry();
-    GetParent()->ReplaceGroup( aMake );
-	aItem.aLstMake = aMake;
-
-	const sal_Bool 	 bCont 	  = aContButton.IsChecked();
-	const sal_uInt16 nCount   = GetParent()->Recs().Count();
-		  sal_uInt16 nLstType = 0;
-
-    const String sCustom(SW_RES(STR_CUSTOM));
-    //insert the entries into the sorted list box
-    for ( sal_uInt16 i = 0; i < nCount; ++i )
-	{
-        const String aType ( GetParent()->Recs()[i]->aType );
-        sal_Bool bInsert = sal_False;
-        if ( GetParent()->Recs()[i]->aType == sCustom )
-        {
-            bInsert = sal_True;
-            aTypeBox.InsertEntry(aType );
-        }
-        else if ( GetParent()->Recs()[i]->bCont == bCont )
-		{
-            if ( aHiddenSortTypeBox.GetEntryPos(aType) == LISTBOX_ENTRY_NOTFOUND )
-			{
-                bInsert = sal_True;
-                aHiddenSortTypeBox.InsertEntry( aType );
-            }
-		}
-        if(bInsert)
-        {
-            GetParent()->TypeIds().Insert(i, GetParent()->TypeIds().Count());
-            if ( !nLstType && aType == String(aItem.aLstType) )
-                nLstType = GetParent()->TypeIds().Count();
-        }
-	}
-    for(sal_uInt16 nEntry = 0; nEntry < aHiddenSortTypeBox.GetEntryCount(); nEntry++)
-    {
-        aTypeBox.InsertEntry(aHiddenSortTypeBox.GetEntry(nEntry));
-    }
-	if (nLstType)
-		aTypeBox.SelectEntry(aItem.aLstType);
-	else
-		aTypeBox.SelectEntryPos(0);
-	aTypeBox.GetSelectHdl().Call( &aTypeBox );
-	return 0;
-}
-
-// --------------------------------------------------------------------------
 
 
-
-IMPL_LINK_INLINE_START( SwLabPage, TypeHdl, ListBox *, EMPTYARG )
-{
-	DisplayFormat();
-	aItem.aType = aTypeBox.GetSelectEntry();
-	return 0;
-}
-IMPL_LINK_INLINE_END( SwLabPage, TypeHdl, ListBox *, EMPTYARG )
-
-// --------------------------------------------------------------------------
-
-
-
-void SwLabPage::DisplayFormat()
-{
-	MetricField aField(this, WinBits(0));
-    FieldUnit aMetric = ::GetDfltMetric(sal_False);
-    SetMetric(aField, aMetric);
-	aField.SetDecimalDigits(2);
-	aField.SetMin		  (0);
-	aField.SetMax		  (LONG_MAX);
-
-	SwLabRec* pRec = GetSelectedEntryPos();
-	aItem.aLstType = pRec->aType;
-	SETFLDVAL(aField, pRec->lWidth);
-	aField.Reformat();
-	const String aWString = aField.GetText();
-
-	SETFLDVAL(aField, pRec->lHeight);
-	aField.Reformat();
-
-	String aText = pRec->aType;
-	aText.AppendAscii( RTL_CONSTASCII_STRINGPARAM( ": "));
-	aText += aWString;
-	aText.AppendAscii( RTL_CONSTASCII_STRINGPARAM(" x "));
-	aText += aField.GetText();
-	aText.AppendAscii( RTL_CONSTASCII_STRINGPARAM(" ("));
-	aText += String::CreateFromInt32( pRec->nCols );
-	aText.AppendAscii( RTL_CONSTASCII_STRINGPARAM(" x "));
-	aText += String::CreateFromInt32( pRec->nRows );
-	aText += ')';
-	aFormatInfo.SetText(aText);
-}
-
-// --------------------------------------------------------------------------
-
-SwLabRec* SwLabPage::GetSelectedEntryPos()
-{
-	String sSelEntry(aTypeBox.GetSelectEntry());
-
-	return GetParent()->GetRecord(sSelEntry, aContButton.IsChecked());
-}
-
-// --------------------------------------------------------------------------
-
-
-
-void SwLabPage::InitDatabaseBox()
-{
-	if( GetNewDBMgr() )
-	{
-		aDatabaseLB.Clear();
-		UNO_NMSPC::Sequence<rtl::OUString> aDataNames = SwNewDBMgr::GetExistingDatabaseNames();
-		const rtl::OUString* pDataNames = aDataNames.getConstArray();
-		for (long i = 0; i < aDataNames.getLength(); i++)
-			aDatabaseLB.InsertEntry(pDataNames[i]);
-		String sDBName = sActDBName.GetToken( 0, DB_DELIM );
-		String sTableName = sActDBName.GetToken( 1, DB_DELIM );
-		aDatabaseLB.SelectEntry(sDBName);
-		if( sDBName.Len() && GetNewDBMgr()->GetTableNames(&aTableLB, sDBName))
-		{
-			aTableLB.SelectEntry(sTableName);
-			GetNewDBMgr()->GetColumnNames(&aDBFieldLB, sActDBName, sTableName);
-		}
-		else
-			aDBFieldLB.Clear();
-	}
-}
-
-// --------------------------------------------------------------------------
-SfxTabPage* SwLabPage::Create(Window* pParent, const SfxItemSet& rSet)
-{
-	return new SwLabPage(pParent, rSet);
-}
 
 // --------------------------------------------------------------------------
 void SwLabPage::ActivatePage(const SfxItemSet& rSet)
@@ -635,16 +372,6 @@ void SwLabPage::FillItem(SwLabItem& rItem)
 
 sal_Bool SwLabPage::FillItemSet(SfxItemSet& rSet)
 {
-	FillItem( aItem );
-	rSet.Put( aItem );
-
-	return sal_True;
-}
-
-// --------------------------------------------------------------------------
-
-void SwLabPage::Reset(const SfxItemSet& rSet)
-{
 	aItem = (const SwLabItem&) rSet.Get(FN_LABEL);
 	String sDBName  = aItem.sDBName;
 
@@ -685,20 +412,6 @@ void SwLabPage::Reset(const SfxItemSet& rSet)
 		aContButton .Check();
 	else
 		aSheetButton.Check();
-}
-
-/*-- 08.07.99 14:00:02---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-//-----------------------------------------------------------------------------
-void SwVisitingCardPage::ClearUserData()
-{
-	SvLBoxEntry* pEntry = aAutoTextLB.First();
-	while(pEntry)
-	{
-		delete (String*)pEntry->GetUserData();
-		pEntry = aAutoTextLB.Next(pEntry);
-	}
 }
 
 //-----------------------------------------------------------------------------
@@ -744,16 +457,6 @@ SwVisitingCardPage::SwVisitingCardPage(Window* pParent, const SfxItemSet& rSet) 
 }
 /*-- 08.07.99 14:00:03---------------------------------------------------
 
-  -----------------------------------------------------------------------*/
-SwVisitingCardPage::~SwVisitingCardPage()
-{
-	for(sal_uInt16 i = 0; i < aAutoTextGroupLB.GetEntryCount(); i++)
-		delete (String*)aAutoTextGroupLB.GetEntryData( i );
-	_xAutoText = 0;
-
-	ClearUserData();
-	delete pExampleFrame;
-}
 /*-- 08.07.99 14:00:03---------------------------------------------------
 
   -----------------------------------------------------------------------*/
@@ -789,48 +492,6 @@ sal_Bool SwVisitingCardPage::FillItemSet(SfxItemSet& rSet)
 	if(pGroup)
 		aLabItem.sGlossaryGroup = *pGroup;
 
-	SvLBoxEntry* pSelEntry = aAutoTextLB.FirstSelected();
-	if(pSelEntry)
-		aLabItem.sGlossaryBlockName = *(String*)pSelEntry->GetUserData();
-	rSet.Put(aLabItem);
-	return sal_True;
-}
-/*-- 08.07.99 14:00:05---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-void lcl_SelectBlock(SvTreeListBox& rAutoTextLB, const String& rBlockName)
-{
-	SvLBoxEntry* pEntry = rAutoTextLB.First();
-	while(pEntry)
-	{
-		if(*(String*)pEntry->GetUserData() == rBlockName)
-		{
-			rAutoTextLB.Select(pEntry);
-			rAutoTextLB.MakeVisible(pEntry);
-			break;
-		}
-		pEntry = rAutoTextLB.Next(pEntry);
-	}
-}
-//-----------------------------------------------------------------------------
-sal_Bool lcl_FindBlock(SvTreeListBox& rAutoTextLB, const String& rBlockName)
-{
-	SvLBoxEntry* pEntry = rAutoTextLB.First();
-	while(pEntry)
-	{
-		if(*(String*)pEntry->GetUserData() == rBlockName)
-		{
-			rAutoTextLB.Select(pEntry);
-			return sal_True;
-		}
-		pEntry = rAutoTextLB.Next(pEntry);
-	}
-	return sal_False;
-}
-
-//-----------------------------------------------------------------------------
-void SwVisitingCardPage::Reset(const SfxItemSet& rSet)
-{
 	aLabItem = (const SwLabItem&) rSet.Get(FN_LABEL);
 
 	sal_Bool bFound = sal_False;
@@ -891,42 +552,12 @@ SwPrivateDataPage::SwPrivateDataPage(Window* pParent, const SfxItemSet& rSet) :
     aName2ED            (this, SW_RES( ED_NAME_2        )),
     aShortCut2ED        (this, SW_RES( ED_SHORTCUT_2    )),
 
-    aStreetFT           (this, SW_RES( FT_STREET     )),
-    aStreetED           (this, SW_RES( ED_STREET        )),
-    aZipCityFT          (this, SW_RES( FT_ZIPCITY   )),
-    aZipED              (this, SW_RES( ED_ZIP       )),
-    aCityED             (this, SW_RES( ED_CITY      )),
-    aCountryStateFT     (this, SW_RES( FT_COUNTRYSTATE )),
-    aCountryED          (this, SW_RES( ED_COUNTRY   )),
-    aStateED            (this, SW_RES( ED_STATE     )),
-    aTitleProfessionFT  (this, SW_RES( FT_TITLEPROF )),
-    aTitleED            (this, SW_RES( ED_TITLE     )),
-    aProfessionED       (this, SW_RES( ED_PROFESSION )),
-    aPhoneFT            (this, SW_RES( FT_PHONE_MOBILE  )),
-    aPhoneED            (this, SW_RES( ED_PHONE     )),
-    aMobilePhoneED      (this, SW_RES( ED_MOBILE        )),
-    aFaxFT              (this, SW_RES( FT_FAX       )),
-    aFaxED              (this, SW_RES( ED_FAX       )),
-    aWWWMailFT          (this, SW_RES( FT_WWWMAIL   )),
-    aHomePageED         (this, SW_RES( ED_WWW       )),
-    aMailED             (this, SW_RES( ED_MAIL      ))
-{
-	FreeResource();
-	SetExchangeSupport();
-}
 
 /*-- 29.09.99 08:55:57---------------------------------------------------
 
   -----------------------------------------------------------------------*/
 SwPrivateDataPage::~SwPrivateDataPage()
 {
-}
-/*-- 29.09.99 08:55:57---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-SfxTabPage* SwPrivateDataPage::Create(Window* pParent, const SfxItemSet& rSet)
-{
-	return new SwPrivateDataPage(pParent, rSet);
 }
 /*-- 29.09.99 08:55:57---------------------------------------------------
 
@@ -1041,11 +672,6 @@ SwBusinessDataPage::~SwBusinessDataPage()
 }
 /*-- 29.09.99 08:56:06---------------------------------------------------
 
-  -----------------------------------------------------------------------*/
-SfxTabPage* SwBusinessDataPage::Create(Window* pParent, const SfxItemSet& rSet)
-{
-	return new SwBusinessDataPage(pParent, rSet);
-}
 /*-- 29.09.99 08:56:06---------------------------------------------------
 
   -----------------------------------------------------------------------*/
@@ -1096,7 +722,6 @@ void SwBusinessDataPage::Reset(const SfxItemSet& rSet)
     aCompanyED      .SetText(aItem.aCompCompany);
 	aCompanyExtED   .SetText(aItem.aCompCompanyExt);
 	aSloganED       .SetText(aItem.aCompSlogan);
-	aStreetED       .SetText(aItem.aCompStreet);
 	aZipED          .SetText(aItem.aCompZip);
 	aCityED         .SetText(aItem.aCompCity);
 	aCountryED      .SetText(aItem.aCompCountry);

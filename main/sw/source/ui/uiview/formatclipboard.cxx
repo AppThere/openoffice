@@ -149,161 +149,6 @@ SfxItemSet* lcl_CreateEmptyItemSet( int nSelectionType, SfxItemPool& rPool
     return pItemSet;
 }
 
-void lcl_getTableAttributes( SfxItemSet& rSet, SwWrtShell &rSh )
-{
-    SvxBrushItem aBrush( RES_BACKGROUND );
- 	rSh.GetBoxBackground(aBrush);
-	rSet.Put( aBrush );
-	if(rSh.GetRowBackground(aBrush))
-		rSet.Put( aBrush, SID_ATTR_BRUSH_ROW );
-	else
-		rSet.InvalidateItem(SID_ATTR_BRUSH_ROW);
-	rSh.GetTabBackground(aBrush);
-	rSet.Put( aBrush, SID_ATTR_BRUSH_TABLE );
-
-    SvxBoxInfoItem aBoxInfo( SID_ATTR_BORDER_INNER );
-    rSet.Put(aBoxInfo);
-    rSh.GetTabBorders( rSet );
-
-    SvxFrameDirectionItem aBoxDirection( FRMDIR_ENVIRONMENT, RES_FRAMEDIR );
-    if(rSh.GetBoxDirection( aBoxDirection ))
-        rSet.Put(aBoxDirection, FN_TABLE_BOX_TEXTDIRECTION);
-
-    rSet.Put(SfxUInt16Item(FN_TABLE_SET_VERT_ALIGN, rSh.GetBoxAlign()));
-
-    rSet.Put( SfxUInt16Item( FN_PARAM_TABLE_HEADLINE, rSh.GetRowsToRepeat() ) );
-
-    SwFrmFmt *pFrmFmt = rSh.GetTableFmt();
-    if(pFrmFmt)
-    {
-        rSet.Put( pFrmFmt->GetShadow() );
-        rSet.Put( pFrmFmt->GetBreak() );
-        rSet.Put( pFrmFmt->GetPageDesc() );
-        rSet.Put( pFrmFmt->GetLayoutSplit() );
-        rSet.Put( pFrmFmt->GetKeep() );
-        rSet.Put( pFrmFmt->GetFrmDir() );
-    }
-
-    SwFmtRowSplit* pSplit = 0;
-    rSh.GetRowSplit(pSplit);
-    if(pSplit)
-        rSet.Put(*pSplit);
-
-    //-- numberformat in cells
-#ifdef FORMAT_PAINTBRUSH_ALSO_COPY_NUMBERFORMAT_FOR_TABLES
-	rSh.GetTblBoxFormulaAttrs( rSet ); //RES_BOXATR_FORMAT
-#endif
-}
-
-void lcl_setTableAttributes( const SfxItemSet& rSet, SwWrtShell &rSh )
-{
-    const SfxPoolItem* pItem = 0;
-    sal_Bool bBorder = ( SFX_ITEM_SET == rSet.GetItemState( RES_BOX ) ||
-			SFX_ITEM_SET == rSet.GetItemState( SID_ATTR_BORDER_INNER ) );
-	pItem = 0;
-	sal_Bool bBackground = SFX_ITEM_SET == rSet.GetItemState( RES_BACKGROUND, sal_False, &pItem );
-	const SfxPoolItem* pRowItem = 0, *pTableItem = 0;
-	bBackground |= SFX_ITEM_SET == rSet.GetItemState( SID_ATTR_BRUSH_ROW, sal_False, &pRowItem );
-	bBackground |= SFX_ITEM_SET == rSet.GetItemState( SID_ATTR_BRUSH_TABLE, sal_False, &pTableItem );
-
-    if(bBackground)
-	{
-		if(pItem)
-			rSh.SetBoxBackground( *(const SvxBrushItem*)pItem );
-		if(pRowItem)
-		{
-			SvxBrushItem aBrush(*(const SvxBrushItem*)pRowItem);
-			aBrush.SetWhich(RES_BACKGROUND);
-			rSh.SetRowBackground(aBrush);
-		}
-		if(pTableItem)
-		{
-			SvxBrushItem aBrush(*(const SvxBrushItem*)pTableItem);
-			aBrush.SetWhich(RES_BACKGROUND);
-			rSh.SetTabBackground( aBrush );
-		}
-	}
-    if(bBorder)
-        rSh.SetTabBorders( rSet );
-
-    if( SFX_ITEM_SET == rSet.GetItemState( FN_PARAM_TABLE_HEADLINE, sal_False, &pItem) )
-        rSh.SetRowsToRepeat( ((SfxUInt16Item*)pItem)->GetValue() );
-
-    SwFrmFmt* pFrmFmt = rSh.GetTableFmt();
-    if(pFrmFmt)
-    {
-        //RES_SHADOW
-        pItem=0;
-        rSet.GetItemState(rSet.GetPool()->GetWhich(RES_SHADOW), sal_False, &pItem);
-	    if(pItem)
-            pFrmFmt->SetFmtAttr( *pItem );
-
-        //RES_BREAK
-        pItem=0;
-        rSet.GetItemState(rSet.GetPool()->GetWhich(RES_BREAK), sal_False, &pItem);
-	    if(pItem)
-            pFrmFmt->SetFmtAttr( *pItem );
-
-        //RES_PAGEDESC
-        pItem=0;
-        rSet.GetItemState(rSet.GetPool()->GetWhich(RES_PAGEDESC), sal_False, &pItem);
-	    if(pItem)
-            pFrmFmt->SetFmtAttr( *pItem );
-
-        //RES_LAYOUT_SPLIT
-        pItem=0;
-        rSet.GetItemState(rSet.GetPool()->GetWhich(RES_LAYOUT_SPLIT), sal_False, &pItem);
-	    if(pItem)
-            pFrmFmt->SetFmtAttr( *pItem );
-
-        //RES_KEEP
-        pItem=0;
-        rSet.GetItemState(rSet.GetPool()->GetWhich(RES_KEEP), sal_False, &pItem);
-	    if(pItem)
-            pFrmFmt->SetFmtAttr( *pItem );
-
-        //RES_FRAMEDIR
-        pItem=0;
-        rSet.GetItemState(rSet.GetPool()->GetWhich(RES_FRAMEDIR), sal_False, &pItem);
-	    if(pItem)
-            pFrmFmt->SetFmtAttr( *pItem );
-    }
-
-    if( SFX_ITEM_SET == rSet.GetItemState( FN_TABLE_BOX_TEXTDIRECTION, sal_False, &pItem) )
-    {
-        SvxFrameDirectionItem aDirection( FRMDIR_ENVIRONMENT, RES_FRAMEDIR );
-        aDirection.SetValue(static_cast< const SvxFrameDirectionItem* >(pItem)->GetValue());
-        rSh.SetBoxDirection(aDirection);
-    }
-
-    if( SFX_ITEM_SET == rSet.GetItemState( FN_TABLE_SET_VERT_ALIGN, sal_False, &pItem))
-		rSh.SetBoxAlign(((SfxUInt16Item*)(pItem))->GetValue());
-
-    if( SFX_ITEM_SET == rSet.GetItemState( RES_ROW_SPLIT, sal_False, &pItem) )
-        rSh.SetRowSplit(*static_cast<const SwFmtRowSplit*>(pItem));
-
-    //-- numberformat in cells
-#ifdef FORMAT_PAINTBRUSH_ALSO_COPY_NUMBERFORMAT_FOR_TABLES
-    if( SFX_ITEM_SET == rSet.GetItemState( RES_BOXATR_FORMAT, sal_False, &pItem ))
-    {
-	    SfxItemSet aBoxSet( *rSet.GetPool(), RES_BOXATR_FORMAT, RES_BOXATR_FORMAT );
-	    aBoxSet.Put( SwTblBoxNumFormat( ((SfxUInt32Item*)pItem)->GetValue() ));
-	    rSh.SetTblBoxFormulaAttrs( aBoxSet );
-
-    }
-#endif
-}
-}//end anonymous namespace
-
-SwFormatClipboard::SwFormatClipboard()
-        : m_nSelectionType(0)
-        , m_pItemSet(0)
-        , m_pTableItemSet(0)
-        , m_bPersistentCopy(false)
-{
-}
-SwFormatClipboard::~SwFormatClipboard()
-{
     if(m_pItemSet)
         delete m_pItemSet;
     if(m_pTableItemSet)
@@ -338,13 +183,6 @@ bool SwFormatClipboard::HasContentForThisType( int nSelectionType ) const
     return false;
 }
 
-bool SwFormatClipboard::CanCopyThisType( int nSelectionType ) const
-{
-    if( nSelectionType & (nsSelectionType::SEL_FRM | nsSelectionType::SEL_OLE | nsSelectionType::SEL_GRF
-         | nsSelectionType::SEL_TXT | nsSelectionType::SEL_DRW | nsSelectionType::SEL_TBL | nsSelectionType::SEL_TBL_CELLS ) )
-         return true;
-    return false;
-}
 
 void SwFormatClipboard::Copy( SwWrtShell& rWrtShell, SfxItemPool& rPool, bool bPersistentCopy )
 {
@@ -354,39 +192,6 @@ void SwFormatClipboard::Copy( SwWrtShell& rWrtShell, SfxItemPool& rPool, bool bP
     int nSelectionType = rWrtShell.GetSelectionType();
     SfxItemSet* pItemSet = lcl_CreateEmptyItemSet( nSelectionType, rPool );
 
-    rWrtShell.StartAction();
-    rWrtShell.Push();
-    if( nSelectionType == nsSelectionType::SEL_TXT )
-    {
-        SwPaM* pCrsr = rWrtShell.GetCrsr();
-        //select one character only to get the attributes of this single character only
-        sal_Bool bHasSelection = pCrsr->HasMark();
-        sal_Bool bForwardSelection = sal_False;
-
-        if(!bHasSelection) //check for and handle multiselections
-        {
-            if( pCrsr->GetPrev() != pCrsr && pCrsr->GetPrev() != 0)
-            {
-                pCrsr = (SwPaM*)pCrsr->GetPrev();
-                bForwardSelection = (*pCrsr->GetPoint()) > (*pCrsr->GetMark());
-                bHasSelection = true;
-                pCrsr->DeleteMark();
-                pCrsr->SetMark();
-                rWrtShell.KillPams();
-                pCrsr = rWrtShell.GetCrsr();
-            }
-        }
-        else
-            bForwardSelection = (*pCrsr->GetPoint()) > (*pCrsr->GetMark());
-	    pCrsr->DeleteMark();
-        pCrsr->SetMark();
-
-        if( !bHasSelection && rWrtShell.IsInRightToLeftText() )
-            bForwardSelection = !bForwardSelection;
-
-        if( !( !bHasSelection && rWrtShell.IsEndPara() ) )
-            pCrsr->Move( bForwardSelection ? fnMoveBackward : fnMoveForward );
-    }
 
     if(pItemSet)
     {
@@ -447,39 +252,6 @@ void SwFormatClipboard::Copy( SwWrtShell& rWrtShell, SfxItemPool& rPool, bool bP
 }
 typedef boost::shared_ptr< SfxPoolItem > SfxPoolItemSharedPtr;
 typedef std::vector< SfxPoolItemSharedPtr > ItemVector;
-// #144857# collect all PoolItems from the applied styles
-void lcl_AppendSetItems( ItemVector& rItemVector, const SfxItemSet& rStyleAttrSet )
-{
-    const sal_uInt16*  pRanges = rStyleAttrSet.GetRanges();
-    while( *pRanges )
-    {
-        for ( sal_uInt16 nWhich = *pRanges; nWhich <= *(pRanges+1); ++nWhich )
-        {
-            const SfxPoolItem* pItem;
-            if( SFX_ITEM_SET == rStyleAttrSet.GetItemState( nWhich, sal_False, &pItem ) )
-            {
-                rItemVector.push_back( SfxPoolItemSharedPtr( pItem->Clone() ) );
-            }
-        }
-        pRanges += 2;
-    }
-}
-// #144857# remove all items that are inherited from the styles
-void lcl_RemoveEqualItems( SfxItemSet& rTemplateItemSet, ItemVector& rItemVector )
-{
-    ItemVector::iterator aEnd = rItemVector.end();
-    ItemVector::iterator aIter = rItemVector.begin();
-    while( aIter != aEnd )
-    {
-        const SfxPoolItem* pItem;
-        if( SFX_ITEM_SET == rTemplateItemSet.GetItemState( (*aIter)->Which(), sal_True, &pItem ) &&
-            *pItem == *(*aIter) )
-        {
-            rTemplateItemSet.ClearItem( (*aIter)->Which() );
-        }
-        ++aIter;
-    }
-}
 
 void SwFormatClipboard::Paste( SwWrtShell& rWrtShell, SfxStyleSheetBasePool* pPool
                               , bool bNoCharacterFormats, bool bNoParagraphFormats )

@@ -585,22 +585,3 @@ void SwViewImp::InvalidateAccessiblePreViewSelection( sal_uInt16 nSelPage )
         GetAccessibleMap().InvalidatePreViewSelection( nSelPage );
 }
 
-SwAccessibleMap *SwViewImp::CreateAccessibleMap()
-{
-	ASSERT( !pAccMap, "accessible map exists" )
-	pAccMap = new SwAccessibleMap( GetShell() );
-	return pAccMap;
-}
-
-void SwViewImp::FireAccessibleEvents()
-{
-	if( IsAccessible() )
-		GetAccessibleMap().FireEvents();
-}
-
-IMPL_LINK(SwViewImp, SetStopPrt, void *, EMPTYARG)
-{
-	bStopPrt = sal_True;
-
-	return 0;
-}

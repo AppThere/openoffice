@@ -238,47 +238,7 @@ sal_Bool SwCntntFrm::ShouldBwdMoved( SwLayoutFrm *pNewUpper, sal_Bool, sal_Bool 
 //				Calc-Methoden
 //------------------------------------------------------------------------
 
-/*************************************************************************
-|*
-|*	SwFrm::Prepare()
-|*
-|*	Beschreibung		Bereitet den Frm auf die 'Formatierung' (MakeAll())
-|*		vor. Diese Methode dient dazu auf dem Stack Platz einzusparen,
-|*		denn zur Positionsberechnung des Frm muss sichergestellt sein, dass
-|*		die Position von Upper und Prev gueltig sind, mithin also ein
-|*		rekursiver Aufruf (Schleife waere relativ teuer, da selten notwendig).
-|*		Jeder Aufruf von MakeAll verbraucht aber ca. 500Byte Stack -
-|*		das Ende ist leicht abzusehen. _Prepare benoetigt nur wenig Stack,
-|*		deshalb solle der Rekursive Aufruf hier kein Problem sein.
-|*		Ein weiterer Vorteil ist, das eines schoenen Tages das _Prepare und
-|*		damit die Formatierung von Vorgaengern umgangen werden kann.
-|*		So kann evtl. mal 'schnell' an's Dokumentende gesprungen werden.
-|*	Ersterstellung		MA ??
-|*	Letzte Aenderung	MA 13. Dec. 93
-|*
-|*************************************************************************/
-//Zwei kleine Freundschaften werden hier zu einem Geheimbund.
-inline void PrepareLock( SwFlowFrm *pTab )
-{
-	pTab->LockJoin();
-}
-inline void PrepareUnlock( SwFlowFrm *pTab )
-{
-	pTab->UnlockJoin();
 
-}
-
-// hopefully, one day this function simply will return 'false'
-bool lcl_IsCalcUpperAllowed( const SwFrm& rFrm )
-{
-    return !rFrm.GetUpper()->IsSctFrm() &&
-           !rFrm.GetUpper()->IsFooterFrm() &&
-           // --> OD 2004-11-02 #i23129#, #i36347# - no format of upper Writer fly frame
-           !rFrm.GetUpper()->IsFlyFrm() &&
-           // <--
-           !( rFrm.GetUpper()->IsTabFrm() && rFrm.GetUpper()->GetUpper()->IsInTab() ) &&
-           !( rFrm.IsTabFrm() && rFrm.GetUpper()->IsInTab() );
-}
 
 void SwFrm::PrepareMake()
 {
@@ -297,99 +257,7 @@ void SwFrm::PrepareMake()
 		sal_Bool bOldTabLock = sal_False, bFoll = sal_False;
 		SwFlowFrm* pThis = bCnt ? (SwCntntFrm*)this : NULL;
 
-		if ( bTab )
-		{
-			pThis = (SwTabFrm*)this;
-			bOldTabLock = ((SwTabFrm*)this)->IsJoinLocked();
-			::PrepareLock( (SwTabFrm*)this );
-			bFoll = pThis->IsFollow();
-		}
-		else if( IsSctFrm() )
-		{
-			pThis = (SwSectionFrm*)this;
-			bFoll = pThis->IsFollow();
-			bNoSect = sal_False;
-		}
-		else if ( bCnt && sal_True == (bFoll = pThis->IsFollow()) &&
-			 GetPrev() )
-		{
-			//Wenn der Master gereade ein CalcFollow ruft braucht die Kette
-			//nicht durchlaufen werden. Das spart Zeit und vermeidet Probleme.
-			if ( ((SwTxtFrm*)((SwTxtFrm*)this)->FindMaster())->IsLocked() )
-			{
-				MakeAll();
-				return;
-			}
-		}
 
-        // --> OD 2005-03-04 #i44049# - no format of previous frame, if current
-        // frame is a table frame and its previous frame wants to keep with it.
-        const bool bFormatPrev = !bTab ||
-                                 !GetPrev() ||
-                                 !GetPrev()->GetAttrSet()->GetKeep().GetValue();
-        if ( bFormatPrev )
-        {
-            SwFrm *pFrm = GetUpper()->Lower();
-            while ( pFrm != this )
-            {
-                ASSERT( pFrm, ":-( Layoutgeruest wackelig (this not found)." );
-                if ( !pFrm )
-                    return; //Oioioioi ...
-
-                if ( !pFrm->IsValid() )
-                {
-                    //Ein kleiner Eingriff der hoffentlich etwas zur Verbesserung
-                    //der Stabilitaet beitraegt:
-                    //Wenn ich Follow _und_ Nachbar eines Frms vor mir bin,
-                    //so wuerde dieser mich beim Formatieren deleten; wie jeder
-                    //leicht sehen kann waere dies eine etwas unuebersichtliche
-                    //Situation die es zu vermeiden gilt.
-                    if ( bFoll && pFrm->IsFlowFrm() &&
-                         (SwFlowFrm::CastFlowFrm(pFrm))->IsAnFollow( pThis ) )
-                        break;
-
-    //MA: 24. Mar. 94, Calc wuerde doch nur wieder in ein _Prepare laufen und so
-    //die ganze Kette nocheinmal abhuenern.
-    //              pFrm->Calc();
-                    pFrm->MakeAll();
-                    if( IsSctFrm() && !((SwSectionFrm*)this)->GetSection() )
-                        break;
-                }
-                //Die Kette kann bei CntntFrms waehrend des durchlaufens
-                //aufgebrochen werden, deshalb muss der Nachfolger etwas
-                //umstaendlich ermittelt werden. However, irgendwann _muss_
-                //ich wieder bei mir selbst ankommen.
-                pFrm = pFrm->FindNext();
-
-                //Wenn wir in einem SectionFrm gestartet sind, koennen wir durch die
-                //MakeAll-Aufrufe in einen Section-Follow gewandert sein.
-                //FindNext liefert allerdings den SectionFrm, nicht seinen Inhalt.
-                // => wir finden uns selbst nicht mehr!
-                if( bNoSect && pFrm && pFrm->IsSctFrm() )
-                {
-                    SwFrm* pCnt = ((SwSectionFrm*)pFrm)->ContainsAny();
-                    if( pCnt )
-                        pFrm = pCnt;
-                }
-            }
-            ASSERT( GetUpper(), "Layoutgeruest wackelig (Upper wech II)." );
-            if ( !GetUpper() )
-                return;
-
-            if ( lcl_IsCalcUpperAllowed( *this ) )
-                GetUpper()->Calc();
-
-            ASSERT( GetUpper(), "Layoutgeruest wackelig (Upper wech III)." );
-        }
-
-		if ( bTab && !bOldTabLock )
-			::PrepareUnlock( (SwTabFrm*)this );
-	}
-	MakeAll();
-}
-
-void SwFrm::OptPrepareMake()
-{
     // --> OD 2004-11-02 #i23129#, #i36347# - no format of upper Writer fly frame
     if ( GetUpper() && !GetUpper()->IsFooterFrm() &&
          !GetUpper()->IsFlyFrm() )
@@ -662,46 +530,6 @@ void SwFrm::MakePos()
 	}
 }
 
-/*************************************************************************
-|*
-|*	SwPageFrm::MakeAll()
-|*
-|*	Ersterstellung		MA 23. Feb. 93
-|*	Letzte Aenderung	MA 20. Jul. 98
-|*
-|*************************************************************************/
-// --> OD 2004-07-01 #i28701# - new type <SwSortedObjs>
-void lcl_CheckObjects( SwSortedObjs* pSortedObjs, SwFrm* pFrm, long& rBot )
-{
-	//Und dann kann es natuerlich noch Absatzgebundene
-	//Rahmen geben, die unterhalb ihres Absatzes stehen.
-	long nMax = 0;
-	for ( sal_uInt16 i = 0; i < pSortedObjs->Count(); ++i )
-	{
-        // --> OD 2004-07-01 #i28701# - consider changed type of <SwSortedObjs>
-        // entries.
-        SwAnchoredObject* pObj = (*pSortedObjs)[i];
-		long nTmp = 0;
-        if ( pObj->ISA(SwFlyFrm) )
-		{
-            SwFlyFrm *pFly = static_cast<SwFlyFrm*>(pObj);
-			if( pFly->Frm().Top() != WEIT_WECH &&
-				( pFrm->IsPageFrm() ? pFly->IsFlyLayFrm() :
-				  ( pFly->IsFlyAtCntFrm() &&
-                    ( pFrm->IsBodyFrm() ? pFly->GetAnchorFrm()->IsInDocBody() :
-                                          pFly->GetAnchorFrm()->IsInFtn() ) ) ) )
-			{
-				nTmp = pFly->Frm().Bottom();
-			}
-		}
-		else
-            nTmp = pObj->GetObjRect().Bottom();
-		nMax = Max( nTmp, nMax );
-        // <--
-	}
-	++nMax; //Unterkante vs. Hoehe!
-	rBot = Max( rBot, nMax );
-}
 
 void SwPageFrm::MakeAll()
 {
@@ -750,18 +578,6 @@ void SwPageFrm::MakeAll()
 					nWidth += + 2 * aBorder.Width();
 /*
 					long nWidth = GetUpper() ? ((SwRootFrm*)GetUpper())->GetBrowseWidth() + 2 * aBorder.Width() : 0;
-					if ( nWidth < pSh->VisArea().Width() )
-						nWidth = pSh->VisArea().Width(); */
-
-					nWidth = Max( nWidth, 2L * aBorder.Width() + 4L*MM50 );
-					Frm().Width( nWidth );
-
-					SwLayoutFrm *pBody = FindBodyCont();
-					if ( pBody && pBody->Lower() && pBody->Lower()->IsColumnFrm() )
-					{
-						//Fuer Spalten gilt eine feste Hoehe
-						Frm().Height( pAttrs->GetSize().Height() );
-					}
 					else
 					{
 						//Fuer Seiten ohne Spalten bestimmt der Inhalt die
@@ -785,15 +601,6 @@ void SwPageFrm::MakeAll()
 									nTmp += ((SwSectionFrm*)pCnt)->Undersize();
 								pCnt = pCnt->FindNext();
 							}
-                            // OD 29.10.2002 #97265# - consider invalid body frame properties
-                            if ( pFrm->IsBodyFrm() &&
-                                 ( !pFrm->GetValidSizeFlag() ||
-                                   !pFrm->GetValidPrtAreaFlag() ) &&
-                                 ( pFrm->Frm().Height() < pFrm->Prt().Height() )
-                               )
-                            {
-                                nTmp = Min( nTmp, pFrm->Frm().Height() );
-                            }
                             else
                             {
                                 // OD 30.10.2002 #97265# - assert invalid lower property
@@ -1106,14 +913,6 @@ sal_Bool SwCntntFrm::MakePrtArea( const SwBorderAttrs &rAttrs )
 const int cnStopFormat = 15;
 // <--
 
-inline void ValidateSz( SwFrm *pFrm )
-{
-	if ( pFrm )
-	{
-		pFrm->bValidSize = sal_True;
-		pFrm->bValidPrtArea = sal_True;
-	}
-}
 
 void SwCntntFrm::MakeAll()
 {
@@ -1193,11 +992,6 @@ void SwCntntFrm::MakeAll()
 	SwBorderAttrAccess aAccess( SwFrm::GetCache(), this );
 	const SwBorderAttrs &rAttrs = *aAccess.Get();
 
-    // OD 2004-02-26 #i25029#
-    if ( !IsFollow() && rAttrs.JoinedWithPrev( *(this) ) )
-    {
-        pNotify->SetBordersJoinedWithPrev();
-    }
 
     const sal_Bool bKeep = IsKeep( rAttrs.GetAttrSet() );
 
@@ -1234,19 +1028,6 @@ void SwCntntFrm::MakeAll()
                                                     *(GetAttrSet()->GetDoc()),
                                                     *(static_cast<SwTxtFrm*>(this)),
                                                     nToPageNum );
-        // --> OD 2006-01-27 #i58182#
-        // Also move a paragraph forward, which is the first one inside a table cell.
-        if ( bMoveFwdByObjPos &&
-             FindPageFrm()->GetPhyPageNum() < nToPageNum &&
-             ( lcl_Prev( this ) ||
-               GetUpper()->IsCellFrm() ||
-               ( GetUpper()->IsSctFrm() &&
-                 GetUpper()->GetUpper()->IsCellFrm() ) ) &&
-             IsMoveable() )
-        {
-            bMovedFwd = sal_True;
-            MoveFwd( bMakePage, sal_False );
-        }
         // <--
     }
     // <--

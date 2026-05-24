@@ -47,37 +47,8 @@ SwThreadManager::~SwThreadManager()
 
 struct InitInstance : public rtl::Static<SwThreadManager, InitInstance> {};
 
-SwThreadManager& SwThreadManager::GetThreadManager()
-{
-    return InitInstance::get();
-}
-
-bool SwThreadManager::ExistsThreadManager()
-{
-    return mbThreadManagerInstantiated;
-}
-
-oslInterlockedCount SwThreadManager::AddThread( const rtl::Reference< ObservableThread >& rThread )
-{
-    return mpThreadManagerImpl->AddThread( rThread );
-}
-
-void SwThreadManager::RemoveThread( const oslInterlockedCount nThreadID )
-{
-    mpThreadManagerImpl->RemoveThread( nThreadID );
-}
-
-void SwThreadManager::SuspendStartingOfThreads()
-{
-    mpThreadManagerImpl->SuspendStartingOfThreads();
-}
 
 void SwThreadManager::ResumeStartingOfThreads()
-{
-    mpThreadManagerImpl->ResumeStartingOfThreads();
-}
-
-bool SwThreadManager::StartingOfThreadsSuspended()
 {
     return mpThreadManagerImpl->StartingOfThreadsSuspended();
 }

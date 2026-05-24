@@ -89,3 +89,5 @@ main/winaccessibility/source/UAccCOMIDL/dlldata.c
 
 # Python
 .venv
+# Added by code-review-graph
+.code-review-graph/

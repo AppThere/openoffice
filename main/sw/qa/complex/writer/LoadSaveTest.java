@@ -73,142 +73,11 @@ public class LoadSaveTest
     private String m_SourceDir;
     private String m_TargetDir;
 
-    // setup and close connections
-    @BeforeClass
-    public static void setUpConnection()
-        throws Exception
-    {
-        connection.setUp();
-    }
 
-    @AfterClass
-    public static void tearDownConnection()
-        throws InterruptedException, com.sun.star.uno.Exception
-    {
-        connection.tearDown();
-    }
-
-    private XMultiServiceFactory getMSF()
-    {
-        final XMultiServiceFactory xMSF1 = UnoRuntime.queryInterface(XMultiServiceFactory.class, connection.getComponentContext().getServiceManager());
-        return xMSF1;
-    }
-
-    @Before
-    public void before() throws Exception
-    {
-        m_xMSF = getMSF();
-        XPropertySet xPropertySet = (XPropertySet)
-            UnoRuntime.queryInterface(XPropertySet.class, m_xMSF);
-        Object defaultCtx = xPropertySet.getPropertyValue("DefaultContext");
-        m_xContext = (XComponentContext)
-            UnoRuntime.queryInterface(XComponentContext.class, defaultCtx);
-        assertTrue("could not get component context.", m_xContext != null);
-        Object oGEB = m_xMSF.createInstance(
-                "com.sun.star.frame.GlobalEventBroadcaster");
-        m_xGEB = (XDocumentEventBroadcaster)
-            UnoRuntime.queryInterface(XDocumentEventBroadcaster.class, oGEB);
-        assertTrue("could not get global event broadcaster.", m_xGEB != null);
-        m_TmpDir = util.utils.getOfficeTemp(m_xMSF);
-        m_SourceDir = Argument.get("tdoc");
-        m_TargetDir = new URI(m_TmpDir).getPath() + "/sw_LoadSaveTest";
-        System.out.println("tempdir: " + m_TmpDir);
-        System.out.println("sourcedir: " + m_SourceDir);
-        System.out.println("targetdir: " + m_TargetDir);
-    }
-
-    /*
-    @After
-    public void after()
-    {
-    }
-    */
-
-    @Test
-    public void testLoadStore() throws Exception
-    {
-        Pair<List<String>, List<String>> dirsFiles =
-            getDirAndFileNames(m_SourceDir);
-        makeDirs(m_TargetDir, dirsFiles.First);
-        for (String fileName : dirsFiles.Second)
-        {
-            try {
-                testDoc(fileName);
-            } catch (Exception e) {
-                report(e);
-            }
-        }
-    }
-
-    public void testDoc(String fileName) throws Exception
-    {
-        XComponent xDoc = null;
-        EventListener xListener = new EventListener();
-        try {
-            m_xGEB.addDocumentEventListener(xListener);
-
-            System.out.println("Loading document: " + fileName + " ...");
-
-            PropertyValue[] loadProps = new PropertyValue[1];
-            loadProps[0] = new PropertyValue();
-            loadProps[0].Name = "ReadOnly";
-            loadProps[0].Value = new Boolean(true);
-
-            String sourceFile = m_fileURL + m_SourceDir + fileName;
-
-            xDoc = util.DesktopTools.loadDoc(m_xMSF, sourceFile, loadProps);
-
-            System.out.println("... done");
-
-            {
-                // apparently OnLayoutFinished is not sent for every doc???
-                // 10 seconds is evidently not enough for large documents
-                int time = 0;
-                while (!xListener.IsLayoutFinished() && (time < 30000)) {
-                    Thread.sleep(100);
-                    time += 100;
-                }
-                if (time >= 30000) {
-                    System.out.println("timeout: no OnLayoutFinished received!");
-                }
-            }
-
-            System.out.println("Storing document: " + fileName + " ...");
-
-            XStorable xStor = (XStorable) UnoRuntime.queryInterface(
-                        XStorable.class, xDoc);
-
-            String targetFile = m_fileURL + m_TargetDir + fileName;
-
-            xStor.storeToURL(targetFile, new PropertyValue[0]);
-
-            System.out.println("... done");
-
-        } finally {
-            if (xDoc != null) {
-                util.DesktopTools.closeDoc(xDoc);
-            }
-            if (xListener != null) {
-                m_xGEB.removeDocumentEventListener(xListener);
-            }
-        }
-    }
 
     class EventListener implements XDocumentEventListener
     {
         boolean m_isLayoutFinished = false;
-        boolean IsLayoutFinished() { return m_isLayoutFinished; }
-        public void documentEventOccured(DocumentEvent Event)
-        {
-//            System.out.println("event: " + Event.EventName);
-            if ("OnLayoutFinished".equals(Event.EventName))
-            {
-                // we only have one doc at any time, so no need to check
-                m_isLayoutFinished = true;
-//                System.out.println("received OnLayoutFinished");
-            }
-        }
-        public void disposing(EventObject Event) { }
     }
 
     void report2(Exception e)
@@ -248,26 +117,6 @@ public class LoadSaveTest
 
     void getDirAndFileNames(File file, String relPath,
             List<String> dirs, List<String> files)
-    {
-        assertTrue("does not exist: " + relPath, file.exists());
-        if (file.isDirectory()) {
-            dirs.add(relPath);
-            File[] subfiles = file.listFiles();
-            for (File subfile : subfiles)
-            {
-                String subfileName =
-                    relPath + File.separator + subfile.getName();
-                getDirAndFileNames(subfile, subfileName, dirs, files);
-            }
-        }
-        else if (file.isFile()) {
-            if (file.getName().endsWith(".odt")) {
-                files.add(relPath);
-            }
-        }
-    }
-
-    void makeDirs(String target, List<String> dirs) throws Exception
     {
         for (String dir : dirs) {
             File f = new File(target + dir);

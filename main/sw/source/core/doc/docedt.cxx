@@ -88,138 +88,9 @@ using namespace ::com::sun::star::i18n;
 #define S2U(rString) OUString::createFromAscii(rString)
 #endif
 
-struct _SaveRedline
-{
-	SwRedline* pRedl;
-	sal_uInt32 nStt, nEnd;
-	xub_StrLen nSttCnt, nEndCnt;
-
-	_SaveRedline( SwRedline* pR, const SwNodeIndex& rSttIdx )
-		: pRedl( pR )
-	{
-		const SwPosition* pStt = pR->Start(),
-			* pEnd = pR->GetMark() == pStt ? pR->GetPoint() : pR->GetMark();
-		sal_uInt32 nSttIdx = rSttIdx.GetIndex();
-		nStt = pStt->nNode.GetIndex() - nSttIdx;
-		nSttCnt = pStt->nContent.GetIndex();
-		if( pR->HasMark() )
-		{
-			nEnd = pEnd->nNode.GetIndex() - nSttIdx;
-			nEndCnt = pEnd->nContent.GetIndex();
-		}
-
-		pRedl->GetPoint()->nNode = 0;
-		pRedl->GetPoint()->nContent.Assign( 0, 0 );
-		pRedl->GetMark()->nNode = 0;
-		pRedl->GetMark()->nContent.Assign( 0, 0 );
-	}
-
-	_SaveRedline( SwRedline* pR, const SwPosition& rPos )
-		: pRedl( pR )
-	{
-		const SwPosition* pStt = pR->Start(),
-			* pEnd = pR->GetMark() == pStt ? pR->GetPoint() : pR->GetMark();
-		sal_uInt32 nSttIdx = rPos.nNode.GetIndex();
-		nStt = pStt->nNode.GetIndex() - nSttIdx;
-		nSttCnt = pStt->nContent.GetIndex();
-		if( nStt == 0 )
-			nSttCnt = nSttCnt - rPos.nContent.GetIndex();
-		if( pR->HasMark() )
-		{
-			nEnd = pEnd->nNode.GetIndex() - nSttIdx;
-			nEndCnt = pEnd->nContent.GetIndex();
-			if( nEnd == 0 )
-				nEndCnt = nEndCnt - rPos.nContent.GetIndex();
-		}
-
-		pRedl->GetPoint()->nNode = 0;
-		pRedl->GetPoint()->nContent.Assign( 0, 0 );
-		pRedl->GetMark()->nNode = 0;
-		pRedl->GetMark()->nContent.Assign( 0, 0 );
-	}
-
-	void SetPos( sal_uInt32 nInsPos )
-	{
-		pRedl->GetPoint()->nNode = nInsPos + nStt;
-		pRedl->GetPoint()->nContent.Assign( pRedl->GetCntntNode(), nSttCnt );
-		if( pRedl->HasMark() )
-		{
-			pRedl->GetMark()->nNode = nInsPos + nEnd;
-			pRedl->GetMark()->nContent.Assign( pRedl->GetCntntNode(sal_False), nEndCnt );
-		}
-	}
-
-	void SetPos( const SwPosition& aPos )
-	{
-		pRedl->GetPoint()->nNode = aPos.nNode.GetIndex() + nStt;
-		pRedl->GetPoint()->nContent.Assign( pRedl->GetCntntNode(), nSttCnt + ( nStt == 0 ? aPos.nContent.GetIndex() : 0 ) );
-		if( pRedl->HasMark() )
-		{
-			pRedl->GetMark()->nNode = aPos.nNode.GetIndex() + nEnd;
-			pRedl->GetMark()->nContent.Assign( pRedl->GetCntntNode(sal_False), nEndCnt + ( nEnd == 0 ? aPos.nContent.GetIndex() : 0 ) );
-		}
-	}
-};
-
-SV_DECL_PTRARR_DEL( _SaveRedlines, _SaveRedline*, 0, 4 )
-
-SV_IMPL_VARARR( _SaveFlyArr, _SaveFly )
-SV_IMPL_PTRARR( _SaveRedlines, _SaveRedline* )
-
-bool lcl_MayOverwrite( const SwTxtNode *pNode, const xub_StrLen nPos )
-{
-	sal_Unicode cChr = pNode->GetTxt().GetChar( nPos );
-	return !( ( CH_TXTATR_BREAKWORD == cChr || CH_TXTATR_INWORD == cChr ) &&
-              (0 != pNode->GetTxtAttrForCharAt( nPos ) ) );
-}
-
-void lcl_SkipAttr( const SwTxtNode *pNode, SwIndex &rIdx, xub_StrLen &rStart )
-{
-	if( !lcl_MayOverwrite( pNode, rStart ) )
-	{
-		// ueberspringe alle SonderAttribute
-		do {
-			// "Beep" bei jedem ausgelassenen
-			Sound::Beep(SOUND_ERROR);
-			rIdx++;
-		} while( (rStart = rIdx.GetIndex()) < pNode->GetTxt().Len()
-			   && !lcl_MayOverwrite(pNode, rStart) );
-	}
-}
 
 // -----------------------------------------------------------------
 
-void _RestFlyInRange( _SaveFlyArr & rArr, const SwNodeIndex& rSttIdx,
-                      const SwNodeIndex* pInsertPos )
-{
-	SwPosition aPos( rSttIdx );
-	for( sal_uInt16 n = 0; n < rArr.Count(); ++n )
-	{
-		// neuen Anker anlegen
-		_SaveFly& rSave = rArr[n];
-		SwFrmFmt* pFmt = rSave.pFrmFmt;
-
-        if( rSave.bInsertPosition )
-        {
-            if( pInsertPos != NULL )
-                aPos.nNode = *pInsertPos;
-            else
-                aPos.nNode = rSttIdx.GetIndex();
-        }
-        else
-            aPos.nNode = rSttIdx.GetIndex() + rSave.nNdDiff;
-
-		aPos.nContent.Assign( 0, 0 );
-		SwFmtAnchor aAnchor( pFmt->GetAnchor() );
-		aAnchor.SetAnchor( &aPos );
-		pFmt->GetDoc()->GetSpzFrmFmts()->Insert(
-				pFmt, pFmt->GetDoc()->GetSpzFrmFmts()->Count() );
-		pFmt->SetFmtAttr( aAnchor );
-		SwCntntNode* pCNd = aPos.nNode.GetNode().GetCntntNode();
-		if( pCNd && pCNd->getLayoutFrm( pFmt->GetDoc()->GetCurrentLayout(), 0, 0, sal_False ) )
-			pFmt->MakeFrms();
-	}
-}
 
 void _SaveFlyInRange( const SwNodeRange& rRg, _SaveFlyArr& rArr )
 {
@@ -241,81 +112,7 @@ void _SaveFlyInRange( const SwNodeRange& rRg, _SaveFlyArr& rArr )
 			rFmts.Remove( n--, 1 );
 		}
 	}
-}
-
-void _SaveFlyInRange( const SwPaM& rPam, const SwNodeIndex& rInsPos,
-					   _SaveFlyArr& rArr, bool bMoveAllFlys )
-{
-	SwSpzFrmFmts& rFmts = *rPam.GetPoint()->nNode.GetNode().GetDoc()->GetSpzFrmFmts();
-	SwFrmFmt* pFmt;
-	const SwFmtAnchor* pAnchor;
-
-	const SwPosition* pPos = rPam.Start();
-	const SwNodeIndex& rSttNdIdx = pPos->nNode;
-	short nSttOff = (!bMoveAllFlys && rSttNdIdx.GetNode().IsCntntNode() &&
-					pPos->nContent.GetIndex()) ? 1 : 0;
-
-	pPos = rPam.GetPoint() == pPos ? rPam.GetMark() : rPam.GetPoint();
-	const SwNodeIndex& rEndNdIdx = pPos->nNode;
-	short nOff = ( bMoveAllFlys || ( rEndNdIdx.GetNode().IsCntntNode() &&
-				pPos->nContent == rEndNdIdx.GetNode().GetCntntNode()->Len() ))
-					? 0 : 1;
-
-	const SwNodeIndex* pCntntIdx;
-
-	for( sal_uInt16 n = 0; n < rFmts.Count(); ++n )
-	{
-		sal_Bool bInsPos = sal_False;
-		pFmt = (SwFrmFmt*)rFmts[n];
-		pAnchor = &pFmt->GetAnchor();
-		const SwPosition* pAPos = pAnchor->GetCntntAnchor();
-		if (pAPos &&
-			((FLY_AT_PARA == pAnchor->GetAnchorId()) ||
-			 (FLY_AT_CHAR == pAnchor->GetAnchorId())) &&
-			// nicht verschieben, wenn die InsPos im CntntBereich vom Fly ist
-			( 0 == ( pCntntIdx = pFmt->GetCntnt().GetCntntIdx() ) ||
-			  !( *pCntntIdx < rInsPos &&
-				rInsPos < pCntntIdx->GetNode().EndOfSectionIndex() )) )
-		{
-			if( !bMoveAllFlys && rEndNdIdx == pAPos->nNode )
-			{
-				// wenn nur teil vom EndNode oder der EndNode und SttNode
-				// identisch sind, chaos::Anchor nicht anfassen
-				if( rSttNdIdx != pAPos->nNode )
-				{
-					// Anker nur an Anfang/Ende haengen
-					SwPosition aPos( rSttNdIdx );
-					SwFmtAnchor aAnchor( *pAnchor );
-					aAnchor.SetAnchor( &aPos );
-                    pFmt->SetFmtAttr( aAnchor );
-//        	        ((SwFmtAnchor*)pAnchor)->SetAnchor( &aPos );
-				}
-			}
-			else if( ( rSttNdIdx.GetIndex() + nSttOff <= pAPos->nNode.GetIndex()
-					&& pAPos->nNode.GetIndex() <= rEndNdIdx.GetIndex() - nOff ) ||
-						0 != ( bInsPos = rInsPos == pAPos->nNode ))
-
-			{
-				_SaveFly aSave( pAPos->nNode.GetIndex() - rSttNdIdx.GetIndex(),
-                                pFmt, bInsPos );
-				rArr.Insert( aSave, rArr.Count());
-				pFmt->DelFrms();
-				rFmts.Remove( n--, 1 );
-			}
-		}
-	}
-}
-
-// -----------------------------------------------------------------
-
-// loesche und verschiebe alle "Fly's am Absatz", die in der SSelection
-// liegen. Steht am SPoint ein Fly, wird dieser auf den Mark verschoben.
-
-void DelFlyInRange( const SwNodeIndex& rMkNdIdx,
-					const SwNodeIndex& rPtNdIdx )
-{
 	const sal_Bool bDelFwrd = rMkNdIdx.GetIndex() <= rPtNdIdx.GetIndex();
-
 	SwDoc* pDoc = rMkNdIdx.GetNode().GetDoc();
 	SwSpzFrmFmts& rTbl = *pDoc->GetSpzFrmFmts();
 	for ( sal_uInt16 i = rTbl.Count(); i; )
@@ -348,216 +145,6 @@ void DelFlyInRange( const SwNodeIndex& rMkNdIdx,
 					DelFlyInRange( *rCntnt.GetCntntIdx(),
 									SwNodeIndex( *rCntnt.GetCntntIdx()->
 											GetNode().EndOfSectionNode() ));
-					// Position kann sich verschoben haben !
-					if( i > rTbl.Count() )
-						i = rTbl.Count();
-					else if( pFmt != rTbl[i] )
-						i = rTbl.GetPos( pFmt );
-				}
-
-				pDoc->DelLayoutFmt( pFmt );
-
-				// --> FME 2004-10-06 #117913# DelLayoutFmt can also
-				// trigger the deletion of objects.
-				if( i > rTbl.Count() )
-					i = rTbl.Count();
-				// <--
-			}
-		}
-	}
-}
-
-
-bool lcl_SaveFtn( const SwNodeIndex& rSttNd, const SwNodeIndex& rEndNd,
-				 const SwNodeIndex& rInsPos,
-				 SwFtnIdxs& rFtnArr, SwFtnIdxs& rSaveArr,
-				 const SwIndex* pSttCnt = 0, const SwIndex* pEndCnt = 0 )
-{
-	bool bUpdateFtn = sal_False;
-    const SwNodes& rNds = rInsPos.GetNodes();
-    const bool bDelFtn = rInsPos.GetIndex() < rNds.GetEndOfAutotext().GetIndex() &&
-                rSttNd.GetIndex() >= rNds.GetEndOfAutotext().GetIndex();
-    const bool bSaveFtn = !bDelFtn &&
-                    rInsPos.GetIndex() >= rNds.GetEndOfExtras().GetIndex();
-	if( rFtnArr.Count() )
-	{
-
-		sal_uInt16 nPos;
-		rFtnArr.SeekEntry( rSttNd, &nPos );
-		SwTxtFtn* pSrch;
-		const SwNode* pFtnNd;
-
-		// loesche/sicher erstmal alle, die dahinter stehen
-		while( nPos < rFtnArr.Count() && ( pFtnNd =
-			&( pSrch = rFtnArr[ nPos ] )->GetTxtNode())->GetIndex()
-					<= rEndNd.GetIndex() )
-		{
-			xub_StrLen nFtnSttIdx = *pSrch->GetStart();
-			if( ( pEndCnt && pSttCnt )
-				? (( &rSttNd.GetNode() == pFtnNd &&
-					 pSttCnt->GetIndex() > nFtnSttIdx) ||
-				   ( &rEndNd.GetNode() == pFtnNd &&
-					nFtnSttIdx >= pEndCnt->GetIndex() ))
-				: ( &rEndNd.GetNode() == pFtnNd ))
-			{
-				++nPos;		// weiter suchen
-			}
-			else
-			{
-				// dann weg damit
-				if( bDelFtn )
-				{
-					SwTxtNode& rTxtNd = (SwTxtNode&)pSrch->GetTxtNode();
-					SwIndex aIdx( &rTxtNd, nFtnSttIdx );
-                    rTxtNd.EraseText( aIdx, 1 );
-                }
-				else
-				{
-					pSrch->DelFrms(0);
-					rFtnArr.Remove( nPos );
-					if( bSaveFtn )
-						rSaveArr.Insert( pSrch );
-				}
-				bUpdateFtn = sal_True;
-			}
-		}
-
-		while( nPos-- && ( pFtnNd = &( pSrch = rFtnArr[ nPos ] )->
-				GetTxtNode())->GetIndex() >= rSttNd.GetIndex() )
-		{
-			xub_StrLen nFtnSttIdx = *pSrch->GetStart();
-			if( !pEndCnt || !pSttCnt ||
-				!( (( &rSttNd.GetNode() == pFtnNd &&
-					pSttCnt->GetIndex() > nFtnSttIdx ) ||
-				   ( &rEndNd.GetNode() == pFtnNd &&
-					nFtnSttIdx >= pEndCnt->GetIndex() )) ))
-			{
-				if( bDelFtn )
-				{
-					// dann weg damit
-					SwTxtNode& rTxtNd = (SwTxtNode&)pSrch->GetTxtNode();
-					SwIndex aIdx( &rTxtNd, nFtnSttIdx );
-                    rTxtNd.EraseText( aIdx, 1 );
-                }
-				else
-				{
-					pSrch->DelFrms(0);
-					rFtnArr.Remove( nPos );
-					if( bSaveFtn )
-						rSaveArr.Insert( pSrch );
-				}
-				bUpdateFtn = sal_True;
-			}
-		}
-	}
-	// When moving from redline section into document content section, e.g.
-	// after loading a document with (delete-)redlines, the footnote array
-	// has to be adjusted... (#i70572)
-	if( bSaveFtn )
-	{
-        SwNodeIndex aIdx( rSttNd );
-        while( aIdx < rEndNd ) // Check the moved section
-        {
-            SwNode* pNode = &aIdx.GetNode();
-            if( pNode->IsTxtNode() ) // Looking for text nodes...
-            {
-                SwpHints *pHints =
-                    static_cast<SwTxtNode*>(pNode)->GetpSwpHints();
-                if( pHints && pHints->HasFtn() ) //...with footnotes
-                {
-                    bUpdateFtn = sal_True; // Heureka
-                    sal_uInt16 nCount = pHints->Count();
-                    for( sal_uInt16 i = 0; i < nCount; ++i )
-                    {
-                        SwTxtAttr *pAttr = pHints->GetTextHint( i );
-                        if ( pAttr->Which() == RES_TXTATR_FTN )
-                        {
-                            rSaveArr.Insert( static_cast<SwTxtFtn*>(pAttr) );
-                        }
-                    }
-                }
-            }
-            ++aIdx;
-        }
-    }
-	return bUpdateFtn;
-}
-
-void lcl_SaveRedlines( const SwPaM& aPam, _SaveRedlines& rArr )
-{
-	SwDoc* pDoc = aPam.GetNode()->GetDoc();
-
-	const SwPosition* pStart = aPam.Start();
-	const SwPosition* pEnd = aPam.End();
-
-	// get first relevant redline
-	sal_uInt16 nCurrentRedline;
-	pDoc->GetRedline( *pStart, &nCurrentRedline );
-	if( nCurrentRedline > 0)
-		nCurrentRedline--;
-
-	// redline mode REDLINE_IGNORE|REDLINE_ON; save old mode
-	RedlineMode_t eOld = pDoc->GetRedlineMode();
-	pDoc->SetRedlineMode_intern( (RedlineMode_t)(( eOld & ~nsRedlineMode_t::REDLINE_IGNORE) | nsRedlineMode_t::REDLINE_ON ));
-
-	// iterate over relevant redlines and decide for each whether it should
-	// be saved, or split + saved
-	SwRedlineTbl& rRedlineTable = const_cast<SwRedlineTbl&>( pDoc->GetRedlineTbl() );
-	for( ; nCurrentRedline < rRedlineTable.Count(); nCurrentRedline++ )
-	{
-        SwRedline* pCurrent = rRedlineTable[ nCurrentRedline ];
-        SwComparePosition eCompare =
-            ComparePosition( *pCurrent->Start(), *pCurrent->End(),
-                             *pStart, *pEnd);
-
-        // we must save this redline if it overlaps aPam
-        // (we may have to split it, too)
-        if( eCompare == POS_OVERLAP_BEHIND ||
-            eCompare == POS_OVERLAP_BEFORE ||
-            eCompare == POS_OUTSIDE ||
-            eCompare == POS_INSIDE ||
-            eCompare == POS_EQUAL )
-        {
-			rRedlineTable.Remove( nCurrentRedline-- );
-
-            // split beginning, if necessary
-            if( eCompare == POS_OVERLAP_BEFORE ||
-                eCompare == POS_OUTSIDE )
-            {
-
-                SwRedline* pNewRedline = new SwRedline( *pCurrent );
-			    *pNewRedline->End() = *pStart;
-			    *pCurrent->Start() = *pStart;
-                pDoc->AppendRedline( pNewRedline, true );
-            }
-
-            // split end, if necessary
-            if( eCompare == POS_OVERLAP_BEHIND ||
-                eCompare == POS_OUTSIDE )
-            {
-                SwRedline* pNewRedline = new SwRedline( *pCurrent );
-	    		*pNewRedline->Start() = *pEnd;
-		    	*pCurrent->End() = *pEnd;
-                pDoc->AppendRedline( pNewRedline, true );
-            }
-
-            // save the current redline
-            _SaveRedline* pSave = new _SaveRedline( pCurrent, *pStart );
-            rArr.C40_INSERT( _SaveRedline, pSave, rArr.Count() );
-        }
-    }
-
-	// restore old redline mode
-	pDoc->SetRedlineMode_intern( eOld );
-}
-
-void lcl_RestoreRedlines( SwDoc* pDoc, const SwPosition& rPos, _SaveRedlines& rArr )
-{
-	RedlineMode_t eOld = pDoc->GetRedlineMode();
-	pDoc->SetRedlineMode_intern( (RedlineMode_t)(( eOld & ~nsRedlineMode_t::REDLINE_IGNORE) | nsRedlineMode_t::REDLINE_ON ));
-
-	for( sal_uInt16 n = 0; n < rArr.Count(); ++n )
-	{
 		_SaveRedline* pSave = rArr[ n ];
 		pSave->SetPos( rPos );
 		pDoc->AppendRedline( pSave->pRedl, true );
@@ -567,149 +154,9 @@ void lcl_RestoreRedlines( SwDoc* pDoc, const SwPosition& rPos, _SaveRedlines& rA
 }
 
 
-void lcl_SaveRedlines( const SwNodeRange& rRg, _SaveRedlines& rArr )
-{
-	SwDoc* pDoc = rRg.aStart.GetNode().GetDoc();
-	sal_uInt16 nRedlPos;
-	SwPosition aSrchPos( rRg.aStart ); aSrchPos.nNode--;
-	aSrchPos.nContent.Assign( aSrchPos.nNode.GetNode().GetCntntNode(), 0 );
-	if( pDoc->GetRedline( aSrchPos, &nRedlPos ) && nRedlPos )
-		--nRedlPos;
-	else if( nRedlPos >= pDoc->GetRedlineTbl().Count() )
-		return ;
 
-	RedlineMode_t eOld = pDoc->GetRedlineMode();
-	pDoc->SetRedlineMode_intern( (RedlineMode_t)(( eOld & ~nsRedlineMode_t::REDLINE_IGNORE) | nsRedlineMode_t::REDLINE_ON ));
-	SwRedlineTbl& rRedlTbl = (SwRedlineTbl&)pDoc->GetRedlineTbl();
 
-	do {
-		SwRedline* pTmp = rRedlTbl[ nRedlPos ];
 
-		const SwPosition* pRStt = pTmp->Start(),
-						* pREnd = pTmp->GetMark() == pRStt
-							? pTmp->GetPoint() : pTmp->GetMark();
-
-		if( pRStt->nNode < rRg.aStart )
-		{
-			if( pREnd->nNode > rRg.aStart && pREnd->nNode < rRg.aEnd )
-			{
-				// Kopie erzeugen und Ende vom Original ans Ende des
-				// MoveBereiches setzen. Die Kopie wird mit verschoben
-				SwRedline* pNewRedl = new SwRedline( *pTmp );
-				SwPosition* pTmpPos = pNewRedl->Start();
-				pTmpPos->nNode = rRg.aStart;
-				pTmpPos->nContent.Assign(
-							pTmpPos->nNode.GetNode().GetCntntNode(), 0 );
-
-				_SaveRedline* pSave = new _SaveRedline( pNewRedl, rRg.aStart );
-//				rArr.Insert( pSave, rArr.Count() );
-				rArr.C40_INSERT( _SaveRedline, pSave, rArr.Count() );
-
-				pTmpPos = pTmp->End();
-				pTmpPos->nNode = rRg.aEnd;
-				pTmpPos->nContent.Assign(
-							pTmpPos->nNode.GetNode().GetCntntNode(), 0 );
-			}
-			else if( pREnd->nNode == rRg.aStart )
-			{
-				SwPosition* pTmpPos = pTmp->End();
-				pTmpPos->nNode = rRg.aEnd;
-				pTmpPos->nContent.Assign(
-							pTmpPos->nNode.GetNode().GetCntntNode(), 0 );
-			}
-		}
-		else if( pRStt->nNode < rRg.aEnd )
-		{
-			rRedlTbl.Remove( nRedlPos-- );
-			if( pREnd->nNode < rRg.aEnd ||
-				( pREnd->nNode == rRg.aEnd && !pREnd->nContent.GetIndex()) )
-			{
-				// gesamt verschieben
-				_SaveRedline* pSave = new _SaveRedline( pTmp, rRg.aStart );
-//				rArr.Insert( pSave, rArr.Count() );
-				rArr.C40_INSERT( _SaveRedline, pSave, rArr.Count() );
-			}
-			else
-			{
-				// aufsplitten
-				SwRedline* pNewRedl = new SwRedline( *pTmp );
-				SwPosition* pTmpPos = pNewRedl->End();
-				pTmpPos->nNode = rRg.aEnd;
-				pTmpPos->nContent.Assign(
-							pTmpPos->nNode.GetNode().GetCntntNode(), 0 );
-
-				_SaveRedline* pSave = new _SaveRedline( pNewRedl, rRg.aStart );
-//				rArr.Insert( pSave, rArr.Count() );
-				rArr.C40_INSERT( _SaveRedline, pSave, rArr.Count() );
-
-				pTmpPos = pTmp->Start();
-				pTmpPos->nNode = rRg.aEnd;
-				pTmpPos->nContent.Assign(
-							pTmpPos->nNode.GetNode().GetCntntNode(), 0 );
-				pDoc->AppendRedline( pTmp, true );
-			}
-		}
-		else
-			break;
-
-	} while( ++nRedlPos < pDoc->GetRedlineTbl().Count() );
-	pDoc->SetRedlineMode_intern( eOld );
-}
-
-void lcl_RestoreRedlines( SwDoc* pDoc, sal_uInt32 nInsPos, _SaveRedlines& rArr )
-{
-	RedlineMode_t eOld = pDoc->GetRedlineMode();
-	pDoc->SetRedlineMode_intern( (RedlineMode_t)(( eOld & ~nsRedlineMode_t::REDLINE_IGNORE) | nsRedlineMode_t::REDLINE_ON ));
-
-	for( sal_uInt16 n = 0; n < rArr.Count(); ++n )
-	{
-		_SaveRedline* pSave = rArr[ n ];
-		pSave->SetPos( nInsPos );
-		pDoc->AppendRedline( pSave->pRedl, true );
-	}
-
-	pDoc->SetRedlineMode_intern( eOld );
-}
-
-// ------------------------------------------------------------------------
-// #i59534: Redo of insertion of multiple text nodes runs into trouble
-// because of unnecessary expanded redlines
-// From now on this class saves the redline positions of all redlines which ends exact at the
-// insert position (node _and_ content index)
-
-_SaveRedlEndPosForRestore::_SaveRedlEndPosForRestore( const SwNodeIndex& rInsIdx, xub_StrLen nCnt )
-	: pSavArr( 0 ), pSavIdx( 0 ), nSavCntnt( nCnt )
-{
-	SwNode& rNd = rInsIdx.GetNode();
-	SwDoc* pDest = rNd.GetDoc();
-	if( pDest->GetRedlineTbl().Count() )
-	{
-		sal_uInt16 nFndPos;
-		const SwPosition* pEnd;
-		SwPosition aSrcPos( rInsIdx, SwIndex( rNd.GetCntntNode(), nCnt ));
-		const SwRedline* pRedl = pDest->GetRedline( aSrcPos, &nFndPos );
-		while( nFndPos-- && *( pEnd = ( pRedl =
-			pDest->GetRedlineTbl()[ nFndPos ] )->End() ) == aSrcPos && *pRedl->Start() < aSrcPos )
-		{
-			if( !pSavArr )
-			{
-				pSavArr = new SvPtrarr( 2, 2 );
-				pSavIdx = new SwNodeIndex( rInsIdx, -1 );
-			}
-			void* p = (void*)pEnd;
-			pSavArr->Insert( p, pSavArr->Count() );
-		}
-	}
-}
-
-_SaveRedlEndPosForRestore::~_SaveRedlEndPosForRestore()
-{
-	if( pSavArr )
-	{
-		delete pSavArr;
-		delete pSavIdx;
-	}
-}
 
 void _SaveRedlEndPosForRestore::_Restore()
 {
@@ -756,14 +203,6 @@ void SwDoc::SetModified(SwPaM &rPaM)
 {
 	SwDataChanged aTmp( rPaM, 0 );
 	SetModified();
-}
-
-/*************************************************************************
- *				  SwDoc::Overwrite()
- ************************************************************************/
-
-bool SwDoc::Overwrite( const SwPaM &rRg, const String &rStr )
-{
 	SwPosition& rPt = *(SwPosition*)rRg.GetPoint();
 	if( pACEWord )					// Aufnahme in die Autokorrektur
 	{
@@ -773,13 +212,6 @@ bool SwDoc::Overwrite( const SwPaM &rRg, const String &rStr )
 	}
 
 	SwTxtNode *pNode = rPt.nNode.GetNode().GetTxtNode();
-	if(!pNode)
-		return sal_False;
-
-    if (GetIDocumentUndoRedo().DoesUndo())
-    {
-        GetIDocumentUndoRedo().ClearRedo(); // AppendUndo not always called
-    }
 
 	sal_uInt16 nOldAttrCnt = pNode->GetpSwpHints()
 								? pNode->GetpSwpHints()->Count() : 0;
@@ -888,18 +320,6 @@ bool SwDoc::MoveAndJoin( SwPaM& rPaM, SwPosition& rPos, SwMoveFlags eMvFlags )
 			{   // Block wegen SwIndex in den Node !!
 				CorrRel( aNxtIdx, SwPosition( aIdx, SwIndex( pTxtNd,
 							pTxtNd->GetTxt().Len() ) ), 0, sal_True );
-			}
-			pTxtNd->JoinNext();
-		}
-	}
-	return bRet;
-}
-
-// mst: it seems that this is mostly used by SwDoc internals; the only
-// way to call this from the outside seems to be the special case in
-// SwDoc::CopyRange (but i have not managed to actually hit that case)
-bool SwDoc::MoveRange( SwPaM& rPaM, SwPosition& rPos, SwMoveFlags eMvFlags )
-{
 	// keine Moves-Abfangen
 	const SwPosition *pStt = rPaM.Start(), *pEnd = rPaM.End();
 	if( !rPaM.HasMark() || *pStt >= *pEnd || (*pStt <= rPos && rPos < *pEnd))
@@ -972,21 +392,6 @@ bool SwDoc::MoveRange( SwPaM& rPaM, SwPosition& rPos, SwMoveFlags eMvFlags )
 		bSplit = sal_True;
 		xub_StrLen nMkCntnt = rPaM.GetMark()->nContent.GetIndex();
 
-		SvULongs aBkmkArr( 15, 15 );
-		_SaveCntntIdx( this, rPos.nNode.GetIndex(), rPos.nContent.GetIndex(),
-						aBkmkArr, SAVEFLY_SPLIT );
-
-        pTNd = static_cast<SwTxtNode*>(pTNd->SplitCntntNode( rPos ));
-
-		if( aBkmkArr.Count() )
-			_RestoreCntntIdx( this, aBkmkArr, rPos.nNode.GetIndex()-1, 0, sal_True );
-
-		// jetzt noch den Pam berichtigen !!
-		if( rPos.nNode == rPaM.GetMark()->nNode )
-		{
-			rPaM.GetMark()->nNode = rPos.nNode.GetIndex()-1;
-			rPaM.GetMark()->nContent.Assign( pTNd, nMkCntnt );
-		}
 	}
 
 	// setze den Pam um einen "Inhalt" zurueck; dadurch steht er immer
@@ -1059,13 +464,6 @@ bool SwDoc::MoveRange( SwPaM& rPaM, SwPosition& rPos, SwMoveFlags eMvFlags )
 		if( bJoin && pTNd->CanJoinNext() )
 		{
 			pTNd->JoinNext();
-			// kein temp. sdbcx::Index bei &&
-			// es sollten wohl nur die Indexwerte verglichen werden.
-			if( bCorrSavePam && rPaM.GetPoint()->nNode.GetIndex()+1 ==
-                                aSavePam.GetPoint()->nNode.GetIndex() )
-            {
-                aSavePam.GetPoint()->nContent += pPamTxtNd->Len();
-            }
 			bJoin = sal_False;
 		}
 //		else if( !bCorrSavePam && !pSavePam->Move( fnMoveForward, fnGoCntnt ))
@@ -1108,24 +506,6 @@ bool SwDoc::MoveRange( SwPaM& rPaM, SwPosition& rPos, SwMoveFlags eMvFlags )
 
     // setze jetzt wieder die text::Bookmarks in das Dokument
     *rPaM.GetMark() = *aSavePam.Start();
-    for(
-        ::std::vector< ::sw::mark::SaveBookmark>::iterator pBkmk = aSaveBkmks.begin();
-        pBkmk != aSaveBkmks.end();
-        ++pBkmk)
-        pBkmk->SetInDoc(
-            this,
-            rPaM.GetMark()->nNode,
-            &rPaM.GetMark()->nContent);
-    *rPaM.GetPoint() = *aSavePam.End();
-
-	// verschiebe die Flys an die neue Position
-	_RestFlyInRange( aSaveFlyArr, rPaM.Start()->nNode, &(rPos.nNode) );
-
-    // restore redlines (if DOC_MOVEREDLINES is used)
-	if( aSaveRedl.Count() )
-    {
-        lcl_RestoreRedlines( this, *aSavePam.Start(), aSaveRedl );
-    }
 
     if( bUpdateFtn )
 	{
@@ -1195,32 +575,6 @@ bool SwDoc::MoveNodeRange( SwNodeRange& rRange, SwNodeIndex& rPos,
 		}
 	}
 
-    // kopiere alle Bookmarks, die im Move Bereich stehen in ein
-    // Array, das alle Angaben auf die Position als Offset speichert.
-    // Die neue Zuordung erfolgt nach dem Moven.
-    ::std::vector< ::sw::mark::SaveBookmark> aSaveBkmks;
-    _DelBookmarks(rRange.aStart, rRange.aEnd, &aSaveBkmks);
-
-	// sicher die absatzgebundenen Flys, damit verschoben werden koennen.
-	_SaveFlyArr aSaveFlyArr;
-	if( GetSpzFrmFmts()->Count() )
-		_SaveFlyInRange( rRange, aSaveFlyArr );
-
-	// vor die Position setzen, damit er nicht weitergeschoben wird
-	SwNodeIndex aIdx( rPos, -1 );
-
-	SwNodeIndex* pSaveInsPos = 0;
-	if( pUndo )
-		pSaveInsPos = new SwNodeIndex( rRange.aStart, -1 );
-
-	// verschiebe die Nodes
-    sal_Bool bNoDelFrms = 0 != (DOC_NO_DELFRMS & eMvFlags);
-	if( GetNodes()._MoveNodes( rRange, GetNodes(), rPos, !bNoDelFrms ) )
-	{
-		aIdx++;		// wieder auf alte Position
-		if( pSaveInsPos )
-			(*pSaveInsPos)++;
-	}
 	else
 	{
 		aIdx = rRange.aStart;
@@ -1300,186 +654,8 @@ SvUShorts * lcl_RangesToUShorts(sal_uInt16 * pRanges)
     return pResult;
 }
 
-bool lcl_StrLenOverFlow( const SwPaM& rPam )
-{
-    // If we try to merge two paragraph we have to test if afterwards
-    // the string doesn't exceed the allowed string length
-    bool bRet = false;
-	if( rPam.GetPoint()->nNode != rPam.GetMark()->nNode )
-	{
-		const SwPosition* pStt = rPam.Start(), *pEnd = rPam.End();
-		const SwTxtNode* pEndNd = pEnd->nNode.GetNode().GetTxtNode();
-		if( (0 != pEndNd) && pStt->nNode.GetNode().IsTxtNode() )
-        {
-            sal_uInt64 nSum = pStt->nContent.GetIndex() +
-                pEndNd->GetTxt().Len() - pEnd->nContent.GetIndex();
-            if( nSum > STRING_LEN )
-                bRet = true;
-        }
-	}
-    return bRet;
-}
 
-void lcl_GetJoinFlags( SwPaM& rPam, sal_Bool& rJoinTxt, sal_Bool& rJoinPrev )
-{
-    rJoinTxt = sal_False;
-    rJoinPrev = sal_False;
-	if( rPam.GetPoint()->nNode != rPam.GetMark()->nNode )
-	{
-		const SwPosition* pStt = rPam.Start(), *pEnd = rPam.End();
-		SwTxtNode *pSttNd = pStt->nNode.GetNode().GetTxtNode();
-        if( pSttNd )
-        {
-            SwTxtNode *pEndNd = pEnd->nNode.GetNode().GetTxtNode();
-            rJoinTxt = 0 != pEndNd;
-            if( rJoinTxt )
-            {
-                bool bExchange = pStt == rPam.GetPoint();
-                if( !pStt->nContent.GetIndex() &&
-                    pEndNd->GetTxt().Len() != pEnd->nContent.GetIndex() )
-                    bExchange = !bExchange;
-                if( bExchange )
-                    rPam.Exchange();
-                rJoinPrev = rPam.GetPoint() == pStt;
-                ASSERT( !pStt->nContent.GetIndex() &&
-                    pEndNd->GetTxt().Len() != pEnd->nContent.GetIndex()
-                    ? rPam.GetPoint()->nNode < rPam.GetMark()->nNode
-                    : rPam.GetPoint()->nNode > rPam.GetMark()->nNode,
-                    "lcl_GetJoinFlags");
-            }
-        }
-	}
-}
 
-void lcl_JoinText( SwPaM& rPam, sal_Bool bJoinPrev )
-{
-	SwNodeIndex aIdx( rPam.GetPoint()->nNode );
-	SwTxtNode *pTxtNd = aIdx.GetNode().GetTxtNode();
-	SwNodeIndex aOldIdx( aIdx );
-	SwTxtNode *pOldTxtNd = pTxtNd;
-
-	if( pTxtNd && pTxtNd->CanJoinNext( &aIdx ) )
-	{
-		SwDoc* pDoc = rPam.GetDoc();
-		if( bJoinPrev )
-		{
-            // N.B.: we do not need to handle xmlids in this case, because
-            // it is only invoked if one paragraph is completely empty
-            // (see lcl_GetJoinFlags)
-			{
-				// falls PageBreaks geloescht / gesetzt werden, darf das
-				// nicht in die Undo-History aufgenommen werden !!
-				// (das loeschen vom Node geht auch am Undo vorbei !!!)
-                ::sw::UndoGuard const undoGuard(pDoc->GetIDocumentUndoRedo());
-
-				/* PageBreaks, PageDesc, ColumnBreaks */
-				// Sollte an der Logik zum Kopieren der PageBreak's ...
-				// etwas geaendert werden, muss es auch im SwUndoDelete
-				// geandert werden. Dort wird sich das AUTO-PageBreak
-				// aus dem GetMarkNode kopiert.!!!
-
-				/* Der GetMarkNode */
-                if( ( pTxtNd = aIdx.GetNode().GetTxtNode())->HasSwAttrSet() )
-				{
-					const SfxPoolItem* pItem;
-					if( SFX_ITEM_SET == pTxtNd->GetpSwAttrSet()->GetItemState(
-						RES_BREAK, sal_False, &pItem ) )
-						pTxtNd->ResetAttr( RES_BREAK );
-                    if( pTxtNd->HasSwAttrSet() &&
-						SFX_ITEM_SET == pTxtNd->GetpSwAttrSet()->GetItemState(
-						RES_PAGEDESC, sal_False, &pItem ) )
-						pTxtNd->ResetAttr( RES_PAGEDESC );
-				}
-
-				/* Der PointNode */
-                if( pOldTxtNd->HasSwAttrSet() )
-				{
-					const SfxPoolItem* pItem;
-					SfxItemSet aSet( pDoc->GetAttrPool(), aBreakSetRange );
-                    const SfxItemSet* pSet = pOldTxtNd->GetpSwAttrSet();
-					if( SFX_ITEM_SET == pSet->GetItemState( RES_BREAK,
-						sal_False, &pItem ) )
-						aSet.Put( *pItem );
-					if( SFX_ITEM_SET == pSet->GetItemState( RES_PAGEDESC,
-						sal_False, &pItem ) )
-						aSet.Put( *pItem );
-					if( aSet.Count() )
-                        pTxtNd->SetAttr( aSet );
-				}
-				pOldTxtNd->FmtToTxtAttr( pTxtNd );
-
-				SvULongs aBkmkArr( 15, 15 );
-				::_SaveCntntIdx( pDoc, aOldIdx.GetIndex(),
-									pOldTxtNd->Len(), aBkmkArr );
-
-				SwIndex aAlphaIdx(pTxtNd);
-                pOldTxtNd->CutText( pTxtNd, aAlphaIdx, SwIndex(pOldTxtNd),
-									pOldTxtNd->Len() );
-				SwPosition aAlphaPos( aIdx, aAlphaIdx );
-				pDoc->CorrRel( rPam.GetPoint()->nNode, aAlphaPos, 0, sal_True );
-
-				// verschiebe noch alle Bookmarks/TOXMarks
-				if( aBkmkArr.Count() )
-					::_RestoreCntntIdx( pDoc, aBkmkArr, aIdx.GetIndex() );
-
-				// falls der uebergebene PaM nicht im Crsr-Ring steht,
-				// gesondert behandeln (z.B. Aufruf aus dem Auto-Format)
-				if( pOldTxtNd == rPam.GetBound( sal_True ).nContent.GetIdxReg() )
-					rPam.GetBound( sal_True ) = aAlphaPos;
-				if( pOldTxtNd == rPam.GetBound( sal_False ).nContent.GetIdxReg() )
-					rPam.GetBound( sal_False ) = aAlphaPos;
-			}
-			// jetzt nur noch den Node loeschen
-			pDoc->GetNodes().Delete( aOldIdx, 1 );
-		}
-		else
-		{
-			SwTxtNode* pDelNd = aIdx.GetNode().GetTxtNode();
-			if( pTxtNd->Len() )
-				pDelNd->FmtToTxtAttr( pTxtNd );
-			else
-            {
-                /* #107318# This case was missed:
-
-                   <something></something>   <-- pTxtNd
-                   <other>ccc</other>        <-- pDelNd
-
-                   <something> and <other> are paragraph
-                   attributes. The attribute <something> stayed if not
-                   overwritten by an attribute in "ccc". Fixed by
-                   first resetting all character attributes in first
-                   paragraph (pTxtNd).
-                */
-                SvUShorts * pShorts =
-                    lcl_RangesToUShorts(aCharFmtSetRange);
-                pTxtNd->ResetAttr(*pShorts);
-                delete pShorts;
-
-                if( pDelNd->HasSwAttrSet() )
-                {
-                    // nur die Zeichenattribute kopieren
-                    SfxItemSet aTmpSet( pDoc->GetAttrPool(), aCharFmtSetRange );
-                    aTmpSet.Put( *pDelNd->GetpSwAttrSet() );
-                    pTxtNd->SetAttr( aTmpSet );
-                }
-            }
-
-			pDoc->CorrRel( aIdx, *rPam.GetPoint(), 0, sal_True );
-            // --> OD 2009-08-20 #i100466#
-            // adjust given <rPam>, if it does not belong to the cursors
-            if ( pDelNd == rPam.GetBound( sal_True ).nContent.GetIdxReg() )
-            {
-                rPam.GetBound( sal_True ) = SwPosition( SwNodeIndex( *pTxtNd ), SwIndex( pTxtNd ) );
-            }
-            if( pDelNd == rPam.GetBound( sal_False ).nContent.GetIdxReg() )
-            {
-                rPam.GetBound( sal_False ) = SwPosition( SwNodeIndex( *pTxtNd ), SwIndex( pTxtNd ) );
-            }
-            // <--
-			pTxtNd->JoinNext();
-		}
-	}
-}
 
 static void
 lcl_CalcBreaks( ::std::vector<xub_StrLen> & rBreaks, SwPaM const & rPam )
@@ -1509,51 +685,6 @@ lcl_CalcBreaks( ::std::vector<xub_StrLen> & rBreaks, SwPaM const & rPam )
     }
 }
 
-bool lcl_DoWithBreaks(SwDoc & rDoc, SwPaM & rPam,
-        bool (SwDoc::*pFunc)(SwPaM&, bool), const bool bForceJoinNext = false)
-{
-    ::std::vector<xub_StrLen> Breaks;
-
-    lcl_CalcBreaks(Breaks, rPam);
-
-    if (!Breaks.size())
-    {
-        return (rDoc.*pFunc)(rPam, bForceJoinNext);
-    }
-
-    // N.B.: deletion must be split into several parts if the text node
-    // contains a text attribute with end and with dummy character
-    // and the selection does not contain the text attribute completely,
-    // but overlaps its start (left), where the dummy character is.
-
-    SwPosition const & rSelectionEnd( *rPam.End() );
-
-    bool bRet( true );
-    // iterate from end to start, to avoid invalidating the offsets!
-    ::std::vector<xub_StrLen>::reverse_iterator iter( Breaks.rbegin() );
-    SwPaM aPam( rSelectionEnd, rSelectionEnd ); // end node!
-    SwPosition & rEnd( *aPam.End() );
-    SwPosition & rStart( *aPam.Start() );
-
-    while (iter != Breaks.rend())
-    {
-        rStart.nContent = *iter + 1;
-        if (rEnd.nContent > rStart.nContent) // check if part is empty
-        {
-            bRet &= (rDoc.*pFunc)(aPam, bForceJoinNext);
-        }
-        rEnd.nContent = *iter;
-        ++iter;
-    }
-
-    rStart = *rPam.Start(); // set to original start
-    if (rEnd.nContent > rStart.nContent) // check if part is empty
-    {
-        bRet &= (rDoc.*pFunc)(aPam, bForceJoinNext);
-    }
-
-    return bRet;
-}
 
 
 bool SwDoc::DeleteAndJoinWithRedlineImpl( SwPaM & rPam, const bool )
@@ -1854,30 +985,6 @@ bool SwDoc::DeleteRange( SwPaM & rPam )
 }
 
 
-void lcl_syncGrammarError( SwTxtNode &rTxtNode, linguistic2::ProofreadingResult& rResult,
-    xub_StrLen /*nBeginGrammarCheck*/, const ModelToViewHelper::ConversionMap* pConversionMap )
-{
-    if( rTxtNode.IsGrammarCheckDirty() )
-        return;
-    SwGrammarMarkUp* pWrong = rTxtNode.GetGrammarCheck();
-	linguistic2::SingleProofreadingError* pArray = rResult.aErrors.getArray();
-    sal_uInt16 i, j = 0;
-	if( pWrong )
-	{
-		for( i = 0; i < rResult.aErrors.getLength(); ++i )
-		{
-			const linguistic2::SingleProofreadingError &rError = rResult.aErrors[i];
-			xub_StrLen nStart = (xub_StrLen)ModelToViewHelper::ConvertToModelPosition( pConversionMap, rError.nErrorStart ).mnPos;
-			xub_StrLen nEnd = (xub_StrLen)ModelToViewHelper::ConvertToModelPosition( pConversionMap, rError.nErrorStart + rError.nErrorLength ).mnPos;
-			if( i != j )
-				pArray[j] = pArray[i];
-			if( pWrong->LookForEntry( nStart, nEnd ) )
-				++j;
-		}
-	}
-    if( rResult.aErrors.getLength() > j )
-        rResult.aErrors.realloc( j );
-}
 
 
 uno::Any SwDoc::Spell( SwPaM& rPaM,
@@ -1952,14 +1059,6 @@ uno::Any SwDoc::Spell( SwPaM& rPaM,
                             if( nBeginGrammarCheck )
                             {
                                 SwIndex aStartIndex( dynamic_cast< SwTxtNode* >( pNd ), nBeginGrammarCheck );
-                                SwPosition aStart( *pNd, aStartIndex );
-                                SwCursor aCrsr(aStart, 0, false);
-                                SwPosition aOrigPos = *aCrsr.GetPoint();
-                                aCrsr.GoSentence( SwCursor::START_SENT );
-                                if( aOrigPos != *aCrsr.GetPoint() )
-                                {
-                                    nBeginGrammarCheck = aCrsr.GetPoint()->nContent.GetIndex();
-                                }
                             }
                             nEndGrammarCheck = pSpellArgs->pEndNode == pNd ? pSpellArgs->pEndIdx->GetIndex() : ((SwTxtNode*)pNd)->GetTxt().Len();
                         }
@@ -1972,17 +1071,6 @@ uno::Any SwDoc::Spell( SwPaM& rPaM,
 						{
 							// Abbrechen und Position merken
 							pSttPos->nNode = nCurrNd;
-							pEndPos->nNode = nCurrNd;
-							nCurrNd = nEndNd;
-                            if( pSpellArgs )
-                                nSpellErrorPosition = pSpellArgs->pStartIdx->GetIndex() > pSpellArgs->pEndIdx->GetIndex() ?
-                                            pSpellArgs->pEndIdx->GetIndex() :
-                                            pSpellArgs->pStartIdx->GetIndex();
-						}
-
-
-                        if( pSpellArgs && pSpellArgs->bIsGrammarCheck )
-                        {
                             uno::Reference< linguistic2::XProofreadingIterator >  xGCIterator( GetGCIterator() );
                             if (xGCIterator.is())
                             {
@@ -2002,23 +1090,6 @@ uno::Any SwDoc::Spell( SwPaM& rPaM,
                                 do
                                 {
                                     nGrammarErrorPosInText = ModelToViewHelper::ConvertToViewPosition( pConversionMap, nBeginGrammarCheck );
-                                    aResult = xGCIterator->checkSentenceAtPosition(
-                                            xDoc, xFlatPara, aExpandText, lang::Locale(), nBeginGrammarCheck, -1, -1 );
-
-                                    lcl_syncGrammarError( *((SwTxtNode*)pNd), aResult, nBeginGrammarCheck, pConversionMap );
-
-                                    // get suggestions to use for the specific error position
-                                    nGrammarErrors = aResult.aErrors.getLength();
-                                    // if grammar checking doesn't have any progress then quit
-                                    if( aResult.nStartOfNextSentencePosition <= nBeginGrammarCheck )
-                                        break;
-                                    // prepare next iteration
-                                    nBeginGrammarCheck = (xub_StrLen)aResult.nStartOfNextSentencePosition;
-                                }
-                                while( nSpellErrorPosition > aResult.nBehindEndOfSentencePosition && !nGrammarErrors && aResult.nBehindEndOfSentencePosition < nEndGrammarCheck );
-
-                                if( nGrammarErrors > 0 && nSpellErrorPosition >= aResult.nBehindEndOfSentencePosition )
-                                {
                                     aRet <<= aResult;
                                     //put the cursor to the current error
                                     const linguistic2::SingleProofreadingError &rError = aResult.aErrors[0];
@@ -2064,29 +1135,6 @@ uno::Any SwDoc::Spell( SwPaM& rPaM,
     return aRet;
 }
 
-class SwHyphArgs : public SwInterHyphInfo
-{
-	const SwNode *pStart;
-	const SwNode *pEnd;
-		  SwNode *pNode;
-	sal_uInt16 *pPageCnt;
-	sal_uInt16 *pPageSt;
-
-	sal_uInt32 nNode;
-	xub_StrLen nPamStart;
-	xub_StrLen nPamLen;
-
-public:
-		 SwHyphArgs( const SwPaM *pPam, const Point &rPoint,
-						 sal_uInt16* pPageCount, sal_uInt16* pPageStart );
-	void SetPam( SwPaM *pPam ) const;
-	inline void SetNode( SwNode *pNew ) { pNode = pNew; }
-	inline const SwNode *GetNode() const { return pNode; }
-	inline void SetRange( const SwNode *pNew );
-	inline void NextNode() { ++nNode; }
-	inline sal_uInt16 *GetPageCnt() { return pPageCnt; }
-	inline sal_uInt16 *GetPageSt() { return pPageSt; }
-};
 
 SwHyphArgs::SwHyphArgs( const SwPaM *pPam, const Point &rCrsrPos,
 						 sal_uInt16* pPageCount, sal_uInt16* pPageStart )
@@ -2137,44 +1185,6 @@ void SwHyphArgs::SetPam( SwPaM *pPam ) const
 	}
 }
 
-// liefert sal_True zurueck, wenn es weitergehen soll.
-sal_Bool lcl_HyphenateNode( const SwNodePtr& rpNd, void* pArgs )
-{
-	// Hyphenate liefert sal_True zurueck, wenn eine Trennstelle anliegt
-	// und stellt pPam ein.
-	SwTxtNode *pNode = rpNd->GetTxtNode();
-	SwHyphArgs *pHyphArgs = (SwHyphArgs*)pArgs;
-	if( pNode )
-	{
-		SwCntntFrm* pCntFrm = pNode->getLayoutFrm( pNode->GetDoc()->GetCurrentLayout() );
-		if( pCntFrm && !((SwTxtFrm*)pCntFrm)->IsHiddenNow() )
-		{
-			sal_uInt16 *pPageSt = pHyphArgs->GetPageSt();
-			sal_uInt16 *pPageCnt = pHyphArgs->GetPageCnt();
-			if( pPageCnt && *pPageCnt && pPageSt )
-			{
-				sal_uInt16 nPageNr = pCntFrm->GetPhyPageNum();
-				if( !*pPageSt )
-				{
-					*pPageSt = nPageNr;
-					if( *pPageCnt < *pPageSt )
-						*pPageCnt = *pPageSt;
-				}
-				long nStat = nPageNr >= *pPageSt ? nPageNr - *pPageSt + 1
-										 : nPageNr + *pPageCnt - *pPageSt + 1;
-				::SetProgressState( nStat, (SwDocShell*)pNode->GetDoc()->GetDocShell() );
-			}
-			pHyphArgs->SetRange( rpNd );
-			if( pNode->Hyphenate( *pHyphArgs ) )
-			{
-				pHyphArgs->SetNode( rpNd );
-				return sal_False;
-			}
-		}
-	}
-	pHyphArgs->NextNode();
-	return sal_True;
-}
 
 uno::Reference< XHyphenatedWord >  SwDoc::Hyphenate(
 							SwPaM *pPam, const Point &rCrsrPos,
@@ -2186,50 +1196,6 @@ uno::Reference< XHyphenatedWord >  SwDoc::Hyphenate(
 		pPam->Exchange();
 
 	SwHyphArgs aHyphArg( pPam, rCrsrPos, pPageCnt, pPageSt );
-	SwNodeIndex aTmpIdx( pPam->GetMark()->nNode, 1 );
-	GetNodes().ForEach( pPam->GetPoint()->nNode, aTmpIdx,
-					lcl_HyphenateNode, &aHyphArg );
-	aHyphArg.SetPam( pPam );
-	return aHyphArg.GetHyphWord();	// will be set by lcl_HyphenateNode
-}
-
-
-sal_Bool lcl_GetTokenToParaBreak( String& rStr, String& rRet, sal_Bool bRegExpRplc )
-{
-	sal_Bool bRet = sal_False;
-	if( bRegExpRplc )
-	{
-		xub_StrLen nPos = 0;
-		String sPara( String::CreateFromAscii(
-									RTL_CONSTASCII_STRINGPARAM( "\\n" )));
-		while( STRING_NOTFOUND != ( nPos = rStr.Search( sPara, nPos )) )
-		{
-			// wurde das escaped?
-			if( nPos && '\\' == rStr.GetChar( nPos-1 ))
-			{
-				if( ++nPos >= rStr.Len() )
-					break;
-			}
-			else
-			{
-				rRet = rStr.Copy( 0, nPos );
-				rStr.Erase( 0, nPos + sPara.Len() );
-				bRet = sal_True;
-				break;
-			}
-		}
-	}
-	if( !bRet )
-	{
-		rRet = rStr;
-		rStr.Erase();
-	}
-	return bRet;
-}
-
-bool SwDoc::ReplaceRange( SwPaM& rPam, const String& rStr,
-        const bool bRegExReplace )
-{
     // unfortunately replace works slightly differently from delete,
     // so we cannot use lcl_DoWithBreaks here...
 
@@ -2237,10 +1203,6 @@ bool SwDoc::ReplaceRange( SwPaM& rPam, const String& rStr,
 
     SwPaM aPam( *rPam.GetMark(), *rPam.GetPoint() );
     aPam.Normalize(sal_False);
-    if (aPam.GetPoint()->nNode != aPam.GetMark()->nNode)
-    {
-        aPam.Move(fnMoveBackward);
-    }
     ASSERT((aPam.GetPoint()->nNode == aPam.GetMark()->nNode), "invalid pam?");
 
     lcl_CalcBreaks(Breaks, aPam);
@@ -2254,10 +1216,6 @@ bool SwDoc::ReplaceRange( SwPaM& rPam, const String& rStr,
     }
     *rPam.Start() = *aPam.GetMark(); // update start of original pam w/ prefix
 
-    if (!Breaks.size())
-    {
-        return ReplaceRangeImpl(rPam, rStr, bRegExReplace); // original pam!
-    }
 
     // N.B.: deletion must be split into several parts if the text node
     // contains a text attribute with end and with dummy character
@@ -2273,20 +1231,6 @@ bool SwDoc::ReplaceRange( SwPaM& rPam, const String& rStr,
 
     // set end of temp pam to original end (undo Move backward above)
     rEnd = *rPam.End();
-    // after first deletion, rEnd will point into the original text node again!
-
-    while (iter != Breaks.rend())
-    {
-        rStart.nContent = *iter + 1;
-        if (rEnd.nContent != rStart.nContent) // check if part is empty
-        {
-            bRet &= (IsRedlineOn())
-                ? DeleteAndJoinWithRedlineImpl(aPam)
-                : DeleteAndJoinImpl(aPam, false);
-        }
-        rEnd.nContent = *iter;
-        ++iter;
-    }
 
     rStart = *rPam.Start(); // set to original start
     ASSERT(rEnd.nContent > rStart.nContent, "replace part empty!");
@@ -2430,28 +1374,6 @@ bool SwDoc::ReplaceRangeImpl( SwPaM& rPam, const String& rStr,
 			AppendRedline( new SwRedline( nsRedlineType_t::REDLINE_DELETE, aDelPam ), true);
 
 			*rPam.GetMark() = *aDelPam.GetMark();
-            if (GetIDocumentUndoRedo().DoesUndo())
-            {
-				*aDelPam.GetPoint() = *rPam.GetPoint();
-                GetIDocumentUndoRedo().EndUndo(UNDO_EMPTY, NULL);
-
-				// Bug 68584 - if any Redline will change (split!) the node
-                const ::sw::mark::IMark* pBkmk = getIDocumentMarkAccess()->makeMark( aDelPam, ::rtl::OUString(), IDocumentMarkAccess::UNO_BOOKMARK );
-
-				SwIndex& rIdx = aDelPam.GetPoint()->nContent;
-				rIdx.Assign( 0, 0 );
-				aDelPam.GetMark()->nContent = rIdx;
-				rPam.GetPoint()->nNode = 0;
-				rPam.GetPoint()->nContent = rIdx;
-				*rPam.GetMark() = *rPam.GetPoint();
-//JP 06.01.98: MUSS noch optimiert werden!!!
-SetRedlineMode( eOld );
-
-                *rPam.GetPoint() = pBkmk->GetMarkPos();
-                if(pBkmk->IsExpanded())
-                    *rPam.GetMark() = pBkmk->GetOtherMarkPos();
-                getIDocumentMarkAccess()->deleteMark(pBkmk);
-			}
 			bJoinTxt = sal_False;
 		}
 		else
@@ -2598,28 +1520,6 @@ bool SwDoc::DelFullPara( SwPaM& rPam )
 	{
 		if( !rPam.HasMark() )
 			rPam.SetMark();
-		else if( rPam.GetPoint() == &rStt )
-			rPam.Exchange();
-		rPam.GetPoint()->nNode++;
-
-		SwCntntNode *pTmpNode = rPam.GetPoint()->nNode.GetNode().GetCntntNode();
-		rPam.GetPoint()->nContent.Assign( pTmpNode, 0 );
-		bool bGoNext = (0 == pTmpNode);
-		pTmpNode = rPam.GetMark()->nNode.GetNode().GetCntntNode();
-		rPam.GetMark()->nContent.Assign( pTmpNode, 0 );
-
-		GetIDocumentUndoRedo().ClearRedo();
-
-		SwPaM aDelPam( *rPam.GetMark(), *rPam.GetPoint() );
-        {
-            SwPosition aTmpPos( *aDelPam.GetPoint() );
-            if( bGoNext )
-            {
-                pTmpNode = GetNodes().GoNext( &aTmpPos.nNode );
-                aTmpPos.nContent.Assign( pTmpNode, 0 );
-            }
-            ::PaMCorrAbs( aDelPam, aTmpPos );
-        }
 
 		SwUndoDelete* pUndo = new SwUndoDelete( aDelPam, sal_True );
 
@@ -2798,53 +1698,11 @@ void SwDoc::CountWords( const SwPaM& rPaM, SwDocStat& rStat ) const
     const SwTxtNode* pTNd = pStt->nNode.GetNode().GetTxtNode();
     if( pStt == pEnd && pTNd ) // no region ?
     {
-        // do nothing
-        return;
-    }
-
-	if( nSttNd != nEndNd )
-	{
         SwNodeIndex aIdx( pStt->nNode );
         if( nSttCnt )
         {
             aIdx++;
-            if( pTNd )
-                pTNd->CountWords( rStat, nSttCnt, pTNd->GetTxt().Len() );
-        }
-
-        for( ; aIdx.GetIndex() < nEndNd; aIdx++ )
-            if( 0 != ( pTNd = aIdx.GetNode().GetTxtNode() ))
-                pTNd->CountWords( rStat, 0, pTNd->GetTxt().Len() );
-
-        if( nEndCnt && 0 != ( pTNd = pEnd->nNode.GetNode().GetTxtNode() ))
-            pTNd->CountWords( rStat, 0, nEndCnt );
-    }
-    else if( pTNd && nSttCnt < nEndCnt )
-        pTNd->CountWords( rStat, nSttCnt, nEndCnt );
-}
-
-void SwDoc::RemoveLeadingWhiteSpace(const SwPosition & rPos )
-{
     const SwTxtNode* pTNd = rPos.nNode.GetNode().GetTxtNode();
-    if ( pTNd )
-    {
-        const String& rTxt = pTNd->GetTxt();
-        xub_StrLen nIdx = 0;
-        sal_Unicode cCh;
-        while( nIdx < rTxt.Len() &&
-                ( '\t' == ( cCh = rTxt.GetChar( nIdx ) ) ||
-                (  ' ' == cCh ) ) )
-            ++nIdx;
-
-        if ( nIdx > 0 )
-        {
-            SwPaM aPam(rPos);
-            aPam.GetPoint()->nContent = 0;
-            aPam.SetMark();
-            aPam.GetMark()->nContent = nIdx;
-            DeleteRange( aPam );
-        }
-	}
 }
 
 /* vim: set noet sw=4 ts=4: */

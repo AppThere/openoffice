@@ -66,104 +66,6 @@ using namespace com::sun::star;
 
 //========================================================================
 
-class AutoFmtPreview : public Window
-{
-public:
-            AutoFmtPreview( Window* pParent, const ResId& rRes, SwWrtShell* pWrtShell );
-			~AutoFmtPreview();
-
-	void NotifyChange( const SwTableAutoFmt& rNewData );
-
-protected:
-	virtual void Paint( const Rectangle& rRect );
-
-private:
-    SwTableAutoFmt          aCurData;
-    VirtualDevice           aVD;
-    SvtScriptedTextHelper   aScriptedText;
-    svx::frame::Array       maArray;            /// Implementation to draw the frame borders.
-    sal_Bool                    bFitWidth;
-    bool                    mbRTL;
-    Size                    aPrvSize;
-    long                    nLabelColWidth;
-    long                    nDataColWidth1;
-    long                    nDataColWidth2;
-    long                    nRowHeight;
-    const String            aStrJan;
-    const String            aStrFeb;
-    const String            aStrMar;
-    const String            aStrNorth;
-    const String            aStrMid;
-    const String            aStrSouth;
-    const String            aStrSum;
-    SvNumberFormatter*      pNumFmt;
-
-    uno::Reference< lang::XMultiServiceFactory > m_xMSF;
-    uno::Reference< i18n::XBreakIterator >       m_xBreak;
-
-	//-------------------------------------------
-	void	Init			();
-	void	DoPaint			( const Rectangle& rRect );
-	void	CalcCellArray	( sal_Bool bFitWidth );
-	void	CalcLineMap		();
-	void	PaintCells		();
-
-    sal_uInt8                GetFormatIndex( size_t nCol, size_t nRow ) const;
-    const SvxBoxItem&   GetBoxItem( size_t nCol, size_t nRow ) const;
-
-    void                DrawString( size_t nCol, size_t nRow );
-    void                DrawStrings();
-    void                DrawBackground();
-
-    void    MakeFonts       ( sal_uInt8 nIndex, Font& rFont, Font& rCJKFont, Font& rCTLFont );
-	String	MakeNumberString( String cellString, sal_Bool bAddDec );
-};
-
-//========================================================================
-
-class SwStringInputDlg : public ModalDialog
-{
-public:
-			SwStringInputDlg( 	  Window* pParent,
-							const String& rTitle,
-							const String& rEditTitle,
-							const String& rDefault );
-			~SwStringInputDlg();
-
-	void GetInputString( String& rString ) const;
-
-private:
-	Edit			aEdInput;	// Edit erhaelt so den Focus
-	FixedText		aFtEditTitle;
-	OKButton		aBtnOk;
-	CancelButton	aBtnCancel;
-};
-
-
-SwStringInputDlg::SwStringInputDlg( Window* 		pParent,
-									const String&	rTitle,
-									const String&	rEditTitle,
-									const String&	rDefault	) :
-	ModalDialog 	( pParent, SW_RES( DLG_SWDLG_STRINPUT ) ),
-	//
-	aEdInput		( this, SW_RES( ED_INPUT ) ),
-    aFtEditTitle    ( this, SW_RES( FT_LABEL ) ),
-	aBtnOk			( this, SW_RES( BTN_OK ) ),
-    aBtnCancel      ( this, SW_RES( BTN_CANCEL ) )
-{
-	SetText( rTitle );
-	aFtEditTitle.SetText( rEditTitle );
-	aEdInput.SetText( rDefault );
-	//-------------
-	FreeResource();
-}
-
-//------------------------------------------------------------------------
-
-void SwStringInputDlg::GetInputString( String& rString ) const
-{
-	rString = aEdInput.GetText();
-}
 
 
 __EXPORT SwStringInputDlg::~SwStringInputDlg()
@@ -182,40 +84,6 @@ SwAutoFormatDlg::SwAutoFormatDlg( Window* pParent, SwWrtShell* pWrtShell,
 	aLbFormat		( this, SW_RES( LB_FORMAT ) ),
     aFlFormats       ( this, SW_RES( FL_FORMATS ) ),
 
-	aBtnNumFormat	( this, SW_RES( BTN_NUMFORMAT ) ),
-	aBtnBorder		( this, SW_RES( BTN_BORDER ) ),
-	aBtnFont		( this, SW_RES( BTN_FONT ) ),
-	aBtnPattern 	( this, SW_RES( BTN_PATTERN ) ),
-	aBtnAlignment	( this, SW_RES( BTN_ALIGNMENT ) ),
-	aBtnOk			( this, SW_RES( BTN_OK ) ),
-	aBtnCancel		( this, SW_RES( BTN_CANCEL ) ),
-	aBtnHelp		( this, SW_RES( BTN_HELP ) ),
-	aBtnAdd 		( this, SW_RES( BTN_ADD ) ),
-	aBtnRemove		( this, SW_RES( BTN_REMOVE ) ),
-    aBtnRename      ( this, SW_RES( BTN_RENAME ) ),
-    aBtnMore        ( this, SW_RES( BTN_MORE ) ),
-	aStrTitle		( SW_RES( STR_ADD_TITLE ) ),
-	aStrLabel		( SW_RES( STR_ADD_LABEL ) ),
-	aStrClose		( SW_RES( STR_BTN_CLOSE ) ),
-	aStrDelTitle	( SW_RES( STR_DEL_TITLE ) ),
-	aStrDelMsg		( SW_RES( STR_DEL_MSG ) ),
-	aStrRenameTitle	( SW_RES( STR_RENAME_TITLE ) ),
-	aStrInvalidFmt	( SW_RES( STR_INVALID_AFNAME )),
-    pWndPreview     ( new AutoFmtPreview( this, SW_RES( WND_PREVIEW ), pWrtShell )),
-	//
-    pShell          ( pWrtShell ),
-	nIndex			( 0 ),
-	nDfltStylePos	( 0 ),
-	bCoreDataChanged( sal_False ),
-    bSetAutoFmt     ( bSetAutoFormat )
-{
-	pTableTbl = new SwTableAutoFmtTbl;
-	pTableTbl->Load();
-
-	Init( pSelFmt );
-	//------------- >
-	FreeResource();
-}
 
 //------------------------------------------------------------------------
 
@@ -246,25 +114,6 @@ void SwAutoFormatDlg::Init( const SwTableAutoFmt* pSelFmt )
 	aBtnRename.SetClickHdl ( LINK( this, SwAutoFormatDlg, RenameHdl ) );
 	aBtnOk.SetClickHdl ( LINK( this, SwAutoFormatDlg, OkHdl ) );
 	aLbFormat.SetSelectHdl( LINK( this, SwAutoFormatDlg, SelFmtHdl ) );
-
-	aBtnMore.AddWindow( &aBtnNumFormat );
-	aBtnMore.AddWindow( &aBtnBorder );
-	aBtnMore.AddWindow( &aBtnFont );
-	aBtnMore.AddWindow( &aBtnPattern );
-	aBtnMore.AddWindow( &aBtnAlignment );
-    aBtnMore.AddWindow( &aFlFormats );
-	aBtnMore.AddWindow( &aBtnRename );
-
-	aBtnAdd.Enable( bSetAutoFmt );
-
-	nIndex = 0;
-	if( !bSetAutoFmt )
-	{
-		// dann muss die Liste um den Eintrag <Keins> erweitert werden.
-		aLbFormat.InsertEntry( ViewShell::GetShellRes()->aStrNone );
-		nDfltStylePos = 1;
-		nIndex = 255;
-	}
 
 	for( sal_uInt8 i = 0, nCount = (sal_uInt8)pTableTbl->Count(); i < nCount; i++ )
 	{
@@ -528,48 +377,8 @@ IMPL_LINK( SwAutoFormatDlg, RenameHdl, void *, EMPTYARG )
 
 //------------------------------------------------------------------------
 
-IMPL_LINK( SwAutoFormatDlg, SelFmtHdl, void *, EMPTYARG )
-{
-	sal_Bool bBtnEnable = sal_False;
-	sal_uInt8 nSelPos = (sal_uInt8) aLbFormat.GetSelectEntryPos(), nOldIdx = nIndex;
-	if( nSelPos >= nDfltStylePos )
-	{
-		nIndex = nSelPos - nDfltStylePos;
-		pWndPreview->NotifyChange( *(*pTableTbl)[nIndex] );
-		bBtnEnable = 0 != nIndex;
-		UpdateChecks( *(*pTableTbl)[nIndex], sal_True );
-	}
-	else
-	{
-		nIndex = 255;
-
-		SwTableAutoFmt aTmp( ViewShell::GetShellRes()->aStrNone );
-		aTmp.SetFont( sal_False );
-		aTmp.SetJustify( sal_False );
-		aTmp.SetFrame( sal_False );
-		aTmp.SetBackground( sal_False );
-		aTmp.SetValueFormat( sal_False );
-		aTmp.SetWidthHeight( sal_False );
-
-		if( nOldIdx != nIndex )
-			pWndPreview->NotifyChange( aTmp );
-		UpdateChecks( aTmp, sal_False );
-	}
-
-	aBtnRemove.Enable( bBtnEnable );
-	aBtnRename.Enable( bBtnEnable );
-
-	return 0;
-}
 //------------------------------------------------------------------------
 
-IMPL_LINK_INLINE_START( SwAutoFormatDlg, OkHdl, Button *, EMPTYARG )
-{
-	if( bSetAutoFmt )
-		pShell->SetTableAutoFmt( *(*pTableTbl)[ nIndex ] );
-	EndDialog( RET_OK );
-	return sal_True;
-}
 IMPL_LINK_INLINE_END( SwAutoFormatDlg, OkHdl, Button *, EMPTYARG )
 
 //========================================================================
@@ -619,27 +428,9 @@ AutoFmtPreview::AutoFmtPreview( Window* pParent, const ResId& rRes, SwWrtShell* 
 
 //------------------------------------------------------------------------
 
-__EXPORT AutoFmtPreview::~AutoFmtPreview()
-{
-	delete pNumFmt;
-}
 
 //------------------------------------------------------------------------
 
-static void lcl_SetFontProperties(
-        Font& rFont,
-        const SvxFontItem& rFontItem,
-        const SvxWeightItem& rWeightItem,
-        const SvxPostureItem& rPostureItem )
-{
-    rFont.SetFamily     ( rFontItem.GetFamily() );
-    rFont.SetName       ( rFontItem.GetFamilyName() );
-    rFont.SetStyleName  ( rFontItem.GetStyleName() );
-    rFont.SetCharSet    ( rFontItem.GetCharSet() );
-    rFont.SetPitch      ( rFontItem.GetPitch() );
-    rFont.SetWeight     ( (FontWeight)rWeightItem.GetValue() );
-    rFont.SetItalic     ( (FontItalic)rPostureItem.GetValue() );
-}
 
 #define SETONALLFONTS( MethodName, Value )                  \
 rFont.MethodName( Value );                                  \
@@ -655,22 +446,6 @@ void AutoFmtPreview::MakeFonts( sal_uInt8 nIndex, Font& rFont, Font& rCJKFont, F
 
     lcl_SetFontProperties( rFont, rBoxFmt.GetFont(), rBoxFmt.GetWeight(), rBoxFmt.GetPosture() );
     lcl_SetFontProperties( rCJKFont, rBoxFmt.GetCJKFont(), rBoxFmt.GetCJKWeight(), rBoxFmt.GetCJKPosture() );
-    lcl_SetFontProperties( rCTLFont, rBoxFmt.GetCTLFont(), rBoxFmt.GetCTLWeight(), rBoxFmt.GetCTLPosture() );
-
-    SETONALLFONTS( SetUnderline,    (FontUnderline)rBoxFmt.GetUnderline().GetValue() );
-    SETONALLFONTS( SetOverline,     (FontUnderline)rBoxFmt.GetOverline().GetValue() );
-    SETONALLFONTS( SetStrikeout,    (FontStrikeout)rBoxFmt.GetCrossedOut().GetValue() );
-    SETONALLFONTS( SetOutline,      rBoxFmt.GetContour().GetValue() );
-    SETONALLFONTS( SetShadow,       rBoxFmt.GetShadowed().GetValue() );
-    SETONALLFONTS( SetColor,        rBoxFmt.GetColor().GetValue() );
-    SETONALLFONTS( SetSize,         aFontSize );
-    SETONALLFONTS( SetTransparent,  sal_True );
-}
-
-//------------------------------------------------------------------------
-
-sal_uInt8 AutoFmtPreview::GetFormatIndex( size_t nCol, size_t nRow ) const
-{
     static const sal_uInt8 pnFmtMap[] =
     {
         0,  1,  2,  1,  3,
@@ -689,8 +464,6 @@ const SvxBoxItem& AutoFmtPreview::GetBoxItem( size_t nCol, size_t nRow ) const
 
 //------------------------------------------------------------------------
 
-void AutoFmtPreview::DrawString( size_t nCol, size_t nRow )
-{
 	//------------------------
 	// Ausgabe des Zelltextes:
 	//------------------------
@@ -729,154 +502,6 @@ void AutoFmtPreview::DrawString( size_t nCol, size_t nRow )
 		case  9:	nVal = 21; nNum = 7; 	goto MAKENUMSTR;
 		case 14:	nVal = 36; nNum = 11; 	goto MAKENUMSTR;
 		case 19:	nVal = 51; nNum = 7;	goto MAKENUMSTR;
-		case 21:	nVal = 33; nNum = 13;	goto MAKENUMSTR;
-		case 22:	nVal = 36; nNum = 14;	goto MAKENUMSTR;
-		case 23:	nVal = 39; nNum = 13;	goto MAKENUMSTR;
-		case 24:	nVal = 108; nNum = 15;	goto MAKENUMSTR;
-MAKENUMSTR:
-			if( aCurData.IsValueFormat() )
-			{
-				String sFmt; LanguageType eLng, eSys;
-				aCurData.GetBoxFmt( (sal_uInt8)nNum ).GetValueFormat( sFmt, eLng, eSys );
-
-                short nType;
-                sal_Bool bNew;
-                xub_StrLen nCheckPos;
-                sal_uInt32 nKey = pNumFmt->GetIndexPuttingAndConverting( sFmt, eLng,
-                        eSys, nType, bNew, nCheckPos);
-				Color* pDummy;
-				pNumFmt->GetOutputString( nVal, nKey, cellString, &pDummy );
-			}
-			else
-                cellString = String::CreateFromInt32((sal_Int32)nVal);
-			break;
-
-	}
-
-	if( cellString.Len() )
-	{
-		Size				aStrSize;
-        sal_uInt8                nFmtIndex       = GetFormatIndex( nCol, nRow );
-        Rectangle           cellRect        = maArray.GetCellRect( nCol, nRow );
-        Point               aPos            = cellRect.TopLeft();
-		sal_uInt16				nRightX 		= 0;
-//			  sal_Bool				  bJustify		  = aCurData.IsJustify();
-//			  ScHorJustifyAttr	  aHorJustifyItem;
-//			CellHorJustify	  eJustification;
-
-		Size theMaxStrSize( cellRect.GetWidth() - FRAME_OFFSET,
-							cellRect.GetHeight() - FRAME_OFFSET );
-		if( aCurData.IsFont() )
-		{
-            Font aFont, aCJKFont, aCTLFont;
-            MakeFonts( nFmtIndex, aFont, aCJKFont, aCTLFont );
-            aScriptedText.SetFonts( &aFont, &aCJKFont, &aCTLFont );
-		}
-        else
-            aScriptedText.SetDefaultFont();
-
-		aScriptedText.SetText( cellString, m_xBreak );
-        aStrSize = aScriptedText.GetTextSize();
-
-		if( aCurData.IsFont() &&
-			theMaxStrSize.Height() < aStrSize.Height() )
-		{
-				// wenn der String in diesem Font nicht
-				// in die Zelle passt, wird wieder der
-				// Standard-Font genommen:
-                aScriptedText.SetDefaultFont();
-                aStrSize = aScriptedText.GetTextSize();
-		}
-
-		while( theMaxStrSize.Width() <= aStrSize.Width() &&
-				cellString.Len() > 1 )
-		{
-//					if( eJustification == SVX_HOR_JUSTIFY_RIGHT )
-//  						cellString.Erase( 0, 1 );
-//					else
-			cellString.Erase( cellString.Len() - 1 );
-			aScriptedText.SetText( cellString, m_xBreak );
-            aStrSize = aScriptedText.GetTextSize();
-		}
-
-		nRightX  = (sal_uInt16)(  cellRect.GetWidth()
-								- aStrSize.Width()
-								- FRAME_OFFSET );
-		//-------------
-		// Ausrichtung:
-		//-------------
-		/*   if ( bJustify )
-		{
-			aCurData.GetHorJustify( nFmtIndex, aHorJustifyItem );
-			eJustification = (CellHorJustify)aHorJustifyItem.GetValue();
-		}
-		else
-		{
-			eJustification = SC_HOR_JUSTIFY_STANDARD;
-		}*/
-
-		//-----------------------------
-		// vertikal (immer zentrieren):
-		//-----------------------------
-		aPos.Y() += (nRowHeight - (sal_uInt16)aStrSize.Height()) / 2;
-
-		//-----------
-		// horizontal
-		//-----------
-/* 		  if ( eJustification != SC_HOR_JUSTIFY_STANDARD )*/
-        if( mbRTL )
-            aPos.X() += nRightX;
-        else if (aCurData.IsJustify())
-		{
-			sal_uInt16 nHorPos = (sal_uInt16)
-					((cellRect.GetWidth()-aStrSize.Width())/2);
-			const SvxAdjustItem& rAdj = aCurData.GetBoxFmt(nFmtIndex).GetAdjust();
-			switch ( rAdj.GetAdjust() )
-			{
-				case SVX_ADJUST_LEFT:
-					aPos.X() += FRAME_OFFSET;
-					break;
-				case SVX_ADJUST_RIGHT:
-					aPos.X() += nRightX;
-					break;
-				default:
-					aPos.X() += nHorPos;
-					break;
-			}
-		}
-		else
-		{
-			//---------------------
-			// Standardausrichtung:
-			//---------------------
-            if ( (nCol == 0) || (nIndex == 4) )
-			{
-				// Text-Label links oder Summe linksbuendig
-				aPos.X() += FRAME_OFFSET;
-			}
-			else
-			{
-					// Zahlen/Datum rechtsbuendig
-				aPos.X() += nRightX;
-			}
-		}
-
-		//-------------------------------
-        aScriptedText.DrawText( aPos );
-		//-------------------------------
-	}
-}
-
-#undef FRAME_OFFSET
-
-//------------------------------------------------------------------------
-
-void AutoFmtPreview::DrawStrings()
-{
-    for( size_t nRow = 0; nRow < 5; ++nRow )
-        for( size_t nCol = 0; nCol < 5; ++nCol )
-            DrawString( nCol, nRow );
-}
 
 //------------------------------------------------------------------------
 
@@ -891,18 +516,6 @@ void AutoFmtPreview::DrawBackground()
 
             aVD.Push( PUSH_LINECOLOR | PUSH_FILLCOLOR );
             aVD.SetLineColor();
-            aVD.SetFillColor( aBrushItem.GetColor() );
-            aVD.DrawRect( maArray.GetCellRect( nCol, nRow ) );
-            aVD.Pop();
-        }
-    }
-}
-
-//------------------------------------------------------------------------
-
-
-void AutoFmtPreview::PaintCells()
-{
     // 1) background
     if ( aCurData.IsBackground() )
         DrawBackground();
@@ -946,43 +559,13 @@ void AutoFmtPreview::CalcCellArray( sal_Bool _bFitWidth )
 
 //------------------------------------------------------------------------
 
-inline void lclSetStyleFromBorder( svx::frame::Style& rStyle, const SvxBorderLine* pBorder )
-{
-    rStyle.Set( pBorder, 0.05, 5 );
-}
 
-void AutoFmtPreview::CalcLineMap()
 {
     for( size_t nRow = 0; nRow < 5; ++nRow )
     {
         for( size_t nCol = 0; nCol < 5; ++nCol )
         {
             svx::frame::Style aStyle;
-
-            const SvxBoxItem& rItem = GetBoxItem( nCol, nRow );
-            lclSetStyleFromBorder( aStyle, rItem.GetLeft() );
-            maArray.SetCellStyleLeft( nCol, nRow, aStyle );
-            lclSetStyleFromBorder( aStyle, rItem.GetRight() );
-            maArray.SetCellStyleRight( nCol, nRow, aStyle );
-            lclSetStyleFromBorder( aStyle, rItem.GetTop() );
-            maArray.SetCellStyleTop( nCol, nRow, aStyle );
-            lclSetStyleFromBorder( aStyle, rItem.GetBottom() );
-            maArray.SetCellStyleBottom( nCol, nRow, aStyle );
-
-// FIXME - uncomment to draw diagonal borders
-//            lclSetStyleFromBorder( aStyle, GetDiagItem( nCol, nRow, true ).GetLine() );
-//            maArray.SetCellStyleTLBR( nCol, nRow, aStyle );
-//            lclSetStyleFromBorder( aStyle, GetDiagItem( nCol, nRow, false ).GetLine() );
-//            maArray.SetCellStyleBLTR( nCol, nRow, aStyle );
-        }
-    }
-}
-
-//------------------------------------------------------------------------
-
-
-void AutoFmtPreview::NotifyChange( const SwTableAutoFmt& rNewData )
-{
 	aCurData  = rNewData;
 	bFitWidth = aCurData.IsJustify();//sal_True;  //???
 	CalcCellArray( bFitWidth );

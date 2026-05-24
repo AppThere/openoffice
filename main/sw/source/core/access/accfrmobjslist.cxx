@@ -162,7 +162,3 @@ SwAccessibleChildSList_const_iterator& SwAccessibleChildSList_const_iterator::ne
 	return *this;
 }
 
-SwAccessibleChildSList_const_iterator& SwAccessibleChildSList_const_iterator::operator++()
-{
-    return rList.IsVisibleChildrenOnly() ? next_visible() : next();
-}

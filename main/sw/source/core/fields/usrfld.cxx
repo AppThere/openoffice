@@ -61,27 +61,6 @@ String SwUserField::Expand() const
 	return sStr;
 }
 
-SwField* SwUserField::Copy() const
-{
-    SwField* pTmp = new SwUserField((SwUserFieldType*)GetTyp(), nSubType, GetFormat());
-    pTmp->SetAutomaticLanguage(IsAutomaticLanguage());
-    return pTmp;
-}
-
-String SwUserField::GetFieldName() const
-{
-    String aStr(SwFieldType::GetTypeStr(TYP_USERFLD));
-    aStr += ' ';
-    aStr += GetTyp()->GetName();
-    aStr.AppendAscii(" = ");
-    aStr += static_cast<SwUserFieldType*>(GetTyp())->GetContent();
-    return aStr;
-}
-
-double SwUserField::GetValue() const
-{
-	return ((SwUserFieldType*)GetTyp())->GetValue();
-}
 
 void SwUserField::SetValue( const double& rVal )
 {
@@ -211,38 +190,12 @@ String SwUserFieldType::Expand(sal_uInt32 nFmt, sal_uInt16 nSubType, sal_uInt16 
 	return aStr;
 }
 
-SwFieldType* SwUserFieldType::Copy() const
-{
-	SwUserFieldType *pTmp = new SwUserFieldType( GetDoc(), aName );
-	pTmp->aContent 		= aContent;
-	pTmp->nType 		= nType;
-	pTmp->bValidValue 	= bValidValue;
-	pTmp->nValue 		= nValue;
-	pTmp->bDeleted 		= bDeleted;
-
-	return pTmp;
-}
 
 const String& SwUserFieldType::GetName() const
 {
 	return aName;
 }
 
-void SwUserFieldType::Modify( const SfxPoolItem* pOld, const SfxPoolItem* pNew )
-{
-    if( !pOld && !pNew )
-        ChgValid( sal_False );
-
-    NotifyClients( pOld, pNew );
-
-    // update Input Fields as there might be Input Fields depending on this User Field
-    if ( !IsModifyLocked() )
-    {
-        LockModify();
-        GetDoc()->GetSysFldType( RES_INPUTFLD )->UpdateFlds();
-        UnlockModify();
-    }
-}
 
 double SwUserFieldType::GetValue( SwCalc& rCalc )
 {
@@ -253,20 +206,6 @@ double SwUserFieldType::GetValue( SwCalc& rCalc )
 	{
 		rCalc.SetCalcError( CALC_SYNTAX );
 		return 0;
-	}
-	nValue = rCalc.Calculate( aContent ).GetDouble();
-	rCalc.Pop( this );
-
-	if( !rCalc.IsCalcError() )
-		bValidValue = sal_True;
-	else
-		nValue = 0;
-
-	return nValue;
-}
-
-String SwUserFieldType::GetContent( sal_uInt32 nFmt )
-{
 	if (nFmt && nFmt != SAL_MAX_UINT32)
 	{
 		String sFormattedValue;

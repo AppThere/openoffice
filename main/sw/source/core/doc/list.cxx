@@ -32,91 +32,10 @@
 #include <pam.hxx>
 #include <SwNodeNum.hxx>
 
-// ----------------------------------------------------------------------------
-// SwListImpl
-// implementation class for SwList
-// ----------------------------------------------------------------------------
-class SwListImpl
-{
-    public:
-        SwListImpl( const String sListId,
-                    SwNumRule& rDefaultListStyle,
-                    const SwNodes& rNodes );
-        ~SwListImpl();
 
-        const String GetListId() const;
-
-        const String GetDefaultListStyleName() const;
-
-        void InsertListItem( SwNodeNum& rNodeNum,
-                             const int nLevel );
-        void RemoveListItem( SwNodeNum& rNodeNum );
-
-        void InvalidateListTree();
-        void ValidateListTree();
-
-        void MarkListLevel( const int nListLevel,
-                            const sal_Bool bValue );
-
-        bool IsListLevelMarked( const int nListLevel ) const;
-
-    private:
-        // unique identifier of the list
-        const String msListId;
-        // default list style for the list items, identified by the list style name
-        String msDefaultListStyleName;
-
-        // list trees for certain document ranges
-        typedef std::pair<SwNodeNum*, SwPaM*> tListTreeForRange;
-        typedef std::vector<tListTreeForRange> tListTrees;
-        tListTrees maListTrees;
-
-        int mnMarkedListLevel;
-
-        void NotifyItemsOnListLevel( const int nLevel );
-};
-
-SwListImpl::SwListImpl( const String sListId,
-                        SwNumRule& rDefaultListStyle,
-                        const SwNodes& rNodes )
-    : msListId( sListId ),
-      msDefaultListStyleName( rDefaultListStyle.GetName() ),
-      maListTrees(),
-      mnMarkedListLevel( MAXLEVEL )
-{
-    // create empty list trees for the document ranges
-    const SwNode* pNode = rNodes[0];
-    do
-    {
-        SwPaM aPam( *pNode, *pNode->EndOfSectionNode() );
-
-        SwNodeNum* pNumberTreeRootNode = new SwNodeNum( &rDefaultListStyle );
-        SwPaM* pPam = new SwPaM( *(aPam.Start()), *(aPam.End()) );
-        tListTreeForRange aListTreeForRange( pNumberTreeRootNode, pPam );
-        maListTrees.push_back( aListTreeForRange );
-
-        pNode = pNode->EndOfSectionNode();
-        if (pNode != &rNodes.GetEndOfContent())
-        {
-            sal_uLong nIndex = pNode->GetIndex();
-            nIndex++;
-            pNode = rNodes[nIndex];
-        }
-    }
-    while ( pNode != &rNodes.GetEndOfContent() );
-}
 
 SwListImpl::~SwListImpl()
 {
-    tListTrees::iterator aNumberTreeIter;
-    for ( aNumberTreeIter = maListTrees.begin();
-          aNumberTreeIter != maListTrees.end();
-          ++aNumberTreeIter )
-    {
-        SwNodeNum::HandleNumberTreeRootNodeDelete( *((*aNumberTreeIter).first) );
-        delete (*aNumberTreeIter).first;
-        delete (*aNumberTreeIter).second;
-    }
 }
 
 const String SwListImpl::GetListId() const

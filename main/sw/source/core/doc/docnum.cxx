@@ -581,359 +581,9 @@ sal_Bool SwDoc::MoveOutlinePara( const SwPaM& rPam, short nOffset )
 }
 
 
-sal_uInt16 lcl_FindOutlineName( const SwNodes& rNds, const String& rName,
-							sal_Bool bExact )
-{
-	sal_uInt16 nSavePos = USHRT_MAX;
-	const SwOutlineNodes& rOutlNds = rNds.GetOutLineNds();
-	for( sal_uInt16 n = 0; n < rOutlNds.Count(); ++n )
-	{
-		SwTxtNode* pTxtNd = rOutlNds[ n ]->GetTxtNode();
-		String sTxt( pTxtNd->GetExpandTxt() );
-		if( sTxt.Equals( rName ) )
-		{
-			// "exact" gefunden, setze Pos auf den Node
-			nSavePos = n;
-			break;
-		}
-		else if( !bExact && USHRT_MAX == nSavePos &&
-					COMPARE_EQUAL == sTxt.CompareTo( rName, rName.Len()) )
-		{
-			// dann vielleicht nur den den 1.Teil vom Text gefunden
-			nSavePos = n;
-		}
-	}
-
-	return nSavePos;
-}
-
-
-
-sal_uInt16 lcl_FindOutlineNum( const SwNodes& rNds, String& rName )
-{
-	// Gueltig Nummern sind (immer nur Offsets!!!):
-	// 	([Nummer]+\.)+	(als regulaerer Ausdruck!)
-	//	(Nummer gefolgt von Punkt, zum 5 Wiederholungen)
-	//	also: "1.1.", "1.", "1.1.1."
-	xub_StrLen nPos = 0;
-	String sNum = rName.GetToken( 0, '.', nPos );
-	if( STRING_NOTFOUND == nPos )
-		return USHRT_MAX;			// ungueltige Nummer!!!
-
-	sal_uInt16 nLevelVal[ MAXLEVEL ];		// Nummern aller Levels
-	memset( nLevelVal, 0, MAXLEVEL * sizeof( nLevelVal[0] ));
-	sal_uInt8 nLevel = 0;
-	String sName( rName );
-
-	while( STRING_NOTFOUND != nPos )
-	{
-		sal_uInt16 nVal = 0;
-		sal_Unicode c;
-		for( sal_uInt16 n = 0; n < sNum.Len(); ++n )
-			if( '0' <= ( c = sNum.GetChar( n )) && c <= '9' )
-			{
-				nVal *= 10;  nVal += c - '0';
-			}
-			else if( nLevel )
-				break;						// "fast" gueltige Nummer
-			else
-				return USHRT_MAX;			// ungueltige Nummer!!!
-
-		if( MAXLEVEL > nLevel )
-			nLevelVal[ nLevel++ ] = nVal;
-
-		sName.Erase( 0, nPos );
-		nPos = 0;
-		sNum = sName.GetToken( 0, '.', nPos );
-        // #i4533# without this check all parts delimited by a dot are treated as outline numbers
-        if(!ByteString(sNum, gsl_getSystemTextEncoding()).IsNumericAscii())
-            nPos = STRING_NOTFOUND;
-	}
-	rName = sName;		// das ist der nachfolgende Text.
-
-	// alle Levels gelesen, dann suche mal im Document nach dieser
-	// Gliederung:
-	const SwOutlineNodes& rOutlNds = rNds.GetOutLineNds();
-	// OS: ohne OutlineNodes lohnt die Suche nicht
-	// und man spart sich einen Absturz #42958#
-	if(!rOutlNds.Count())
-		return USHRT_MAX;
-	SwTxtNode* pNd;
-    nPos = 0;
-    //search in the existing outline nodes for the required outline num array
-    for( ; nPos < rOutlNds.Count(); ++nPos )
-    {
-        pNd = rOutlNds[ nPos ]->GetTxtNode();
-        //sal_uInt8 nLvl = pNd->GetTxtColl()->GetOutlineLevel();	//#outline level,zhaojianwei
-        const int nLvl = pNd->GetAttrOutlineLevel()-1;   //<-end,zhaojianwei
-        if( nLvl == nLevel - 1)
-        {
-            // check for the outline num
-            // --> OD 2005-11-02 #i51089 - TUNING#
-            // --> OD 2006-09-22 #i68289#
-            // Assure, that text node has the correct numbering level. Otherwise,
-            // its number vector will not fit to the searched level.
-//            if ( pNd->GetNum() )
-            if ( pNd->GetNum() &&
-                 pNd->GetActualListLevel() == ( nLevel - 1 ) )
-            // <--
-            {
-                const SwNodeNum & rNdNum = *(pNd->GetNum());
-                SwNumberTree::tNumberVector aLevelVal = rNdNum.GetNumberVector();
-                //now compare with the one searched for
-                bool bEqual = true;
-                for( sal_uInt8 n = 0; (n < nLevel) && bEqual; ++n )
-                {
-                    bEqual = aLevelVal[n] == nLevelVal[n];
-                }
-                if(bEqual)
-                {
-                    break;
-                }
-            }
-            else
-            {
-                // --> OD 2006-01-12 #126588#
-                // A text node, which has an outline paragraph style applied and
-                // has as hard attribute 'no numbering' set, has an outline level,
-                // but no numbering tree node. Thus, consider this situation in
-                // the assertion condition.
-                ASSERT( !pNd->GetNumRule(),
-                        "<lcl_FindOutlineNum(..)> - text node with outline level and numbering rule, but without numbering tree node. This is a serious defect -> inform OD" );
-            }
-        }
-    }
-    if( nPos >= rOutlNds.Count() )
-        nPos = USHRT_MAX;
-    return nPos;
-}
-
-	// zu diesem Gliederungspunkt
-
-
-	// JP 13.06.96:
-	// im Namen kann eine Nummer oder/und der Text stehen.
-	// zuerst wird ueber die Nummer versucht den richtigen Eintrag zu finden.
-	// Gibt es diesen, dann wird ueber den Text verglichen, od es der
-	// gewuenschte ist. Ist das nicht der Fall, wird noch mal nur ueber den
-	// Text gesucht. Wird dieser gefunden ist es der Eintrag. Ansonsten der,
-	// der ueber die Nummer gefunden wurde.
-	// Ist keine Nummer angegeben, dann nur den Text suchen.
-
-sal_Bool SwDoc::GotoOutline( SwPosition& rPos, const String& rName ) const
-{
-	if( rName.Len() )
-	{
-		const SwOutlineNodes& rOutlNds = GetNodes().GetOutLineNds();
-
-		// 1. Schritt: ueber die Nummer:
-		String sName( rName );
-		sal_uInt16 nFndPos = ::lcl_FindOutlineNum( GetNodes(), sName );
-		if( USHRT_MAX != nFndPos )
-		{
-			SwTxtNode* pNd = rOutlNds[ nFndPos ]->GetTxtNode();
-            String sExpandedText = pNd->GetExpandTxt();
-            //#i4533# leading numbers followed by a dot have been remove while
-            //searching for the outline position
-            //to compensate this they must be removed from the paragraphs text content, too
-            sal_uInt16 nPos = 0;
-            String sTempNum;
-            while(sExpandedText.Len() && (sTempNum = sExpandedText.GetToken(0, '.', nPos)).Len() &&
-                    STRING_NOTFOUND != nPos &&
-                    ByteString(sTempNum, gsl_getSystemTextEncoding()).IsNumericAscii())
-            {
-                sExpandedText.Erase(0, nPos);
-                nPos = 0;
-            }
-
-            if( !sExpandedText.Equals( sName ) )
-			{
-				sal_uInt16 nTmp = ::lcl_FindOutlineName( GetNodes(), sName, sal_True );
-				if( USHRT_MAX != nTmp )				// ueber den Namen gefunden
-				{
-					nFndPos = nTmp;
-					pNd = rOutlNds[ nFndPos ]->GetTxtNode();
-				}
-			}
-			rPos.nNode = *pNd;
-			rPos.nContent.Assign( pNd, 0 );
-			return sal_True;
-		}
-
-		nFndPos = ::lcl_FindOutlineName( GetNodes(), rName, sal_False );
-		if( USHRT_MAX != nFndPos )
-		{
-			SwTxtNode* pNd = rOutlNds[ nFndPos ]->GetTxtNode();
-			rPos.nNode = *pNd;
-			rPos.nContent.Assign( pNd, 0 );
-			return sal_True;
-		}
-
-        // --> OD 2006-09-22 #i68289#
-        // additional search on hyperlink URL without its outline numbering part
-        if ( !sName.Equals( rName ) )
-        {
-            nFndPos = ::lcl_FindOutlineName( GetNodes(), sName, sal_False );
-            if( USHRT_MAX != nFndPos )
-            {
-                SwTxtNode* pNd = rOutlNds[ nFndPos ]->GetTxtNode();
-                rPos.nNode = *pNd;
-                rPos.nContent.Assign( pNd, 0 );
-                return sal_True;
-            }
-        }
-        // <--
-	}
-	return sal_False;
-}
-
-/* */
-
-// --- Nummerierung -----------------------------------------
-
-// --> OD 2008-02-19 #refactorlists#
-//void SwNumRuleInfo::MakeList( SwDoc& rDoc, sal_Bool )
-//{
-//    SwNumRule* pRule = rDoc.FindNumRulePtr(rName);
-
-//    // no rule, no fun.
-//    if ( !pRule )
-//        return;
-
-//    //
-//    // 1. Case: Information already available at pRule:
-//    //
-//    if (pRule->GetTxtNodeList())
-//    {
-//        // copy list to own pList pointer:
-//        aList = *pRule->GetTxtNodeList();
-//        return;
-//    }
-
-//    //
-//    // 2. Case: Information has to be generated from scratch:
-//    //
-
-//    if (pRule->IsOutlineRule())
-//    {
-//        const SwOutlineNodes & rOutlineNodes = rDoc.GetNodes().GetOutLineNds();
-
-//        for (sal_uInt16 i = 0; i < rOutlineNodes.Count(); ++i)
-//        {
-//            SwTxtNode & aNode = *((SwTxtNode *) rOutlineNodes[i]);
-
-//            if (pRule == aNode.GetNumRule())
-//                AddNode(aNode);
-//        }
-//    }
-//    {
-//        SwModify* pMod;
-//        const SfxPoolItem* pItem;
-//        sal_uInt16 i, nMaxItems = rDoc.GetAttrPool().GetItemCount
-//            ( RES_PARATR_NUMRULE);
-//        for( i = 0; i < nMaxItems; ++i )
-//        {
-//            pItem = rDoc.GetAttrPool().GetItem( RES_PARATR_NUMRULE, i );
-//            if( 0 != pItem)
-//            {
-//                pMod = (SwModify*)((SwNumRuleItem*)pItem)->GetDefinedIn();
-//                if (0 != pMod &&
-//                    ((SwNumRuleItem*)pItem)->GetValue().Len() &&
-//                    ((SwNumRuleItem*)pItem)->GetValue() == rName )
-//                {
-//                    if( pMod->IsA( TYPE( SwFmt )) )
-//                        pMod->GetInfo( *this );
-//                    else
-//                    {
-//                        SwTxtNode* pModTxtNode = (SwTxtNode*)pMod;
-
-//                        // #115901#
-//                        if( pModTxtNode->GetNodes().IsDocNodes())
-//                        {
-//                            AddNode( *pModTxtNode );
-//                        }
-//                    }
-//                }
-//            }
-//        }
-//    }
-
-//    // --> FME 2004-11-03 #i36571# The numrule and this info structure should
-//    // have different instances of the list:
-//    // --> OD 2006-09-12 #i69145#
-//    // method <SwNumRule::SetList(..)> copies content of list provided by the parameter
-//    pRule->SetTxtNodeList( aList );
-//    // <--
-//}
 // <--
 
 
-void lcl_ChgNumRule(
-    SwDoc& rDoc,
-    const SwNumRule& rRule )
-{
-    SwNumRule* pOld = rDoc.FindNumRulePtr( rRule.GetName() );
-    ASSERT( pOld, "ohne die alte NumRule geht gar nichts" );
-
-    sal_uInt16 nChgFmtLevel = 0;
-    sal_uInt16 nMask = 1;
-
-    for ( sal_uInt8 n = 0; n < MAXLEVEL; ++n, nMask <<= 1 )
-    {
-        const SwNumFmt& rOldFmt = pOld->Get( n ), &rNewFmt = rRule.Get( n );
-
-        if ( rOldFmt != rNewFmt )
-        {
-            nChgFmtLevel |= nMask;
-        }
-        else if ( SVX_NUM_NUMBER_NONE > rNewFmt.GetNumberingType()
-                  && 1 < rNewFmt.GetIncludeUpperLevels()
-                  && 0 != ( nChgFmtLevel & GetUpperLvlChg( n, rNewFmt.GetIncludeUpperLevels(), nMask ) ) )
-        {
-            nChgFmtLevel |= nMask;
-        }
-    }
-
-    if( !nChgFmtLevel )         // es wurde nichts veraendert?
-    {
-        const bool bInvalidateNumRule( pOld->IsContinusNum() != rRule.IsContinusNum() );
-        pOld->CheckCharFmts( &rDoc );
-        pOld->SetContinusNum( rRule.IsContinusNum() );
-        if ( bInvalidateNumRule )
-        {
-            pOld->SetInvalidRule(sal_True);
-        }
-        return ;
-	}
-
-    SwNumRule::tTxtNodeList aTxtNodeList;
-    pOld->GetTxtNodeList( aTxtNodeList );
-    sal_uInt8 nLvl( 0 );
-    for ( SwNumRule::tTxtNodeList::iterator aIter = aTxtNodeList.begin();
-          aIter != aTxtNodeList.end(); ++aIter )
-    {
-        SwTxtNode* pTxtNd = *aIter;
-        nLvl = static_cast<sal_uInt8>(pTxtNd->GetActualListLevel());
-
-        if( nLvl < MAXLEVEL )
-        {
-            if( nChgFmtLevel & ( 1 << nLvl ))
-            {
-                pTxtNd->NumRuleChgd();
-            }
-        }
-    }
-
-    for ( sal_uInt8 n = 0; n < MAXLEVEL; ++n )
-        if ( nChgFmtLevel & ( 1 << n ) )
-            pOld->Set( n, rRule.GetNumFmt( n ) );
-
-    pOld->CheckCharFmts( &rDoc );
-    pOld->SetInvalidRule( sal_True );
-    pOld->SetContinusNum( rRule.IsContinusNum() );
-
-    rDoc.UpdateNumRule();
-}
 
 
 void SwDoc::SetNumRule( const SwPaM& rPam,
@@ -1057,10 +707,6 @@ void SwDoc::SetNumRule( const SwPaM& rPam,
                         rPam.End()->nNode );
             aPam.Start()->nContent = 0;
             aPam.End()->nContent = rPam.End()->nNode.GetNode().GetTxtNode()->Len();
-            ResetAttrs( aPam, sal_False, &aResetAttrsArray );
-        }
-        else
-        {
             ResetAttrs( rPam, sal_False, &aResetAttrsArray );
         }
     }
@@ -1143,18 +789,6 @@ void SwDoc::SetNodeNumStart( const SwPosition& rPos, sal_uInt16 nStt )
 //        pTxtNd->SetListRestartValue(nStt);
 
 //        SetModified();
-        if ( !pTxtNd->HasAttrListRestartValue() ||
-             pTxtNd->GetAttrListRestartValue() != nStt )
-        {
-            if (GetIDocumentUndoRedo().DoesUndo())
-            {
-                SwUndo *const pUndo( new SwUndoNumRuleStart(rPos, nStt) );
-                GetIDocumentUndoRedo().AppendUndo(pUndo);
-            }
-            pTxtNd->SetAttrListRestartValue( nStt );
-
-            SetModified();
-        }
         // <--
 	}
 }
@@ -1380,18 +1014,6 @@ sal_Bool SwDoc::ReplaceNumRule(
 
 namespace
 {
-    struct ListStyleData
-    {
-        SwNumRule* pReplaceNumRule;
-        bool bCreateNewList;
-        String sListId;
-
-        ListStyleData()
-            : pReplaceNumRule( 0 ),
-              bCreateNewList( false ),
-              sListId()
-        {}
-    };
 }
 
 void SwDoc::MakeUniqueNumRules(const SwPaM & rPaM)
@@ -1562,25 +1184,6 @@ void SwDoc::InvalidateNumRules()
 
 	// zum naechsten/vorhergehenden Punkt auf gleicher Ebene
 
-sal_Bool lcl_IsNumOk( sal_uInt8 nSrchNum, sal_uInt8& rLower, sal_uInt8& rUpper,
-					sal_Bool bOverUpper, sal_uInt8 nNumber )
-{
-    // --> OD 2008-04-02 #refactorlists#
-    ASSERT( nNumber < MAXLEVEL,
-            "<lcl_IsNumOk(..)> - misusage of method" );
-    // <--
-
-    sal_Bool bRet = sal_False;
-	{
-		if( bOverUpper ? nSrchNum == nNumber : nSrchNum >= nNumber )
-			bRet = sal_True;
-		else if( nNumber > rLower )
-			rLower = nNumber;
-		else if( nNumber < rUpper )
-			rUpper = nNumber;
-	}
-	return bRet;
-}
 
 sal_Bool lcl_IsValidPrevNextNumNode( const SwNodeIndex& rIdx )
 {
@@ -1600,136 +1203,6 @@ sal_Bool lcl_IsValidPrevNextNumNode( const SwNodeIndex& rIdx )
 	case ND_SECTIONNODE:			// der ist erlaubt, also weiter
 		bRet = sal_True;
 		break;
-	}
-	return bRet;
-}
-
-sal_Bool lcl_GotoNextPrevNum( SwPosition& rPos, sal_Bool bNext,
-							sal_Bool bOverUpper, sal_uInt8* pUpper, sal_uInt8* pLower )
-{
-	const SwTxtNode* pNd = rPos.nNode.GetNode().GetTxtNode();
-	const SwNumRule* pRule;
-	if( !pNd || 0 == ( pRule = pNd->GetNumRule()))
-		return sal_False;
-
-    sal_uInt8 nSrchNum = static_cast<sal_uInt8>(pNd->GetActualListLevel());
-
-	SwNodeIndex aIdx( rPos.nNode );
-    if( ! pNd->IsCountedInList() )
-	{
-		// falls gerade mal NO_NUMLEVEL an ist, so such den vorherigen Node
-		// mit Nummerierung
-		sal_Bool bError = sal_False;
-		do {
-			aIdx--;
-			if( aIdx.GetNode().IsTxtNode() )
-			{
-				pNd = aIdx.GetNode().GetTxtNode();
-                pRule = pNd->GetNumRule();
-
-                sal_uInt8 nTmpNum;
-
-				if( pRule  )
-				{
-                    nTmpNum = static_cast<sal_uInt8>(pNd->GetActualListLevel());
-                    if( !( ! pNd->IsCountedInList() &&
-						 (nTmpNum >= nSrchNum )) )
-						break;		// gefunden
-				}
-				else
-					bError = sal_True;
-			}
-			else
-				bError = !lcl_IsValidPrevNextNumNode( aIdx );
-
-		} while( !bError );
-		if( bError )
-			return sal_False;
-	}
-
-	sal_uInt8 nLower = nSrchNum, nUpper = nSrchNum;
-	sal_Bool bRet = sal_False;
-
-	const SwTxtNode* pLast;
-	if( bNext )
-		aIdx++, pLast = pNd;
-	else
-		aIdx--, pLast = 0;
-
-	while( bNext ? ( aIdx.GetIndex() < aIdx.GetNodes().Count() - 1 )
-				 : aIdx.GetIndex() )
-	{
-		if( aIdx.GetNode().IsTxtNode() )
-		{
-			pNd = aIdx.GetNode().GetTxtNode();
-            pRule = pNd->GetNumRule();
-			if( pRule )
-			{
-				if( ::lcl_IsNumOk( nSrchNum, nLower, nUpper, bOverUpper,
-                                    static_cast<sal_uInt8>(pNd->GetActualListLevel()) ))
-				{
-					rPos.nNode = aIdx;
-					rPos.nContent.Assign( (SwTxtNode*)pNd, 0 );
-					bRet = sal_True;
-					break;
-				}
-				else
-					pLast = pNd;
-			}
-			else
-				break;
-		}
-		else if( !lcl_IsValidPrevNextNumNode( aIdx ))
-			break;
-
-		if( bNext )
-			aIdx++;
-		else
-			aIdx--;
-	}
-
-	if( !bRet && !bOverUpper && pLast )		// nicht ueber hoehere Nummmern, aber bis Ende
-	{
-		if( bNext )
-		{
-			rPos.nNode = aIdx;
-			if( aIdx.GetNode().IsCntntNode() )
-				rPos.nContent.Assign( aIdx.GetNode().GetCntntNode(), 0 );
-		}
-		else
-		{
-			rPos.nNode.Assign( *pLast );
-			rPos.nContent.Assign( (SwTxtNode*)pLast, 0 );
-		}
-		bRet = sal_True;
-	}
-
-	if( bRet )
-	{
-		if( pUpper )
-			*pUpper = nUpper;
-		if( pLower )
-			*pLower = nLower;
-	}
-	return bRet;
-}
-
-sal_Bool SwDoc::GotoNextNum( SwPosition& rPos, sal_Bool bOverUpper,
-							sal_uInt8* pUpper, sal_uInt8* pLower  )
-{
-   return ::lcl_GotoNextPrevNum( rPos, sal_True, bOverUpper, pUpper, pLower );
-}
-
-// -> #i23731#
-// --> OD 2008-03-18 #refactorlists# - add output parameter <sListId>
-const SwNumRule *  SwDoc::SearchNumRule(const SwPosition & rPos,
-                                        const bool bForward,
-                                        const bool bNum,
-                                        const bool bOutline,
-                                        int nNonEmptyAllowed,
-                                        String& sListId,
-                                        const bool bInvestigateStartNode)
-{
     const SwNumRule * pResult = NULL;
     SwTxtNode * pTxtNd = rPos.nNode.GetNode().GetTxtNode();
     SwNode * pStartFromNode = pTxtNd;
@@ -1816,39 +1289,6 @@ sal_Bool SwDoc::NumUpDown( const SwPaM& rPam, sal_Bool bDown )
 			nEnd = rPam.GetMark()->nNode.GetIndex();
 	if( nStt > nEnd )
 	{
-		sal_uLong nTmp = nStt; nStt = nEnd; nEnd = nTmp;
-	}
-
-    // -> #115901# outline nodes are promoted or demoted differently
-    bool bOnlyOutline = true;
-    bool bOnlyNonOutline = true;
-    for (sal_uLong n = nStt; n <= nEnd; n++)
-    {
-        SwTxtNode * pTxtNd = GetNodes()[n]->GetTxtNode();
-
-        if (pTxtNd)
-        {
-            SwNumRule * pRule = pTxtNd->GetNumRule();
-
-            if (pRule)
-            {
-                if (pRule->IsOutlineRule())
-                    bOnlyNonOutline = false;
-                else
-                    bOnlyOutline = false;
-            }
-        }
-    }
-    // <- #115901#
-
-    sal_Bool bRet = sal_True;
-    char nDiff = bDown ? 1 : -1;
-
-    // ->#115901#
-    if (bOnlyOutline)
-        bRet = OutlineUpDown(rPam, nDiff);
-    else if (bOnlyNonOutline)
-    {
         /* --> #i24560#
 
         Only promote or demote if all selected paragraphs are
@@ -1891,18 +1331,6 @@ sal_Bool SwDoc::NumUpDown( const SwPaM& rPam, sal_Bool bDown )
             {
                 SwTxtNode* pTNd = GetNodes()[ nTmp ]->GetTxtNode();
 
-                if( pTNd)
-                {
-                    SwNumRule * pRule = pTNd->GetNumRule();
-
-                    if (pRule)
-                    {
-                        sal_uInt8 nLevel = static_cast<sal_uInt8>(pTNd->GetActualListLevel());
-                        nLevel = nLevel + nDiff;
-
-                        pTNd->SetAttrListLevel(nLevel);
-                    }
-                }
             }
 
             ChkCondColls();
@@ -1927,19 +1355,6 @@ sal_Bool SwDoc::MoveParagraph( const SwPaM& rPam, long nOffset, sal_Bool bIsOutl
     SwNode *pTmp2;
     if( bIsOutlMv )
     {
-        // For moving chapters (outline) the following reason will deny the move:
-        // if a start node is inside the moved area and its end node outside or vice versa.
-        // If a start node is the first moved paragraph, its end node has to be within the moved
-        // area, too (e.g. as last node).
-        // If an end node is the last node of the moved area, its start node has to be a part of
-        // the moved section, too.
-        pTmp1 = GetNodes()[ nStIdx ];
-        if( pTmp1->IsStartNode() )
-        {   // First is a start node
-            pTmp2 = pTmp1->EndOfSectionNode();
-            if( pTmp2->GetIndex() > nEndIdx )
-                return sal_False; // Its end node is behind the moved range
-        }
         pTmp1 = pTmp1->StartOfSectionNode()->EndOfSectionNode();
         if( pTmp1->GetIndex() <= nEndIdx )
             return sal_False; // End node inside but start node before moved range => no.
@@ -2023,38 +1438,6 @@ sal_Bool SwDoc::MoveParagraph( const SwPaM& rPam, long nOffset, sal_Bool bIsOutl
 			SwCntntNode* pCNd = pEnd->nNode.GetNode().GetCntntNode();
 			aEndPos.nContent = pCNd ? pCNd->Len() : 1;
 			sal_Bool bCheckDel = sal_True;
-
-			// es existiert fuer den Bereich irgendein Redline-Delete-Object
-			for( ; nRedlPos < GetRedlineTbl().Count(); ++nRedlPos )
-			{
-				const SwRedline* pTmp = GetRedlineTbl()[ nRedlPos ];
-				if( !bCheckDel || nsRedlineType_t::REDLINE_DELETE == pTmp->GetType() )
-				{
-					const SwPosition *pRStt = pTmp->Start(), *pREnd = pTmp->End();
-					switch( ComparePosition( *pRStt, *pREnd, aStPos, aEndPos ))
-					{
-					case POS_COLLIDE_START:
-					case POS_BEHIND:			// Pos1 liegt hinter Pos2
-						nRedlPos = GetRedlineTbl().Count();
-						break;
-
-					case POS_COLLIDE_END:
-					case POS_BEFORE:			// Pos1 liegt vor Pos2
-						break;
-					case POS_INSIDE:			// Pos1 liegt vollstaendig in Pos2
-						// ist erlaubt, aber checke dann alle nachfolgenden
-						// auf Ueberlappungen
-						bCheckDel = sal_False;
-						break;
-
-					case POS_OUTSIDE:			// Pos2 liegt vollstaendig in Pos1
-					case POS_EQUAL:				// Pos1 ist genauso gross wie Pos2
-					case POS_OVERLAP_BEFORE:	// Pos1 ueberlappt Pos2 am Anfang
-					case POS_OVERLAP_BEHIND:	// Pos1 ueberlappt Pos2 am Ende
-						return sal_False;
-					}
-				}
-			}
 		}
 	}
 
@@ -2065,152 +1448,6 @@ sal_Bool SwDoc::MoveParagraph( const SwPaM& rPam, long nOffset, sal_Bool bIsOutl
 		SwDataChanged aTmp( rPam, 0 );
 	}
 
-	SwNodeIndex aIdx( nOffset > 0 ? pEnd->nNode : pStt->nNode, nOffs );
-	SwNodeRange aMvRg( pStt->nNode, 0, pEnd->nNode, +1 );
-
-	SwRedline* pOwnRedl = 0;
-	if( IsRedlineOn() )
-	{
-		// wenn der Bereich komplett im eigenen Redline liegt, kann es
-		// verschoben werden!
-		sal_uInt16 nRedlPos = GetRedlinePos( pStt->nNode.GetNode(), nsRedlineType_t::REDLINE_INSERT );
-		if( USHRT_MAX != nRedlPos )
-		{
-			SwRedline* pTmp = GetRedlineTbl()[ nRedlPos ];
-			const SwPosition *pRStt = pTmp->Start(), *pREnd = pTmp->End();
-			SwRedline aTmpRedl( nsRedlineType_t::REDLINE_INSERT, rPam );
-			const SwCntntNode* pCEndNd = pEnd->nNode.GetNode().GetCntntNode();
-			// liegt komplett im Bereich, und ist auch der eigene Redline?
-			if( aTmpRedl.IsOwnRedline( *pTmp ) &&
-				(pRStt->nNode < pStt->nNode ||
-				(pRStt->nNode == pStt->nNode && !pRStt->nContent.GetIndex()) ) &&
-				(pEnd->nNode < pREnd->nNode ||
-				(pEnd->nNode == pREnd->nNode &&
-				 pCEndNd ? pREnd->nContent.GetIndex() == pCEndNd->Len()
-						 : !pREnd->nContent.GetIndex() )) )
-			{
-				pOwnRedl = pTmp;
-				if( nRedlPos + 1 < GetRedlineTbl().Count() )
-				{
-					pTmp = GetRedlineTbl()[ nRedlPos+1 ];
-					if( *pTmp->Start() == *pREnd )
-						// dann doch nicht!
-						pOwnRedl = 0;
-				}
-
-				if( pOwnRedl &&
-					!( pRStt->nNode <= aIdx && aIdx <= pREnd->nNode ))
-				{
-					// nicht in sich selbst, dann auch nicht moven
-					pOwnRedl = 0;
-				}
-			}
-		}
-
-		if( !pOwnRedl )
-        {
-            GetIDocumentUndoRedo().StartUndo( UNDO_START, NULL );
-
-			// zuerst das Insert, dann das Loeschen
-			SwPosition aInsPos( aIdx );
-			aInsPos.nContent.Assign( aIdx.GetNode().GetCntntNode(), 0 );
-
-			SwPaM aPam( pStt->nNode, aMvRg.aEnd );
-
-			SwPaM& rOrigPam = (SwPaM&)rPam;
-			rOrigPam.DeleteMark();
-			rOrigPam.GetPoint()->nNode = aIdx.GetIndex() - 1;
-
-			sal_Bool bDelLastPara = !aInsPos.nNode.GetNode().IsCntntNode();
-
-            /* #101076# When copying to a non-content node Copy will
-               insert a paragraph before that node and insert before
-               that inserted node. Copy creates an SwUndoInserts that
-               does not cover the extra paragraph. Thus we insert the
-               extra paragraph ourselves, _with_ correct undo
-               information. */
-            if (bDelLastPara)
-            {
-                /* aInsPos points to the non-content node. Move it to
-                   the previous content node. */
-                SwPaM aInsPam(aInsPos);
-                sal_Bool bMoved = aInsPam.Move(fnMoveBackward);
-                ASSERT(bMoved, "No content node found!");
-
-                if (bMoved)
-                {
-                    /* Append the new node after the content node
-                       found. The new position to insert the moved
-                       paragraph at is before the inserted
-                       paragraph. */
-                    AppendTxtNode(*aInsPam.GetPoint());
-                    aInsPos = *aInsPam.GetPoint();
-                }
-            }
-
-            CopyRange( aPam, aInsPos, false );
-			if( bDelLastPara )
-			{
-				// dann muss der letzte leere Node wieder entfernt werden
-				aIdx = aInsPos.nNode;
-				SwCntntNode* pCNd = GetNodes().GoPrevious( &aInsPos.nNode );
-				xub_StrLen nCLen = 0; if( pCNd ) nCLen = pCNd->Len();
-				aInsPos.nContent.Assign( pCNd, nCLen );
-
-				// alle die im zu loeschenden Node stehen, mussen auf den
-				// naechsten umgestezt werden
-				SwPosition* pPos;
-				for( sal_uInt16 n = 0; n < GetRedlineTbl().Count(); ++n )
-				{
-					SwRedline* pTmp = GetRedlineTbl()[ n ];
-					if( ( pPos = &pTmp->GetBound(sal_True))->nNode == aIdx )
-					{
-						pPos->nNode++;
-						pPos->nContent.Assign( pPos->nNode.GetNode().GetCntntNode(),0);
-					}
-					if( ( pPos = &pTmp->GetBound(sal_False))->nNode == aIdx )
-					{
-						pPos->nNode++;
-						pPos->nContent.Assign( pPos->nNode.GetNode().GetCntntNode(),0);
-					}
-				}
-				CorrRel( aIdx, aInsPos, 0, sal_False );
-
-				pCNd->JoinNext();
-			}
-
-			rOrigPam.GetPoint()->nNode++;
-			rOrigPam.GetPoint()->nContent.Assign( rOrigPam.GetCntntNode(), 0 );
-
-			RedlineMode_t eOld = GetRedlineMode();
-			checkRedlining(eOld);
-            if (GetIDocumentUndoRedo().DoesUndo())
-            {
-                //JP 06.01.98: MUSS noch optimiert werden!!!
-                SetRedlineMode(
-			       (RedlineMode_t)(nsRedlineMode_t::REDLINE_ON | nsRedlineMode_t::REDLINE_SHOW_INSERT | nsRedlineMode_t::REDLINE_SHOW_DELETE));
-                SwUndo *const pUndo(new SwUndoRedlineDelete(aPam, UNDO_DELETE));
-                GetIDocumentUndoRedo().AppendUndo(pUndo);
-            }
-
-            SwRedline* pNewRedline = new SwRedline( nsRedlineType_t::REDLINE_DELETE, aPam );
-
-            // #101654# prevent assertion from aPam's target being deleted
-            // (Alternatively, one could just let aPam go out of scope, but
-            //  that requires touching a lot of code.)
-            aPam.GetBound(sal_True).nContent.Assign( NULL, 0 );
-            aPam.GetBound(sal_False).nContent.Assign( NULL, 0 );
-
-            AppendRedline( pNewRedline, true );
-
-//JP 06.01.98: MUSS noch optimiert werden!!!
-SetRedlineMode( eOld );
-            GetIDocumentUndoRedo().EndUndo( UNDO_END, NULL );
-			SetModified();
-
-			return sal_True;
-		}
-	}
 
 	if( !pOwnRedl && !IsIgnoreRedline() && GetRedlineTbl().Count() )
 	{
@@ -2331,27 +1568,6 @@ sal_uInt16 SwDoc::FindNumRule( const String& rName ) const
     return USHRT_MAX;
 }
 
-SwNumRule* SwDoc::FindNumRulePtr( const String& rName ) const
-{
-    SwNumRule * pResult = 0;
-
-    pResult = maNumRuleMap[rName];
-
-    if ( !pResult )
-    {
-        for (sal_uInt16 n = 0; n < pNumRuleTbl->Count(); ++n)
-        {
-            if ((*pNumRuleTbl)[n]->GetName() == rName)
-            {
-                pResult = (*pNumRuleTbl)[n];
-
-                break;
-            }
-        }
-    }
-
-	return pResult;
-}
 
 // #i36749#
 void SwDoc::AddNumRule(SwNumRule * pRule)
@@ -2646,10 +1862,6 @@ String SwDoc::getOutlineText( const sal_Int32 nIdx,
                                             bWithNumber, bWithSpacesForLevel );
 }
 
-SwTxtNode* SwDoc::getOutlineNode( const sal_Int32 nIdx ) const
-{
-    return GetNodes().GetOutLineNds()[ static_cast<sal_uInt16>(nIdx) ]->GetTxtNode();
-}
 
 void SwDoc::getOutlineNodes( IDocumentOutlineNodes::tSortedOutlineNodeList& orOutlineNodeList ) const
 {
@@ -2685,19 +1897,6 @@ SwList* SwDoc::createList( String sListId,
     SwNumRule* pDefaultNumRuleForNewList = FindNumRulePtr( sDefaultListStyleName );
     if ( !pDefaultNumRuleForNewList )
     {
-        ASSERT( false,
-                "<SwDoc::createList(..)> - for provided default list style name no list style is found. Serious defect -> please inform OD." );
-        return 0;
-    }
-
-    SwList* pNewList = new SwList( sListId, *pDefaultNumRuleForNewList, GetNodes() );
-    maLists[sListId] = pNewList;
-
-    return pNewList;
-}
-
-void SwDoc::deleteList( const String sListId )
-{
     SwList* pList = getListByName( sListId );
     if ( pList )
     {
@@ -2756,19 +1955,6 @@ SwList* SwDoc::createListForListStyle( const String sListStyleName )
     return pNewList;
 }
 
-SwList* SwDoc::getListForListStyle( const String sListStyleName ) const
-{
-    SwList* pList = 0;
-
-    std::hash_map< String, SwList*, StringHash >::const_iterator
-                            aListIter = maListStyleLists.find( sListStyleName );
-    if ( aListIter != maListStyleLists.end() )
-    {
-        pList = (*aListIter).second;
-    }
-
-    return pList;
-}
 
 void SwDoc::deleteListForListStyle( const String sListStyleName )
 {
@@ -2821,20 +2007,6 @@ namespace listfunc
         }
 
         return aTmpStr;
-    }
-    const String CreateUniqueListId( const SwDoc& rDoc )
-    {
-        // --> OD 2008-08-06 #i92478#
-        String aNewListId = String::CreateFromAscii( "list" );
-        // <--
-        // --> OD #o12311627#
-        static rtlRandomPool s_RandomPool( rtl_random_createPool() );
-        sal_Int64 n;
-        rtl_random_getBytes( s_RandomPool, &n, sizeof(n) );
-        aNewListId += String::CreateFromInt64( (n < 0 ? -n : n) );
-        // <--
-
-        return MakeListIdUnique( rDoc, aNewListId );
     }
 }
 // <--

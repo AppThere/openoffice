@@ -153,117 +153,6 @@ using namespace ::com::sun::star::container;
 using namespace ::com::sun::star::ui::dialogs;
 
 
-static void lcl_SetAllTextToDefaultLanguage( SwWrtShell &rWrtSh, sal_uInt16 nWhichId )
-{
-	if (nWhichId == RES_CHRATR_LANGUAGE ||
-		nWhichId == RES_CHRATR_CJK_LANGUAGE ||
-		nWhichId == RES_CHRATR_CTL_LANGUAGE)
-	{
-		rWrtSh.StartAction();
-		rWrtSh.LockView( sal_True );
-		rWrtSh.Push();
-
-		// prepare to apply new language to all text in document
-		rWrtSh.SelAll();
-		rWrtSh.ExtendedSelectAll();
-
-		// set language attribute to default for all text
-		SvUShortsSort aAttribs;
-		aAttribs.Insert( nWhichId );
-		rWrtSh.ResetAttr( &aAttribs );
-
-		rWrtSh.Pop( sal_False );
-		rWrtSh.LockView( sal_False );
-		rWrtSh.EndAction();
-	}
-}
-
-/*---------------------------------------------------------------------------
-	Beschreibung:	String für die Seitenanzeige in der Statusbar basteln.
- ----------------------------------------------------------------------------*/
-
-String SwView::GetPageStr( sal_uInt16 nPg, sal_uInt16 nLogPg,
-							const String& rDisplay )
-{
-	String aStr( aPageStr );
-	if( rDisplay.Len() )
-		aStr += rDisplay;
-	else
-		aStr += String::CreateFromInt32(nLogPg);
-
-	if( nLogPg && nLogPg != nPg )
-	{
-		aStr.AppendAscii( RTL_CONSTASCII_STRINGPARAM("   "));
-		aStr += String::CreateFromInt32(nPg);
-	}
-	aStr.AppendAscii( RTL_CONSTASCII_STRINGPARAM(" / "));
-	aStr += String::CreateFromInt32( GetWrtShell().GetPageCnt() );
-
-	return aStr;
-}
-
-
-int SwView::InsertGraphic( const String &rPath, const String &rFilter,
-                                sal_Bool bLink, GraphicFilter *pFlt,
-                                Graphic* pPreviewGrf, sal_Bool bRule )
-{
-	SwWait aWait( *GetDocShell(), true );
-
-	Graphic aGrf;
-	int nRes = GRFILTER_OK;
-	if ( pPreviewGrf )
-		aGrf = *pPreviewGrf;
-	else
-	{
-		if( !pFlt )
-			pFlt = GraphicFilter::GetGraphicFilter();
-		nRes = GraphicFilter::LoadGraphic( rPath, rFilter, aGrf, pFlt /*, nFilter*/ );
-	}
-
-	if( GRFILTER_OK == nRes )
-	{
-		SwFlyFrmAttrMgr aFrmMgr( sal_True, GetWrtShellPtr(), FRMMGR_TYPE_GRF );
-		SwWrtShell &rSh = GetWrtShell();
-
-		// #123922# determine if we really want to insert or replace the graphic at a selected object
-		const bool bReplaceMode(rSh.HasSelection() && nsSelectionType::SEL_FRM == rSh.GetSelectionType());
-
-        if(bReplaceMode)
-        {
-            // #123922# Do same as in D&D, ReRead graphic and all is done
-            rSh.ReRead(
-                bLink ? rPath : String(),
-                bLink ? rFilter : String(),
-                &aGrf);
-        }
-        else
-        {
-            rSh.StartAction();
-            if( bLink )
-            {
-                SwDocShell* pDocSh = GetDocShell();
-                INetURLObject aTemp(
-                    pDocSh->HasName() ?
-                        pDocSh->GetMedium()->GetURLObject().GetMainURL( INetURLObject::NO_DECODE ) :
-                        rtl::OUString());
-
-                String sURL = URIHelper::SmartRel2Abs(
-                    aTemp, rPath, URIHelper::GetMaybeFileHdl() );
-
-                rSh.Insert( sURL,
-                            rFilter, aGrf, &aFrmMgr, bRule );
-            }
-            else
-            {
-                rSh.Insert( aEmptyStr, aEmptyStr, aGrf, &aFrmMgr );
-            }
-
-            // nach dem EndAction ist es zu spät, weil die Shell dann schon zerstört sein kann
-            rSh.EndAction();
-		}
-	}
-	return nRes;
-}
 
 
 sal_Bool SwView::InsertGraphicDlg( SfxRequest& rReq )
@@ -2000,23 +1889,6 @@ sal_Bool SwView::JumpToSwMark( const String& rMark )
 // Undo "Insert form file" crashes with (.odt) documents crashes if these documents contains
 // page styles with active header/footer => disabled for those documents
 
-sal_uInt16 lcl_PageDescWithHeader( const SwDoc& rDoc )
-{
-    sal_uInt16 nRet = 0;
-    sal_uInt16 nCnt = rDoc.GetPageDescCnt();
-    for( sal_uInt16 i = 0; i < nCnt; ++i )
-    {
-        const SwPageDesc& rPageDesc = rDoc.GetPageDesc( i );
-        const SwFrmFmt& rMaster = rPageDesc.GetMaster();
-        const SfxPoolItem* pItem;
-        if( ( SFX_ITEM_SET == rMaster.GetAttrSet().GetItemState( RES_HEADER, sal_False, &pItem ) &&
-              ((SwFmtHeader*)pItem)->IsActive() ) ||
-            ( SFX_ITEM_SET == rMaster.GetAttrSet().GetItemState( RES_FOOTER, sal_False, &pItem )  &&
-              ((SwFmtFooter*)pItem)->IsActive()) )
-            ++nRet;
-    }
-    return nRet; // number of page styles with active header/footer
-}
 
 /*--------------------------------------------------------------------
 	Beschreibung:	Links bearbeiten
@@ -2041,13 +1913,6 @@ void SwView::ExecuteInsertDoc( SfxRequest& rRequest, const SfxPoolItem* pItem )
             sFilter = ( (const SfxStringItem *)pItem )->GetValue();
 
         bool bHasFileName = ( sFile.Len() > 0 );
-        long nFound = InsertDoc( nSlot, sFile, sFilter );
-
-        if ( bHasFileName )
-        {
-            rRequest.SetReturnValue( SfxBoolItem( nSlot, nFound != -1 ) );
-            rRequest.Done();
-        }
     }
 }
 
@@ -2071,11 +1936,6 @@ long SwView::InsertDoc( sal_uInt16 nSlotId, const String& rFileName, const Strin
 			else
 				pMed->SetFilter( pFilter );
 		}
-		else
-			pMed = new SfxMedium(rFileName, STREAM_READ, sal_True, pFilter, 0);
-	}
-	else
-	{
         String sFactory = String::CreateFromAscii( pDocSh->GetFactory().GetShortName() );
         pViewImpl->StartDocumentInserter( sFactory, LINK( this, SwView, DialogClosedHdl ) );
         return -1;
@@ -2243,67 +2103,12 @@ void SwView::EnableMailMerge(sal_Bool bEnable )
 */
 namespace
 {
-	sal_Bool lcl_NeedAdditionalDataSource( const uno::Reference< XNameAccess >& _rDatasourceContext )
-	{
-		Sequence < OUString > aNames = _rDatasourceContext->getElementNames();
-
-		return	(	!aNames.getLength()
-				||	(	( 1 == aNames.getLength() )
-					&&	aNames.getConstArray()[0] == SW_MOD()->GetDBConfig()->GetBibliographySource().sDataSource
-					)
-				);
-	}
 }
 
 /* -----------------27.11.2002 12:12-----------------
  *
  * --------------------------------------------------*/
 
-class SwMergeSourceWarningBox_Impl : public ModalDialog
-{
-        FixedInfo       aMessageFI;
-        OKButton        aOK;
-        CancelButton    aCancel;
-
-        FixedImage      aWarnImage;
-    public:
-        SwMergeSourceWarningBox_Impl( Window* pParent ) :
-            ModalDialog( pParent, SW_RES( DLG_MERGE_SOURCE_UNAVAILABLE   ) ),
-                    aMessageFI( this, SW_RES( ST_MERGE_SOURCE_UNAVAILABLE ) ),
-                    aOK(        this, SW_RES( PB_MERGE_OK                 ) ),
-                    aCancel(    this, SW_RES( PB_MERGE_CANCEL             ) ),
-                    aWarnImage( this, SW_RES( IMG_MERGE                   ) )
-                    {
-                        FreeResource();
-                        SetText( Application::GetDisplayName() );
-                        const Image& rImg = WarningBox::GetStandardImage();
-                        aWarnImage.SetImage( rImg );
-                        Size aImageSize( rImg.GetSizePixel() );
-                        aImageSize.Width()  += 4;
-                        aImageSize.Height() += 4;
-                        aWarnImage.SetSizePixel( aImageSize );
-
-                        aImageSize.Width() += aWarnImage.GetPosPixel().X();
-                        Size aSz(GetSizePixel());
-                        aSz.Width() += aImageSize.Width();
-                        SetSizePixel(aSz);
-
-                        Point aPos(aMessageFI.GetPosPixel());
-                        aPos.X() += aImageSize.Width();
-                        aMessageFI.SetPosPixel( aPos );
-
-                        aPos = aOK.GetPosPixel();
-                        aPos.X() += aImageSize.Width();
-                        aOK.SetPosPixel( aPos );
-                        aPos = aCancel.GetPosPixel();
-                        aPos.X() += aImageSize.Width();
-                        aCancel.SetPosPixel( aPos );
-
-                    }
-
-        String          GetMessText() const { return aMessageFI.GetText(); }
-        void            SetMessText( const String& rText ) { aMessageFI.SetText( rText ); }
-};
 
 
 
@@ -2339,48 +2144,6 @@ void SwView::GenerateFormLetter(sal_Bool bUseCurrentDocument)
             }
             else
             {
-                // take an existing data source or create a new one?
-					SwAbstractDialogFactory* pFact = SwAbstractDialogFactory::Create();
-                    DBG_ASSERT(pFact, "Dialogdiet fail!");
-					AbstractMailMergeFieldConnectionsDlg* pConnectionsDlg = pFact->CreateMailMergeFieldConnectionsDlg(
-														DLG_MERGE_FIELD_CONNECTIONS,
-														&GetViewFrame()->GetWindow());
-                    DBG_ASSERT(pConnectionsDlg, "Dialogdiet fail!");
-                    if(RET_OK == pConnectionsDlg->Execute())
-                        bCallAddressPilot = !pConnectionsDlg->IsUseExistingConnections();
-                    else
-                        return;
-
-            }
-            if(bCallAddressPilot)
-            {
-                GetViewFrame()->GetDispatcher()->Execute(
-                                SID_ADDRESS_DATA_SOURCE, SFX_CALLMODE_SYNCHRON);
-				if ( lcl_NeedAdditionalDataSource( xDBContext ) )
-					// no additional data source has been created
-					// -> assume that the user has cancelled the pilot
-					return;
-            }
-
-            //call insert fields with database field page available, only
-            SfxViewFrame* pVFrame = GetViewFrame();
-            //at first hide the default field dialog if currently visible
-            pVFrame->SetChildWindow(FN_INSERT_FIELD, sal_False);
-            //enable the status of the db field dialog - it is disabled in the status method
-            //to prevent creation of the dialog without mail merge active
-            EnableMailMerge();
-            //then show the "Data base only" field dialog
-            SfxBoolItem aOn(FN_INSERT_FIELD_DATA_ONLY, sal_True);
-            pVFrame->GetDispatcher()->Execute(FN_INSERT_FIELD_DATA_ONLY,
-                                                SFX_CALLMODE_SYNCHRON, &aOn, 0L);
-            return;
-        }
-        else
-        {
-            // check whether the
-            String sSource;
-            if(!GetWrtShell().IsFieldDataSourceAvailable(sSource))
-            {
                 SwMergeSourceWarningBox_Impl aWarning( &GetViewFrame()->GetWindow());
                 String sTmp(aWarning.GetMessText());
                 sTmp.SearchAndReplaceAscii("%1", sSource);
@@ -2412,91 +2175,17 @@ void SwView::GenerateFormLetter(sal_Bool bUseCurrentDocument)
         {
             Sequence<PropertyValue> aProperties(3);
             PropertyValue* pValues = aProperties.getArray();
-            pValues[0].Name = C2U("DataSourceName");
-            pValues[1].Name = C2U("Command");
-            pValues[2].Name = C2U("CommandType");
-            pValues[0].Value <<= aData.sDataSource;
-            pValues[1].Value <<= aData.sCommand;
-            pValues[2].Value <<= aData.nCommandType;
-            pNewDBMgr->ExecuteFormLetter(GetWrtShell(), aProperties, sal_True);
-        }
-    }
-    else
-    {
         // call documents and template dialog
         SfxApplication* pSfxApp = SFX_APP();
         Window* pTopWin = pSfxApp->GetTopWindow();
         SvtDocumentTemplateDialog* pDocTemplDlg = new SvtDocumentTemplateDialog( pTopWin );
         pDocTemplDlg->SelectTemplateFolder();
-
         int nRet = pDocTemplDlg->Execute();
         sal_Bool bNewWin = sal_False;
         if ( nRet == RET_OK )
         {
             if ( pTopWin != pSfxApp->GetTopWindow() )
             {
-                // the dialogue opens a document -> a new TopWindow appears
-                pTopWin = pSfxApp->GetTopWindow();
-                bNewWin = sal_True;
-            }
-        }
-
-        delete pDocTemplDlg;
-        if ( bNewWin )
-            // after the destruction of the dialogue its parent comes to top,
-            // but we want that the new document is on top
-            pTopWin->ToTop();
-
-//        return;
-    }
-}
-
-IMPL_LINK( SwView, DialogClosedHdl, sfx2::FileDialogHelper*, _pFileDlg )
-{
-    if ( ERRCODE_NONE == _pFileDlg->GetError() )
-    {
-        SfxMedium* pMed = pViewImpl->CreateMedium();
-        if ( pMed )
-        {
-            sal_uInt16 nSlot = pViewImpl->GetRequest()->GetSlot();
-            long nFound = InsertMedium( nSlot, pMed, pViewImpl->GetParam() );
-
-            if ( SID_INSERTDOC == nSlot )
-            {
-                if ( pViewImpl->GetParam() == 0 )
-                {
-                    pViewImpl->GetRequest()->SetReturnValue( SfxBoolItem( nSlot, nFound != -1 ) );
-                    pViewImpl->GetRequest()->Ignore();
-                }
-                else
-                {
-                    pViewImpl->GetRequest()->SetReturnValue( SfxBoolItem( nSlot, nFound != -1 ) );
-                    pViewImpl->GetRequest()->Done();
-                }
-            }
-            else if ( SID_DOCUMENT_COMPARE == nSlot || SID_DOCUMENT_MERGE == nSlot )
-            {
-                pViewImpl->GetRequest()->SetReturnValue( SfxInt32Item( nSlot, nFound ) );
-
-                if ( nFound > 0 ) // Redline-Browser anzeigen
-                {
-                    SfxViewFrame* pVFrame = GetViewFrame();
-                    pVFrame->ShowChildWindow(FN_REDLINE_ACCEPT);
-
-                    // RedlineDlg neu initialisieren
-                    sal_uInt16 nId = SwRedlineAcceptChild::GetChildWindowId();
-                    SwRedlineAcceptChild* pRed = (SwRedlineAcceptChild*)pVFrame->GetChildWindow( nId );
-                    if ( pRed )
-                        pRed->ReInitDlg( GetDocShell() );
-                }
-            }
-		}
-	}
-	return 0;
-}
-
-void SwView::ExecuteScan( SfxRequest& rReq )
-{
 	if (pViewImpl)
 		pViewImpl->ExecuteScan(rReq) ;
 }

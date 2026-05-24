@@ -181,112 +181,6 @@ const sal_Char * __FAR_DATA aEventOptionTable[] =
 
 /* */
 
-class SwHTMLForm_Impl
-{
-	SwDocShell 					*pDocSh;
-
-	SvKeyValueIterator			*pHeaderAttrs;
-
-	// gecachte Interfaces
-	uno::Reference< drawing::XDrawPage >  			xDrawPage;
-	uno::Reference< container::XIndexContainer > 	xForms;
-	uno::Reference< drawing::XShapes >   			xShapes;
-	uno::Reference< XMultiServiceFactory > 			xServiceFactory;
-
-	uno::Reference< script::XEventAttacherManager > 	xControlEventManager;
-    uno::Reference< script::XEventAttacherManager > 	xFormEventManager;
-
-	// Kontext-Informationen
-	uno::Reference< container::XIndexContainer > 	xFormComps;
-    uno::Reference< beans::XPropertySet > 			xFCompPropSet;
-	uno::Reference< drawing::XShape > 				xShape;
-
-	String						sText;
-	SvStringsDtor				aStringList;
-	SvStringsDtor				aValueList;
-	SvUShorts					aSelectedList;
-
-public:
-
-	SwHTMLForm_Impl( SwDocShell *pDSh ) :
-		pDocSh( pDSh ),
-		pHeaderAttrs( pDSh ? pDSh->GetHeaderAttributes() : 0 )
-	{
-		ASSERT( pDocSh, "Keine DocShell, keine Controls" );
-	}
-
-	const uno::Reference< XMultiServiceFactory >& GetServiceFactory();
-	const uno::Reference< drawing::XDrawPage >& GetDrawPage();
-	const uno::Reference< drawing::XShapes >& GetShapes();
-	const uno::Reference< script::XEventAttacherManager >& GetControlEventManager();
-	const uno::Reference< script::XEventAttacherManager >& GetFormEventManager();
-	const uno::Reference< container::XIndexContainer >& GetForms();
-
-	const uno::Reference< container::XIndexContainer >& GetFormComps() const
-	{
-		return xFormComps;
-	}
-
-	void SetFormComps( const uno::Reference< container::XIndexContainer >& r )
-	{
-		xFormComps = r;
-	}
-
-	void ReleaseFormComps() { xFormComps = 0; xControlEventManager = 0; }
-
-	const uno::Reference< beans::XPropertySet >& GetFCompPropSet() const
-	{
-		return xFCompPropSet;
-	}
-
-	void SetFCompPropSet( const uno::Reference< beans::XPropertySet >& r )
-	{
-		xFCompPropSet = r;
-	}
-
-	void ReleaseFCompPropSet() { xFCompPropSet = 0; }
-
-	const uno::Reference< drawing::XShape >& GetShape() const { return xShape; }
-	void SetShape( const uno::Reference< drawing::XShape >& r ) { xShape = r; }
-	void ReleaseShape() { xShape = 0; }
-
-	String& GetText() { return sText; }
-	void EraseText() { sText = aEmptyStr; }
-
-	SvStringsDtor& GetStringList() { return aStringList; }
-	void EraseStringList()
-	{
-		aStringList.DeleteAndDestroy( 0, aStringList.Count() );
-	}
-
-	SvStringsDtor& GetValueList() { return aValueList; }
-	void EraseValueList()
-	{
-		aValueList.DeleteAndDestroy( 0, aValueList.Count() );
-	}
-
-	SvUShorts& GetSelectedList() { return aSelectedList; }
-	void EraseSelectedList()
-	{
-		aSelectedList.Remove( 0, aSelectedList.Count() );
-	}
-
-	SvKeyValueIterator *GetHeaderAttrs() const { return pHeaderAttrs; }
-};
-
-const uno::Reference< XMultiServiceFactory >& SwHTMLForm_Impl::GetServiceFactory()
-{
-	if( !xServiceFactory.is() && pDocSh )
-	{
-		xServiceFactory =
-			uno::Reference< XMultiServiceFactory >( pDocSh->GetBaseModel(),
-											   UNO_QUERY );
-		ASSERT( xServiceFactory.is(),
-				"XServiceFactory nicht vom Model erhalten" );
-	}
-	return xServiceFactory;
-}
-
 
 const uno::Reference< drawing::XDrawPage >& SwHTMLForm_Impl::GetDrawPage()
 {
@@ -300,10 +194,6 @@ const uno::Reference< drawing::XDrawPage >& SwHTMLForm_Impl::GetDrawPage()
 		ASSERT( xDrawPage.is(), "drawing::XDrawPage nicht erhalten" );
 	}
 	return xDrawPage;
-}
-
-const uno::Reference< container::XIndexContainer >& SwHTMLForm_Impl::GetForms()
-{
 	if( !xForms.is() )
 	{
 		GetDrawPage();
@@ -317,16 +207,6 @@ const uno::Reference< container::XIndexContainer >& SwHTMLForm_Impl::GetForms()
 				xFormsSupplier->getForms();
 			xForms = uno::Reference< container::XIndexContainer >( xNameCont,
 															  UNO_QUERY );
-
-			ASSERT( xForms.is(), "XForms nicht erhalten" );
-		}
-	}
-	return xForms;
-}
-
-
-const uno::Reference< drawing::XShapes > & SwHTMLForm_Impl::GetShapes()
-{
 	if( !xShapes.is() )
 	{
 		GetDrawPage();
@@ -351,83 +231,10 @@ const uno::Reference< script::XEventAttacherManager >&
 	"uno::Reference< XEventAttacherManager > nicht von xFormComps erhalten" );
 	}
 
-	return xControlEventManager;
-}
-
-const uno::Reference< script::XEventAttacherManager >&
-	SwHTMLForm_Impl::GetFormEventManager()
-{
-	if( !xFormEventManager.is() )
 	{
 		GetForms();
 		if( xForms.is() )
 		{
-			xFormEventManager =
-				uno::Reference< script::XEventAttacherManager >( xForms, UNO_QUERY );
-			ASSERT( xFormEventManager.is(),
-		"uno::Reference< XEventAttacherManager > nicht von xForms erhalten" );
-		}
-	}
-
-	return xFormEventManager;
-}
-
-class SwHTMLImageWatcher :
-	public cppu::WeakImplHelper2< awt::XImageConsumer, XEventListener >
-{
-	uno::Reference< drawing::XShape >  		xShape;		// das control
-	uno::Reference< XImageProducerSupplier >	xSrc;
-	uno::Reference< awt::XImageConsumer > 	xThis;		// man selbst
-	sal_Bool 							bSetWidth;
-	sal_Bool							bSetHeight;
-
-	void clear();
-
-public:
-
-	SwHTMLImageWatcher( const uno::Reference< drawing::XShape > & rShape,
-						sal_Bool bWidth, sal_Bool bHeight );
-	~SwHTMLImageWatcher();
-
-	// startProduction darf nicht im Konstruktor gerufen werden, weil
-	// wir und ggf. selbst zerstoeren ... Deshlab eine eigene Methode.
-	void start() { xSrc->getImageProducer()->startProduction(); }
-
-	// UNO Anbindung
-
-	// XImageConsumer
-	virtual void SAL_CALL init( sal_Int32 Width, sal_Int32 Height)
-		throw( uno::RuntimeException );
-	virtual void SAL_CALL setColorModel(
-			sal_Int16 BitCount, const uno::Sequence< sal_Int32 >& RGBAPal,
-			sal_Int32 RedMask, sal_Int32 GreenMask, sal_Int32 BlueMask,
-			sal_Int32 AlphaMask)
-		throw( uno::RuntimeException );
-	virtual void SAL_CALL setPixelsByBytes(
-			sal_Int32 X, sal_Int32 Y, sal_Int32 Width, sal_Int32 Height,
-			const uno::Sequence< sal_Int8 >& ProducerData,
-			sal_Int32 Offset, sal_Int32 Scansize)
-		throw( uno::RuntimeException );
-	virtual void SAL_CALL setPixelsByLongs(
-			sal_Int32 X, sal_Int32 Y, sal_Int32 Width, sal_Int32 Height,
-			const uno::Sequence< sal_Int32 >& ProducerData,
-			sal_Int32 Offset, sal_Int32 Scansize)
-		throw( uno::RuntimeException );
-	virtual void SAL_CALL complete(
-			sal_Int32 Status,
-			const uno::Reference< awt::XImageProducer > & Producer)
-		throw( uno::RuntimeException );
-
-	// XEventListener
-    virtual void SAL_CALL disposing( const EventObject& Source ) throw ( uno::RuntimeException);
-};
-
-SwHTMLImageWatcher::SwHTMLImageWatcher(
-		const uno::Reference< drawing::XShape >& rShape,
-		sal_Bool bWidth, sal_Bool bHeight ) :
-	xShape( rShape ),
-	bSetWidth( bWidth ), bSetHeight( bHeight )
-{
 	// Die Quelle des Images merken
 	uno::Reference< drawing::XControlShape > xControlShape( xShape, UNO_QUERY );
 	uno::Reference< awt::XControlModel > xControlModel(
@@ -441,37 +248,6 @@ SwHTMLImageWatcher::SwHTMLImageWatcher(
 	uno::Reference< XComponent > xComp( xShape, UNO_QUERY );
 	xComp->addEventListener( xEvtLstnr );
 
-	// Zum Schluss halten wir noch eine Referenz auf uns selbst, damit
-	// wir am Leben bleiben ... (eigentlich sollte das nicht neotig sein,
-	// weil wir ja noch an diversen anderen Stellen angemeldet sind)
-	xThis = (awt::XImageConsumer *)this;
-
-	// und am ImageProducer anmelden, um die Groesse zu erehalten ...
-	xSrc->getImageProducer()->addConsumer( xThis );
-}
-
-SwHTMLImageWatcher::~SwHTMLImageWatcher()
-{
-}
-
-void SwHTMLImageWatcher::clear()
-{
-	// Am Shape als Event-Listener abmelden
-	uno::Reference< XEventListener > xEvtLstnr = (XEventListener *)this;
-	uno::Reference< XComponent > xComp( xShape, UNO_QUERY );
-	xComp->removeEventListener( xEvtLstnr );
-
-	// Am ImageProducer abmelden
-    uno::Reference<awt::XImageProducer> xProd = xSrc->getImageProducer();
-    if( xProd.is() )
-        xProd->removeConsumer( xThis );
-}
-
-//------------------------------------------------------------------------------
-
-void SwHTMLImageWatcher::init( sal_Int32 Width, sal_Int32 Height )
-	throw( uno::RuntimeException )
-{
 	ASSERT( bSetWidth || bSetHeight,
 			"Breite oder Hoehe muss angepasst werden" );
 
@@ -514,54 +290,6 @@ void SwHTMLImageWatcher::init( sal_Int32 Width, sal_Int32 Height )
 	if( aNewSz.Height < MINFLY )
 		aNewSz.Height = MINFLY;
 
-	xShape->setSize( aNewSz );
-	if( bSetWidth )
-	{
-		// Wenn das Control in einer Tabelle verankert ist, muesen
-		// die Tabellen-Spalten neu berechnet werden
-
-		// Um an den SwXShape* zu gelangen, brauchen wir ein Interface,
-		// das auch vom SwXShape implementiert wird.
-
-		uno::Reference< beans::XPropertySet > xPropSet( xShape, UNO_QUERY );
-		uno::Reference< XUnoTunnel> xTunnel( xPropSet, UNO_QUERY );
-                SwXShape *pSwShape = xTunnel.is() ?
-                    reinterpret_cast< SwXShape * >( sal::static_int_cast< sal_IntPtr>(
-                    xTunnel->getSomething(SwXShape::getUnoTunnelId()) ))
-				: 0;
-
-		ASSERT( pSwShape, "Wo ist das SW-Shape?" );
-		if( pSwShape )
-		{
-			SwFrmFmt *pFrmFmt = pSwShape->GetFrmFmt();
-
-			const SwDoc *pDoc = pFrmFmt->GetDoc();
-			const SwPosition* pAPos = pFrmFmt->GetAnchor().GetCntntAnchor();
-			SwNode *pANd;
-			SwTableNode *pTblNd;
-			if( pAPos &&
-                0 != (pANd = & pAPos->nNode.GetNode()) &&
-				0 != (pTblNd = pANd->FindTableNode()) )
-			{
-                const sal_Bool bLastGrf = !pTblNd->GetTable().DecGrfsThatResize();
-				SwHTMLTableLayout *pLayout =
-					pTblNd->GetTable().GetHTMLTableLayout();
-				if( pLayout )
-				{
-                    const sal_uInt16 nBrowseWidth =
-						pLayout->GetBrowseWidthByTable( *pDoc );
-
-                    if ( nBrowseWidth )
-                    {
-						pLayout->Resize( nBrowseWidth, sal_True, sal_True,
-										 bLastGrf ? HTMLTABLE_RESIZE_NOW
-												  : 500 );
-                    }
-				}
-			}
-		}
-	}
-
 	// uns selbst abmelden und loeschen
 	clear();
 	uno::Reference< awt::XImageConsumer >  xTmp = (awt::XImageConsumer*)this;
@@ -602,10 +330,6 @@ void SwHTMLImageWatcher::complete( sal_Int32 Status,
 		uno::Reference< awt::XImageConsumer > xTmp = (awt::XImageConsumer*)this;
 		xThis = 0;
 	}
-}
-
-void SwHTMLImageWatcher::disposing(const lang::EventObject& evt) throw ( uno::RuntimeException)
-{
 	uno::Reference< awt::XImageConsumer > xTmp;
 
 	// Wenn das Shape verschwindet soll muessen wir es loslassen
@@ -624,58 +348,7 @@ void SwHTMLParser::DeleteFormImpl()
 	pFormImpl = 0;
 }
 
-static void lcl_html_setFixedFontProperty(
-		const uno::Reference< beans::XPropertySet >& rPropSet )
-{
-	Font aFixedFont( OutputDevice::GetDefaultFont(
-									DEFAULTFONT_FIXED, LANGUAGE_ENGLISH_US,
-									DEFAULTFONT_FLAGS_ONLYONE )  );
-	Any aTmp;
-	aTmp <<= OUString( aFixedFont.GetName() );
-	rPropSet->setPropertyValue( OUString::createFromAscii("FontName"), aTmp );
 
-	aTmp <<= OUString( aFixedFont.GetStyleName() );
-	rPropSet->setPropertyValue( OUString::createFromAscii("FontStyleName"),
-								aTmp );
-
-	aTmp <<= (sal_Int16) aFixedFont.GetFamily();
-	rPropSet->setPropertyValue( OUString::createFromAscii("FontFamily"), aTmp );
-
-	aTmp <<= (sal_Int16) aFixedFont.GetCharSet();
-	rPropSet->setPropertyValue( OUString::createFromAscii("FontCharset"),
-								aTmp );
-
-	aTmp <<= (sal_Int16) aFixedFont.GetPitch();
-	rPropSet->setPropertyValue( OUString::createFromAscii("FontPitch"), aTmp );
-
-	float fVal(10.);
-	aTmp.setValue( &fVal, ::getCppuType(&fVal ));
-	rPropSet->setPropertyValue( OUString::createFromAscii("FontHeight"), aTmp );
-}
-
-class SwHTMLFormPendingStackData_Impl: public SwPendingStackData
-{
-	uno::Reference< drawing::XShape >  	xShape;
-	Size			aTextSz;
-	sal_Bool		bMinWidth;
-	sal_Bool		bMinHeight;
-
-public:
-
-	SwHTMLFormPendingStackData_Impl(
-			const uno::Reference< drawing::XShape > & rShape, const Size& rTextSz,
-			sal_Bool bMinW, sal_Bool bMinH ) :
-		xShape( rShape ),
-		aTextSz( rTextSz ),
-		bMinWidth( bMinW ),
-		bMinHeight( bMinH )
-	{}
-
-	const uno::Reference< drawing::XShape >& GetShape() const { return xShape; }
-	const Size& GetTextSize() const { return aTextSz; }
-	sal_Bool IsMinWidth() const { return bMinWidth; }
-	sal_Bool IsMinHeight() const { return bMinHeight; }
-};
 
 void SwHTMLParser::SetPendingControlSize( int nToken )
 {
@@ -815,125 +488,6 @@ void SwHTMLParser::SetControlSize( const uno::Reference< drawing::XShape >& rSha
 	rShape->setSize( aSz );
 }
 
-static void lcl_html_setEvents(
-		const uno::Reference< script::XEventAttacherManager > & rEvtMn,
-		sal_uInt32 nPos, const SvxMacroTableDtor& rMacroTbl,
-		const SvStringsDtor& rUnoMacroTbl,
-		const SvStringsDtor& rUnoMacroParamTbl,
-		const String& rType )
-{
-	// Erstmal muss die Anzahl der Events ermittelt werden ...
-	sal_Int32 nEvents = 0;
-	sal_uInt16 i;
-
-	for( i = 0; HTML_ET_END != aEventTypeTable[i]; i++ )
-	{
-		const SvxMacro *pMacro = rMacroTbl.Get( aEventTypeTable[i] );
-		// Solange nicht alle Events implementiert sind, enthaelt die
-		// Tabelle auch Leerstrings!
-		if( pMacro && aEventListenerTable[i] )
-			nEvents++;
-	}
-	for( i=0; i< rUnoMacroTbl.Count(); i++ )
-	{
-		const String& rStr = *rUnoMacroTbl[i];
-		xub_StrLen nIndex = 0;
-		if( !rStr.GetToken( 0, '-', nIndex ).Len() || STRING_NOTFOUND == nIndex )
-			continue;
-		if( !rStr.GetToken( 0, '-', nIndex ).Len() || STRING_NOTFOUND == nIndex )
-			continue;
-		if( nIndex < rStr.Len() )
-			nEvents++;
-	}
-
-	if( 0==nEvents )
-		return;
-
-	Sequence<script::ScriptEventDescriptor> aDescs( nEvents );
-	script::ScriptEventDescriptor* pDescs = aDescs.getArray();
-	sal_Int32 nEvent = 0;
-
-	for( i=0; HTML_ET_END != aEventTypeTable[i]; i++ )
-	{
-		const SvxMacro *pMacro = rMacroTbl.Get( aEventTypeTable[i] );
-		if( pMacro && aEventListenerTable[i] )
-		{
-			script::ScriptEventDescriptor& rDesc = pDescs[nEvent++];
-			rDesc.ListenerType =
-					OUString::createFromAscii(aEventListenerTable[i]);
-			rDesc.EventMethod = OUString::createFromAscii(aEventMethodTable[i]);
-			rDesc.ScriptType = pMacro->GetLanguage();
-			rDesc.ScriptCode = pMacro->GetMacName();
-		}
-	}
-
-	for( i=0; i< rUnoMacroTbl.Count(); i++ )
-	{
-		const String& rStr = *rUnoMacroTbl[i];
-		xub_StrLen nIndex = 0;
-		String sListener( rStr.GetToken( 0, '-', nIndex ) );
-		if( !sListener.Len() || STRING_NOTFOUND == nIndex )
-			continue;
-
-		String sMethod( rStr.GetToken( 0, '-', nIndex ) );
-		if( !sMethod.Len() || STRING_NOTFOUND == nIndex )
-			continue;
-
-		String sCode( rStr.Copy( nIndex ) );
-		if( !sCode.Len() )
-			continue;
-
-		script::ScriptEventDescriptor& rDesc = pDescs[nEvent++];
-		rDesc.ListenerType = sListener;
-		rDesc.EventMethod = sMethod;
-		rDesc.ScriptType = rType;
-		rDesc.ScriptCode = sCode;
-		rDesc.AddListenerParam = OUString();
-
-		if( rUnoMacroParamTbl.Count() )
-		{
-			String sSearch( sListener );
-			sSearch += '-';
-			sSearch += sMethod;
-			sSearch += '-';
-			xub_StrLen nLen = sSearch.Len();
-			for( sal_uInt16 j=0; j < rUnoMacroParamTbl.Count(); j++ )
-			{
-				const String& rParam = *rUnoMacroParamTbl[j];
-				if( rParam.CompareTo( sSearch, nLen ) == COMPARE_EQUAL &&
-					rParam.Len() > nLen )
-				{
-					rDesc.AddListenerParam = rParam.Copy(nLen);
-					break;
-				}
-			}
-		}
-	}
-	rEvtMn->registerScriptEvents( nPos, aDescs );
-}
-
-static void lcl_html_getEvents( const String& rOption, const String& rValue,
-								SvStringsDtor& rUnoMacroTbl,
-								SvStringsDtor& rUnoMacroParamTbl )
-{
-	if( rOption.CompareIgnoreCaseToAscii( OOO_STRING_SVTOOLS_HTML_O_sdevent,
-							sizeof(OOO_STRING_SVTOOLS_HTML_O_sdevent)-1 ) == COMPARE_EQUAL )
-	{
-		String *pEvent = new String( rOption.Copy(sizeof(OOO_STRING_SVTOOLS_HTML_O_sdevent)-1) );
-		*pEvent += '-';
-		*pEvent += rValue;
-		rUnoMacroTbl.Insert( pEvent, rUnoMacroTbl.Count() );
-	}
-	else if( rOption.CompareIgnoreCaseToAscii( OOO_STRING_SVTOOLS_HTML_O_sdaddparam,
-							sizeof(OOO_STRING_SVTOOLS_HTML_O_sdaddparam)-1 ) == COMPARE_EQUAL )
-	{
-		String *pParam =
-					new String( rOption.Copy( sizeof(OOO_STRING_SVTOOLS_HTML_O_sdaddparam)-1 ) );
-		*pParam += '-';
-		*pParam += rValue;
-		rUnoMacroParamTbl.Insert( pParam, rUnoMacroParamTbl.Count() );
-	}
-}
 
 uno::Reference< drawing::XShape > SwHTMLParser::InsertControl(
 		const uno::Reference< XFormComponent > & rFComp,
@@ -962,54 +516,6 @@ uno::Reference< drawing::XShape > SwHTMLParser::InsertControl(
 		if( !rServiceFactory.is() )
 			return xShape;
 
-		uno::Reference< XInterface > xCreate =
-			rServiceFactory ->createInstance(
-				OUString::createFromAscii("com.sun.star.drawing.ControlShape"));
-		if( !xCreate.is() )
-			return xShape;
-
-		xShape = uno::Reference< drawing::XShape >( xCreate, UNO_QUERY );
-
-		DBG_ASSERT( xShape.is(), "XShape nicht erhalten" );
-		awt::Size aTmpSz;
-		aTmpSz.Width  = rSize.Width();
-		aTmpSz.Height = rSize.Height();
-		xShape->setSize( aTmpSz );
-
-		uno::Reference< beans::XPropertySet > xShapePropSet( xCreate, UNO_QUERY );
-
-		// linken/rechten Rand setzen
-		const SfxPoolItem *pItem;
-		if( SFX_ITEM_SET==rCSS1ItemSet.GetItemState( RES_LR_SPACE, sal_True,
-													 &pItem ) )
-		{
-			// Ggf. den Erstzeilen-Einzug noch plaetten
-			const SvxLRSpaceItem *pLRItem = (const SvxLRSpaceItem *)pItem;
-			SvxLRSpaceItem aLRItem( *pLRItem );
-			aLRItem.SetTxtFirstLineOfst( 0 );
-			if( rCSS1PropInfo.bLeftMargin )
-			{
-                nLeftSpace = static_cast< sal_uInt16 >(TWIP_TO_MM100( aLRItem.GetLeft() ));
-				rCSS1PropInfo.bLeftMargin = sal_False;
-			}
-			if( rCSS1PropInfo.bRightMargin )
-			{
-                nRightSpace = static_cast< sal_uInt16 >(TWIP_TO_MM100( aLRItem.GetRight() ));
-				rCSS1PropInfo.bRightMargin = sal_False;
-			}
-			rCSS1ItemSet.ClearItem( RES_LR_SPACE );
-		}
-		if( nLeftSpace || nRightSpace )
-		{
-			Any aAny2;
-			aAny2 <<= (sal_Int32)nLeftSpace;
-			xShapePropSet->setPropertyValue(
-					OUString::createFromAscii( "LeftMargin" ), aAny2 );
-
-			aAny2 <<= (sal_Int32)nRightSpace;
-			xShapePropSet->setPropertyValue(
-					OUString::createFromAscii( "RightMargin" ), aAny2 );
-		}
 
 		// oberen/unteren Rand setzen
 		if( SFX_ITEM_SET==rCSS1ItemSet.GetItemState( RES_UL_SPACE, sal_True,
@@ -1072,16 +578,6 @@ uno::Reference< drawing::XShape > SwHTMLParser::InsertControl(
 			rFCompPropSet->setPropertyValue( sPropName, aTmp );
 		}
 
-		sPropName = OUString::createFromAscii( "FontHeight" );
-		if( SFX_ITEM_SET==rCSS1ItemSet.GetItemState( RES_CHRATR_FONTSIZE,
-													 sal_True, &pItem ) &&
-			xPropSetInfo->hasPropertyByName( sPropName ) )
-		{
-            float fVal = static_cast< float >(
-                (((SvxFontHeightItem *)pItem)->GetHeight()) / 20.0 );
-			aTmp.setValue( &fVal, ::getCppuType(&fVal));
-			rFCompPropSet->setPropertyValue( sPropName, aTmp );
-		}
 
 		if( SFX_ITEM_SET==rCSS1ItemSet.GetItemState( RES_CHRATR_FONT, sal_True,
 													 &pItem ) )
@@ -1100,20 +596,11 @@ uno::Reference< drawing::XShape > SwHTMLParser::InsertControl(
 				rFCompPropSet->setPropertyValue( sPropName, aTmp );
 			}
 			sPropName = OUString::createFromAscii( "FontFamily" );
-			if( xPropSetInfo->hasPropertyByName( sPropName ) )
-			{
-				aTmp <<= (sal_Int16)pFontItem->GetFamily() ;
-				rFCompPropSet->setPropertyValue( sPropName, aTmp );
-			}
 			sPropName = OUString::createFromAscii( "FontCharset" );
 			if( xPropSetInfo->hasPropertyByName( sPropName ) )
 			{
 				aTmp <<= (sal_Int16)pFontItem->GetCharSet() ;
 				rFCompPropSet->setPropertyValue( sPropName, aTmp );
-			}
-			sPropName = OUString::createFromAscii( "FontPitch" );
-			if( xPropSetInfo->hasPropertyByName( sPropName ) )
-			{
 				aTmp <<= (sal_Int16)pFontItem->GetPitch() ;
 				rFCompPropSet->setPropertyValue( sPropName, aTmp );
 			}
@@ -1121,17 +608,6 @@ uno::Reference< drawing::XShape > SwHTMLParser::InsertControl(
 
 		sPropName = OUString::createFromAscii( "FontWeight" );
 		if( SFX_ITEM_SET==rCSS1ItemSet.GetItemState( RES_CHRATR_WEIGHT,
-													 sal_True, &pItem ) &&
-			xPropSetInfo->hasPropertyByName( sPropName ) )
-		{
-			float fVal = VCLUnoHelper::ConvertFontWeight(
-					((SvxWeightItem *)pItem)->GetWeight() );
-			aTmp.setValue( &fVal, ::getCppuType(&fVal));
-			rFCompPropSet->setPropertyValue( sPropName, aTmp );
-		}
-
-		sPropName = OUString::createFromAscii( "FontSlant" );
-		if( SFX_ITEM_SET==rCSS1ItemSet.GetItemState( RES_CHRATR_POSTURE,
 													 sal_True, &pItem ) &&
 			xPropSetInfo->hasPropertyByName( sPropName ) )
 		{
@@ -1221,30 +697,6 @@ uno::Reference< drawing::XShape > SwHTMLParser::InsertControl(
             case text::VertOrientation::CHAR_CENTER:
                 nVertOri = text::VertOrientation::CHAR_CENTER;
 				break;
-            case text::VertOrientation::CHAR_BOTTOM:
-                nVertOri = text::VertOrientation::CHAR_BOTTOM;
-				break;
-            case text::VertOrientation::LINE_TOP:
-                nVertOri = text::VertOrientation::LINE_TOP;
-				break;
-            case text::VertOrientation::LINE_CENTER:
-                nVertOri = text::VertOrientation::LINE_CENTER;
-				break;
-            case text::VertOrientation::LINE_BOTTOM:
-                nVertOri = text::VertOrientation::LINE_BOTTOM;
-				break;
-			}
-			aTmp <<= (sal_Int16)nVertOri ;
-			xShapePropSet->setPropertyValue(
-					OUString::createFromAscii( "VertOrient" ), aTmp );
-		}
-
-		aTmp <<= (sal_Int16)nAnchorType ;
-		xShapePropSet->setPropertyValue(
-				OUString::createFromAscii( "AnchorType" ), aTmp );
-
-		if( text::TextContentAnchorType_AT_PAGE == nAnchorType )
-		{
 			aTmp <<= (sal_Int16) 1 ;
 			xShapePropSet->setPropertyValue(
 					OUString::createFromAscii( "AnchorPageNo" ), aTmp );
@@ -1294,17 +746,6 @@ uno::Reference< drawing::XShape > SwHTMLParser::InsertControl(
 		xControlShape->setControl( xControlModel );
 	}
 
-	// Da beim Einfuegen der Controls der Fokus gesetzt wird, werden
-	// auch schon Fokus-Events verschickt. Damit die nicht evtl. schon
-	// vorhendene JavaSCript-Eents rufen, werden die Events nachtraeglich
-	// gesetzt.
-	if( rMacroTbl.Count() || rUnoMacroTbl.Count() )
-	{
-		lcl_html_setEvents( pFormImpl->GetControlEventManager(),
-							rFormComps->getCount() - 1,
-							rMacroTbl, rUnoMacroTbl, rUnoMacroParamTbl,
-							GetScriptTypeString(pFormImpl->GetHeaderAttrs()) );
-	}
 
 	if( bSetFCompPropSet )
 	{
@@ -1395,39 +836,6 @@ void SwHTMLParser::NewForm( sal_Bool bAppend )
 			if( sEvent.Len() )
 			{
 				sEvent.ConvertLineEnd();
-				String aScriptType2;
-				if( EXTENDED_STYPE==eScriptType2 )
-					aScriptType2 = rDfltScriptType;
-				aMacroTbl.Insert( nEvent, new SvxMacro( sEvent, aScriptType2,
-								  eScriptType2 ) );
-			}
-		}
-	}
-
-	const uno::Reference< XMultiServiceFactory > & rSrvcMgr =
-		pFormImpl->GetServiceFactory();
-	if( !rSrvcMgr.is() )
-		return;
-
-	uno::Reference< XInterface > xInt = rSrvcMgr->createInstance(
-			OUString::createFromAscii( "com.sun.star.form.component.Form" ) );
-	if( !xInt.is() )
-		return;
-
-	uno::Reference< XForm >  xForm( xInt, UNO_QUERY );
-	DBG_ASSERT( xForm.is(), "keine Form?" );
-
-	uno::Reference< container::XIndexContainer > xFormComps( xForm, UNO_QUERY );
-	pFormImpl->SetFormComps( xFormComps );
-
-	uno::Reference< beans::XPropertySet > xFormPropSet( xForm, UNO_QUERY );
-
-	Any aTmp;
-	aTmp <<= OUString(sName);
-	xFormPropSet->setPropertyValue( OUString::createFromAscii( "Name" ), aTmp );
-
-	if( aAction.Len() )
-	{
         aAction = URIHelper::SmartRel2Abs(INetURLObject(sBaseURL), aAction, Link(), false);
 	}
 	else

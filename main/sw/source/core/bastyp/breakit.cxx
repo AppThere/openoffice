@@ -53,39 +53,6 @@ void SwBreakIt::_Delete()
 	delete pBreakIt, pBreakIt = 0;
 }
 
-SwBreakIt * SwBreakIt::Get()
-{
-	return pBreakIt;
-}
-
-SwBreakIt::SwBreakIt(
-    const uno::Reference< lang::XMultiServiceFactory > & rxMSF)
-	: m_xMSF( rxMSF ),
-	  m_pLocale( NULL ),
-	  m_pForbidden( NULL ),
-	  aLast( LANGUAGE_DONTKNOW ),
-	  aForbiddenLang( LANGUAGE_DONTKNOW)
-{
-	DBG_ASSERT( m_xMSF.is(), "SwBreakIt: no MultiServiceFactory" );
-	//if ( m_xMSF.is() )
-	//{
- //       xBreak = uno::Reference< i18n::XBreakIterator >(
-	//		m_xMSF->createInstance(
-	//			rtl::OUString::createFromAscii( "com.sun.star.i18n.BreakIterator" ) ),
- //           uno::UNO_QUERY);
-
- //       xCTLDetect = uno::Reference< i18n::XScriptTypeDetector >(
- //           m_xMSF->createInstance(
- //                rtl::OUString::createFromAscii( "com.sun.star.i18n.ScriptTypeDetector" ) ),
- //           uno::UNO_QUERY);
- //   }
-}
-
-SwBreakIt::~SwBreakIt()
-{
-	delete m_pLocale;
-	delete m_pForbidden;
-}
 void SwBreakIt::createBreakIterator() const
 {
     if ( m_xMSF.is() && !xBreak.is() )

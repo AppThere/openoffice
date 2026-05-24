@@ -68,34 +68,8 @@ namespace
 		static oslModule hDbtoolsModule = NULL;
 		return hDbtoolsModule;
 	}
-	// -----------------------------------------------------------------------------
-	createDataAccessToolsFactoryFunction& getDbToolsClientFactoryFunction()
-	{
-		static createDataAccessToolsFactoryFunction pFactoryCreationFunc = NULL;
-		return pFactoryCreationFunc;
-	}
-	// -----------------------------------------------------------------------------
-}
-// -----------------------------------------------------------------------------
-SwDbtoolsClient::SwDbtoolsClient()
-{
 }
 
-//--------------------------------------------------------------------
-SwDbtoolsClient::~SwDbtoolsClient()
-{
-    if(m_xDataAccessFactory.is())
-    {
-        // clear the factory _before_ revoking the client
-        // (the revocation may unload the DBT lib)
-        m_xDataAccessFactory = NULL;
-        // revoke the client
-        revokeClient();
-    }
-}
-
-//--------------------------------------------------------------------
-extern "C" { static void SAL_CALL thisModule() {} }
 
 void SwDbtoolsClient::registerClient()
 {
@@ -103,46 +77,9 @@ void SwDbtoolsClient::registerClient()
     if (1 == ++getDbToolsClientClients())
     {
         OSL_ENSURE(NULL == getDbToolsClientModule(), "SwDbtoolsClient::registerClient: inconsistence: already have a module!");
-        OSL_ENSURE(NULL == getDbToolsClientFactoryFunction(), "SwDbtoolsClient::registerClient: inconsistence: already have a factory function!");
-
-        const ::rtl::OUString sModuleName = ::rtl::OUString::createFromAscii(
-            SVLIBRARY( "dbtools" )
-        );
-
-        // load the dbtools library
-        getDbToolsClientModule() = osl_loadModuleRelative(
-            &thisModule, sModuleName.pData, 0);
-        OSL_ENSURE(NULL != getDbToolsClientModule(), "SwDbtoolsClient::registerClient: could not load the dbtools library!");
-        if (NULL != getDbToolsClientModule())
-        {
-            // get the symbol for the method creating the factory
-            const ::rtl::OUString sFactoryCreationFunc = ::rtl::OUString::createFromAscii("createDataAccessToolsFactory");
-            //  reinterpret_cast<createDataAccessToolsFactoryFunction> removed for gcc permissive
-            getDbToolsClientFactoryFunction() = reinterpret_cast< createDataAccessToolsFactoryFunction >(
-                osl_getFunctionSymbol(getDbToolsClientModule(), sFactoryCreationFunc.pData));
-
-            if (NULL == getDbToolsClientFactoryFunction())
-            {   // did not find the symbol
-                OSL_ENSURE(sal_False, "SwDbtoolsClient::registerClient: could not find the symbol for creating the factory!");
-                osl_unloadModule(getDbToolsClientModule());
-                getDbToolsClientModule() = NULL;
-            }
-        }
     }
 }
 
-//--------------------------------------------------------------------
-void SwDbtoolsClient::revokeClient()
-{
-    ::osl::MutexGuard aGuard(getDbtoolsClientMutex());
-    if (0 == --getDbToolsClientClients())
-    {
-        getDbToolsClientFactoryFunction() = NULL;
-        if (getDbToolsClientModule())
-            osl_unloadModule(getDbToolsClientModule());
-        getDbToolsClientModule() = NULL;
-    }
-}
 /* -----------------------------30.08.2001 14:58------------------------------
 
  ---------------------------------------------------------------------------*/

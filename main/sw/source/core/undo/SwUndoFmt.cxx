@@ -357,28 +357,6 @@ SwUndoRenameFrmFmt::SwUndoRenameFrmFmt(const String & sInitOldName,
 {
 }
 
-SwFmt * SwUndoRenameFrmFmt::Find(const String & rName) const
-{
-    return pDoc->FindFrmFmtByName(rName);
-}
-
-SwUndoNumruleCreate::SwUndoNumruleCreate(const SwNumRule * _pNew,
-                                         SwDoc * _pDoc)
-    : SwUndo(UNDO_NUMRULE_CREATE), pNew(_pNew), aNew(*_pNew), pDoc(_pDoc),
-      bInitialized(false)
-{
-}
-
-void SwUndoNumruleCreate::UndoImpl(::sw::UndoRedoContext &)
-{
-    if (! bInitialized)
-    {
-        aNew = *pNew;
-        bInitialized = true;
-    }
-
-    pDoc->DelNumRule(aNew.GetName(), sal_True);
-}
 
 void SwUndoNumruleCreate::RedoImpl(::sw::UndoRedoContext &)
 {
@@ -443,13 +421,3 @@ void SwUndoNumruleRename::RedoImpl(::sw::UndoRedoContext &)
     pDoc->RenameNumRule(aOldName, aNewName, sal_True);
 }
 
-SwRewriter SwUndoNumruleRename::GetRewriter() const
-{
-    SwRewriter aRewriter;
-
-    aRewriter.AddRule(UNDO_ARG1, aOldName);
-    aRewriter.AddRule(UNDO_ARG2, SW_RES(STR_YIELDS));
-    aRewriter.AddRule(UNDO_ARG3, aNewName);
-
-    return aRewriter;
-}

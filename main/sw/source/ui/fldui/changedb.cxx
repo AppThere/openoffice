@@ -190,122 +190,11 @@ void SwChangeDBDlg::FillDBPopup()
  --------------------------------------------------------------------*/
 
 
-SvLBoxEntry* SwChangeDBDlg::Insert(const String& rDBName)
-{
-	String sDBName(rDBName.GetToken(0, DB_DELIM));
-	String sTableName(rDBName.GetToken(1, DB_DELIM));
-	int nCommandType = rDBName.GetToken(2, DB_DELIM).ToInt32();
-	SvLBoxEntry* pParent;
-	SvLBoxEntry* pChild;
-
-	sal_uInt16 nParent = 0;
-	sal_uInt16 nChild = 0;
-
-	Image aTableImg = aImageList.GetImage(IMG_DBTABLE);
-	Image aDBImg = aImageList.GetImage(IMG_DB);
-	Image aQueryImg = aImageList.GetImage(IMG_DBQUERY);
-	Image aHCTableImg = aImageListHC.GetImage(IMG_DBTABLE);
-	Image aHCDBImg = aImageListHC.GetImage(IMG_DB);
-	Image aHCQueryImg = aImageListHC.GetImage(IMG_DBQUERY);
-	Image& rToInsert = nCommandType ? aQueryImg : aTableImg;
-	Image& rHCToInsert = nCommandType ? aHCQueryImg : aHCTableImg;
-	while ((pParent = aUsedDBTLB.GetEntry(nParent++)) != NULL)
-	{
-		if (sDBName == aUsedDBTLB.GetEntryText(pParent))
-		{
-			while ((pChild = aUsedDBTLB.GetEntry(pParent, nChild++)) != NULL)
-			{
-				if (sTableName == aUsedDBTLB.GetEntryText(pChild))
-					return pChild;
-			}
-			SvLBoxEntry* pRet = aUsedDBTLB.InsertEntry(sTableName, rToInsert, rToInsert, pParent);
-			aUsedDBTLB.SetExpandedEntryBmp(pRet, rHCToInsert, BMP_COLOR_HIGHCONTRAST);
-			aUsedDBTLB.SetCollapsedEntryBmp(pRet, rHCToInsert, BMP_COLOR_HIGHCONTRAST);
-			pRet->SetUserData((void*)nCommandType);
-			return pRet;
-		}
-	}
-	pParent = aUsedDBTLB.InsertEntry(sDBName, aDBImg, aDBImg);
-	aUsedDBTLB.SetExpandedEntryBmp(pParent, aHCDBImg, BMP_COLOR_HIGHCONTRAST);
-	aUsedDBTLB.SetCollapsedEntryBmp(pParent, aHCDBImg, BMP_COLOR_HIGHCONTRAST);
-
-	SvLBoxEntry* pRet = aUsedDBTLB.InsertEntry(sTableName, rToInsert, rToInsert, pParent);
-	aUsedDBTLB.SetExpandedEntryBmp(pRet, rHCToInsert, BMP_COLOR_HIGHCONTRAST);
-	aUsedDBTLB.SetCollapsedEntryBmp(pRet, rHCToInsert, BMP_COLOR_HIGHCONTRAST);
-	pRet->SetUserData((void*)nCommandType);
-	return pRet;
-}
-
-/*--------------------------------------------------------------------
-	Description: destroy dialog
- --------------------------------------------------------------------*/
-__EXPORT SwChangeDBDlg::~SwChangeDBDlg()
-{
-	delete pMgr;
-}
-
-/*--------------------------------------------------------------------
-	 Description: Close
- --------------------------------------------------------------------*/
-void __EXPORT SwChangeDBDlg::Apply()
-{
-	UpdateFlds();
-}
-/*--------------------------------------------------------------------
-	 Description:
- --------------------------------------------------------------------*/
-void SwChangeDBDlg::UpdateFlds()
-{
-	SvStringsDtor aDBNames( (sal_uInt8)aUsedDBTLB.GetSelectionCount(), 1 );
-	SvLBoxEntry* pEntry = aUsedDBTLB.FirstSelected();
-
-	while( pEntry )
-	{
-		if( aUsedDBTLB.GetParent( pEntry ))
-		{
-			String* pTmp = new String( aUsedDBTLB.GetEntryText(
-											aUsedDBTLB.GetParent( pEntry )));
-			*pTmp += DB_DELIM;
-			*pTmp += aUsedDBTLB.GetEntryText( pEntry );
-			*pTmp += DB_DELIM;
-			int nCommandType = (int)(sal_uLong)pEntry->GetUserData();
-			*pTmp += String::CreateFromInt32(nCommandType);
-			aDBNames.Insert(pTmp, aDBNames.Count() );
-		}
-		pEntry = aUsedDBTLB.NextSelected(pEntry);
-	}
-
-	pSh->StartAllAction();
-	String sTableName, sColumnName;
-	sal_Bool bIsTable = sal_False;
-	String sTemp(aAvailDBTLB.GetDBName(sTableName, sColumnName, &bIsTable));
-	sTemp += DB_DELIM;
-	sTemp += sTableName;
-	sTemp += DB_DELIM;
-	sTemp += bIsTable ? '0' : '1';
-	pSh->ChangeDBFields( aDBNames, sTemp);
-	pSh->EndAllAction();
-}
 
 /*------------------------------------------------------------------------
  Description:
 ------------------------------------------------------------------------*/
 
-
-IMPL_LINK( SwChangeDBDlg, ButtonHdl, Button *, EMPTYARG )
-{
-	String sTableName, sColumnName;
-	SwDBData aData;
-	sal_Bool bIsTable = sal_False;
-	aData.sDataSource = aAvailDBTLB.GetDBName(sTableName, sColumnName, &bIsTable);
-	aData.sCommand = sTableName;
-	aData.nCommandType = bIsTable ? 0 : 1;
-	pSh->ChgDBData(aData);
-	ShowDBName(pSh->GetDBData());
-	EndDialog(RET_OK);
-
-	return 0;
-}
 
 /*------------------------------------------------------------------------
  Description:
@@ -315,15 +204,6 @@ IMPL_LINK( SwChangeDBDlg, ButtonHdl, Button *, EMPTYARG )
 IMPL_LINK( SwChangeDBDlg, TreeSelectHdl, SvTreeListBox *, EMPTYARG )
 {
 	sal_Bool bEnable = sal_False;
-
-	SvLBoxEntry* pEntry = aAvailDBTLB.GetCurEntry();
-
-	if (pEntry)
-	{
-		if (aAvailDBTLB.GetParent(pEntry))
-			bEnable = sal_True;
-		aOKBT.Enable( bEnable );
-	}
 	return 0;
 }
 
@@ -351,11 +231,3 @@ void SwChangeDBDlg::ShowDBName(const SwDBData& rDBData)
 }
 /*-- 27.05.2004 09:14:01----------------------------------------------
 
- --------------------------------------------------------------------*/
-IMPL_LINK( SwChangeDBDlg, AddDBHdl, PushButton *, EMPTYARG )
-{
-	String sNewDB = SwNewDBMgr::LoadAndRegisterDataSource();
-	if(sNewDB.Len())
-		aAvailDBTLB.AddDataSource(sNewDB);
-	return 0;
-}

@@ -119,35 +119,6 @@ const struct SvEventDescription aAutotextEvents[] =
 	{ 0, NULL }
 };
 
-const struct SvEventDescription aFrameStyleEvents[] =
-{
-	{ SW_EVENT_OBJECT_SELECT,		"OnSelect" },
-	{ SW_EVENT_FRM_KEYINPUT_ALPHA,	"OnAlphaCharInput" },
-	{ SW_EVENT_FRM_KEYINPUT_NOALPHA,	"OnNonAlphaCharInput" },
-	{ SW_EVENT_FRM_RESIZE,			"OnResize" },
-	{ SW_EVENT_FRM_MOVE,			"OnMove" },
-	{ SFX_EVENT_MOUSEOVER_OBJECT,	"OnMouseOver" },
-	{ SFX_EVENT_MOUSECLICK_OBJECT,	"OnClick" },
-	{ SFX_EVENT_MOUSEOUT_OBJECT,	"OnMouseOut" },
-	{ SVX_EVENT_IMAGE_LOAD,			"OnLoadDone" },
-	{ SVX_EVENT_IMAGE_ABORT,		"OnLoadCancel" },
-	{ SVX_EVENT_IMAGE_ERROR,		"OnLoadError" },
-	{ 0, NULL }
-};
-
-//
-// SwHyperlinkEventDescriptor
-//
-
-SwHyperlinkEventDescriptor::SwHyperlinkEventDescriptor() :
-	SvDetachedEventDescriptor(aHyperlinkEvents),
-	sImplName(RTL_CONSTASCII_USTRINGPARAM(sAPI_SwHyperlinkEventDescriptor))
-{
-}
-
-SwHyperlinkEventDescriptor::~SwHyperlinkEventDescriptor()
-{
-}
 
 OUString SwHyperlinkEventDescriptor::getImplementationName(void)
 	throw( RuntimeException )
@@ -296,25 +267,6 @@ void SwFrameStyleEventDescriptor::setMacroItem(const SvxMacroItem& rItem)
 
 static const SvxMacroItem aEmptyMacroItem(RES_FRMMACRO);
 
-const SvxMacroItem& SwFrameStyleEventDescriptor::getMacroItem()
-{
-	// As I was told, for some entirely unobvious reason getting an
-	// item from a style has to look as follows:
-	SfxStyleSheetBasePool* pBasePool = rStyle.GetBasePool();
-	if (pBasePool)
-	{
-		SfxStyleSheetBase* pBase = pBasePool->Find(rStyle.GetStyleName());
-		if (pBase)
-		{
-			rtl::Reference< SwDocStyleSheet > xStyle( new SwDocStyleSheet( *(SwDocStyleSheet*)pBase) );
-			return (const SvxMacroItem&)xStyle->GetItemSet().Get(RES_FRMMACRO);
-		}
-		else
-			return aEmptyMacroItem;
-	}
-	else
-		return aEmptyMacroItem;
-}
 
 OUString SwFrameStyleEventDescriptor::getImplementationName()
 	throw( RuntimeException )

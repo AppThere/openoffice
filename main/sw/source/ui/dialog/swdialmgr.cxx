@@ -39,12 +39,3 @@ String aEmptyStr;				// Konstante Strings
 
 ResMgr* pSwResMgr=0;
 
-ResMgr* SwDialogsResMgr::GetResMgr()
-{
-	if ( !pSwResMgr )
-	{
-		pSwResMgr = SfxApplication::CreateResManager( "sw" );
-	}
-
-	return pSwResMgr;
-}

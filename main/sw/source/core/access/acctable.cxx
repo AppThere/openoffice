@@ -124,36 +124,6 @@ public:
     // <--
 
 	const Int32Set_Impl& GetRows() const { return maRows; }
-	const Int32Set_Impl& GetColumns() const { return maColumns; }
-
-	inline Int32Set_Impl::const_iterator GetRowIter( sal_Int32 nRow ) const;
-	inline Int32Set_Impl::const_iterator GetColumnIter( sal_Int32 nCol ) const;
-
-	const SwFrm *GetCell( sal_Int32 nRow, sal_Int32 nColumn, sal_Bool bExact,
-						  SwAccessibleTable *pThis ) const
-		throw(lang::IndexOutOfBoundsException );
-	const SwFrm *GetCellAtPos( sal_Int32 nLeft, sal_Int32 nTop,
-								   	  sal_Bool bExact ) const;
-	inline sal_Int32 GetRowCount() const;
-	inline sal_Int32 GetColumnCount() const;
-	sal_Bool CompareExtents( const SwAccessibleTableData_Impl& r ) const;
-
-	void GetSelection( sal_Int32 nStart, sal_Int32 nEnd,
-					   const SwSelBoxes& rSelBoxes,
-		   			   SwAccTableSelHander_Impl& rSelHdl,
-					   sal_Bool bColumns ) const;
-
-	void CheckRowAndCol( sal_Int32 nRow, sal_Int32 nCol,
-						 SwAccessibleTable *pThis ) const
-		throw(lang::IndexOutOfBoundsException );
-
-	void GetRowColumnAndExtent( const SwRect& rBox,
-								  sal_Int32& rRow, sal_Int32& rColumn,
-								  sal_Int32& rRowExtent,
-								  sal_Int32& rColumnExtent ) const;
-
-	const Point& GetTablePos() const { return maTabFrmPos; }
-	void SetTablePos( const Point& rPos ) { maTabFrmPos = rPos; }
 };
 
 void SwAccessibleTableData_Impl::CollectData( const SwFrm *pFrm )
@@ -482,23 +452,7 @@ void SwAccessibleTableData_Impl::GetSelection(
 	GetSelection( aPos, aArea, rSelBoxes, mpTabFrm, rSelHdl, bColumns );
 }
 
-const SwFrm *SwAccessibleTableData_Impl::GetCellAtPos(
-		sal_Int32 nLeft, sal_Int32 nTop, sal_Bool bExact ) const
-{
-	Point aPos( mpTabFrm->Frm().Pos() );
-	aPos.Move( nLeft, nTop );
-	const SwFrm *pRet = 0;
-	FindCell( aPos, mpTabFrm, bExact, pRet );
 
-	return pRet;
-}
-
-inline sal_Int32 SwAccessibleTableData_Impl::GetRowCount() const
-{
-	sal_Int32 count =  static_cast< sal_Int32 >( maRows.size() ) ;
-	count = (count <=0)? 1:count;
-	return count;
-}
 
 inline sal_Int32 SwAccessibleTableData_Impl::GetColumnCount() const
 {
@@ -526,19 +480,6 @@ sal_Bool SwAccessibleTableData_Impl::CompareExtents(
 	return sal_True;
 }
 
-SwAccessibleTableData_Impl::SwAccessibleTableData_Impl( SwAccessibleMap& rAccMap,
-                                                        const SwTabFrm *pTabFrm,
-                                                        sal_Bool bIsInPagePreview,
-                                                        bool bOnlyTableColumnHeader )
-    : mrAccMap( rAccMap )
-    , maTabFrmPos( pTabFrm->Frm().Pos() )
-    , mpTabFrm( pTabFrm )
-    , mbIsInPagePreview( bIsInPagePreview )
-    , mbOnlyTableColumnHeader( bOnlyTableColumnHeader )
-{
-	CollectData( mpTabFrm );
-	CollectExtents( mpTabFrm );
-}
 
 inline Int32Set_Impl::const_iterator SwAccessibleTableData_Impl::GetRowIter(
 		sal_Int32 nRow ) const
@@ -604,18 +545,6 @@ void SwAccessibleTableData_Impl::GetRowColumnAndExtent(
 
 //------------------------------------------------------------------------------
 
-class SwAccSingleTableSelHander_Impl : public SwAccTableSelHander_Impl
-{
-	sal_Bool bSelected;
-
-public:
-
-	inline SwAccSingleTableSelHander_Impl();
-
-	inline sal_Bool IsSelected() const { return bSelected; }
-
-	virtual void Unselect( sal_Int32, sal_Int32 );
-};
 
 inline SwAccSingleTableSelHander_Impl::SwAccSingleTableSelHander_Impl() :
 	bSelected( sal_True )
@@ -627,27 +556,6 @@ void SwAccSingleTableSelHander_Impl::Unselect( sal_Int32, sal_Int32 )
 	bSelected = sal_False;
 }
 
-//------------------------------------------------------------------------------
-
-class SwAccAllTableSelHander_Impl : public SwAccTableSelHander_Impl
-
-{
-	::std::vector< sal_Bool > aSelected;
-	sal_Int32 nCount;
-
-public:
-
-	inline SwAccAllTableSelHander_Impl( sal_Int32 nSize );
-
-	uno::Sequence < sal_Int32 > GetSelSequence();
-
-	virtual void Unselect( sal_Int32 nRowOrCol, sal_Int32 nExt );
-    virtual ~SwAccAllTableSelHander_Impl();
-};
-
-SwAccAllTableSelHander_Impl::~SwAccAllTableSelHander_Impl()
-{
-}
 
 inline SwAccAllTableSelHander_Impl::SwAccAllTableSelHander_Impl( sal_Int32 nSize ) :
 	aSelected( nSize, sal_True ),
@@ -667,18 +575,6 @@ uno::Sequence < sal_Int32 > SwAccAllTableSelHander_Impl::GetSelSequence()
 		if( aSelected[i] )
 		{
 			*pRet++ = i;
-			nPos++;
-		}
-	}
-
-	ASSERT( nPos == nCount, "count is wrong" );
-
-	return aRet;
-}
-
-void SwAccAllTableSelHander_Impl::Unselect( sal_Int32 nRowOrCol,
-										    sal_Int32 nExt )
-{
 	ASSERT( static_cast< size_t >( nRowOrCol ) < aSelected.size(),
 		 	"index to large" );
 	ASSERT( static_cast< size_t >( nRowOrCol+nExt ) <= aSelected.size(),
@@ -695,74 +591,10 @@ void SwAccAllTableSelHander_Impl::Unselect( sal_Int32 nRowOrCol,
 	}
 }
 
-//------------------------------------------------------------------------------
 
-const SwSelBoxes *SwAccessibleTable::GetSelBoxes() const
-{
-	const SwSelBoxes *pSelBoxes = 0;
-    const SwCrsrShell *pCSh = GetCrsrShell();
-    if( (pCSh != NULL) && pCSh->IsTableMode() )
-	{
-        pSelBoxes = &pCSh->GetTableCrsr()->GetBoxes();
-    }
-
-	return pSelBoxes;
-}
-
-void SwAccessibleTable::FireTableChangeEvent(
-		const SwAccessibleTableData_Impl& rTableData )
-{
-	AccessibleTableModelChange aModelChange;
-	aModelChange.Type = AccessibleTableModelChangeType::UPDATE;
-	aModelChange.FirstRow = 0;
-	aModelChange.LastRow = rTableData.GetRowCount() - 1;
-	aModelChange.FirstColumn = 0;
-	aModelChange.LastColumn = rTableData.GetColumnCount() - 1;
-
-	AccessibleEventObject aEvent;
-	aEvent.EventId = AccessibleEventId::TABLE_MODEL_CHANGED;
-	aEvent.NewValue <<= aModelChange;
-
-	FireAccessibleEvent( aEvent );
-}
-
-
-const SwTableBox* SwAccessibleTable::GetTableBox( sal_Int32 nChildIndex ) const
-{
-    DBG_ASSERT( nChildIndex >= 0, "Illegal child index." );
-    // --> OD 2007-06-27 #i77106#
-    DBG_ASSERT( nChildIndex < const_cast<SwAccessibleTable*>(this)->getAccessibleChildCount(), "Illegal child index." );
-    // <--
-
-    const SwTableBox* pBox = NULL;
-
-    // get table box for 'our' table cell
-    SwAccessibleChild aCell( GetChild( *(const_cast<SwAccessibleMap*>(GetMap())), nChildIndex ) );
-    if( aCell.GetSwFrm()  )
-    {
-        const SwFrm* pChildFrm = aCell.GetSwFrm();
-        if( (pChildFrm != NULL) && pChildFrm->IsCellFrm() )
-        {
-            const SwCellFrm* pCellFrm =
-                static_cast<const SwCellFrm*>( pChildFrm );
-			pBox = pCellFrm->GetTabBox();
-        }
-    }
-
-    DBG_ASSERT( pBox != NULL, "We need the table box." );
-    return pBox;
-}
 
 sal_Bool SwAccessibleTable::IsChildSelected( sal_Int32 nChildIndex ) const
 {
-    sal_Bool bRet = sal_False;
-    const SwSelBoxes* pSelBoxes = GetSelBoxes();
-    if( pSelBoxes )
-    {
-        const SwTableBox* pBox = GetTableBox( nChildIndex );
-        DBG_ASSERT( pBox != NULL, "We need the table box." );
-        bRet = pSelBoxes->Seek_Entry( const_cast<SwTableBox*>( pBox ) );
-    }
 
     return bRet;
 }
@@ -770,25 +602,6 @@ sal_Bool SwAccessibleTable::IsChildSelected( sal_Int32 nChildIndex ) const
 sal_Int32 SwAccessibleTable::GetIndexOfSelectedChild(
 				sal_Int32 nSelectedChildIndex ) const
 {
-    // iterate over all children to n-th isAccessibleChildSelected()
-    // --> OD 2007-06-27 #i77106#
-    sal_Int32 nChildren = const_cast<SwAccessibleTable*>(this)->getAccessibleChildCount();
-    // <--
-	if( nSelectedChildIndex >= nChildren )
-		return -1L;
-
-    sal_Int32 n = 0;
-    while( n < nChildren )
-    {
-        if( IsChildSelected( n ) )
-		{
-			if( 0 == nSelectedChildIndex )
-				break;
-			else
-				--nSelectedChildIndex;
-		}
-        ++n;
-    }
 
 	return n < nChildren ? n : -1L;
 }
@@ -801,17 +614,6 @@ void SwAccessibleTable::GetStates(
 	rStateSet.AddState( AccessibleStateType::RESIZABLE );
 	// MULTISELECTABLE
 	rStateSet.AddState( AccessibleStateType::MULTI_SELECTABLE );
-    SwCrsrShell* pCrsrShell = GetCrsrShell();
-    if( pCrsrShell  )
-		rStateSet.AddState( AccessibleStateType::MULTI_SELECTABLE );
-}
-
-SwAccessibleTable::SwAccessibleTable(
-        SwAccessibleMap* pInitMap,
-        const SwTabFrm* pTabFrm  ) :
-    SwAccessibleContext( pInitMap, AccessibleRole::TABLE, pTabFrm ),
-	mpTableData( 0 )
-{
 	vos::OGuard aGuard(Application::GetSolarMutex());
 
 	const SwFrmFmt *pFrmFmt = pTabFrm->GetFmt();
@@ -854,22 +656,6 @@ void SwAccessibleTable::Modify( const SfxPoolItem* pOld, const SfxPoolItem *pNew
 
 			OUString sOldName( GetName() );
 
-			const String& rNewTabName = pFrmFmt->GetName();
-			OUStringBuffer aBuffer( rNewTabName.Len() + 4 );
-			aBuffer.append( OUString(rNewTabName) );
-			aBuffer.append( static_cast<sal_Unicode>( '-' ) );
-			aBuffer.append( static_cast<sal_Int32>( pTabFrm->GetPhyPageNum() ) );
-
-			SetName( aBuffer.makeStringAndClear() );
-			if( sOldName != GetName() )
-			{
-				AccessibleEventObject aEvent;
-				aEvent.EventId = AccessibleEventId::NAME_CHANGED;
-				aEvent.OldValue <<= sOldName;
-				aEvent.NewValue <<= GetName();
-				FireAccessibleEvent( aEvent );
-			}
-
 			OUString sOldDesc( sDesc );
 			OUString sArg1( rNewTabName );
 			OUString sArg2( GetFormattedPageNumber() );
@@ -883,24 +669,6 @@ void SwAccessibleTable::Modify( const SfxPoolItem* pOld, const SfxPoolItem *pNew
 				aEvent.NewValue <<= sDesc;
 				FireAccessibleEvent( aEvent );
 			}
-		}
-		break;
-
-	case RES_OBJECTDYING:
-        // mba: it seems that this class intentionally does not call code in base class SwClient
-		if( pOld && ( GetRegisteredIn() == static_cast< SwModify *>( static_cast< const SwPtrMsgPoolItem * >( pOld )->pObject ) ) )
-			GetRegisteredInNonConst()->Remove( this );
-		break;
-
-	default:
-        // mba: former call to base class method removed as it is meant to handle only RES_OBJECTDYING
-		break;
-	}
-}
-
-uno::Any SwAccessibleTable::queryInterface( const uno::Type& rType )
-    throw (uno::RuntimeException)
-{
     uno::Any aRet;
     if ( rType == ::getCppuType( static_cast< uno::Reference< XAccessibleTable > * >( 0 ) ) )
     {
@@ -2015,11 +1783,6 @@ SwAccessibleTableColHeaders::SwAccessibleTableColHeaders( SwAccessibleMap *pMap2
     // <--
 }
 
-SwAccessibleTableData_Impl* SwAccessibleTableColHeaders::CreateNewTableData()
-{
-    const SwTabFrm* pTabFrm = static_cast<const SwTabFrm*>( GetFrm() );
-    return new SwAccessibleTableData_Impl( *(GetMap()), pTabFrm, IsInPagePreview(), true );
-}
 
 
 void SwAccessibleTableColHeaders::Modify( const SfxPoolItem * /*pOld*/, const SfxPoolItem * /*pNew*/ )
@@ -2091,12 +1854,6 @@ uno::Reference< XAccessibleTable >
     return uno::Reference< XAccessibleTable >();
 }
 
-uno::Reference< XAccessibleTable >
-        SAL_CALL SwAccessibleTableColHeaders::getAccessibleColumnHeaders()
-        throw (uno::RuntimeException)
-{
-    return uno::Reference< XAccessibleTable >();
-}
 
 //=====  XServiceInfo  ====================================================
 

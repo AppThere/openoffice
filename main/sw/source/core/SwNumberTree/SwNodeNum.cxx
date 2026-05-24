@@ -58,88 +58,11 @@ SwNodeNum::~SwNodeNum()
 {
 }
 
-SwTxtNode * SwNodeNum::GetTxtNode() const
-{
-    return mpTxtNode;
-}
-
-SwNumRule * SwNodeNum::GetNumRule() const
-{
-    return mpNumRule;
-}
-
-void SwNodeNum::ChangeNumRule( SwNumRule& rNumRule )
-{
-    ASSERT( GetNumRule() && GetTxtNode(),
-            "<SwNodeNum::ChangeNumRule(..)> - missing list style and/or text node. Serious defect -> please informm OD." );
-    if ( GetNumRule() && GetTxtNode() )
-    {
-        GetNumRule()->RemoveTxtNode( *(GetTxtNode()) );
-    }
-
-    mpNumRule = &rNumRule;
-
-    if ( GetNumRule() && GetTxtNode() )
-    {
-        GetNumRule()->AddTxtNode( *(GetTxtNode()) );
-    }
-}
-
-SwPosition SwNodeNum::GetPosition() const
-{
-    ASSERT( GetTxtNode(),
-            "<SwNodeNum::GetPosition()> - no text node set at <SwNodeNum> instance" );
-    return SwPosition(*mpTxtNode);
-}
-
-SwNumberTreeNode * SwNodeNum::Create() const
-{
-    // --> OD 2008-02-19 #refactorlists#
-//    SwNodeNum * pResult = new SwNodeNum();
-//    pResult->SetNumRule(mpNumRule);
-    SwNodeNum * pResult = new SwNodeNum( GetNumRule() );
-    // <--
-
-    return pResult;
-}
-
-// --> OD 2008-02-19 #refactorlists#
-void SwNodeNum::PreAdd()
-{
-    ASSERT( GetTxtNode(),
-            "<SwNodeNum::PreAdd()> - no text node set at <SwNodeNum> instance" );
-    if ( !GetNumRule() && GetTxtNode() )
-    {
-        mpNumRule = GetTxtNode()->GetNumRule();
-    }
-    ASSERT( GetNumRule(),
-            "<SwNodeNum::PreAdd()> - no list style set at <SwNodeNum> instance" );
-    if ( GetNumRule() && GetTxtNode() )
-    {
-        GetNumRule()->AddTxtNode( *(GetTxtNode()) );
-    }
-
-
-    {
-        if ( GetTxtNode() &&
-             GetTxtNode()->GetNodes().IsDocNodes() )
-        {
-            GetTxtNode()->getIDocumentListItems().addListItem( *this );
-        }
-    }
-}
 
 void SwNodeNum::PostRemove()
 {
     ASSERT( GetTxtNode(),
             "<SwNodeNum::PostRemove()> - no text node set at <SwNodeNum> instance" );
-    ASSERT( GetNumRule(),
-            "<SwNodeNum::PostRemove()> - no list style set at <SwNodeNum> instance" );
-
-    if ( GetTxtNode() )
-    {
-        GetTxtNode()->getIDocumentListItems().removeListItem( *this );
-    }
 
     if ( GetNumRule() )
     {
@@ -509,22 +432,4 @@ void SwNodeNum::_UnregisterMeAndChildrenDueToRootDelete( SwNodeNum& rNodeNum )
 }
 // <--
 
-// --> OD 2007-09-06 #i81002#
-const SwNodeNum* SwNodeNum::GetPrecedingNodeNumOf( const SwTxtNode& rTxtNode ) const
-{
-    const SwNodeNum* pPrecedingNodeNum( 0 );
-
-    // --> OD 2007-10-31 #i83479#
-//    SwNodeNum aNodeNumForTxtNode;
-//    aNodeNumForTxtNode.SetTxtNode( const_cast<SwTxtNode*>(&rTxtNode) );
-    SwNodeNum aNodeNumForTxtNode( const_cast<SwTxtNode*>(&rTxtNode) );
-    // <--
-
-    pPrecedingNodeNum = dynamic_cast<const SwNodeNum*>(
-                            GetRoot()
-                            ? GetRoot()->GetPrecedingNodeOf( aNodeNumForTxtNode )
-                            : GetPrecedingNodeOf( aNodeNumForTxtNode ) );
-
-    return pPrecedingNodeNum;
-}
 // <--

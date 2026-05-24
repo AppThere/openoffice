@@ -52,33 +52,6 @@ SFX_IMPL_STATUSBAR_CONTROL( SwTemplateControl, SfxStringItem );
 
 // class TemplatePopup_Impl --------------------------------------------------
 
-class TemplatePopup_Impl : public PopupMenu
-{
-public:
-	TemplatePopup_Impl();
-
-	sal_uInt16			GetCurId() const { return nCurId; }
-
-private:
-	sal_uInt16			nCurId;
-
-	virtual void    Select();
-};
-
-// -----------------------------------------------------------------------
-
-TemplatePopup_Impl::TemplatePopup_Impl() :
-	PopupMenu(),
-	nCurId(USHRT_MAX)
-{
-}
-
-// -----------------------------------------------------------------------
-
-void TemplatePopup_Impl::Select()
-{
-	nCurId = GetCurItemId();
-}
 
 // class SvxZoomStatusBarControl ------------------------------------------
 

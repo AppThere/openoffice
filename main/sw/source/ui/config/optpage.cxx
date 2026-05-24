@@ -185,115 +185,7 @@ SfxTabPage*	SwContentOptPage::Create( Window* pParent,
 }
 /* -----------------------------07.04.01 16:57--------------------------------
 
- ---------------------------------------------------------------------------*/
-static void lcl_SelectMetricLB(ListBox& rMetric, sal_uInt16 nSID, const SfxItemSet& rSet)
-{
-    const SfxPoolItem* pItem;
-    if( rSet.GetItemState( nSID, sal_False, &pItem ) >= SFX_ITEM_AVAILABLE )
-	{
-        FieldUnit eFieldUnit = (FieldUnit)((SfxUInt16Item*)pItem)->GetValue();
-        for ( sal_uInt16 i = 0; i < rMetric.GetEntryCount(); ++i )
-		{
-            if ( (int)(sal_IntPtr)rMetric.GetEntryData( i ) == (int)eFieldUnit )
-			{
-                rMetric.SelectEntryPos( i );
-				break;
-			}
-		}
-    }
-    rMetric.SaveValue();
-}
-/*-----------------31.08.96 13.58-------------------
 
---------------------------------------------------*/
-void SwContentOptPage::Reset(const SfxItemSet& rSet)
-{
-    const SwElemItem* pElemAttr = 0;
-
-	rSet.GetItemState( FN_PARAM_ELEM , sal_False,
-									(const SfxPoolItem**)&pElemAttr );
-	if(pElemAttr)
-    {
-        aTblCB      .Check  (pElemAttr->bTable                );
-        aGrfCB      .Check  (pElemAttr->bGraphic              );
-        aDrwCB      .Check  (pElemAttr->bDrawing              );
-        aFldNameCB  .Check  (pElemAttr->bFieldName            );
-        aPostItCB   .Check  (pElemAttr->bNotes                );
-        aCrossCB   .Check( pElemAttr->bCrosshair        );
-        aBigHandleCB.Check(pElemAttr->bBigHandles       );
-        aHScrollBox.Check( pElemAttr->bHorzScrollbar     );
-        aVScrollBox.Check( pElemAttr->bVertScrollbar     );
-        aAnyRulerCB.Check( pElemAttr->bAnyRuler );
-        aHRulerCBox.Check( pElemAttr->bHorzRuler         );
-        aVRulerCBox.Check( pElemAttr->bVertRuler         );
-        aVRulerRightCBox.Check(pElemAttr->bVertRulerRight);
-        aSmoothCBox.Check( pElemAttr->bSmoothScroll      );
-	}
-    aMetricLB.SetNoSelection();
-    lcl_SelectMetricLB(aMetricLB, SID_ATTR_METRIC, rSet);
-    lcl_SelectMetricLB(aHMetric, FN_HSCROLL_METRIC, rSet);
-    lcl_SelectMetricLB(aVMetric, FN_VSCROLL_METRIC, rSet);
-    AnyRulerHdl(&aAnyRulerCB);
-}
-
-/*-----------------31.08.96 13.58-------------------
-
---------------------------------------------------*/
-sal_Bool SwContentOptPage::FillItemSet(SfxItemSet& rSet)
-{
-    const SwElemItem*   pOldAttr = (const SwElemItem*)
-						GetOldItem(GetItemSet(), FN_PARAM_ELEM);
-
-	SwElemItem aElem;
-	if(pOldAttr)
-		aElem = *pOldAttr;
-    aElem.bTable                = aTblCB        .IsChecked();
-    aElem.bGraphic              = aGrfCB        .IsChecked();
-    aElem.bDrawing              = aDrwCB        .IsChecked();
-    aElem.bFieldName            = aFldNameCB    .IsChecked();
-    aElem.bNotes                = aPostItCB     .IsChecked();
-    aElem.bCrosshair     = aCrossCB   .IsChecked();
-    aElem.bBigHandles    = aBigHandleCB.IsChecked();
-    aElem.bHorzScrollbar = aHScrollBox.IsChecked();
-    aElem.bVertScrollbar = aVScrollBox.IsChecked();
-    aElem.bAnyRuler = aAnyRulerCB.IsChecked();
-    aElem.bHorzRuler     = aHRulerCBox.IsChecked();
-    aElem.bVertRuler     = aVRulerCBox.IsChecked();
-    aElem.bVertRulerRight= aVRulerRightCBox.IsChecked();
-    aElem.bSmoothScroll  = aSmoothCBox.IsChecked();
-
-
-    sal_Bool bRet = !pOldAttr || aElem != *pOldAttr;
-	if(bRet)
-        bRet = 0 != rSet.Put(aElem);
-    sal_uInt16 nMPos = aMetricLB.GetSelectEntryPos();
-    sal_uInt16 nGlobalMetricPos = nMPos;
-	if ( nMPos != aMetricLB.GetSavedValue() )
-	{
-		// Doppel-Cast fuer VA3.0
-		sal_uInt16 nFieldUnit = (sal_uInt16)(long)aMetricLB.GetEntryData( nMPos );
-        rSet.Put( SfxUInt16Item( SID_ATTR_METRIC, (sal_uInt16)nFieldUnit ) );
-        bRet = sal_True;
-	}
-
-    nMPos = aHMetric.GetSelectEntryPos();
-    if ( nMPos != aHMetric.GetSavedValue() || nMPos != nGlobalMetricPos )
-	{
-		// Doppel-Cast fuer VA3.0
-        sal_uInt16 nFieldUnit = (sal_uInt16)(long)aHMetric.GetEntryData( nMPos );
-        rSet.Put( SfxUInt16Item( FN_HSCROLL_METRIC, (sal_uInt16)nFieldUnit ) );
-        bRet = sal_True;
-	}
-    nMPos = aVMetric.GetSelectEntryPos();
-    if ( nMPos != aVMetric.GetSavedValue() || nMPos != nGlobalMetricPos )
-	{
-		// Doppel-Cast fuer VA3.0
-        sal_uInt16 nFieldUnit = (sal_uInt16)(long)aVMetric.GetEntryData( nMPos );
-        rSet.Put( SfxUInt16Item( FN_VSCROLL_METRIC, (sal_uInt16)nFieldUnit ) );
-        bRet = sal_True;
-	}
-    return bRet;
-}
 /* -----------------------------05.03.2002 15:07------------------------------
 
  ---------------------------------------------------------------------------*/
@@ -1697,11 +1589,6 @@ void SwShdwCrsrOptionsTabPage::Reset( const SfxItemSet& rSet )
  TabPage fuer Redlining
 --------------------------------------------------*/
 
-struct CharAttr
-{
-	sal_uInt16 nItemId;
-	sal_uInt16 nAttr;
-};
 
 // Editieren entspricht Einfuegen-Attributen
 static CharAttr __FAR_DATA aRedlineAttr[] =
@@ -1718,9 +1605,6 @@ static CharAttr __FAR_DATA aRedlineAttr[] =
 	{ SID_ATTR_CHAR_CASEMAP,      	SVX_CASEMAP_TITEL },
 	{ SID_ATTR_BRUSH,				0 }
 };
-// Items from aRedlineAttr relevant for InsertAttr: strikethrough is
-// not used
-static sal_uInt16 aInsertAttrMap[] = { 0, 1, 2, 3, 4, 6, 7, 8, 9, 10 };
 
 // Items from aRedlineAttr relevant for DeleteAttr: underline and
 // double underline is not used
@@ -1755,21 +1639,6 @@ SwMarkPreview::SwMarkPreview( Window *pParent, const ResId& rResID ) :
 
 	// PrintArea
 	sal_uLong nLBorder = 8;
-	sal_uLong nRBorder = 8;
-	sal_uLong nTBorder = 4;
-	sal_uLong nBBorder = 4;
-
-	aLeftPagePrtArea = Rectangle(Point(nLBorder, nTBorder), Point((nOutWPix - 1) - nRBorder, (nOutHPix - 1) - nBBorder));
-	sal_uInt16 nWidth = (sal_uInt16)aLeftPagePrtArea.GetWidth();
-	sal_uInt16 nKorr = (nWidth & 1) != 0 ? 0 : 1;
-	aLeftPagePrtArea.SetSize(Size(nWidth / 2 - (nLBorder + nRBorder) / 2 + nKorr, aLeftPagePrtArea.GetHeight()));
-
-	aRightPagePrtArea = aLeftPagePrtArea;
-	aRightPagePrtArea.Move(aLeftPagePrtArea.GetWidth() + nLBorder + nRBorder + 1, 0);
-}
-
-SwMarkPreview::~SwMarkPreview()
-{
 }
 
 void SwMarkPreview::InitColors( void )
@@ -1888,19 +1757,6 @@ void SwMarkPreview::DrawRect(const Rectangle &rRect, const Color &rFillColor, co
 
 namespace
 {
-    void lcl_FillRedlineAttrListBox(
-            ListBox& rLB, const AuthorCharAttr& rAttrToSelect,
-            const sal_uInt16* pAttrMap, const sal_uInt16 nAttrMapSize)
-    {
-        for (sal_uInt16 i = 0; i != nAttrMapSize; ++i)
-        {
-            CharAttr& rAttr(aRedlineAttr[pAttrMap[i]]);
-            rLB.SetEntryData(i, &rAttr);
-            if (rAttr.nItemId == rAttrToSelect.nItemId &&
-                rAttr.nAttr == rAttrToSelect.nAttr)
-                rLB.SelectEntryPos(i);
-        }
-    }
 }
 
 SwRedlineOptionsTabPage::SwRedlineOptionsTabPage( Window* pParent,
@@ -1923,60 +1779,6 @@ SwRedlineOptionsTabPage::SwRedlineOptionsTabPage( Window* pParent,
     aDeletedColorLB(    this, SW_RES( LB_DEL_COL      )),
     aDeletedPreviewWN(  this, SW_RES( WIN_DEL         )),
 
-    aChangedFT(         this, SW_RES( FT_CHG_CHANGE     )),
-    aChangedAttrFT(         this, SW_RES( FT_CHG_ATTR     )),
-    aChangedLB(         this, SW_RES( LB_CHG_ATTR     )),
-    aChangedColorFT(    this, SW_RES( FT_CHG_COL      )),
-    aChangedColorLB(    this, SW_RES( LB_CHG_COL      )),
-    aChangedPreviewWN(  this, SW_RES( WIN_CHG         )),
-
-    aChangedFL          ( this, SW_RES( FL_LC )),
-
-	aMarkPosFT			( this, SW_RES( FT_MARKPOS )),
-	aMarkPosLB			( this, SW_RES( LB_MARKPOS )),
-	aMarkColorFT		( this, SW_RES( FT_LC_COL )),
-	aMarkColorLB		( this, SW_RES( LB_LC_COL )),
-	aMarkPreviewWN		( this, SW_RES( WIN_MARK )),
-
-    sAuthor             ( SW_RES( STR_AUTHOR )),
-	sNone				( SW_RES( STR_NOTHING ))
-
-{
-	FreeResource();
-
-    for(sal_uInt16 i = 0; i < aInsertLB.GetEntryCount(); i++)
-    {
-        String sEntry(aInsertLB.GetEntry(i));
-        aDeletedLB.InsertEntry(sEntry);
-        aChangedLB.InsertEntry(sEntry);
-    };
-
-    // remove strikethrough from insert and change and underline + double
-    // underline from delete
-    aInsertLB.RemoveEntry(5);
-    aChangedLB.RemoveEntry(5);
-    aDeletedLB.RemoveEntry(4);
-    aDeletedLB.RemoveEntry(3);
-
-    Link aLk = LINK(this, SwRedlineOptionsTabPage, AttribHdl);
-	aInsertLB.SetSelectHdl( aLk );
-	aDeletedLB.SetSelectHdl( aLk );
-	aChangedLB.SetSelectHdl( aLk );
-
-	aLk = LINK(this, SwRedlineOptionsTabPage, ColorHdl);
-	aInsertColorLB.SetSelectHdl( aLk );
-	aDeletedColorLB.SetSelectHdl( aLk );
-	aChangedColorLB.SetSelectHdl( aLk );
-
-	aLk = LINK(this, SwRedlineOptionsTabPage, ChangedMaskPrevHdl);
-	aMarkPosLB.SetSelectHdl( aLk );
-	aMarkColorLB.SetSelectHdl( aLk );
-	//solution: set different accessible name of four color box
-	aInsertColorLB.SetAccessibleName(::rtl::OUString( aInsertFT.GetDisplayText()) + ::rtl::OUString(aInsertColorFT.GetDisplayText()));
-	aDeletedColorLB.SetAccessibleName(::rtl::OUString( aDeletedFT.GetDisplayText()) + ::rtl::OUString( aDeletedColorFT.GetDisplayText()));
-	aChangedColorLB.SetAccessibleName(::rtl::OUString( aChangedFT.GetDisplayText()) + ::rtl::OUString( aChangedColorFT.GetDisplayText()));
-	aMarkColorLB.SetAccessibleName(::rtl::OUString( aMarkPosFT.GetDisplayText()) + ::rtl::OUString( aMarkColorFT.GetDisplayText()));
-}
 
 SwRedlineOptionsTabPage::~SwRedlineOptionsTabPage()
 {
@@ -2012,19 +1814,6 @@ sal_Bool SwRedlineOptionsTabPage::FillItemSet( SfxItemSet& )
 
 		nPos = aInsertColorLB.GetSelectEntryPos();
 
-		switch (nPos)
-		{
-			case 0:
-                aInsertedAttr.nColor = COL_NONE;
-				break;
-			case 1:
-			case LISTBOX_ENTRY_NOTFOUND:
-                aInsertedAttr.nColor = COL_TRANSPARENT;
-				break;
-			default:
-                aInsertedAttr.nColor = aInsertColorLB.GetEntryColor(nPos).GetColor();
-				break;
-		}
 
         pOpt->SetInsertAuthorAttr(aInsertedAttr);
 	}
@@ -2410,15 +2199,6 @@ IMPL_LINK( SwRedlineOptionsTabPage, ColorHdl, ColorListBox *, pColorLB )
 	return 0;
 }
 
-IMPL_LINK( SwRedlineOptionsTabPage, ChangedMaskPrevHdl, ListBox *, EMPTYARG )
-{
-	aMarkPreviewWN.SetMarkPos(aMarkPosLB.GetSelectEntryPos());
-	aMarkPreviewWN.SetColor(aMarkColorLB.GetSelectEntryColor().GetColor());
-
-	aMarkPreviewWN.Invalidate();
-
-	return 0;
-}
 
 void SwRedlineOptionsTabPage::InitFontStyle(SvxFontPrevWindow& rExampleWin)
 {
@@ -2455,47 +2235,6 @@ void SwRedlineOptionsTabPage::InitFontStyle(SvxFontPrevWindow& rExampleWin)
 	const Size			aNewSize( 0, rExampleWin.GetOutputSize().Height() * 2 / 3 );
 	rFont.SetSize( aNewSize );
 	rCJKFont.SetSize( aNewSize );
-
-	rExampleWin.SetFont( rFont, rCJKFont,rCTLFont );
-
-	rExampleWin.UseResourceText();
-
-	Wallpaper			aWall( aBackCol );
-	rExampleWin.SetBackground( aWall );
-	rExampleWin.Invalidate();
-}
-
-
-#ifdef DBG_UTIL
-/*******************************************************
- ******************************************************/
-/*----------------- OS 11.01.95  -----------------------
- TabPage Testeinstellungen
--------------------------------------------------------*/
-
-void lcl_SetPosSize(Window& rWin, Point aPos, Size aSize)
-{
-	aPos = rWin.LogicToPixel(aPos, MAP_APPFONT);
-	aSize = rWin.OutputDevice::LogicToPixel(aSize, MAP_APPFONT);
-	rWin.SetPosSizePixel(aPos, aSize);
-}
-
-SwTestTabPage::SwTestTabPage( Window* pParent,
-									  const SfxItemSet& rCoreSet) :
-	SfxTabPage( pParent, WB_HIDE, rCoreSet),
-    aTestFL        ( this, WB_GROUP ),
-	aTest1CBox   	( this,	0 ),
-	aTest2CBox    	( this,	0 ),
-	aTest3CBox    	( this,	0 ),
-	aTest4CBox    	( this,	0 ),
-	aTest5CBox   	( this, 0 ),
-	aTest6CBox   	( this,	0 ),
-	aTest7CBox   	( this,	0 ),
-	aTest8CBox		( this,	0 ),
-	aTest9CBox		( this,	0 ),
-	aTest10CBox		( this,	0 ),
-	bAttrModified( sal_False )
-{
 	lcl_SetPosSize(*this, 		Point(0,0), Size(260 , 135));
     lcl_SetPosSize(aTestFL,   Point(6,2), Size(209,8));
 	lcl_SetPosSize(aTest1CBox  , 	Point(12 , 14),	Size(74 , 10));
@@ -2524,31 +2263,6 @@ SwTestTabPage::SwTestTabPage( Window* pParent,
 	aTest1CBox .Show();
 	aTest2CBox .Show();
 	aTest3CBox .Show();
-	aTest4CBox .Show();
-	aTest5CBox .Show();
-	aTest6CBox .Show();
-	aTest7CBox .Show();
-	aTest8CBox .Show();
-	aTest9CBox .Show();
-	aTest10CBox.Show();
-	Init();
-
-}
-
-
-//------------------------------------------------------------------------
-
-
-SfxTabPage*	SwTestTabPage::Create( Window* pParent,
-									   const SfxItemSet& rAttrSet )
-{
-	return ( new SwTestTabPage( pParent, rAttrSet ) );
-}
-//------------------------------------------------------------------------
-
-
-sal_Bool 	SwTestTabPage::FillItemSet( SfxItemSet& rCoreSet )
-{
 
 	if ( bAttrModified )
 	{
@@ -2595,7 +2309,6 @@ void SwTestTabPage::Reset( const SfxItemSet& )
 
 void SwTestTabPage::Init()
 {
-	// handler
 	Link aLk = LINK( this, SwTestTabPage, AutoClickHdl );
 	aTest1CBox.SetClickHdl( aLk );
 	aTest2CBox.SetClickHdl( aLk );
@@ -2611,10 +2324,4 @@ void SwTestTabPage::Init()
 //------------------------------------------------------------------------
 
 
-IMPL_LINK_INLINE_START( SwTestTabPage, AutoClickHdl, CheckBox *, EMPTYARG )
-{
-	bAttrModified = sal_True;
-	return 0;
-}
-IMPL_LINK_INLINE_END( SwTestTabPage, AutoClickHdl, CheckBox *, EMPTYARG )
 #endif

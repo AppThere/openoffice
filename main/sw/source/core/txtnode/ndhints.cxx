@@ -70,59 +70,6 @@ void DumpHints( const SwpHtStart &rHtStart,
 #endif
 }
 #else
-inline void DumpHints(const SwpHtStart &, const SwpHtEnd &) { }
-#endif
-
-/*************************************************************************
- *                        inline IsEqual()
- *************************************************************************/
-
-inline sal_Bool IsEqual( const SwTxtAttr &rHt1, const SwTxtAttr &rHt2 )
-{
-	return (long)(&rHt1) == (long)(&rHt2);
-}
-
-/*************************************************************************
- *                      IsLessStart()
- *************************************************************************/
-
-// SV_IMPL_OP_PTRARR_SORT( SwpHtStart, SwTxtAttr* )
-// kein SV_IMPL_PTRARR_SORT( name,ArrElement )
-// unser SEEK_PTR_TO_OBJECT_NOTL( name,ArrElement )
-
-// Sortierreihenfolge: Start, Ende (umgekehrt!), Which-Wert (umgekehrt!),
-// 					   als letztes die Adresse selbst
-
-static sal_Bool lcl_IsLessStart( const SwTxtAttr &rHt1, const SwTxtAttr &rHt2 )
-{
-	if ( *rHt1.GetStart() == *rHt2.GetStart() )
-	{
-        const xub_StrLen nHt1 = *rHt1.GetAnyEnd();
-        const xub_StrLen nHt2 = *rHt2.GetAnyEnd();
-		if ( nHt1 == nHt2 )
-		{
-            const sal_uInt16 nWhich1 = rHt1.Which();
-            const sal_uInt16 nWhich2 = rHt2.Which();
-            if ( nWhich1 == nWhich2 )
-            {
-                if ( RES_TXTATR_CHARFMT == nWhich1 )
-                {
-                    const sal_uInt16 nS1 = static_cast<const SwTxtCharFmt&>(rHt1).GetSortNumber();
-                    const sal_uInt16 nS2 = static_cast<const SwTxtCharFmt&>(rHt2).GetSortNumber();
-                    ASSERT( nS1 != nS2, "AUTOSTYLES: lcl_IsLessStart trouble" )
-                    if ( nS1 != nS2 ) // robust
-                        return nS1 < nS2;
-                }
-
-                return (long)&rHt1 < (long)&rHt2;
-            }
-            // order is important! for requirements see hintids.hxx
-            return ( nWhich1 > nWhich2 );
-        }
-        return ( nHt1 > nHt2 );
-	}
-	return ( *rHt1.GetStart() < *rHt2.GetStart() );
-}
 
 /*************************************************************************
  *                      inline IsLessEnd()

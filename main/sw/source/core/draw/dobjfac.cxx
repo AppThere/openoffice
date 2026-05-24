@@ -38,14 +38,3 @@ SwObjectFactory aSwObjectFactory;
 |*
 \************************************************************************/
 
-IMPL_LINK( SwObjectFactory, MakeObject, SdrObjFactory*, pObjFactory )
-{
-	if ( pObjFactory->nInventor == SWGInventor )
-	{
-		//Kein switch, derzeit gibt es nur einen.
-		ASSERT( pObjFactory->nIdentifier == SwFlyDrawObjIdentifier,
-										"Falscher Inventor oder identifier." );
-		pObjFactory->pNewObj = new SwFlyDrawObj();
-	}
-	return 0;
-}

@@ -80,200 +80,8 @@ using namespace ::com::sun::star::text;
 using namespace ::com::sun::star::container;
 using namespace ::com::sun::star::lang;
 
-/******************************************************************************
- *
- ******************************************************************************/
-struct  ProvNamesId_Type
-{
-    const char *    pName;
-    sal_uInt16  	nType;
-};
 
-// note: this thing is indexed as an array, so do not insert/remove entries!
-const ProvNamesId_Type __FAR_DATA aProvNamesId[] =
-{
-	{ "com.sun.star.text.TextTable",                          SW_SERVICE_TYPE_TEXTTABLE },
-    { "com.sun.star.text.TextFrame",                          SW_SERVICE_TYPE_TEXTFRAME },
-    { "com.sun.star.text.GraphicObject",                      SW_SERVICE_TYPE_GRAPHIC },
-    { "com.sun.star.text.TextEmbeddedObject",                 SW_SERVICE_TYPE_OLE },
-    { "com.sun.star.text.Bookmark",                           SW_SERVICE_TYPE_BOOKMARK },
-    { "com.sun.star.text.Footnote",                           SW_SERVICE_TYPE_FOOTNOTE },
-    { "com.sun.star.text.Endnote",                            SW_SERVICE_TYPE_ENDNOTE },
-    { "com.sun.star.text.DocumentIndexMark",                  SW_SERVICE_TYPE_INDEXMARK },
-    { "com.sun.star.text.DocumentIndex",                      SW_SERVICE_TYPE_INDEX },
-    { "com.sun.star.text.ReferenceMark",                      SW_SERVICE_REFERENCE_MARK },
-    { "com.sun.star.style.CharacterStyle",                    SW_SERVICE_STYLE_CHARACTER_STYLE },
-    { "com.sun.star.style.ParagraphStyle",                    SW_SERVICE_STYLE_PARAGRAPH_STYLE },
-    { "com.sun.star.style.FrameStyle",                        SW_SERVICE_STYLE_FRAME_STYLE },
-    { "com.sun.star.style.PageStyle",                         SW_SERVICE_STYLE_PAGE_STYLE },
-    { "com.sun.star.style.NumberingStyle",                    SW_SERVICE_STYLE_NUMBERING_STYLE },
-    { "com.sun.star.text.ContentIndexMark",                   SW_SERVICE_CONTENT_INDEX_MARK },
-    { "com.sun.star.text.ContentIndex",                       SW_SERVICE_CONTENT_INDEX },
-    { "com.sun.star.text.UserIndexMark",                      SW_SERVICE_USER_INDEX_MARK },
-    { "com.sun.star.text.UserIndex",                          SW_SERVICE_USER_INDEX },
-    { "com.sun.star.text.TextSection",                        SW_SERVICE_TEXT_SECTION },
-    { "com.sun.star.text.TextField.DateTime",                 SW_SERVICE_FIELDTYPE_DATETIME },
-    { "com.sun.star.text.TextField.User",                     SW_SERVICE_FIELDTYPE_USER },
-    { "com.sun.star.text.TextField.SetExpression",            SW_SERVICE_FIELDTYPE_SET_EXP },
-    { "com.sun.star.text.TextField.GetExpression",            SW_SERVICE_FIELDTYPE_GET_EXP },
-    { "com.sun.star.text.TextField.FileName",                 SW_SERVICE_FIELDTYPE_FILE_NAME },
-    { "com.sun.star.text.TextField.PageNumber",               SW_SERVICE_FIELDTYPE_PAGE_NUM },
-    { "com.sun.star.text.TextField.Author",                   SW_SERVICE_FIELDTYPE_AUTHOR },
-    { "com.sun.star.text.TextField.Chapter",                  SW_SERVICE_FIELDTYPE_CHAPTER },
-    { "",                                                     SW_SERVICE_FIELDTYPE_DUMMY_0 },
-    { "com.sun.star.text.TextField.GetReference",             SW_SERVICE_FIELDTYPE_GET_REFERENCE },
-    { "com.sun.star.text.TextField.ConditionalText",          SW_SERVICE_FIELDTYPE_CONDITIONED_TEXT },
-    { "com.sun.star.text.TextField.Annotation",               SW_SERVICE_FIELDTYPE_ANNOTATION },
-    { "com.sun.star.text.TextField.Input",                    SW_SERVICE_FIELDTYPE_INPUT },
-    { "com.sun.star.text.TextField.Macro",                    SW_SERVICE_FIELDTYPE_MACRO },
-    { "com.sun.star.text.TextField.DDE",                      SW_SERVICE_FIELDTYPE_DDE },
-    { "com.sun.star.text.TextField.HiddenParagraph",          SW_SERVICE_FIELDTYPE_HIDDEN_PARA },
-    { "" /*com.sun.star.text.TextField.DocumentInfo"*/,       SW_SERVICE_FIELDTYPE_DOC_INFO },
-    { "com.sun.star.text.TextField.TemplateName",             SW_SERVICE_FIELDTYPE_TEMPLATE_NAME },
-    { "com.sun.star.text.TextField.ExtendedUser",             SW_SERVICE_FIELDTYPE_USER_EXT },
-    { "com.sun.star.text.TextField.ReferencePageSet",         SW_SERVICE_FIELDTYPE_REF_PAGE_SET },
-    { "com.sun.star.text.TextField.ReferencePageGet",         SW_SERVICE_FIELDTYPE_REF_PAGE_GET },
-    { "com.sun.star.text.TextField.JumpEdit",                 SW_SERVICE_FIELDTYPE_JUMP_EDIT },
-    { "com.sun.star.text.TextField.Script",                   SW_SERVICE_FIELDTYPE_SCRIPT },
-    { "com.sun.star.text.TextField.DatabaseNextSet",          SW_SERVICE_FIELDTYPE_DATABASE_NEXT_SET },
-    { "com.sun.star.text.TextField.DatabaseNumberOfSet",      SW_SERVICE_FIELDTYPE_DATABASE_NUM_SET },
-    { "com.sun.star.text.TextField.DatabaseSetNumber",        SW_SERVICE_FIELDTYPE_DATABASE_SET_NUM },
-    { "com.sun.star.text.TextField.Database",                 SW_SERVICE_FIELDTYPE_DATABASE },
-    { "com.sun.star.text.TextField.DatabaseName",             SW_SERVICE_FIELDTYPE_DATABASE_NAME },
-    { "com.sun.star.text.TextField.TableFormula",             SW_SERVICE_FIELDTYPE_TABLE_FORMULA },
-    { "com.sun.star.text.TextField.PageCount",                SW_SERVICE_FIELDTYPE_PAGE_COUNT },
-    { "com.sun.star.text.TextField.ParagraphCount",           SW_SERVICE_FIELDTYPE_PARAGRAPH_COUNT },
-    { "com.sun.star.text.TextField.WordCount",                SW_SERVICE_FIELDTYPE_WORD_COUNT },
-    { "com.sun.star.text.TextField.CharacterCount",           SW_SERVICE_FIELDTYPE_CHARACTER_COUNT },
-    { "com.sun.star.text.TextField.TableCount",               SW_SERVICE_FIELDTYPE_TABLE_COUNT },
-    { "com.sun.star.text.TextField.GraphicObjectCount",       SW_SERVICE_FIELDTYPE_GRAPHIC_OBJECT_COUNT },
-    { "com.sun.star.text.TextField.EmbeddedObjectCount",      SW_SERVICE_FIELDTYPE_EMBEDDED_OBJECT_COUNT },
-    { "com.sun.star.text.TextField.DocInfo.ChangeAuthor",     SW_SERVICE_FIELDTYPE_DOCINFO_CHANGE_AUTHOR },
-    { "com.sun.star.text.TextField.DocInfo.ChangeDateTime",   SW_SERVICE_FIELDTYPE_DOCINFO_CHANGE_DATE_TIME },
-    { "com.sun.star.text.TextField.DocInfo.EditTime",         SW_SERVICE_FIELDTYPE_DOCINFO_EDIT_TIME },
-    { "com.sun.star.text.TextField.DocInfo.Description",      SW_SERVICE_FIELDTYPE_DOCINFO_DESCRIPTION },
-    { "com.sun.star.text.TextField.DocInfo.CreateAuthor",     SW_SERVICE_FIELDTYPE_DOCINFO_CREATE_AUTHOR },
-    { "com.sun.star.text.TextField.DocInfo.CreateDateTime",   SW_SERVICE_FIELDTYPE_DOCINFO_CREATE_DATE_TIME },
-    { "",                                                     SW_SERVICE_FIELDTYPE_DUMMY_0 },
-    { "",                                                     SW_SERVICE_FIELDTYPE_DUMMY_1 },
-    { "",                                                     SW_SERVICE_FIELDTYPE_DUMMY_2 },
-    { "",                                                     SW_SERVICE_FIELDTYPE_DUMMY_3 },
-	{ "com.sun.star.text.TextField.DocInfo.Custom",           SW_SERVICE_FIELDTYPE_DOCINFO_CUSTOM },
-    { "com.sun.star.text.TextField.DocInfo.PrintAuthor",      SW_SERVICE_FIELDTYPE_DOCINFO_PRINT_AUTHOR },
-    { "com.sun.star.text.TextField.DocInfo.PrintDateTime",    SW_SERVICE_FIELDTYPE_DOCINFO_PRINT_DATE_TIME },
-    { "com.sun.star.text.TextField.DocInfo.KeyWords",         SW_SERVICE_FIELDTYPE_DOCINFO_KEY_WORDS },
-    { "com.sun.star.text.TextField.DocInfo.Subject",          SW_SERVICE_FIELDTYPE_DOCINFO_SUBJECT },
-    { "com.sun.star.text.TextField.DocInfo.Title",            SW_SERVICE_FIELDTYPE_DOCINFO_TITLE },
-    { "com.sun.star.text.TextField.DocInfo.Revision",         SW_SERVICE_FIELDTYPE_DOCINFO_REVISION },
-    { "com.sun.star.text.TextField.Bibliography",             SW_SERVICE_FIELDTYPE_BIBLIOGRAPHY },
-    { "com.sun.star.text.TextField.CombinedCharacters",       SW_SERVICE_FIELDTYPE_COMBINED_CHARACTERS },
-    { "com.sun.star.text.TextField.DropDown",                 SW_SERVICE_FIELDTYPE_DROPDOWN },
-    { "com.sun.star.text.textfield.MetadataField",            SW_SERVICE_FIELDTYPE_METAFIELD },
-    { "",                                                     SW_SERVICE_FIELDTYPE_DUMMY_4 },
-    { "",                                                     SW_SERVICE_FIELDTYPE_DUMMY_5 },
-    { "",                                                     SW_SERVICE_FIELDTYPE_DUMMY_6 },
-    { "",                                                     SW_SERVICE_FIELDTYPE_DUMMY_7 },
-    { "com.sun.star.text.FieldMaster.User",                   SW_SERVICE_FIELDMASTER_USER },
-    { "com.sun.star.text.FieldMaster.DDE",                    SW_SERVICE_FIELDMASTER_DDE },
-    { "com.sun.star.text.FieldMaster.SetExpression",          SW_SERVICE_FIELDMASTER_SET_EXP },
-    { "com.sun.star.text.FieldMaster.Database",               SW_SERVICE_FIELDMASTER_DATABASE },
-    { "com.sun.star.text.FieldMaster.Bibliography",           SW_SERVICE_FIELDMASTER_BIBLIOGRAPHY },
-    { "",                                                     SW_SERVICE_FIELDMASTER_DUMMY2 },
-    { "",                                                     SW_SERVICE_FIELDMASTER_DUMMY3 },
-    { "",                                                     SW_SERVICE_FIELDMASTER_DUMMY4 },
-    { "",                                                     SW_SERVICE_FIELDMASTER_DUMMY5 },
-    { "com.sun.star.text.IllustrationsIndex",                 SW_SERVICE_INDEX_ILLUSTRATIONS },
-    { "com.sun.star.text.ObjectIndex",                        SW_SERVICE_INDEX_OBJECTS },
-    { "com.sun.star.text.TableIndex",                         SW_SERVICE_INDEX_TABLES },
-    { "com.sun.star.text.Bibliography",                       SW_SERVICE_INDEX_BIBLIOGRAPHY },
-    { "com.sun.star.text.Paragraph",                          SW_SERVICE_PARAGRAPH },
-    { "com.sun.star.text.TextField.InputUser",                SW_SERVICE_FIELDTYPE_INPUT_USER },
-    { "com.sun.star.text.TextField.HiddenText",               SW_SERVICE_FIELDTYPE_HIDDEN_TEXT },
-    { "com.sun.star.style.ConditionalParagraphStyle",         SW_SERVICE_STYLE_CONDITIONAL_PARAGRAPH_STYLE },
-    { "com.sun.star.text.NumberingRules",                     SW_SERVICE_NUMBERING_RULES },
-    { "com.sun.star.text.TextColumns",                        SW_SERVICE_TEXT_COLUMNS },
-    { "com.sun.star.text.IndexHeaderSection",                 SW_SERVICE_INDEX_HEADER_SECTION },
-    { "com.sun.star.text.Defaults",                           SW_SERVICE_DEFAULTS },
-    { "com.sun.star.image.ImageMapRectangleObject",           SW_SERVICE_IMAP_RECTANGLE },
-    { "com.sun.star.image.ImageMapCircleObject",              SW_SERVICE_IMAP_CIRCLE },
-    { "com.sun.star.image.ImageMapPolygonObject",             SW_SERVICE_IMAP_POLYGON },
-    { "com.sun.star.text.TextGraphicObject",                  SW_SERVICE_TYPE_TEXT_GRAPHIC },
-    { "com.sun.star.chart2.data.DataProvider",                SW_SERVICE_CHART2_DATA_PROVIDER },
-    { "com.sun.star.text.Fieldmark",                          SW_SERVICE_TYPE_FIELDMARK },
-    { "com.sun.star.text.FormFieldmark",                      SW_SERVICE_TYPE_FORMFIELDMARK },
-    { "com.sun.star.text.InContentMetadata",                  SW_SERVICE_TYPE_META },
 
-    // case-correct versions of the service names (see #i67811)
-    { CSS_TEXT_TEXTFIELD_DATE_TIME,                   SW_SERVICE_FIELDTYPE_DATETIME },
-    { CSS_TEXT_TEXTFIELD_USER,                        SW_SERVICE_FIELDTYPE_USER },
-    { CSS_TEXT_TEXTFIELD_SET_EXPRESSION,              SW_SERVICE_FIELDTYPE_SET_EXP },
-    { CSS_TEXT_TEXTFIELD_GET_EXPRESSION,              SW_SERVICE_FIELDTYPE_GET_EXP },
-    { CSS_TEXT_TEXTFIELD_FILE_NAME,                   SW_SERVICE_FIELDTYPE_FILE_NAME },
-    { CSS_TEXT_TEXTFIELD_PAGE_NUMBER,                 SW_SERVICE_FIELDTYPE_PAGE_NUM },
-    { CSS_TEXT_TEXTFIELD_AUTHOR,                      SW_SERVICE_FIELDTYPE_AUTHOR },
-    { CSS_TEXT_TEXTFIELD_CHAPTER,                     SW_SERVICE_FIELDTYPE_CHAPTER },
-    { CSS_TEXT_TEXTFIELD_GET_REFERENCE,               SW_SERVICE_FIELDTYPE_GET_REFERENCE },
-    { CSS_TEXT_TEXTFIELD_CONDITIONAL_TEXT,            SW_SERVICE_FIELDTYPE_CONDITIONED_TEXT },
-    { CSS_TEXT_TEXTFIELD_ANNOTATION,                  SW_SERVICE_FIELDTYPE_ANNOTATION },
-    { CSS_TEXT_TEXTFIELD_INPUT,                       SW_SERVICE_FIELDTYPE_INPUT },
-    { CSS_TEXT_TEXTFIELD_MACRO,                       SW_SERVICE_FIELDTYPE_MACRO },
-    { CSS_TEXT_TEXTFIELD_DDE,                         SW_SERVICE_FIELDTYPE_DDE },
-    { CSS_TEXT_TEXTFIELD_HIDDEN_PARAGRAPH,            SW_SERVICE_FIELDTYPE_HIDDEN_PARA },
-    { CSS_TEXT_TEXTFIELD_TEMPLATE_NAME,               SW_SERVICE_FIELDTYPE_TEMPLATE_NAME },
-    { CSS_TEXT_TEXTFIELD_EXTENDED_USER,               SW_SERVICE_FIELDTYPE_USER_EXT },
-    { CSS_TEXT_TEXTFIELD_REFERENCE_PAGE_SET,          SW_SERVICE_FIELDTYPE_REF_PAGE_SET },
-    { CSS_TEXT_TEXTFIELD_REFERENCE_PAGE_GET,          SW_SERVICE_FIELDTYPE_REF_PAGE_GET },
-    { CSS_TEXT_TEXTFIELD_JUMP_EDIT,                   SW_SERVICE_FIELDTYPE_JUMP_EDIT },
-    { CSS_TEXT_TEXTFIELD_SCRIPT,                      SW_SERVICE_FIELDTYPE_SCRIPT },
-    { CSS_TEXT_TEXTFIELD_DATABASE_NEXT_SET,           SW_SERVICE_FIELDTYPE_DATABASE_NEXT_SET },
-    { CSS_TEXT_TEXTFIELD_DATABASE_NUMBER_OF_SET,      SW_SERVICE_FIELDTYPE_DATABASE_NUM_SET },
-    { CSS_TEXT_TEXTFIELD_DATABASE_SET_NUMBER,         SW_SERVICE_FIELDTYPE_DATABASE_SET_NUM },
-    { CSS_TEXT_TEXTFIELD_DATABASE,                    SW_SERVICE_FIELDTYPE_DATABASE },
-    { CSS_TEXT_TEXTFIELD_DATABASE_NAME,               SW_SERVICE_FIELDTYPE_DATABASE_NAME },
-    { CSS_TEXT_TEXTFIELD_TABLE_FORMULA,               SW_SERVICE_FIELDTYPE_TABLE_FORMULA },
-    { CSS_TEXT_TEXTFIELD_PAGE_COUNT,                  SW_SERVICE_FIELDTYPE_PAGE_COUNT },
-    { CSS_TEXT_TEXTFIELD_PARAGRAPH_COUNT,             SW_SERVICE_FIELDTYPE_PARAGRAPH_COUNT },
-    { CSS_TEXT_TEXTFIELD_WORD_COUNT,                  SW_SERVICE_FIELDTYPE_WORD_COUNT },
-    { CSS_TEXT_TEXTFIELD_CHARACTER_COUNT,             SW_SERVICE_FIELDTYPE_CHARACTER_COUNT },
-    { CSS_TEXT_TEXTFIELD_TABLE_COUNT,                 SW_SERVICE_FIELDTYPE_TABLE_COUNT },
-    { CSS_TEXT_TEXTFIELD_GRAPHIC_OBJECT_COUNT,        SW_SERVICE_FIELDTYPE_GRAPHIC_OBJECT_COUNT },
-    { CSS_TEXT_TEXTFIELD_EMBEDDED_OBJECT_COUNT,       SW_SERVICE_FIELDTYPE_EMBEDDED_OBJECT_COUNT },
-    { CSS_TEXT_TEXTFIELD_DOCINFO_CHANGE_AUTHOR,       SW_SERVICE_FIELDTYPE_DOCINFO_CHANGE_AUTHOR },
-    { CSS_TEXT_TEXTFIELD_DOCINFO_CHANGE_DATE_TIME,    SW_SERVICE_FIELDTYPE_DOCINFO_CHANGE_DATE_TIME },
-    { CSS_TEXT_TEXTFIELD_DOCINFO_EDIT_TIME,           SW_SERVICE_FIELDTYPE_DOCINFO_EDIT_TIME },
-    { CSS_TEXT_TEXTFIELD_DOCINFO_DESCRIPTION,         SW_SERVICE_FIELDTYPE_DOCINFO_DESCRIPTION },
-    { CSS_TEXT_TEXTFIELD_DOCINFO_CREATE_AUTHOR,       SW_SERVICE_FIELDTYPE_DOCINFO_CREATE_AUTHOR },
-    { CSS_TEXT_TEXTFIELD_DOCINFO_CREATE_DATE_TIME,    SW_SERVICE_FIELDTYPE_DOCINFO_CREATE_DATE_TIME },
-    { CSS_TEXT_TEXTFIELD_DOCINFO_PRINT_AUTHOR,        SW_SERVICE_FIELDTYPE_DOCINFO_PRINT_AUTHOR },
-    { CSS_TEXT_TEXTFIELD_DOCINFO_PRINT_DATE_TIME,     SW_SERVICE_FIELDTYPE_DOCINFO_PRINT_DATE_TIME },
-    { CSS_TEXT_TEXTFIELD_DOCINFO_KEY_WORDS,           SW_SERVICE_FIELDTYPE_DOCINFO_KEY_WORDS },
-    { CSS_TEXT_TEXTFIELD_DOCINFO_SUBJECT,             SW_SERVICE_FIELDTYPE_DOCINFO_SUBJECT },
-    { CSS_TEXT_TEXTFIELD_DOCINFO_TITLE,               SW_SERVICE_FIELDTYPE_DOCINFO_TITLE },
-    { CSS_TEXT_TEXTFIELD_DOCINFO_REVISION,            SW_SERVICE_FIELDTYPE_DOCINFO_REVISION },
-    { CSS_TEXT_TEXTFIELD_DOCINFO_CUSTOM,			  SW_SERVICE_FIELDTYPE_DOCINFO_CUSTOM },
-    { CSS_TEXT_TEXTFIELD_BIBLIOGRAPHY,                SW_SERVICE_FIELDTYPE_BIBLIOGRAPHY },
-    { CSS_TEXT_TEXTFIELD_COMBINED_CHARACTERS,         SW_SERVICE_FIELDTYPE_COMBINED_CHARACTERS },
-    { CSS_TEXT_TEXTFIELD_DROP_DOWN,                   SW_SERVICE_FIELDTYPE_DROPDOWN },
-    { CSS_TEXT_TEXTFIELD_INPUT_USER,                  SW_SERVICE_FIELDTYPE_INPUT_USER },
-    { CSS_TEXT_TEXTFIELD_HIDDEN_TEXT,                 SW_SERVICE_FIELDTYPE_HIDDEN_TEXT },
-    { CSS_TEXT_FIELDMASTER_USER,                      SW_SERVICE_FIELDMASTER_USER },
-    { CSS_TEXT_FIELDMASTER_DDE,                       SW_SERVICE_FIELDMASTER_DDE },
-    { CSS_TEXT_FIELDMASTER_SET_EXPRESSION,            SW_SERVICE_FIELDMASTER_SET_EXP },
-    { CSS_TEXT_FIELDMASTER_DATABASE,                  SW_SERVICE_FIELDMASTER_DATABASE },
-    { CSS_TEXT_FIELDMASTER_BIBLIOGRAPHY,              SW_SERVICE_FIELDMASTER_BIBLIOGRAPHY }
-};
-
-const SvEventDescription* lcl_GetSupportedMacroItems()
-{
-	static const SvEventDescription aMacroDescriptionsImpl[] =
-	{
-		{ SFX_EVENT_MOUSEOVER_OBJECT, "OnMouseOver" },
-		{ SFX_EVENT_MOUSEOUT_OBJECT, "OnMouseOut" },
-		{ 0, NULL }
-	};
-
-	return aMacroDescriptionsImpl;
-}
 
 /******************************************************************
  * SwXServiceProvider
@@ -751,14 +559,6 @@ uno::Sequence< OUString > SwXTextTables::getSupportedServiceNames(void) throw( u
 	return aRet;
 }
 
-XTextTable* SwXTextTables::GetObject( SwFrmFmt& rFmt )
-{
-	vos::OGuard aGuard(Application::GetSolarMutex());
-	SwXTextTable* pTbl = SwIterator<SwXTextTable,SwFmt>::FirstElement( rFmt );
-	if( !pTbl )
-		pTbl = new SwXTextTable(rFmt);
-	return pTbl ;
-}
 
 
 /******************************************************************
@@ -766,15 +566,7 @@ XTextTable* SwXTextTables::GetObject( SwFrmFmt& rFmt )
  ******************************************************************/
 namespace
 {
-    template<FlyCntType T> struct UnoFrameWrap_traits {};
 
-    template<>
-    struct UnoFrameWrap_traits<FLYCNTTYPE_FRM>
-    {
-        typedef SwXTextFrame core_frame_t;
-        typedef XTextFrame uno_frame_t;
-        static inline bool filter(const SwNode* const pNode) { return !pNode->IsNoTxtNode(); };
-    };
 
     template<>
     struct UnoFrameWrap_traits<FLYCNTTYPE_GRF>
@@ -782,14 +574,6 @@ namespace
         typedef SwXTextGraphicObject core_frame_t;
         typedef XTextContent uno_frame_t;
         static inline bool filter(const SwNode* const pNode) { return pNode->IsGrfNode(); };
-    };
-
-    template<>
-    struct UnoFrameWrap_traits<FLYCNTTYPE_OLE>
-    {
-        typedef SwXTextEmbeddedObject core_frame_t;
-        typedef XEmbeddedObjectSupplier uno_frame_t;
-        static inline bool filter(const SwNode* const pNode) { return pNode->IsOLENode(); };
     };
 
     template<FlyCntType T>
@@ -803,43 +587,7 @@ namespace
         return uno::makeAny(xFrm);
     }
 
-    // runtime adapter for lcl_UnoWrapFrame
-    static uno::Any lcl_UnoWrapFrame(SwFrmFmt* pFmt, FlyCntType eType) throw(uno::RuntimeException())
-    {
-        switch(eType)
-        {
-            case FLYCNTTYPE_FRM:
-                return lcl_UnoWrapFrame<FLYCNTTYPE_FRM>(pFmt);
-            case FLYCNTTYPE_GRF:
-                return lcl_UnoWrapFrame<FLYCNTTYPE_GRF>(pFmt);
-            case FLYCNTTYPE_OLE:
-                return lcl_UnoWrapFrame<FLYCNTTYPE_OLE>(pFmt);
-            default:
-                throw uno::RuntimeException();
-        }
-    }
 
-    template<FlyCntType T>
-    class SwXFrameEnumeration
-        : public SwSimpleEnumeration_Base
-    {
-        private:
-            typedef ::std::list< Any > frmcontainer_t;
-            frmcontainer_t m_aFrames;
-        protected:
-            virtual ~SwXFrameEnumeration() {};
-        public:
-            SwXFrameEnumeration(const SwDoc* const pDoc);
-
-            //XEnumeration
-            virtual sal_Bool SAL_CALL hasMoreElements(void) throw( RuntimeException );
-            virtual Any SAL_CALL nextElement(void) throw( NoSuchElementException, WrappedTargetException, RuntimeException );
-
-            //XServiceInfo
-            virtual OUString SAL_CALL getImplementationName(void) throw( RuntimeException );
-            virtual sal_Bool SAL_CALL supportsService(const OUString& ServiceName) throw( RuntimeException );
-            virtual Sequence< OUString > SAL_CALL getSupportedServiceNames(void) throw( RuntimeException );
-    };
 }
 
 template<FlyCntType T>
@@ -857,27 +605,6 @@ SwXFrameEnumeration<T>::SwXFrameEnumeration(const SwDoc* const pDoc)
     ::std::insert_iterator<frmcontainer_t> pInserter = ::std::insert_iterator<frmcontainer_t>(m_aFrames, m_aFrames.begin());
     // --> OD 2009-09-10 #i104937#
     SwFrmFmt* pFmt( 0 );
-    for( sal_uInt16 i = 0; i < nSize; ++i )
-//    for(SwFrmFmt* pFmt = (*pFmts)[0]; pFmt < pFmtsEnd; ++pFmt)
-    // <--
-    {
-        // --> OD 2009-09-10 #i104937#
-        pFmt = (*pFmts)[i];
-        // <--
-        if(pFmt->Which() != RES_FLYFRMFMT)
-            continue;
-        const SwNodeIndex* pIdx =  pFmt->GetCntnt().GetCntntIdx();
-        if(!pIdx || !pIdx->GetNodes().IsDocNodes())
-            continue;
-        const SwNode* pNd = pDoc->GetNodes()[ pIdx->GetIndex() + 1 ];
-        if(UnoFrameWrap_traits<T>::filter(pNd))
-            *pInserter++ = lcl_UnoWrapFrame<T>(pFmt);
-	}
-}
-
-template<FlyCntType T>
-sal_Bool SwXFrameEnumeration<T>::hasMoreElements(void) throw( RuntimeException )
-{
 	vos::OGuard aGuard(Application::GetSolarMutex());
 	return !m_aFrames.empty();
 }
@@ -1013,32 +740,11 @@ uno::Sequence<OUString> SwXFrames::getElementNames(void) throw( uno::RuntimeExce
     ::std::vector<OUString> vNames;
     while(xEnum->hasMoreElements())
     {
-        Reference<container::XNamed> xNamed;
-        xEnum->nextElement() >>= xNamed;
-        if(xNamed.is())
-            vNames.push_back(xNamed->getName());
-    }
-    return ::comphelper::containerToSequence(vNames);
-}
-
-sal_Bool SwXFrames::hasByName(const OUString& rName) throw( uno::RuntimeException )
-{
 	vos::OGuard aGuard(Application::GetSolarMutex());
     if(!IsValid())
         throw uno::RuntimeException();
     switch(eType)
     {
-        case FLYCNTTYPE_GRF:
-            return GetDoc()->FindFlyByName(rName, ND_GRFNODE) != NULL;
-        case FLYCNTTYPE_OLE:
-            return GetDoc()->FindFlyByName(rName, ND_OLENODE) != NULL;
-        default:
-            return GetDoc()->FindFlyByName(rName, ND_TEXTNODE) != NULL;
-    }
-}
-
-uno::Type SAL_CALL SwXFrames::getElementType() throw(uno::RuntimeException)
-{
 	vos::OGuard aGuard(Application::GetSolarMutex());
 	switch(eType)
 	{
@@ -1061,30 +767,7 @@ sal_Bool SwXFrames::hasElements(void) throw(uno::RuntimeException)
     return GetDoc()->GetFlyCount(eType) > 0;
 }
 
-SwXFrame* SwXFrames::GetObject(SwFrmFmt& rFmt, FlyCntType eType)
-{
-    SwXFrame* pFrm = SwIterator<SwXFrame,SwFmt>::FirstElement( rFmt );
-	if(pFrm) return pFrm;
-    switch(eType)
-    {
-        case FLYCNTTYPE_FRM:
-            return new SwXTextFrame(rFmt);
-        case FLYCNTTYPE_GRF:
-            return new SwXTextGraphicObject(rFmt);
-        case FLYCNTTYPE_OLE:
-            return new SwXTextEmbeddedObject(rFmt);
-        default:
-            return NULL;
-    }
-}
 
-/******************************************************************
- * SwXTextFrames
- ******************************************************************/
-OUString SwXTextFrames::getImplementationName(void) throw( RuntimeException )
-{
-	return C2U("SwXTextFrames");
-}
 
 sal_Bool SwXTextFrames::supportsService(const OUString& rServiceName) throw( RuntimeException )
 {
@@ -1097,11 +780,6 @@ Sequence< OUString > SwXTextFrames::getSupportedServiceNames(void) throw( Runtim
 	OUString* pArray = aRet.getArray();
 	pArray[0] = C2U("com.sun.star.text.TextFrames");
 	return aRet;
-}
-
-SwXTextFrames::SwXTextFrames(SwDoc* _pDoc) :
-	SwXFrames(_pDoc, FLYCNTTYPE_FRM)
-{
 }
 
 SwXTextFrames::~SwXTextFrames()
@@ -1130,10 +808,6 @@ Sequence< OUString > SwXTextGraphicObjects::getSupportedServiceNames(void) throw
 	return aRet;
 }
 
-SwXTextGraphicObjects::SwXTextGraphicObjects(SwDoc* _pDoc) :
-	SwXFrames(_pDoc, FLYCNTTYPE_GRF)
-{
-}
 
 SwXTextGraphicObjects::~SwXTextGraphicObjects()
 {
@@ -1343,19 +1017,6 @@ uno::Type SAL_CALL SwXTextSections::getElementType() throw(uno::RuntimeException
 	return ::getCppuType((uno::Reference<XTextSection>*)0);
 }
 
-sal_Bool SwXTextSections::hasElements(void) throw( uno::RuntimeException )
-{
-	vos::OGuard aGuard(Application::GetSolarMutex());
-	sal_uInt16 nCount = 0;
-    if(IsValid())
-	{
-		SwSectionFmts& rFmts = GetDoc()->GetSections();
-		nCount = rFmts.Count();
-	}
-	else
-		throw uno::RuntimeException();
-	return nCount > 0;
-}
 
 uno::Reference< XTextSection >  SwXTextSections::GetObject( SwSectionFmt& rFmt )
 {
@@ -1750,12 +1411,6 @@ sal_Bool SwXReferenceMarks::hasElements(void) throw( uno::RuntimeException )
 	return 0 !=	GetDoc()->GetRefMarks();
 }
 
-SwXReferenceMark* SwXReferenceMarks::GetObject( SwDoc* pDoc, const SwFmtRefMark* pMark )
-{
-	vos::OGuard aGuard(Application::GetSolarMutex());
-
-	return SwXReferenceMark::CreateXReferenceMark(*pDoc, *pMark);
-}
 
 /******************************************************************
  *

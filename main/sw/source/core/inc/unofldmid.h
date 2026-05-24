@@ -26,11 +26,6 @@
 #include <tools/solar.h>
 
 class String;
-namespace com { namespace sun { namespace star { namespace uno {
-	class Any;
-} } } }
-
-/******************************************************************************
  *
  ******************************************************************************/
 //Abbildung der Properties auf den Descriptor

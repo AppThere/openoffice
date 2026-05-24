@@ -764,120 +764,9 @@ void  SwPageFrm::SetPageDesc( SwPageDesc *pNew, SwFrmFmt *pFmt )
 		SetFrmFmt( pFmt );
 }
 
-/*************************************************************************
-|*
-|*	SwPageFrm::FindPageDesc()
-|*
-|*	Beschreibung		Der richtige PageDesc wird bestimmt:
-|*		0.	Vom Dokument bei Fussnotenseiten und Endnotenseiten
-|* 		1.	vom ersten BodyCntnt unterhalb der Seite.
-|* 		2.	vom PageDesc der vorstehenden Seite.
-|* 		3.	bei Leerseiten vom PageDesc der vorigen Seite.
-|* 		3.1 vom PageDesc der folgenden Seite wenn es keinen Vorgaenger gibt.
-|* 		4.	es ist der Default-PageDesc sonst.
-|*		5.  Im BrowseMode ist der Pagedesc immer der vom ersten Absatz im
-|* 			Dokument oder Standard (der 0-te) wenn der erste Absatz keinen
-|* 			wuenscht.
-|*	   (6.  Im HTML-Mode ist der Pagedesc immer die HTML-Seitenvorlage.)
-|*	Ersterstellung		MA 15. Feb. 93
-|*	Letzte Aenderung	MA 17. Jun. 99
-|*
-|*************************************************************************/
-SwPageDesc *SwPageFrm::FindPageDesc()
-{
-	//0.
-	if ( IsFtnPage() )
-	{
-		SwDoc *pDoc = GetFmt()->GetDoc();
-		if ( IsEndNotePage() )
-			return pDoc->GetEndNoteInfo().GetPageDesc( *pDoc );
-		else
-			return pDoc->GetFtnInfo().GetPageDesc( *pDoc );
-	}
-
-	//6.
-	//if ( GetFmt()->GetDoc()->IsHTMLMode() )
-	//	return GetFmt()->GetDoc()->GetPageDescFromPool( RES_POOLPAGE_HTML );
-
-	SwPageDesc *pRet = 0;
-
-	//5.
-    const ViewShell *pSh = getRootFrm()->GetCurrShell();
-    if( pSh && pSh->GetViewOptions()->getBrowseMode() )
-	{
-		SwCntntFrm *pFrm = GetUpper()->ContainsCntnt();
-		while ( !pFrm->IsInDocBody() )
-			pFrm = pFrm->GetNextCntntFrm();
-		SwFrm *pFlow = pFrm;
-		if ( pFlow->IsInTab() )
-			pFlow = pFlow->FindTabFrm();
-		pRet = (SwPageDesc*)pFlow->GetAttrSet()->GetPageDesc().GetPageDesc();
-		if ( !pRet )
-			pRet = &GetFmt()->GetDoc()->_GetPageDesc( 0 );
-		return pRet;
-	}
-
-	SwFrm *pFlow = FindFirstBodyCntnt();
-	if ( pFlow && pFlow->IsInTab() )
-		pFlow = pFlow->FindTabFrm();
-
-	//1.
-	if ( pFlow )
-	{
-		SwFlowFrm *pTmp = SwFlowFrm::CastFlowFrm( pFlow );
-		if ( !pTmp->IsFollow() )
-			pRet = (SwPageDesc*)pFlow->GetAttrSet()->GetPageDesc().GetPageDesc();
-	}
-
-	//3. und 3.1
-	if ( !pRet && IsEmptyPage() )
-            // FME 2008-03-03 #i81544# lijian/fme: an empty page should have
-            // the same page description as its prev, just like after construction
-            // of the empty page.
-        pRet = GetPrev() ? ((SwPageFrm*)GetPrev())->GetPageDesc() :
-			   GetNext() ? ((SwPageFrm*)GetNext())->GetPageDesc() : 0;
-
-	//2.
-	if ( !pRet )
-		pRet = GetPrev() ?
-					((SwPageFrm*)GetPrev())->GetPageDesc()->GetFollow() : 0;
-
-	//4.
-	if ( !pRet )
-		pRet = (SwPageDesc*)&(const_cast<const SwDoc *>(GetFmt()->GetDoc())
-                              ->GetPageDesc( 0 ));
 
 
-	ASSERT( pRet, "Kein Descriptor gefunden." );
-	return pRet;
-}
 
-//Wenn der RootFrm seine Groesse aendert muss benachrichtigt werden.
-void AdjustSizeChgNotify( SwRootFrm *pRoot )
-{
-	const sal_Bool bOld = pRoot->IsSuperfluous();
-	pRoot->bCheckSuperfluous = sal_False;
-	ViewShell *pSh = pRoot->GetCurrShell();
-	if ( pSh )
-	{
-		do
-        {
-            if( pRoot == pSh->GetLayout() )
-            {
-                pSh->SizeChgNotify();
-                pSh->Imp()->NotifySizeChg( pRoot->Frm().SSize() );
-            }
-			pSh = (ViewShell*)pSh->GetNext();
-		} while ( pSh != pRoot->GetCurrShell() );
-	}
-	pRoot->bCheckSuperfluous = bOld;
-}
-
-
-inline void SetLastPage( SwPageFrm *pPage )
-{
-	((SwRootFrm*)pPage->GetUpper())->pLastPage = pPage;
-}
 
 /*************************************************************************
 |*
@@ -893,53 +782,7 @@ void SwPageFrm::Cut()
     //AdjustRootSize( CHG_CUTPAGE, 0 );
 
 	ViewShell *pSh = getRootFrm()->GetCurrShell();
-	if ( !IsEmptyPage() )
-	{
-		if ( GetNext() )
-			GetNext()->InvalidatePos();
 
-		//Flys deren Anker auf anderen Seiten stehen umhaengen.
-		//DrawObjecte spielen hier keine Rolle.
-		if ( GetSortedObjs() )
-		{
-			for ( int i = 0; GetSortedObjs() &&
-							 (sal_uInt16)i < GetSortedObjs()->Count(); ++i )
-			{
-                // --> OD 2004-06-29 #i28701#
-                SwAnchoredObject* pAnchoredObj = (*GetSortedObjs())[i];
-
-                if ( pAnchoredObj->ISA(SwFlyAtCntFrm) )
-                {
-                    SwFlyFrm* pFly = static_cast<SwFlyAtCntFrm*>(pAnchoredObj);
-                    SwPageFrm *pAnchPage = pFly->GetAnchorFrm() ?
-                                pFly->AnchorFrm()->FindPageFrm() : 0;
-                    if ( pAnchPage && (pAnchPage != this) )
-                    {
-                        MoveFly( pFly, pAnchPage );
-                        --i;
-                        pFly->InvalidateSize();
-                        pFly->_InvalidatePos();
-                    }
-                }
-                // <--
-			}
-		}
-		//Window aufraeumen
-		if ( pSh && pSh->GetWin() )
-			pSh->InvalidateWindows( Frm() );
-	}
-
-	// die Seitennummer der Root runterzaehlen.
-	((SwRootFrm*)GetUpper())->DecrPhyPageNums();
-	SwPageFrm *pPg = (SwPageFrm*)GetNext();
-	if ( pPg )
-	{
-		while ( pPg )
-		{
-			pPg->DecrPhyPageNum();	//inline --nPhyPageNum
-			pPg = (SwPageFrm*)pPg->GetNext();
-		}
-	}
 	else
 		::SetLastPage( (SwPageFrm*)GetPrev() );
 
@@ -964,7 +807,6 @@ void SwPageFrm::Cut()
 void SwPageFrm::Paste( SwFrm* pParent, SwFrm* pSibling )
 {
 	ASSERT( pParent->IsRootFrm(), "Parent ist keine Root." );
-	ASSERT( pParent, "Kein Parent fuer Paste." );
 	ASSERT( pParent != this, "Bin selbst der Parent." );
 	ASSERT( pSibling != this, "Bin mein eigener Nachbar." );
 	ASSERT( !GetPrev() && !GetNext() && !GetUpper(),
@@ -984,37 +826,6 @@ void SwPageFrm::Paste( SwFrm* pParent, SwFrm* pSibling )
 	{
 		while ( pPg )
 		{
-			pPg->IncrPhyPageNum();	//inline ++nPhyPageNum
-			pPg->_InvalidatePos();
-			pPg->InvalidateLayout();
-			pPg = (SwPageFrm*)pPg->GetNext();
-		}
-	}
-	else
-		::SetLastPage( this );
-
-    if( Frm().Width() != pParent->Prt().Width() )
-		_InvalidateSize();
-
-    InvalidatePos();
-
-	ViewShell *pSh = getRootFrm()->GetCurrShell();
-	if ( pSh )
-		pSh->SetFirstVisPageInvalid();
-    // PAGES01
-    getRootFrm()->CheckViewLayout( 0, 0 );
-}
-
-/*************************************************************************
-|*
-|*	SwPageFrm::PrepareRegisterChg()
-|*
-|*	Ersterstellung		AMA 22. Jul. 96
-|*	Letzte Aenderung	AMA 22. Jul. 96
-|*
-|*************************************************************************/
-void lcl_PrepFlyInCntRegister( SwCntntFrm *pFrm )
-{
 	pFrm->Prepare( PREP_REGISTER );
 	if( pFrm->GetDrawObjs() )
 	{
@@ -1031,14 +842,6 @@ void lcl_PrepFlyInCntRegister( SwCntntFrm *pFrm )
                     lcl_PrepFlyInCntRegister( pCnt );
                     pCnt = pCnt->GetNextCntntFrm();
                 }
-            }
-            // <--
-		}
-	}
-}
-
-void SwPageFrm::PrepareRegisterChg()
-{
 	SwCntntFrm *pFrm = FindFirstBodyCntnt();
 	while( pFrm )
 	{
@@ -1051,18 +854,6 @@ void SwPageFrm::PrepareRegisterChg()
 	{
 		for( sal_uInt16 i = 0; i < GetSortedObjs()->Count(); ++i )
 		{
-            // --> OD 2004-06-29 #i28701#
-            SwAnchoredObject* pAnchoredObj = (*GetSortedObjs())[i];
-            if ( pAnchoredObj->ISA(SwFlyFrm) )
-			{
-                SwFlyFrm *pFly = static_cast<SwFlyFrm*>(pAnchoredObj);
-				pFrm = pFly->ContainsCntnt();
-				while ( pFrm )
-				{
-					::lcl_PrepFlyInCntRegister( pFrm );
-					pFrm = pFrm->GetNextCntntFrm();
-				}
-			}
 		}
 	}
 }
@@ -2485,33 +2276,3 @@ bool SwRootFrm::IsLeftToRightViewLayout() const
 }*/
 
 
-const SwPageFrm& SwPageFrm::GetFormatPage() const
-{
-    const SwPageFrm* pRet = this;
-    if ( IsEmptyPage() )
-    {
-        pRet = static_cast<const SwPageFrm*>( OnRightPage() ? GetNext() : GetPrev() );
-        // --> OD 2008-04-08 #i88035#
-        // Typically a right empty page frame has a next non-empty page frame and
-        // a left empty page frame has a previous non-empty page frame.
-        // But under certain cirsumstances this assumption is not true -
-        // e.g. during insertion of a left page at the end of the document right
-        // after a left page in an intermediate state a right empty page does not
-        // have a next page frame.
-        if ( pRet == 0 )
-        {
-            if ( OnRightPage() )
-            {
-                pRet = static_cast<const SwPageFrm*>( GetPrev() );
-            }
-            else
-            {
-                pRet = static_cast<const SwPageFrm*>( GetNext() );
-            }
-        }
-        ASSERT( pRet,
-                "<SwPageFrm::GetFormatPage()> - inconsistent layout: empty page without previous and next page frame --> crash." );
-        // <--
-    }
-    return *pRet;
-}

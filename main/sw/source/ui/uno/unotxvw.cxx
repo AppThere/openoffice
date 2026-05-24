@@ -664,53 +664,7 @@ void SwXTextView::removeSelectionChangeListener(
 }
 /* -----------------------------01.06.01 14:41--------------------------------
 
- ---------------------------------------------------------------------------*/
-SdrObject* SwXTextView::GetControl(
-        const uno::Reference< awt::XControlModel > & xModel,
-        uno::Reference< awt::XControl >& xToFill  )
-{
-    SwView* pView2 = GetView();
-    FmFormShell* pFormShell = pView2 ? pView2->GetFormShell() : NULL;
-    SdrView* pDrawView = pView2 ? pView2->GetDrawView() : NULL;
-    Window* pWindow = pView2 ? pView2->GetWrtShell().GetWin() : NULL;
 
-    DBG_ASSERT( pFormShell && pDrawView && pWindow, "SwXTextView::GetControl: how could I?" );
-
-    SdrObject* pControl = NULL;
-    if ( pFormShell && pDrawView && pWindow )
-        pControl = pFormShell->GetFormControl( xModel, *pDrawView, *pWindow, xToFill );
-    return pControl;
-}
-/*-- 17.12.98 09:34:27---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-uno::Reference< awt::XControl >  SwXTextView::getControl(const uno::Reference< awt::XControlModel > & xModel)
-		throw( container::NoSuchElementException, uno::RuntimeException )
-{
-	::vos::OGuard aGuard(Application::GetSolarMutex());
-    uno::Reference< awt::XControl >  xRet;
-    GetControl(xModel, xRet);
-    return xRet;
-}
-
-/*-- 08.03.07 13:55------------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-uno::Reference< form::runtime::XFormController > SAL_CALL SwXTextView::getFormController( const uno::Reference< form::XForm >& _Form ) throw (RuntimeException)
-{
-	::vos::OGuard aGuard( Application::GetSolarMutex() );
-
-    SwView* pView2 = GetView();
-    FmFormShell* pFormShell = pView2 ? pView2->GetFormShell() : NULL;
-    SdrView* pDrawView = pView2 ? pView2->GetDrawView() : NULL;
-    Window* pWindow = pView2 ? pView2->GetWrtShell().GetWin() : NULL;
-    DBG_ASSERT( pFormShell && pDrawView && pWindow, "SwXTextView::getFormController: how could I?" );
-
-    uno::Reference< form::runtime::XFormController > xController;
-    if ( pFormShell && pDrawView && pWindow )
-        xController = pFormShell->GetFormController( _Form, *pDrawView, *pWindow );
-    return xController;
-}
 
 /*-- 08.03.07 13:55------------------------------------------------------
 
@@ -896,41 +850,6 @@ void SAL_CALL SwXTextView::setRubyList(
 }
 /*-- 29.12.02 15:45:29---------------------------------------------------
 
-  -----------------------------------------------------------------------*/
-SfxObjectShellLock SwXTextView::BuildTmpSelectionDoc()
-{
-    SwWrtShell& rOldSh = m_pView->GetWrtShell();
-    SfxPrinter *pPrt = rOldSh.getIDocumentDeviceAccess()->getPrinter( false );
-    SwDocShell* pDocSh;
-    SfxObjectShellLock xDocSh( pDocSh = new SwDocShell( /*pPrtDoc, */SFX_CREATE_MODE_STANDARD ) );
-    xDocSh->DoInitNew( 0 );
-    SwDoc *const pTempDoc( pDocSh->GetDoc() );
-    // #i103634#, #i112425#: do not expand numbering and fields on PDF export
-    pTempDoc->SetClipBoard(true);
-    rOldSh.FillPrtDoc(pTempDoc,  pPrt);
-    SfxViewFrame* pDocFrame = SfxViewFrame::LoadHiddenDocument( *xDocSh, 0 );
-    SwView* pDocView = (SwView*) pDocFrame->GetViewShell();
-    pDocView->AttrChangedNotify( &pDocView->GetWrtShell() );//Damit SelectShell gerufen wird.
-    SwWrtShell* pSh = pDocView->GetWrtShellPtr();
-
-    IDocumentDeviceAccess* pIDDA = pSh->getIDocumentDeviceAccess();
-    SfxPrinter* pTempPrinter = pIDDA->getPrinter( true );
-
-    const SwPageDesc& rCurPageDesc = rOldSh.GetPageDesc(rOldSh.GetCurPageDesc());
-
-    IDocumentDeviceAccess* pIDDA_old = rOldSh.getIDocumentDeviceAccess();
-
-    if( pIDDA_old->getPrinter( false ) )
-    {
-        pIDDA->setJobsetup( *pIDDA_old->getJobsetup() );
-        //#69563# if it isn't the same printer then the pointer has been invalidated!
-        pTempPrinter = pIDDA->getPrinter( true );
-    }
-
-    pTempPrinter->SetPaperBin(rCurPageDesc.GetMaster().GetPaperBin().GetValue());
-
-    return xDocSh;
-}
 
 /*-- 17.12.98 09:34:29---------------------------------------------------
 
@@ -949,10 +868,6 @@ void SwXTextView::NotifySelChanged()
             SfxObjectShellLock& xDocSh = m_pView->GetTmpSelectionDoc();
             SwDoc* pDoc = static_cast< SwDocShell* >(&xDocSh)->GetDoc();
             SwView* pView = pDoc ? pDoc->GetDocShell()->GetView() : 0;
-            bActionPending = pView ? pView->GetWrtShell().ActionPend() : false;
-        }
-        if ( !bActionPending )
-        {
             m_pView->GetTmpSelectionDoc()->DoClose();
             m_pView->GetTmpSelectionDoc() = 0;
         }
@@ -963,11 +878,6 @@ void SwXTextView::NotifySelChanged()
  	lang::EventObject aEvent(xInt);
 
 	sal_uInt16 nCount = aSelChangedListeners.Count();
-	for ( sal_uInt16 i = nCount; i--; )
-	{
-		uno::Reference< view::XSelectionChangeListener >  *pObj = aSelChangedListeners[i];
-		(*pObj)->selectionChanged(aEvent);
-	}
 }
 /* -----------------------------12.07.01 13:26--------------------------------
 
@@ -1901,23 +1811,6 @@ void  SwXTextViewCursor::removeVetoableChangeListener(
 }
 /*-- 29.06.00 17:33:41---------------------------------------------------
 
-  -----------------------------------------------------------------------*/
-PropertyState  SwXTextViewCursor::getPropertyState( const OUString& rPropertyName )
-    throw(UnknownPropertyException, RuntimeException)
-{
-	::vos::OGuard aGuard(Application::GetSolarMutex());
-	PropertyState eState;
-    if(m_pView)
-	{
-        SwWrtShell& rSh = m_pView->GetWrtShell();
-		SwPaM* pShellCrsr = rSh.GetCrsr();
-        eState = SwUnoCursorHelper::GetPropertyState(
-                *pShellCrsr, *m_pPropSet, rPropertyName);
-	}
-	else
-		throw RuntimeException();
-	return eState;
-}
 /*-- 29.06.00 17:33:42---------------------------------------------------
 
   -----------------------------------------------------------------------*/
@@ -1969,23 +1862,6 @@ Any  SwXTextViewCursor::getPropertyDefault( const OUString& rPropertyName )
 }
 /*-- 28.09.99 08:31:19---------------------------------------------------
 
-  -----------------------------------------------------------------------*/
-sal_Bool SwXTextViewCursor::goDown(sal_Int16 nCount, sal_Bool bExpand) throw( uno::RuntimeException )
-{
-	::vos::OGuard aGuard(Application::GetSolarMutex());
-	sal_Bool bRet = sal_False;
-    if(m_pView)
-	{
-        if (!IsTextSelection())
-            throw  uno::RuntimeException( OUString ( RTL_CONSTASCII_USTRINGPARAM ( "no text selection" ) ), static_cast < cppu::OWeakObject * > ( this ) );
-
-		for( sal_uInt16 i = 0; i < nCount; i++ )
-            bRet = m_pView->GetWrtShell().Down( bExpand, 1, sal_True );
-	}
-	else
-		throw uno::RuntimeException();
-	return bRet;
-}
 /*-- 28.09.99 08:31:20---------------------------------------------------
 
   -----------------------------------------------------------------------*/
@@ -2003,13 +1879,6 @@ sal_Bool SwXTextViewCursor::goUp(sal_Int16 nCount, sal_Bool bExpand) throw( uno:
 	}
 	else
 		throw uno::RuntimeException();
-	return bRet;
-}
-/*-- 28.09.99 08:31:20---------------------------------------------------
-
-  -----------------------------------------------------------------------*/
-sal_Bool SwXTextViewCursor::isAtStartOfLine(void) throw( uno::RuntimeException )
-{
 	::vos::OGuard aGuard(Application::GetSolarMutex());
 	sal_Bool bRet = sal_False;
     if(m_pView)
@@ -2142,19 +2011,7 @@ const SwDoc* 		SwXTextViewCursor::GetDoc() const
 	return	 rSh.GetCrsr() ? rSh.GetCrsr()->GetDoc() : 0;
 }
 // -----------------------------------------------------------------------------
-SwDoc* 	SwXTextViewCursor::GetDoc()
-{
-    SwWrtShell& rSh = m_pView->GetWrtShell();
-	return	 rSh.GetCrsr() ? rSh.GetCrsr()->GetDoc() : 0;
-}
-// -----------------------------------------------------------------------------
 const SwPaM* 	SwXTextViewCursor::GetPaM() const
-{
-    SwWrtShell& rSh = m_pView->GetWrtShell();
-	return rSh.GetCrsr();
-}
-// -----------------------------------------------------------------------------
-SwPaM* 	SwXTextViewCursor::GetPaM()
 {
     SwWrtShell& rSh = m_pView->GetWrtShell();
 	return rSh.GetCrsr();

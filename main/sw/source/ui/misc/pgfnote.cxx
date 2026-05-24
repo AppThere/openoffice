@@ -89,36 +89,8 @@ static sal_uInt16 __FAR_DATA aPageRg[] = {
 ------------------------------------------------------------------------*/
 
 
-sal_Bool lcl_HasLineWidth(sal_uInt16 nWidth)
-{
-	for(sal_uInt16 i = 0; i < nLineCount; ++i) {
-		if(nLines[i] == nWidth)
-			return sal_True;
-	}
-	return sal_False;
-}
-
-/*------------------------------------------------------------------------
- Beschreibung:	Handler fuer umschalten zwischen den unterschiedlichen
-				Arten, wie die Hoehe des Fussnotenbereiches angegeben
-				werden kann.
-------------------------------------------------------------------------*/
 
 
-IMPL_LINK_INLINE_START( SwFootNotePage, HeightPage, Button *, EMPTYARG )
-{
-	aMaxHeightEdit.Enable(sal_False);
-	return 0;
-}
-IMPL_LINK_INLINE_END( SwFootNotePage, HeightPage, Button *, EMPTYARG )
-
-
-IMPL_LINK_INLINE_START( SwFootNotePage, HeightMetric, Button *, EMPTYARG )
-{
-	aMaxHeightEdit.Enable();
-	aMaxHeightEdit.GrabFocus();
-	return 0;
-}
 IMPL_LINK_INLINE_END( SwFootNotePage, HeightMetric, Button *, EMPTYARG )
 
 /*------------------------------------------------------------------------
@@ -126,71 +98,9 @@ IMPL_LINK_INLINE_END( SwFootNotePage, HeightMetric, Button *, EMPTYARG )
 ------------------------------------------------------------------------*/
 
 
-IMPL_LINK( SwFootNotePage, HeightModify, MetricField *, EMPTYARG )
-{
-	aMaxHeightEdit.SetMax(aMaxHeightEdit.Normalize(lMaxHeight -
-			(aDistEdit.Denormalize(aDistEdit.GetValue(FUNIT_TWIP)) +
-			aLineDistEdit.Denormalize(aLineDistEdit.GetValue(FUNIT_TWIP)))),
-			FUNIT_TWIP);
-	if(aMaxHeightEdit.GetValue() < 0)
-		aMaxHeightEdit.SetValue(0);
-	aDistEdit.SetMax(aDistEdit.Normalize(lMaxHeight -
-			(aMaxHeightEdit.Denormalize(aMaxHeightEdit.GetValue(FUNIT_TWIP)) +
-			aLineDistEdit.Denormalize(aLineDistEdit.GetValue(FUNIT_TWIP)))),
-			FUNIT_TWIP);
-	if(aDistEdit.GetValue() < 0)
-		aDistEdit.SetValue(0);
-	aLineDistEdit.SetMax(aLineDistEdit.Normalize(lMaxHeight -
-			(aMaxHeightEdit.Denormalize(aMaxHeightEdit.GetValue(FUNIT_TWIP)) +
-			aDistEdit.Denormalize(aDistEdit.GetValue(FUNIT_TWIP)))),
-			FUNIT_TWIP);
-	return 0;
-}
-
-// CTOR / DTOR -----------------------------------------------------------
-
-SwFootNotePage::SwFootNotePage(Window *pParent, const SfxItemSet &rSet) :
-
-	SfxTabPage(pParent, SW_RES(TP_FOOTNOTE_PAGE), rSet),
-    aPosHeader(this, 		SW_RES(FL_FOOTNOTE_SIZE)),
-	aMaxHeightPageBtn(this, SW_RES(RB_MAXHEIGHT_PAGE)),
-	aMaxHeightBtn(this, 	SW_RES(RB_MAXHEIGHT)),
-	aMaxHeightEdit(this, 	SW_RES(ED_MAXHEIGHT)),
-	aDistLbl(this, 			SW_RES(FT_DIST)),
-	aDistEdit(this, 		SW_RES(ED_DIST)),
-
-	aLineHeader(this, 		SW_RES(FL_LINE)),
-    aLinePosLbl(this, 		SW_RES(FT_LINEPOS)),
-	aLinePosBox(this, 		SW_RES(DLB_LINEPOS)),
-	aLineTypeLbl(this, 		SW_RES(FT_LINETYPE)),
-	aLineTypeBox(this, 		SW_RES(DLB_LINETYPE)),
-	aLineWidthLbl(this, 	SW_RES(FT_LINEWIDTH)),
-	aLineWidthEdit(this, 	SW_RES(ED_LINEWIDTH)),
-	aLineDistLbl(this, 		SW_RES(FT_LINEDIST)),
-	aLineDistEdit(this, 	SW_RES(ED_LINEDIST))
-	{
-	FreeResource();
-
-	SetExchangeSupport();
-	FieldUnit aMetric = ::GetDfltMetric(sal_False);
-	SetMetric( aMaxHeightEdit,	aMetric );
-	SetMetric( aDistEdit, 		aMetric );
-	SetMetric( aLineDistEdit, 	aMetric );
-	MeasurementSystem eSys = SvtSysLocale().GetLocaleData().getMeasurementSystemEnum();
-	long nHeightValue = MEASURE_METRIC != eSys ? 1440 : 1134;
-	aMaxHeightEdit.SetValue(aMaxHeightEdit.Normalize(nHeightValue),FUNIT_TWIP);
-	aMaxHeightEdit.SetAccessibleRelationLabeledBy(&aMaxHeightBtn);
-}
-
-SwFootNotePage::~SwFootNotePage()
-{
-}
 
 
-SfxTabPage* SwFootNotePage::Create(Window *pParent, const SfxItemSet &rSet)
-{
-	return new SwFootNotePage(pParent, rSet);
-}
+
 
 
 /*--------------------------------------------------------------------
@@ -200,73 +110,17 @@ SfxTabPage* SwFootNotePage::Create(Window *pParent, const SfxItemSet &rSet)
 
 void SwFootNotePage::Reset(const SfxItemSet &rSet)
 {
-	// Falls noch kein Bsp vorhanden Init hier sonst im Activate
-	//
-	SwPageFtnInfo* pDefFtnInfo = 0;
-	const SwPageFtnInfo* pFtnInfo;
-	const SfxPoolItem* pItem = SfxTabPage::GetItem(rSet, FN_PARAM_FTN_INFO);
-	if( pItem )
-	{
-		pFtnInfo = &((const SwPageFtnInfoItem*)pItem)->GetPageFtnInfo();
-	}
 	else
 	{
 		// wenn "Standard" betaetigt wird, wird das Fussnotenitem geloescht,
 		// deswegen muss hier eine Fussnotenstruktur erzeugt werden
 		pDefFtnInfo = new SwPageFtnInfo();
 		pFtnInfo = pDefFtnInfo;
-	}
-		// Hoehe Fussnotenbereich
-	SwTwips lHeight = pFtnInfo->GetHeight();
-	if(lHeight)
-	{
 		aMaxHeightEdit.SetValue(aMaxHeightEdit.Normalize(lHeight),FUNIT_TWIP);
 		aMaxHeightBtn.Check(sal_True);
 	}
 	else
 	{
-		aMaxHeightPageBtn.Check(sal_True);
-		aMaxHeightEdit.Enable(sal_False);
-	}
-	aMaxHeightPageBtn.SetClickHdl(LINK(this,SwFootNotePage,HeightPage));
-	aMaxHeightBtn.SetClickHdl(LINK(this,SwFootNotePage,HeightMetric));
-	Link aLk = LINK(this, SwFootNotePage, HeightModify);
-	aMaxHeightEdit.SetLoseFocusHdl( aLk );
-	aDistEdit.SetLoseFocusHdl( aLk );
-	aLineDistEdit.SetLoseFocusHdl( aLk );
-
-	// Trennlinie
-	for(sal_uInt16 i = 0; i < nLineCount; ++i)
-		aLineTypeBox.InsertEntry(nLines[i]);
-
-	const sal_uInt16 nWidth = (sal_uInt16)pFtnInfo->GetLineWidth() * TWIP_TO_LBOX;
-	if ( !lcl_HasLineWidth(nWidth) )
-		aLineTypeBox.InsertEntry(nWidth);
-	aLineTypeBox.SelectEntry(nWidth);
-
-    // Position
-    aLinePosBox.SelectEntryPos( static_cast< sal_uInt16 >(pFtnInfo->GetAdj()) );
-
-		// Breite
-	Fraction aTmp( 100, 1 );
-	aTmp *= pFtnInfo->GetWidth();
-	aLineWidthEdit.SetValue( static_cast<long>(aTmp) );
-
-		// Abstand Fussnotenbereich
-	aDistEdit.SetValue(aDistEdit.Normalize(pFtnInfo->GetTopDist()),FUNIT_TWIP);
-	aLineDistEdit.SetValue(
-		aLineDistEdit.Normalize(pFtnInfo->GetBottomDist()), FUNIT_TWIP);
-	ActivatePage( rSet );
-	delete pDefFtnInfo;
-}
-
-/*--------------------------------------------------------------------
-	Beschreibung:	Attribute in den Set stopfen bei OK
- --------------------------------------------------------------------*/
-
-
-sal_Bool SwFootNotePage::FillItemSet(SfxItemSet &rSet)
-{
 	SwPageFtnInfoItem aItem((const SwPageFtnInfoItem&)GetItemSet().Get(FN_PARAM_FTN_INFO));
 
 	// Das ist das Original
@@ -318,15 +172,6 @@ void SwFootNotePage::ActivatePage(const SfxItemSet& rSet)
 
 		if ( rHeaderOn.GetValue() )
 		{
-            const SvxSizeItem& rSizeItem =
-				(const SvxSizeItem&)rHeaderSet.Get(rSet.GetPool()->GetWhich(SID_ATTR_PAGE_SIZE));
-            lMaxHeight -= rSizeItem.GetSize().Height();
-		}
-	}
-
-	if( SFX_ITEM_SET == rSet.GetItemState( rSet.GetPool()->GetWhich( SID_ATTR_PAGE_FOOTERSET),
-			sal_False, &pItem ) )
-	{
 		const SfxItemSet& rFooterSet = ((SvxSetItem*)pItem)->GetItemSet();
 		const SfxBoolItem& rFooterOn =
 			(const SfxBoolItem&)rFooterSet.Get( SID_ATTR_PAGE_ON );

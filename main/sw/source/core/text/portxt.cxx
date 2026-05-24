@@ -858,56 +858,6 @@ SwHolePortion::SwHolePortion( const SwTxtPortion &rPor )
     SetWhichPor( POR_HOLE );
 }
 
-SwLinePortion *SwHolePortion::Compress() { return this; }
-
-/*************************************************************************
- *               virtual SwHolePortion::Paint()
- *************************************************************************/
-
-
-
-void SwHolePortion::Paint( const SwTxtPaintInfo &rInf ) const
-{
-    if( !rInf.GetOut() )
-        return;
-
-    // #i16816# export stuff only needed for tagged pdf support
-    const vcl::PDFExtOutDevData* pPDFExt = dynamic_cast<const vcl::PDFExtOutDevData*>( rInf.GetOut()->GetExtOutDevData() );
-    if( !pPDFExt || !pPDFExt->GetIsExportTaggedPDF())
-        return;
-
-    // #i68503# the hole must have no decoration for a consistent visual appearance
-    const SwFont* pOrigFont = rInf.GetFont();
-    SwFont* pHoleFont = NULL;
-    SwFontSave* pFontSave = NULL;
-    if( pOrigFont->GetUnderline() != UNDERLINE_NONE
-    ||  pOrigFont->GetOverline() != UNDERLINE_NONE
-    ||  pOrigFont->GetStrikeout() != STRIKEOUT_NONE )
-    {
-        pHoleFont = new SwFont( *pOrigFont );
-        pHoleFont->SetUnderline( UNDERLINE_NONE );
-        pHoleFont->SetOverline( UNDERLINE_NONE );
-        pHoleFont->SetStrikeout( STRIKEOUT_NONE );
-        pFontSave = new SwFontSave( rInf, pHoleFont );
-    }
-
-    const XubString aTxt( ' ' );
-    rInf.DrawText( aTxt, *this, 0, 1, false );
-
-    delete pFontSave;
-    delete pHoleFont;
-}
-
-/*************************************************************************
- *                 virtual SwHolePortion::Format()
- *************************************************************************/
-
-
-
-sal_Bool SwHolePortion::Format( SwTxtFormatInfo &rInf )
-{
-    return rInf.IsFull() || rInf.X() >= rInf.Width();
-}
 
 /*************************************************************************
  *              virtual SwHolePortion::HandlePortion()

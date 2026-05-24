@@ -74,23 +74,10 @@ class _HTMLAttrContext_SaveDoc
 
 public:
 
-	_HTMLAttrContext_SaveDoc() :
-		pPos( 0 ), pAttrTab( 0 ),
-		nContextStMin( USHRT_MAX ), nContextStAttrMin( USHRT_MAX ),
-		bStripTrailingPara( sal_False ), bKeepNumRules( sal_False ),
-		bPopStack( sal_False ),
-		bFixHeaderDist( sal_False ), bFixFooterDist( sal_False )
-	{}
-
-	~_HTMLAttrContext_SaveDoc() { delete pPos; delete pAttrTab; }
-
-	// Die Position gehoert uns, muss also angelegt und zerstoert werden
-	void SetPos( const SwPosition& rPos ) { pPos = new SwPosition(rPos); }
 	const SwPosition *GetPos() const { return pPos; }
 
 	// Der Index gehoert uns nicht. Kein Anlgen und Zerstoeren.
 	void SetNumInfo( const SwHTMLNumRuleInfo& rInf ) { aNumRuleInfo.Set(rInf); }
-	const SwHTMLNumRuleInfo& GetNumInfo() const { return aNumRuleInfo; }
 
 	_HTMLAttrTable *GetAttrTab( sal_Bool bCreate= sal_False );
 
@@ -98,10 +85,8 @@ public:
 	sal_uInt16 GetContextStMin() const { return nContextStMin; }
 
 	void SetContextStAttrMin( sal_uInt16 nMin ) { nContextStAttrMin = nMin; }
-	sal_uInt16 GetContextStAttrMin() const { return nContextStAttrMin; }
 
 	void SetStripTrailingPara( sal_Bool bSet ) { bStripTrailingPara = bSet; }
-	sal_Bool GetStripTrailingPara() const { return bStripTrailingPara; }
 
 	void SetKeepNumRules( sal_Bool bSet ) { bKeepNumRules = bSet; }
 	sal_Bool GetKeepNumRules() const { return bKeepNumRules; }
@@ -113,188 +98,14 @@ public:
 	sal_Bool GetFixFooterDist() const { return bFixFooterDist; }
 };
 
-_HTMLAttrTable *_HTMLAttrContext_SaveDoc::GetAttrTab( sal_Bool bCreate )
-{
-	if( !pAttrTab && bCreate )
-	{
-		pAttrTab = new _HTMLAttrTable;
-		memset( pAttrTab, 0, sizeof( _HTMLAttrTable ));
-	}
-	return pAttrTab;
-}
 
 /* */
 
-_HTMLAttrContext_SaveDoc *_HTMLAttrContext::GetSaveDocContext( sal_Bool bCreate )
-{
-	if( !pSaveDocContext && bCreate )
-		pSaveDocContext = new _HTMLAttrContext_SaveDoc;
-
-	return pSaveDocContext;
-}
 
 void _HTMLAttrContext::ClearSaveDocContext()
 {
 	delete pSaveDocContext;
 	pSaveDocContext = 0;
-}
-
-/* */
-
-void SwHTMLParser::SplitAttrTab( const SwPosition& rNewPos )
-{
-	// Hier darf es keine vorlauefigen Absatz-Attribute geben, den die
-	// koennten jetzt gesetzt werden und dann sind die Zeiger ungueltig!!!
-	ASSERT( !aParaAttrs.Count(),
-		"Hoechste Gefahr: Es gibt noch nicht-endgueltige Absatz-Attribute" );
-	if( aParaAttrs.Count() )
-		aParaAttrs.Remove( 0, aParaAttrs.Count() );
-
-	const SwNodeIndex* pOldEndPara = &pPam->GetPoint()->nNode;
-	xub_StrLen nOldEndCnt = pPam->GetPoint()->nContent.GetIndex();
-
-	const SwNodeIndex& rNewSttPara = rNewPos.nNode;
-	xub_StrLen nNewSttCnt = rNewPos.nContent.GetIndex();
-
-	sal_Bool bMoveBack = sal_False;
-
-	// alle noch offenen Attribute beenden und hinter der Tabelle
-	// neu aufspannen
-	_HTMLAttr** pTbl = (_HTMLAttr**)&aAttrTab;
-	for( sal_uInt16 nCnt = sizeof( _HTMLAttrTable ) / sizeof( _HTMLAttr* );
-			nCnt--; ++pTbl )
-	{
-		_HTMLAttr *pAttr = *pTbl;
-		while( pAttr )
-		{
-			_HTMLAttr *pNext = pAttr->GetNext();
-			_HTMLAttr *pPrev = pAttr->GetPrev();
-
-			sal_uInt16 nWhich = pAttr->pItem->Which();
-			if( !nOldEndCnt && RES_PARATR_BEGIN <= nWhich &&
-				pAttr->GetSttParaIdx() < pOldEndPara->GetIndex() )
-			{
-				// Das Attribut muss eine Content-Position weiter vorne
-				// beendet werden
-				if( !bMoveBack )
-				{
-					bMoveBack = pPam->Move( fnMoveBackward );
-					nOldEndCnt = pPam->GetPoint()->nContent.GetIndex();
-				}
-			}
-			else if( bMoveBack )
-			{
-				pPam->Move( fnMoveForward );
-				nOldEndCnt = pPam->GetPoint()->nContent.GetIndex();
-			}
-
-			if( (RES_PARATR_BEGIN <= nWhich && bMoveBack) ||
-				pAttr->GetSttParaIdx() < pOldEndPara->GetIndex() ||
-				(pAttr->GetSttPara() == *pOldEndPara &&
-				 pAttr->GetSttCnt() != nOldEndCnt) )
-			{
-				// Das Attribut muss gesetzt werden. Da wir
-				// das Original noch brauchen, weil Zeiger auf das Attribut
-				// noch in den Kontexten existieren, muessen wir es clonen.
-				// Die Next-Liste geht dabei verloren, aber die
-				// Previous-Liste bleibt erhalten
-				_HTMLAttr *pSetAttr = pAttr->Clone( *pOldEndPara, nOldEndCnt );
-
-				if( pNext )
-					pNext->InsertPrev( pSetAttr );
-				else
-				{
-					sal_uInt16 nTmp =
-						pSetAttr->bInsAtStart ? 0 : aSetAttrTab.Count();
-					aSetAttrTab.Insert( pSetAttr, nTmp );
-				}
-			}
-			else if( pPrev )
-			{
-				// Wenn das Attribut nicht gesetzt vor der Tabelle
-				// gesetzt werden muss, muessen der Previous-Attribute
-				// trotzdem gesetzt werden.
-				if( pNext )
-					pNext->InsertPrev( pPrev );
-				else
-				{
-					sal_uInt16 nTmp = pPrev->bInsAtStart ? 0 : aSetAttrTab.Count();
-					aSetAttrTab.Insert( pPrev, nTmp );
-				}
-			}
-
-			// den Start des Attributs neu setzen
-			pAttr->nSttPara = rNewSttPara;
-			pAttr->nEndPara = rNewSttPara;
-			pAttr->nSttCntnt = nNewSttCnt;
-			pAttr->nEndCntnt = nNewSttCnt;
-			pAttr->pPrev = 0;
-
-			pAttr = pNext;
-		}
-	}
-
-	if( bMoveBack )
-		pPam->Move( fnMoveForward );
-
-}
-
-void SwHTMLParser::SaveDocContext( _HTMLAttrContext *pCntxt,
-								   sal_uInt16 nFlags,
-								   const SwPosition *pNewPos )
-{
-	_HTMLAttrContext_SaveDoc *pSave = pCntxt->GetSaveDocContext( sal_True );
-	pSave->SetStripTrailingPara( (HTML_CNTXT_STRIP_PARA & nFlags) != 0 );
-	pSave->SetKeepNumRules( (HTML_CNTXT_KEEP_NUMRULE & nFlags) != 0 );
-	pSave->SetFixHeaderDist( (HTML_CNTXT_HEADER_DIST & nFlags) != 0 );
-	pSave->SetFixFooterDist( (HTML_CNTXT_FOOTER_DIST & nFlags) != 0 );
-
-	if( pNewPos )
-	{
-		// Wenn der PaM an eine andere Position gesetzt wird, muss
-		// die Numerierung gerettet werden..
-		if( !pSave->GetKeepNumRules() )
-		{
-			// Die Numerierung soll nicht beibehalten werden. Also muss
-			// der aktuelle Zustand gerettet und die Numerierung
-			// anschliessend ausgeschaltet werden.
-			pSave->SetNumInfo( GetNumInfo() );
-			GetNumInfo().Clear();
-		}
-
-		if( (HTML_CNTXT_KEEP_ATTRS & nFlags) != 0 )
-		{
-			// Attribute an aktueller Position beenden und an neuer neu anfangen
-			SplitAttrTab( *pNewPos );
-		}
-		else
-		{
-			_HTMLAttrTable *pSaveAttrTab = pSave->GetAttrTab( sal_True );
-			SaveAttrTab( *pSaveAttrTab );
-		}
-
-
-		pSave->SetPos( *pPam->GetPoint() );
-		*pPam->GetPoint() = *pNewPos;
-	}
-
-	// Mit dem Setzen von nContextStMin koennen automatisch auch
-	// keine gerade offenen Listen (DL/OL/UL) mehr beendet werden.
-	if( (HTML_CNTXT_PROTECT_STACK & nFlags) != 0  )
-	{
-		pSave->SetContextStMin( nContextStMin );
-		nContextStMin = aContexts.Count();
-
-		if( (HTML_CNTXT_KEEP_ATTRS & nFlags) == 0 )
-		{
-			pSave->SetContextStAttrMin( nContextStAttrMin );
-			nContextStAttrMin = aContexts.Count();
-		}
-	}
-}
-
-void SwHTMLParser::RestoreDocContext( _HTMLAttrContext *pCntxt )
-{
 	_HTMLAttrContext_SaveDoc *pSave = pCntxt->GetSaveDocContext();
 	if( !pSave )
 		return;
@@ -739,10 +550,3 @@ void SwHTMLParser::SplitPREListingXMP( _HTMLAttrContext *pCntxt )
 	FinishPREListingXMP();
 }
 
-SfxItemSet *_HTMLAttrContext::GetFrmItemSet( SwDoc *pCreateDoc )
-{
-	if( !pFrmItemSet && pCreateDoc )
-		pFrmItemSet = new SfxItemSet( pCreateDoc->GetAttrPool(),
-						RES_FRMATR_BEGIN, RES_FRMATR_END-1 );
-	return pFrmItemSet;
-}

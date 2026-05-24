@@ -184,53 +184,7 @@ void SAL_CALL SwXTextDefaults::removeVetoableChangeListener( const OUString& /*r
 }
 
 
-// XPropertyState
-PropertyState SAL_CALL SwXTextDefaults::getPropertyState( const OUString& rPropertyName )
-        throw(UnknownPropertyException, RuntimeException)
-{
-    vos::OGuard aGuard( Application::GetSolarMutex());
-    PropertyState eRet = PropertyState_DIRECT_VALUE;
-    if (!m_pDoc)
-        throw RuntimeException();
-    const SfxItemPropertySimpleEntry *pMap = m_pPropSet->getPropertyMap()->getByName( rPropertyName );
-    if (!pMap)
-        throw UnknownPropertyException(OUString ( RTL_CONSTASCII_USTRINGPARAM ( "Unknown property: " ) ) + rPropertyName, static_cast < cppu::OWeakObject * > ( this ) );
 
-    const SfxPoolItem& rItem = m_pDoc->GetDefault(pMap->nWID);
-    if (IsStaticDefaultItem ( &rItem ) )
-    	eRet = PropertyState_DEFAULT_VALUE;
-    return eRet;
-}
-
-
-Sequence< PropertyState > SAL_CALL SwXTextDefaults::getPropertyStates( const Sequence< OUString >& rPropertyNames )
-        throw(UnknownPropertyException, RuntimeException)
-{
-    const sal_Int32 nCount = rPropertyNames.getLength();
-    const OUString * pNames = rPropertyNames.getConstArray();
-    Sequence < PropertyState > aRet ( nCount );
-    PropertyState *pState = aRet.getArray();
-
-    for ( sal_Int32 nIndex = 0; nIndex < nCount; nIndex++)
-        pState[nIndex] = getPropertyState( pNames[nIndex] );
-
-    return aRet;
-}
-
-
-void SAL_CALL SwXTextDefaults::setPropertyToDefault( const OUString& rPropertyName )
-        throw(UnknownPropertyException, RuntimeException)
-{
-    if (!m_pDoc)
-        throw RuntimeException();
-    const SfxItemPropertySimpleEntry *pMap = m_pPropSet->getPropertyMap()->getByName( rPropertyName );
-    if (!pMap)
-        throw UnknownPropertyException(OUString ( RTL_CONSTASCII_USTRINGPARAM ( "Unknown property: " ) ) + rPropertyName, static_cast < cppu::OWeakObject * > ( this ) );
-    if ( pMap->nFlags & PropertyAttribute::READONLY)
-        throw RuntimeException( OUString ( RTL_CONSTASCII_USTRINGPARAM ( "setPropertyToDefault: property is read-only: " ) ) + rPropertyName, static_cast < cppu::OWeakObject * > ( this ) );
-    SfxItemPool& rSet (m_pDoc->GetAttrPool());
-    rSet.ResetPoolDefaultItem ( pMap->nWID );
-}
 
 
 Any SAL_CALL SwXTextDefaults::getPropertyDefault( const OUString& rPropertyName )

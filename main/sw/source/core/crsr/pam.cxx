@@ -51,32 +51,7 @@
 #include <IMark.hxx>
 #include <hints.hxx>
 
-// fuer den dummen ?MSC-? Compiler
-inline xub_StrLen GetSttOrEnd( sal_Bool bCondition, const SwCntntNode& rNd )
-{
-    return bCondition ? 0 : rNd.Len();
-}
 
-/*************************************************************************
-|*
-|*  SwPosition
-|*
-|*  Beschreibung        PAM.DOC
-|*  Ersterstellung      VB  4.3.91
-|*  Letzte Aenderung    VB  4.3.91
-|*
-*************************************************************************/
-
-
-SwPosition::SwPosition( const SwNodeIndex & rNodeIndex, const SwIndex & rCntnt )
-    : nNode( rNodeIndex ), nContent( rCntnt )
-{
-}
-
-SwPosition::SwPosition( const SwNodeIndex & rNodeIndex )
-    : nNode( rNodeIndex ), nContent( nNode.GetNode().GetCntntNode() )
-{
-}
 
 SwPosition::SwPosition( const SwNode& rNode )
     : nNode( rNode ), nContent( nNode.GetNode().GetCntntNode() )
@@ -157,31 +132,11 @@ sal_Bool SwPosition::operator!=(const SwPosition &rPos) const
     return ( nContent != rPos.nContent );
 }
 
-SwDoc * SwPosition::GetDoc() const
-{
-    return nNode.GetNode().GetDoc();
-}
 
 SwComparePosition ComparePosition(
             const SwPosition& rStt1, const SwPosition& rEnd1,
             const SwPosition& rStt2, const SwPosition& rEnd2 )
 {
-    SwComparePosition nRet;
-    if( rStt1 < rStt2 )
-    {
-        if( rEnd1 > rStt2 )
-        {
-            if( rEnd1 >= rEnd2 )
-                nRet = POS_OUTSIDE;
-            else
-                nRet = POS_OVERLAP_BEFORE;
-
-        }
-        else if( rEnd1 == rStt2 )
-            nRet = POS_COLLIDE_END;
-        else
-            nRet = POS_BEFORE;
-    }
     else if( rEnd2 > rStt1 )
     {
         if( rEnd2 >= rEnd1 )
@@ -197,19 +152,6 @@ SwComparePosition ComparePosition(
                 nRet = POS_OUTSIDE;
             else
                 nRet = POS_OVERLAP_BEHIND;
-        }
-    }
-    else if( rEnd2 == rStt1 )
-        nRet = POS_COLLIDE_START;
-    else
-        nRet = POS_BEHIND;
-    return nRet;
-}
-
-SwComparePosition ComparePosition(
-            const unsigned long nStt1, const unsigned long nEnd1,
-            const unsigned long nStt2, const unsigned long nEnd2 )
-{
     SwComparePosition nRet;
     if( nStt1 < nStt2 )
     {
@@ -614,17 +556,6 @@ SwPaM* SwPaM::MakeRegion( SwMoveFn fnMove, const SwPaM * pOrigRg )
     return pPam;
 }
 
-SwPaM & SwPaM::Normalize(sal_Bool bPointFirst)
-{
-    if (HasMark())
-        if ( ( bPointFirst && *m_pPoint > *m_pMark) ||
-             (!bPointFirst && *m_pPoint < *m_pMark) )
-        {
-            Exchange();
-        }
-
-    return *this;
-}
 
 sal_uInt16 SwPaM::GetPageNum( sal_Bool bAtPoint, const Point* pLayPos )
 {
@@ -634,18 +565,6 @@ sal_uInt16 SwPaM::GetPageNum( sal_Bool bAtPoint, const Point* pLayPos )
     const SwPageFrm *pPg;
     const SwCntntNode *pNd ;
     const SwPosition* pPos = bAtPoint ? m_pPoint : m_pMark;
-
-    if( 0 != ( pNd = pPos->nNode.GetNode().GetCntntNode() ) &&
-        0 != ( pCFrm = pNd->getLayoutFrm( pNd->GetDoc()->GetCurrentLayout(), pLayPos, pPos, sal_False )) &&
-        0 != ( pPg = pCFrm->FindPageFrm() ))
-        return pPg->GetPhyPageNum();
-    return 0;
-}
-
-// --> FME 2004-06-29 #114856# Formular view
-// See also SwCrsrShell::IsCrsrReadonly()
-const SwFrm* lcl_FindEditInReadonlyFrm( const SwFrm& rFrm )
-{
     const SwFrm* pRet = 0;
 
     const SwFlyFrm* pFly;
@@ -677,11 +596,6 @@ sal_Bool SwPaM::HasReadonlySel( const bool bFormView ) const
 
     const SwCntntNode* pNd = GetPoint()->nNode.GetNode().GetCntntNode();
     const SwCntntFrm *pFrm = NULL;
-    if ( pNd != NULL )
-    {
-        Point aTmpPt;
-        pFrm = pNd->getLayoutFrm( pNd->GetDoc()->GetCurrentLayout(), &aTmpPt, GetPoint(), sal_False );
-    }
 
     // Will be set if point are inside edit-in-readonly environment
     const SwFrm* pPointEditInReadonlyFrm = NULL;
@@ -933,39 +847,10 @@ SwCntntNode* GetNode( SwPaM & rPam, sal_Bool& rbFirst, SwMoveFn fnMove,
 // hier folgen die Move-Methoden ( Foward, Backward; Content, Node, Doc )
 
 
-void GoStartDoc( SwPosition * pPos )
-{
-    SwNodes& rNodes = pPos->nNode.GetNodes();
-    pPos->nNode = *rNodes.GetEndOfContent().StartOfSectionNode();
-    // es muss immer ein ContentNode gefunden werden !!
-    SwCntntNode* pCNd = rNodes.GoNext( &pPos->nNode );
-    if( pCNd )
-        pCNd->MakeStartIndex( &pPos->nContent );
-}
 
 
-void GoEndDoc( SwPosition * pPos )
-{
-    SwNodes& rNodes = pPos->nNode.GetNodes();
-    pPos->nNode = rNodes.GetEndOfContent();
-    SwCntntNode* pCNd = GoPreviousNds( &pPos->nNode, sal_True );
-    if( pCNd )
-        pCNd->MakeEndIndex( &pPos->nContent );
-}
 
 
-void GoStartSection( SwPosition * pPos )
-{
-    // springe zum Anfang der Section
-    SwNodes& rNodes = pPos->nNode.GetNodes();
-    sal_uInt16 nLevel = rNodes.GetSectionLevel( pPos->nNode );
-    if( pPos->nNode < rNodes.GetEndOfContent().StartOfSectionIndex() )
-        nLevel--;
-    do { rNodes.GoStartOfSection( &pPos->nNode ); } while( nLevel-- );
-
-    // steht jetzt schon auf einem CntntNode
-    pPos->nNode.GetNode().GetCntntNode()->MakeStartIndex( &pPos->nContent );
-}
 
 // gehe an das Ende der akt. Grund-Section
 
@@ -982,153 +867,7 @@ void GoEndSection( SwPosition * pPos )
     // steht jetzt auf einem EndNode, also zum vorherigen CntntNode
     if( GoPreviousNds( &pPos->nNode, sal_True ) )
         pPos->nNode.GetNode().GetCntntNode()->MakeEndIndex( &pPos->nContent );
-}
-
-
-
-sal_Bool GoInDoc( SwPaM & rPam, SwMoveFn fnMove )
-{
-    (*fnMove->fnDoc)( rPam.GetPoint() );
-    return sal_True;
-}
-
-
-sal_Bool GoInSection( SwPaM & rPam, SwMoveFn fnMove )
-{
-    (*fnMove->fnSections)( (SwPosition*)rPam.GetPoint() );
-    return sal_True;
-}
-
-
-sal_Bool GoInNode( SwPaM & rPam, SwMoveFn fnMove )
-{
     SwCntntNode *pNd = (*fnMove->fnNds)( &rPam.GetPoint()->nNode, sal_True );
-    if( pNd )
-        rPam.GetPoint()->nContent.Assign( pNd,
-                        ::GetSttOrEnd( fnMove == fnMoveForward, *pNd ) );
-    return 0 != pNd;
-}
-
-
-sal_Bool GoInCntnt( SwPaM & rPam, SwMoveFn fnMove )
-{
-    if( (*fnMove->fnNd)( &rPam.GetPoint()->nNode.GetNode(),
-                        &rPam.GetPoint()->nContent, CRSR_SKIP_CHARS ))
-        return sal_True;
-    return GoInNode( rPam, fnMove );
-}
-
-sal_Bool GoInCntntCells( SwPaM & rPam, SwMoveFn fnMove )
-{
-    if( (*fnMove->fnNd)( &rPam.GetPoint()->nNode.GetNode(),
-                         &rPam.GetPoint()->nContent, CRSR_SKIP_CELLS ))
-        return sal_True;
-    return GoInNode( rPam, fnMove );
-}
-
-sal_Bool GoInCntntSkipHidden( SwPaM & rPam, SwMoveFn fnMove )
-{
-    if( (*fnMove->fnNd)( &rPam.GetPoint()->nNode.GetNode(),
-                        &rPam.GetPoint()->nContent, CRSR_SKIP_CHARS | CRSR_SKIP_HIDDEN ) )
-        return sal_True;
-    return GoInNode( rPam, fnMove );
-}
-
-sal_Bool GoInCntntCellsSkipHidden( SwPaM & rPam, SwMoveFn fnMove )
-{
-    if( (*fnMove->fnNd)( &rPam.GetPoint()->nNode.GetNode(),
-                         &rPam.GetPoint()->nContent, CRSR_SKIP_CELLS | CRSR_SKIP_HIDDEN ) )
-        return sal_True;
-    return GoInNode( rPam, fnMove );
-}
-
-
-
-// --------- Funktionsdefinitionen fuer die SwCrsrShell --------------
-
-
-sal_Bool GoPrevPara( SwPaM & rPam, SwPosPara aPosPara )
-{
-    if( rPam.Move( fnMoveBackward, fnGoNode ) )
-    {
-        // steht immer auf einem ContentNode !
-        SwPosition& rPos = *rPam.GetPoint();
-        SwCntntNode * pNd = rPos.nNode.GetNode().GetCntntNode();
-        rPos.nContent.Assign( pNd,
-                            ::GetSttOrEnd( aPosPara == fnMoveForward, *pNd ) );
-        return sal_True;
-    }
-    return sal_False;
-}
-
-
-sal_Bool GoCurrPara( SwPaM & rPam, SwPosPara aPosPara )
-{
-    SwPosition& rPos = *rPam.GetPoint();
-    SwCntntNode * pNd = rPos.nNode.GetNode().GetCntntNode();
-    if( pNd )
-    {
-        xub_StrLen nOld = rPos.nContent.GetIndex(),
-                   nNew = aPosPara == fnMoveForward ? 0 : pNd->Len();
-        // stand er schon auf dem Anfang/Ende dann zum naechsten/vorherigen
-        if( nOld != nNew )
-        {
-            rPos.nContent.Assign( pNd, nNew );
-            return sal_True;
-        }
-    }
-    // den Node noch etwas bewegen ( auf den naechsten/vorh. CntntNode)
-    if( ( aPosPara==fnParaStart && 0 != ( pNd =
-            GoPreviousNds( &rPos.nNode, sal_True ))) ||
-        ( aPosPara==fnParaEnd && 0 != ( pNd =
-            GoNextNds( &rPos.nNode, sal_True ))) )
-    {
-        rPos.nContent.Assign( pNd,
-                        ::GetSttOrEnd( aPosPara == fnMoveForward, *pNd ));
-        return sal_True;
-    }
-    return sal_False;
-}
-
-
-sal_Bool GoNextPara( SwPaM & rPam, SwPosPara aPosPara )
-{
-    if( rPam.Move( fnMoveForward, fnGoNode ) )
-    {
-        // steht immer auf einem ContentNode !
-        SwPosition& rPos = *rPam.GetPoint();
-        SwCntntNode * pNd = rPos.nNode.GetNode().GetCntntNode();
-        rPos.nContent.Assign( pNd,
-                        ::GetSttOrEnd( aPosPara == fnMoveForward, *pNd ) );
-        return sal_True;
-    }
-    return sal_False;
-}
-
-
-
-sal_Bool GoCurrSection( SwPaM & rPam, SwMoveFn fnMove )
-{
-    SwPosition& rPos = *rPam.GetPoint();
-    SwPosition aSavePos( rPos );        // eine Vergleichsposition
-    SwNodes& rNds = aSavePos.nNode.GetNodes();
-    (rNds.*fnMove->fnSection)( &rPos.nNode );
-    SwCntntNode *pNd;
-    if( 0 == ( pNd = rPos.nNode.GetNode().GetCntntNode()) &&
-        0 == ( pNd = (*fnMove->fnNds)( &rPos.nNode, sal_True )) )
-    {
-        rPos = aSavePos;        // Cusror nicht veraendern
-        return sal_False;
-    }
-
-    rPos.nContent.Assign( pNd,
-                        ::GetSttOrEnd( fnMove == fnMoveForward, *pNd ) );
-    return aSavePos != rPos;
-}
-
-
-sal_Bool GoNextSection( SwPaM & rPam, SwMoveFn fnMove )
-{
     SwPosition& rPos = *rPam.GetPoint();
     SwPosition aSavePos( rPos );        // eine Vergleichsposition
     SwNodes& rNds = aSavePos.nNode.GetNodes();
@@ -1143,41 +882,15 @@ sal_Bool GoNextSection( SwPaM & rPam, SwMoveFn fnMove )
     (rNds.*fnMove->fnSection)( &rPos.nNode );
     SwCntntNode *pNd = rPos.nNode.GetNode().GetCntntNode();
     rPos.nContent.Assign( pNd,
-                        ::GetSttOrEnd( fnMove == fnMoveForward, *pNd ) );
-    return sal_True;
-}
-
-
-sal_Bool GoPrevSection( SwPaM & rPam, SwMoveFn fnMove )
-{
-    SwPosition& rPos = *rPam.GetPoint();
-    SwPosition aSavePos( rPos );        // eine Vergleichsposition
-    SwNodes& rNds = aSavePos.nNode.GetNodes();
-    rNds.GoStartOfSection( &rPos.nNode );
-
-    // kein weiterer ContentNode vorhanden ?
-    if( !GoInCntnt( rPam, fnMoveBackward ))
-    {
-        rPos = aSavePos;        // Cusror nicht veraendern
-        return sal_False;
-    }
-    (rNds.*fnMove->fnSection)( &rPos.nNode );
-    SwCntntNode *pNd = rPos.nNode.GetNode().GetCntntNode();
-    rPos.nContent.Assign( pNd,
                             ::GetSttOrEnd( fnMove == fnMoveForward, *pNd ));
     return sal_True;
 }
 
-// #111827#
-String SwPaM::GetTxt() const
 {
     String aResult;
 
     SwNodeIndex aNodeIndex = Start()->nNode;
 
-    /* The first node can be the end node. A first end node must be
-       handled, too. There fore do ... while and no incrementing of
-       aNodeIndex in the first pass.
      */
     bool bFirst = true;
     do
@@ -1185,45 +898,11 @@ String SwPaM::GetTxt() const
         if (! bFirst)
         {
             aNodeIndex++;
-        }
-
-        bFirst = false;
-
-        SwTxtNode * pTxtNode = aNodeIndex.GetNode().GetTxtNode();
-
-        if (pTxtNode != NULL)
-        {
             const String & aTmpStr = pTxtNode->GetTxt();
 
             if (aNodeIndex == Start()->nNode)
             {
                 xub_StrLen nEnd;
-                if (End()->nNode == aNodeIndex)
-                    nEnd = End()->nContent.GetIndex();
-                else
-                    nEnd = aTmpStr.Len();
-
-                aResult += aTmpStr.Copy(Start()->nContent.GetIndex(),
-                                        nEnd - Start()->nContent.GetIndex()) ;
-            }
-            else if (aNodeIndex == End()->nNode)
-                aResult += aTmpStr.Copy(0, End()->nContent.GetIndex());
-            else
-                aResult += aTmpStr;
-        }
-    }
-    while (aNodeIndex != End()->nNode);
-
-    return aResult;
-}
-
-sal_Bool SwPaM::Overlap(const SwPaM & a, const SwPaM & b)
-{
-    return !(*b.End() <= *a.Start() || *a.End() <= *b.End());
-}
-
-void SwPaM::InvalidatePaM()
-{
     const SwNode *_pNd=this->GetNode();
     const SwTxtNode *_pTxtNd=(_pNd!=NULL?_pNd->GetTxtNode():NULL);
     if (_pTxtNd!=NULL)
@@ -1231,12 +910,5 @@ void SwPaM::InvalidatePaM()
         // pretent that the PaM marks inserted text to recalc the portion...
         SwInsTxt aHint( Start()->nContent.GetIndex(),
                         End()->nContent.GetIndex() - Start()->nContent.GetIndex() + 1 );
-        SwModify *_pModify=(SwModify*)_pTxtNd;
-        _pModify->ModifyNotification( 0, &aHint);
-    }
-}
-
-sal_Bool SwPaM::LessThan(const SwPaM & a, const SwPaM & b)
-{
     return (*a.Start() < *b.Start()) || (*a.Start() == *b.Start() && *a.End() < *b.End());
 }

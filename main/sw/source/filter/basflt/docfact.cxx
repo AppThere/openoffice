@@ -70,12 +70,3 @@ SwDocFac::~SwDocFac()
  ******************************************************************************/
 
 
-SwDoc *SwDocFac::GetDoc()
-{
-	if( !pDoc )
-	{
-		pDoc = new SwDoc;
-		pDoc->acquire();
-	}
-	return pDoc;
-}

@@ -171,39 +171,6 @@ SwCondCollItem::~SwCondCollItem()
 ****************************************************************************/
 
 
-SfxPoolItem*   SwCondCollItem::Clone( SfxItemPool * /*pPool*/ ) const
-{
-	return new SwCondCollItem(*this);
-}
-
-/****************************************************************************
-
-****************************************************************************/
-
-
-int SwCondCollItem::operator==( const SfxPoolItem& rItem) const
-{
-	DBG_ASSERT( SfxPoolItem::operator==(rItem), "unterschiedliche Typen" );
-	sal_Bool bReturn = sal_True;
-	for(sal_uInt16 i = 0; i < COND_COMMAND_COUNT; i++)
-		if(sStyles[i] != ((SwCondCollItem&)rItem).sStyles[i])
-		{
-			bReturn = sal_False;
-			break;
-		}
-
-	return bReturn;
-}
-
-/****************************************************************************
-
-****************************************************************************/
-
-
-const String&	SwCondCollItem::GetStyle(sal_uInt16 nPos) const
-{
-	return nPos < COND_COMMAND_COUNT ? sStyles[nPos] : aEmptyStr;
-}
 
 /****************************************************************************
 
@@ -222,7 +189,3 @@ void SwCondCollItem::SetStyle(const String* pStyle, sal_uInt16 nPos)
 ****************************************************************************/
 
 
-const CommandStruct* SwCondCollItem::GetCmds()
-{
-	return aCmds;
-}

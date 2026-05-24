@@ -146,58 +146,6 @@ using namespace nsTransferBufferType;
 
 #define DDE_TXT_ENCODING	gsl_getSystemTextEncoding()
 
-class SwTrnsfrDdeLink : public ::sfx2::SvBaseLink
-{
-	String sName;
-	::sfx2::SvLinkSourceRef refObj;
-	SwTransferable& rTrnsfr;
-	SwDocShell* pDocShell;
-	sal_uLong nOldTimeOut;
-	sal_Bool bDelBookmrk : 1;
-	sal_Bool bInDisconnect : 1;
-
-	sal_Bool FindDocShell();
-
-	using sfx2::SvBaseLink::Disconnect;
-
-protected:
-	virtual ~SwTrnsfrDdeLink();
-
-public:
-	SwTrnsfrDdeLink( SwTransferable& rTrans, SwWrtShell& rSh );
-
-	virtual void DataChanged( const String& rMimeType,
-							  const uno::Any & rValue );
-	virtual void Closed();
-
-	sal_Bool WriteData( SvStream& rStrm );
-
-	void Disconnect( sal_Bool bRemoveDataAdvise );
-};
-
-// helper class for Action and Undo enclosing
-class SwTrnsfrActionAndUndo
-{
-	SwWrtShell *pSh;
-	SwUndoId eUndoId;
-public:
-	SwTrnsfrActionAndUndo( SwWrtShell *pS, SwUndoId nId,
-						   const SwRewriter * pRewriter = 0,
-						   sal_Bool bDelSel = sal_False)
-		: pSh( pS ), eUndoId( nId )
-	{
-		pSh->StartUndo( eUndoId, pRewriter );
-		if( bDelSel )
-			pSh->DelRight();
-		pSh->StartAllAction();
-	}
-	~SwTrnsfrActionAndUndo()
-	{
-		pSh->EndUndo();
-		pSh->EndAllAction();
-	}
-};
-
 // -----------------------------------------------------------------------
 
 SwTransferable::SwTransferable( SwWrtShell& rSh )
@@ -226,78 +174,7 @@ SwTransferable::SwTransferable( SwWrtShell& rSh )
 								INetURLObject::DECODE_UNAMBIGUOUS );
 		}
 
-		PrepareOLE( aObjDesc );
-	}
-}
-
-// -----------------------------------------------------------------------
-
-SwTransferable::~SwTransferable()
-{
-	Application::GetSolarMutex().acquire();
-
-	// der DDELink braucht noch die WrtShell!
-	if( refDdeLink.Is() )
-	{
-		((SwTrnsfrDdeLink*)&refDdeLink)->Disconnect( sal_True );
-		refDdeLink.Clear();
-	}
-
-	pWrtShell = 0;
-
-	// dvo 2002-05-30, #99239#: release reference to the document so that
-	// aDocShellRef will delete it (if aDocShellRef is set). Otherwise, the OLE
-	// nodes keep references to their sub-storage when the storage is already
-	// dead.
-	delete pClpDocFac;
-
-	//JP 22.04.95: erst schließen, dann kann die Ref. auch gecleared werden,
-	//				so das die DocShell auch tatsächlich gelöscht wird!
-	if( aDocShellRef.Is() )
-	{
-		SfxObjectShell * pObj = aDocShellRef;
-		SwDocShell* pDocSh = (SwDocShell*)pObj;
-		pDocSh->DoClose();
-	}
-	aDocShellRef.Clear();
-
-	SwModule* pMod = SW_MOD();
-	if(pMod)
-	{
-		if ( pMod->pDragDrop == this )
-			pMod->pDragDrop = 0;
-		else if ( pMod->pXSelection == this )
-			pMod->pXSelection = 0;
-	}
-
-	delete pClpGraphic;
-	delete pClpBitmap;
-	delete pImageMap;
-	delete pTargetURL;
-	delete pBkmk;
-
-	eBufferType = TRNSFR_NONE;
-
-	Application::GetSolarMutex().release();
-}
-
-// -----------------------------------------------------------------------
-
-static SwDoc * lcl_GetDoc(SwDocFac & rDocFac)
-{
 	SwDoc *const pDoc = rDocFac.GetDoc();
-	ASSERT( pDoc, "Document not found" );
-	if (pDoc)
-	{
-		pDoc->SetClipBoard( true );
-	}
-	return pDoc;
-}
-
-// -----------------------------------------------------------------------
-
-void SwTransferable::ObjectReleased()
-{
 	SwModule *pMod = SW_MOD();
 	if( this == pMod->pDragDrop )
 		pMod->pDragDrop = 0;
@@ -350,20 +227,6 @@ uno::Reference < embed::XEmbeddedObject > SwTransferable::FindOLEObj( sal_Int64&
 
 // -----------------------------------------------------------------------
 
-Graphic* SwTransferable::FindOLEReplacementGraphic() const
-{
-	if( pClpDocFac )
-	{
-		SwIterator<SwCntntNode,SwFmtColl> aIter( *pClpDocFac->GetDoc()->GetDfltGrfFmtColl() );
-		for( SwCntntNode* pNd = aIter.First(); pNd; pNd = aIter.Next() )
-			if( ND_OLENODE == pNd->GetNodeType() )
-			{
-				return ((SwOLENode*)pNd)->GetGraphic();
-			}
-	}
-
-	return NULL;
-}
 
 // -----------------------------------------------------------------------
 
@@ -414,37 +277,6 @@ sal_Bool SwTransferable::GetData( const DATA_FLAVOR& rFlavor )
 			}
 		}
 
-		pClpDocFac = new SwDocFac;
-		SwDoc *const pTmpDoc = lcl_GetDoc(*pClpDocFac);
-
-		pTmpDoc->LockExpFlds(); // nie die Felder updaten - Text so belassen
-		pWrtShell->Copy( pTmpDoc );
-
-		// es wurde in der CORE eine neu angelegt (OLE-Objekte kopiert!)
-		aDocShellRef = pTmpDoc->GetTmpDocShell();
-		if( aDocShellRef.Is() )
-			SwTransferable::InitOle( aDocShellRef, *pTmpDoc );
-		pTmpDoc->SetTmpDocShell( (SfxObjectShell*)NULL );
-
-		if( nSelectionType & nsSelectionType::SEL_TXT && !pWrtShell->HasMark() )
-		{
-			SwContentAtPos aCntntAtPos( SwContentAtPos::SW_INETATTR );
-
-			Point aPos( SwEditWin::GetDDStartPosX(), SwEditWin::GetDDStartPosY());
-
-			sal_Bool bSelect = bExecuteDrag &&
-							pWrtShell->GetView().GetDocShell() &&
-							!pWrtShell->GetView().GetDocShell()->IsReadOnly();
-			if( pWrtShell->GetContentAtPos( aPos, aCntntAtPos, bSelect ) )
-			{
-				pBkmk = new INetBookmark(
-						((SwFmtINetFmt*)aCntntAtPos.aFnd.pAttr)->GetValue(),
-						aCntntAtPos.sStr );
-				eBufferType = TRNSFR_INETFLD;
-				if( bSelect )
-					pWrtShell->SelectTxtAttr( RES_TXTATR_INETFMT );
-			}
-		}
 		if( pWrtShell->IsFrmSelected() )
 		{
 			SfxItemSet aSet( pWrtShell->GetAttrPool(), RES_URL, RES_URL );
@@ -505,11 +337,6 @@ sal_Bool SwTransferable::GetData( const DATA_FLAVOR& rFlavor )
 				SwDoc *const pDoc = lcl_GetDoc(*pClpDocFac);
 				bOK = SetObject( pDoc->GetDrawModel(),
 								SWTRANSFER_OBJECTTYPE_DRAWMODEL, rFlavor );
-			}
-			break;
-
-		case SOT_FORMAT_STRING:
-		{
 			SwDoc *const pDoc = lcl_GetDoc(*pClpDocFac);
 			bOK = SetObject( pDoc, SWTRANSFER_OBJECTTYPE_STRING, rFlavor );
 		}
@@ -3657,21 +3484,6 @@ sal_Int64 SwTransferable::getSomething( const Sequence< sal_Int8 >& rId ) throw(
 	return nRet;
 }
 
-SwTransferable* SwTransferable::GetSwTransferable( const TransferableDataHelper& rData )
-{
-	SwTransferable* pSwTransferable = NULL;
-
-	uno::Reference<XUnoTunnel> xTunnel( rData.GetTransferable(), UNO_QUERY );
-	if ( xTunnel.is() )
-	{
-		sal_Int64 nHandle = xTunnel->getSomething( getUnoTunnelId() );
-		if ( nHandle )
-			pSwTransferable = (SwTransferable*) (sal_IntPtr) nHandle;
-	}
-
-	return pSwTransferable;
-
-}
 
 // -----------------------------------------------------------------------
 
@@ -3736,13 +3548,6 @@ SwTrnsfrDdeLink::~SwTrnsfrDdeLink()
 {
 	if( refObj.Is() )
 		Disconnect( sal_True );
-}
-
-// -----------------------------------------------------------------------
-
-void SwTrnsfrDdeLink::DataChanged( const String& ,
-									const uno::Any& )
-{
 	// tja das war es dann mit dem Link
 	if( !bInDisconnect )
 	{
@@ -3834,24 +3639,6 @@ void SwTrnsfrDdeLink::Disconnect( sal_Bool bRemoveDataAdvise )
 	{
 		SwDoc* pDoc = pDocShell->GetDoc();
 		::sw::UndoGuard const undoGuard(pDoc->GetIDocumentUndoRedo());
-
-		// --> OD, CD, OS 2005-11-25 #i58448#
-		Link aSavedOle2Link( pDoc->GetOle2Link() );
-		pDoc->SetOle2Link( Link() );
-		// <--
-		sal_Bool bIsModified = pDoc->IsModified();
-
-		IDocumentMarkAccess* const pMarkAccess = pDoc->getIDocumentMarkAccess();
-		// check, if DdeBookmark is already in its destruction
-		IDocumentMarkAccess::const_iterator_t ppMark = pMarkAccess->findMark(sName);
-		if ( ppMark != pMarkAccess->getAllMarksEnd() )
-		{
-			::sw::mark::DdeBookmark* const pDdeBookmark = dynamic_cast< ::sw::mark::DdeBookmark* >(ppMark->get());
-			if ( pDdeBookmark && !pDdeBookmark->IsInDestruction() )
-			{
-				pMarkAccess->deleteMark(ppMark);
-			}
-		}
 
 		if( !bIsModified )
 			pDoc->ResetModified();
