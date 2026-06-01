@@ -23,7 +23,7 @@
 
 // MARKER(update_precomp.py): autogen include statement, do not remove
 #include "precompiled_cppu.hxx"
-#include <hash_set>
+#include <unordered_map>
 #include <stdio.h>
 
 #include <osl/diagnose.h>
@@ -384,7 +384,7 @@ using namespace cppu_threadpool;
 
 struct uno_ThreadPool_Equal
 {
-	sal_Bool operator () ( const uno_ThreadPool &a , const uno_ThreadPool &b ) const
+	bool operator () ( const uno_ThreadPool &a , const uno_ThreadPool &b ) const
 		{
 			return a == b;
 		}
@@ -392,15 +392,15 @@ struct uno_ThreadPool_Equal
 
 struct uno_ThreadPool_Hash
 {
-	sal_Size operator () ( const uno_ThreadPool &a  )  const
+	size_t operator () ( const uno_ThreadPool &a  )  const
 		{
-			return (sal_Size) a;
+			return (size_t) a;
 		}
 };
 
 
 
-typedef ::std::hash_map< uno_ThreadPool, ThreadPoolHolder, uno_ThreadPool_Hash, uno_ThreadPool_Equal > ThreadpoolHashSet;
+typedef ::std::unordered_map< uno_ThreadPool, ThreadPoolHolder, uno_ThreadPool_Hash, uno_ThreadPool_Equal > ThreadpoolHashSet;
 
 static ThreadpoolHashSet *g_pThreadpoolHashSet;
 

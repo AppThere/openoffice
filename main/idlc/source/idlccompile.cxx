@@ -338,6 +338,11 @@ sal_Int32 compileFile(const OString * pathname)
         ++iter;
     }
 
+    printf("idlc: executing preprocessor: %s\n", OUStringToOString(cpp, RTL_TEXTENCODING_UTF8).getStr());
+    for (int j = 0; j < nCmdArgs; ++j) {
+        printf("  arg[%d]: %s\n", j, OUStringToOString(lCppArgs[j], RTL_TEXTENCODING_UTF8).getStr());
+    }
+
 	procError = osl_executeProcess(cpp.pData, pCmdArgs, nCmdArgs, osl_Process_WAIT,
 								   0, startDir.pData, 0, 0, &hProcess);
 

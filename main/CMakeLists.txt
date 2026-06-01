@@ -1,0 +1,13 @@
+add_subdirectory(sal)
+add_subdirectory(salhelper)
+add_subdirectory(cppu)
+add_subdirectory(store)
+add_subdirectory(registry)
+add_subdirectory(codemaker)
+add_subdirectory(ucpp)
+add_subdirectory(idlc)
+add_subdirectory(udkapi)
+add_subdirectory(cppuhelper)
+add_subdirectory(offapi)
+add_subdirectory(vcl)
+

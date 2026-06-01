@@ -99,7 +99,7 @@ public:
 		, aImplementationName( rImplementationName_ )
 		{}
 
-    virtual ~OSingleFactoryHelper();
+    virtual ~OSingleFactoryHelper() SAL_THROW( (::com::sun::star::uno::RuntimeException) );
 
 	// XInterface
 	Any SAL_CALL queryInterface( const Type & rType )
@@ -143,7 +143,7 @@ protected:
 	Sequence< OUString >			 aServiceNames;
 	OUString						 aImplementationName;
 };
-OSingleFactoryHelper::~OSingleFactoryHelper()
+OSingleFactoryHelper::~OSingleFactoryHelper() SAL_THROW( (::com::sun::star::uno::RuntimeException) )
 {
 }
 
@@ -335,7 +335,7 @@ public:
 		{
 		}
 
-	~OFactoryComponentHelper()
+	virtual ~OFactoryComponentHelper() SAL_THROW( (::com::sun::star::uno::RuntimeException) )
 	{
 		if(pModuleCount)
 			pModuleCount->release( pModuleCount);

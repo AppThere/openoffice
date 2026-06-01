@@ -20,7 +20,7 @@
  *************************************************************/
 
 
-#include <hash_map>
+#include <unordered_map>
 
 #include <osl/conditn.h>
 
@@ -37,7 +37,7 @@ namespace cppu_threadpool {
 
 	struct EqualThreadId
 	{
-		sal_Int32 operator () ( const ::rtl::ByteSequence &a , const ::rtl::ByteSequence &b ) const
+		bool operator () ( const ::rtl::ByteSequence &a , const ::rtl::ByteSequence &b ) const
 			{
 				return a == b;
 			}
@@ -45,17 +45,17 @@ namespace cppu_threadpool {
 
 	struct HashThreadId
 	{
-		sal_Int32 operator () ( const ::rtl::ByteSequence &a  )  const
+		size_t operator () ( const ::rtl::ByteSequence &a  )  const
 			{
 				if( a.getLength() >= 4 )
 				{
-					return *(sal_Int32 *)a.getConstArray();
+					return *(const sal_Int32 *)a.getConstArray();
 				}
 				return 0;
 			}
 	};
 
-	typedef	::std::hash_map
+	typedef	::std::unordered_map
 	<
 	    ByteSequence, // ThreadID
 		::std::pair < JobQueue * , JobQueue * >,

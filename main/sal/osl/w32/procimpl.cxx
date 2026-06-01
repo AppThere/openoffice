@@ -75,8 +75,7 @@ namespace /* private */
        The comparison is in upper case and returns true
        if the first of both strings is less than the
        second one. */
-    struct less_environment_variable :
-        public std::binary_function<rtl::OUString, rtl::OUString, bool>
+    struct less_environment_variable
     {
         bool operator() (const rtl::OUString& lhs, const rtl::OUString& rhs) const
         {
@@ -512,7 +511,7 @@ oslProcessError SAL_CALL osl_executeProcess_WithRedirectedIO(
 
 	startup_info.cb        = sizeof(STARTUPINFO);
 	startup_info.dwFlags   = STARTF_USESHOWWINDOW;
-	startup_info.lpDesktop = L"";
+	startup_info.lpDesktop = const_cast<LPWSTR>(L"");
 
 	/* Create pipes for redirected IO */
     HANDLE hInputRead  = NULL;

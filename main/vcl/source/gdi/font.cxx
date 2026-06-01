@@ -880,7 +880,7 @@ namespace
             GetTTGlobalFontInfo( pTTF, &aInfo );
             // most important: the family name
             if( aInfo.ufamily )
-                o_rResult.SetName( aInfo.ufamily );
+                o_rResult.SetName( reinterpret_cast<const sal_Unicode*>( aInfo.ufamily ) );
             else if( aInfo.family )
                 o_rResult.SetName( rtl::OStringToOUString( aInfo.family, RTL_TEXTENCODING_ASCII_US ) );
             // set weight
@@ -937,7 +937,7 @@ namespace
 
             // set style name
             if( aInfo.usubfamily )
-                o_rResult.SetStyleName( rtl::OUString( aInfo.usubfamily ) );
+                o_rResult.SetStyleName( rtl::OUString( reinterpret_cast<const sal_Unicode*>( aInfo.usubfamily ) ) );
             else if( aInfo.subfamily )
                 o_rResult.SetStyleName( rtl::OUString::createFromAscii( aInfo.subfamily ) );
 

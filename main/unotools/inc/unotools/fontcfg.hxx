@@ -30,8 +30,8 @@
 #include <com/sun/star/lang/XMultiServiceFactory.hpp>
 #include <com/sun/star/container/XNameAccess.hpp>
 
-#include <hash_map>
-#include <hash_set>
+#include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace com {
@@ -81,9 +81,9 @@ class UNOTOOLS_DLLPUBLIC DefaultFontConfiguration
         mutable com::sun::star::uno::Reference< com::sun::star::container::XNameAccess > xAccess;
     };
 
-    std::hash_map< com::sun::star::lang::Locale,
-                   LocaleAccess,
-                   utl::LocaleHash >
+    std::unordered_map< com::sun::star::lang::Locale,
+                        LocaleAccess,
+                        utl::LocaleHash >
             m_aConfig;
 
     rtl::OUString tryLocale( const com::sun::star::lang::Locale& rLocale, const rtl::OUString& rType ) const;
@@ -187,8 +187,8 @@ private:
 
         LocaleSubst() : bConfigRead( false ) {}
     };
-    std::hash_map< com::sun::star::lang::Locale, LocaleSubst, utl::LocaleHash > m_aSubst;
-	typedef std::hash_set< rtl::OUString, rtl::OUStringHash > UniqueSubstHash;
+    std::unordered_map< com::sun::star::lang::Locale, LocaleSubst, utl::LocaleHash > m_aSubst;
+	typedef std::unordered_set< rtl::OUString, rtl::OUStringHash > UniqueSubstHash;
 	mutable UniqueSubstHash maSubstHash;
 
 

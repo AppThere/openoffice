@@ -1911,7 +1911,7 @@ bool PrintFontManager::analyzeTrueTypeFile( PrintFont* pFont ) const
         }
 
         if( aInfo.usubfamily )
-            pFont->m_aStyleName = OUString( aInfo.usubfamily );
+            pFont->m_aStyleName = OUString( reinterpret_cast<const sal_Unicode*>( aInfo.usubfamily ) );
 
         pFont->m_nPSName = m_pAtoms->getAtom( ATOM_PSNAME, String( ByteString( aInfo.psname ), aEncoding ), sal_True );
         switch( aInfo.weight )

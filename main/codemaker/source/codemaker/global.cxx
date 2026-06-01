@@ -259,7 +259,20 @@ OUString convertToFileUrl(const OString& fileName)
 
     OUString uUrlFileName;
     OUString uFileName(fileName.getStr(), fileName.getLength(), osl_getThreadTextEncoding());
-    if ( fileName.indexOf('.') == 0 || fileName.indexOf(SEPARATOR) < 0 )
+    
+    sal_Bool isAbsolute = sal_False;
+#ifdef SAL_UNX
+    if (fileName.indexOf('/') == 0)
+        isAbsolute = sal_True;
+#else
+    if (fileName.indexOf('\\') == 0 || fileName.indexOf('/') == 0 || 
+        (fileName.getLength() >= 2 && fileName.getStr()[1] == ':'))
+    {
+        isAbsolute = sal_True;
+    }
+#endif
+
+    if ( !isAbsolute )
     {
         OUString uWorkingDir;
         if (osl_getProcessWorkingDir(&uWorkingDir.pData) != osl_Process_E_None)
@@ -340,7 +353,8 @@ void FileStream::createTempFile(const OString& sPath)
 
     sTmpPath = convertToFileUrl(sTmp);
 
-    if (osl_createTempFile(sTmpPath.pData, &m_file, &sTmpName.pData) == osl_File_E_None) {
+    oslFileError err = osl_createTempFile(sTmpPath.pData, &m_file, &sTmpName.pData);
+    if (err == osl_File_E_None) {
 #ifdef SAL_UNX
         sal_uInt64 uAttr = osl_File_Attribute_OwnWrite |
                            osl_File_Attribute_OwnRead |
@@ -355,8 +369,11 @@ void FileStream::createTempFile(const OString& sPath)
         OUString sSysTmpName;
         FileBase::getSystemPathFromFileURL(sTmpName, sSysTmpName);
         m_name = OUStringToOString(sSysTmpName, osl_getThreadTextEncoding());
-    } else
+    } else {
+        fprintf(stderr, "DEBUG: osl_createTempFile failed with error code %d for path '%s' (URL: '%s')\n",
+                (int)err, sTmp.getStr(), OUStringToOString(sTmpPath, RTL_TEXTENCODING_UTF8).getStr());
         m_file = NULL;
+    }
 }
 
 void FileStream::open(const OString& name, FileAccessMode mode)

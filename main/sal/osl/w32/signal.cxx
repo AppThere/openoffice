@@ -23,6 +23,10 @@
 #include "system.h"
 #include <tchar.h>
 
+#ifndef sntprintf
+#define sntprintf _sntprintf
+#endif
+
 #include "file_url.h"
 #include "path_helper.hxx"
 

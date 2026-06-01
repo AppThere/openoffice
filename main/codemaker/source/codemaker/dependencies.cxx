@@ -60,6 +60,9 @@ Dependencies::Dependencies(
 {
     typereg::Reader reader(manager.getTypeReader(type));
     m_valid = reader.isValid();
+    if (!m_valid) {
+        fprintf(stderr, "DEBUG: Dependencies constructor: reader.isValid() is false for type '%s'\n", type.getStr());
+    }
     if (m_valid) {
         // Not everything is checked for consistency, just things that are cheap
         // to test:
@@ -103,6 +106,7 @@ Dependencies::Dependencies(
                 }
             }
         } catch (Bad &) {
+            fprintf(stderr, "DEBUG: Dependencies constructor threw Bad for type '%s'\n", type.getStr());
             m_map.clear();
             m_valid = false;
             m_voidDependency = false;

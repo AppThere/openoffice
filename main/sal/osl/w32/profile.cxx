@@ -383,7 +383,7 @@ sal_Bool SAL_CALL osl_flushProfile(oslProfile Profile)
     }
 
 	pFile = pProfile->m_pFile;
-    if ( !( pFile != 0 && pFile->m_Handle >= 0 ) )
+    if ( !( pFile != 0 && pFile->m_Handle != INVALID_HANDLE_VALUE ) )
     {
 #ifdef TRACE_OSL_PROFILE
         OSL_TRACE("Out osl_flushProfile() [invalid file]\n");
@@ -1405,7 +1405,7 @@ static sal_Bool getLine(osl_TFile* pFile, const sal_Char *pszLine, int MaxLen)
 			 (pChr < (pFile->m_ReadBuf + sizeof(pFile->m_ReadBuf) - 1));
 			 pChr++);
 
-		Max = min(pChr - pFile->m_pReadPtr, MaxLen);
+		Max = std::min(static_cast<int>(pChr - pFile->m_pReadPtr), MaxLen);
 		memcpy(pLine, pFile->m_pReadPtr, Max);
 		MaxLen -= Max;
 		pLine  += Max;
@@ -1454,7 +1454,7 @@ static sal_Bool putLine(osl_TFile* pFile, const sal_Char *pszLine)
 	int strLen=0;
 #endif
 
-	if ( pFile == 0 || pFile->m_Handle < 0 )
+	if ( pFile == 0 || pFile->m_Handle == INVALID_HANDLE_VALUE )
     {
 		return (sal_False);
     }
@@ -2496,7 +2496,7 @@ static sal_Bool lookupProfile(const sal_Unicode *strPath, const sal_Unicode *str
 
 			if (((access(aTmpPath, 0) < 0) && (nPos != -1)) || (*strPath == 0))
 			{
-				static sal_Char *SubDirs[] = SVERSION_DIRS;
+				static const sal_Char *SubDirs[] = SVERSION_DIRS;
 
 				int i = 0;
 				pStr = aTmpPath + nPos;

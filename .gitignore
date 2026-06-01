@@ -91,3 +91,6 @@ main/winaccessibility/source/UAccCOMIDL/dlldata.c
 .venv
 # Added by code-review-graph
 .code-review-graph/
+
+# CMake Build Directory
+/build/

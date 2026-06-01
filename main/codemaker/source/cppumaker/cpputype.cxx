@@ -207,6 +207,7 @@ sal_Bool CppuType::dump(CppuOptions* pOptions)
 	throw( CannotDumpException )
 {
     if (!m_dependencies.isValid()) {
+        fprintf(stderr, "DEBUG: CppuType::dump('%s') failed: m_dependencies is invalid!\n", m_typeName.getStr());
         return false;
     }
     addSpecialDependencies();
@@ -224,7 +225,11 @@ sal_Bool CppuType::dump(CppuOptions* pOptions)
 	if (pOptions->isValid("-O"))
 		outPath = pOptions->getOption("-O");
 
-    return dumpFiles(pOptions, outPath);
+    sal_Bool res = dumpFiles(pOptions, outPath);
+    if (!res) {
+        fprintf(stderr, "DEBUG: CppuType::dump('%s') failed: dumpFiles('%s') returned false!\n", m_typeName.getStr(), outPath.getStr());
+    }
+    return res;
 }
 
 sal_Bool CppuType::dumpFile(CppuOptions* pOptions,
@@ -4221,6 +4226,7 @@ bool produceType(const OString& typeName,
     }
 
 	if (!reader.isValid()) {
+        fprintf(stderr, "DEBUG: produceType('%s') failed: reader is invalid!\n", typeName.getStr());
         return false;
     }
 
@@ -4232,6 +4238,7 @@ bool produceType(const OString& typeName,
 			{
 				InterfaceType iType(reader, typeName, typeMgr);
 				ret = iType.dump(pOptions);
+				if (!ret) fprintf(stderr, "DEBUG: InterfaceType::dump('%s') returned false!\n", typeName.getStr());
 				if (ret) generated.add(typeName);
 				iType.dumpDependedTypes(generated, pOptions);
 			}
@@ -4356,6 +4363,7 @@ bool produceType(RegistryKey& rTypeKey, bool bIsExtraType,
 
 	typereg::Reader reader(typeMgr.getTypeReader(rTypeKey));
 	if (!reader.isValid()) {
+        fprintf(stderr, "DEBUG: produceType(RegistryKey: '%s') failed: reader is invalid!\n", typeName.getStr());
         return false;
     }
 
@@ -4367,6 +4375,7 @@ bool produceType(RegistryKey& rTypeKey, bool bIsExtraType,
 			{
 				InterfaceType iType(reader, typeName, typeMgr);
 				ret = iType.dump(pOptions);
+				if (!ret) fprintf(stderr, "DEBUG: InterfaceType::dump(RegistryKey: '%s') returned false!\n", typeName.getStr());
 				if (ret) generated.add(typeName);
 				iType.dumpDependedTypes(generated, pOptions);
 			}

@@ -344,7 +344,11 @@ void ImplReadUnicodeComment( sal_uInt32 nStrmPos, SvStream& rIStm, String& rStri
 		{
 			sal_Unicode* pBuffer = rString.AllocBuffer( nStringLen );
 			while ( nStringLen-- )
-				rIStm >> *pBuffer++;
+			{
+				sal_uInt16 nVal;
+				rIStm >> nVal;
+				*pBuffer++ = nVal;
+			}
 		}
 	}
 	rIStm.Seek( nOld );

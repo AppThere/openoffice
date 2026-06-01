@@ -52,7 +52,7 @@ namespace cppu
 /** function pointer signature for getCppuType
     @internal
 */
-typedef ::com::sun::star::uno::Type const & (SAL_CALL * fptr_getCppuType)( void * ) SAL_THROW( () );
+typedef ::com::sun::star::uno::Type const & (SAL_CALL * fptr_getCppuType)( void * );
 
 /** single type + object offset
     @internal

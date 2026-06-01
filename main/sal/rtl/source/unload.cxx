@@ -27,7 +27,7 @@
 #include <rtl/alloc.h>
 #include <rtl/ustring.hxx>
 #include <osl/mutex.hxx>
-#include <hash_map>
+#include <unordered_map>
 
 #include <functional>
 #include <list>
@@ -151,8 +151,8 @@ struct hashModule
 	}
 };
 
-typedef std::hash_map<
-	const oslModule,
+typedef std::unordered_map<
+	oslModule,
 	std::pair<sal_uInt32, component_canUnloadFunc>,
 	hashModule,
 	std::equal_to<oslModule>
@@ -299,8 +299,8 @@ struct hashListener
 	}
 };
 
-typedef std::hash_map<
-	const sal_Int32,
+typedef std::unordered_map<
+	sal_Int32,
 	std::pair<rtl_unloadingListenerFunc, void*>,
 	hashListener,
 	std::equal_to<sal_Int32>

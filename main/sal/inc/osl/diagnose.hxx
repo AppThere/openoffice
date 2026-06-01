@@ -27,7 +27,7 @@
 #include "osl/interlck.h"
 #include "osl/mutex.hxx"
 #include "rtl/instance.hxx"
-#include <hash_set>
+#include <unordered_set>
 #include <functional>
 #include <typeinfo>
 
@@ -48,17 +48,17 @@ bool SAL_CALL osl_detail_ObjectRegistry_storeAddresses( char const* pName )
 
 /** @internal */
 bool SAL_CALL osl_detail_ObjectRegistry_checkObjectCount(
-    ::osl::detail::ObjectRegistryData const& rData, ::std::size_t nExpected )
+	::osl::detail::ObjectRegistryData const& rData, ::std::size_t nExpected )
     SAL_THROW_EXTERN_C();
 
 /** @internal */
 void SAL_CALL osl_detail_ObjectRegistry_registerObject(
-    ::osl::detail::ObjectRegistryData & rData, void const* pObj )
+	::osl::detail::ObjectRegistryData & rData, void const* pObj )
     SAL_THROW_EXTERN_C();
 
 /** @internal */
 void SAL_CALL osl_detail_ObjectRegistry_revokeObject(
-    ::osl::detail::ObjectRegistryData & rData, void const* pObj )
+	::osl::detail::ObjectRegistryData & rData, void const* pObj )
     SAL_THROW_EXTERN_C();
 
 /** @internal */
@@ -72,7 +72,7 @@ namespace osl {
 /// @internal
 namespace detail {
 
-struct VoidPtrHash : ::std::unary_function<void const*, ::std::size_t> {
+struct VoidPtrHash {
     ::std::size_t operator()( void const* p ) const {
         ::std::size_t const d = static_cast< ::std::size_t >(
             reinterpret_cast< ::std::ptrdiff_t >(p) );
@@ -80,7 +80,7 @@ struct VoidPtrHash : ::std::unary_function<void const*, ::std::size_t> {
     }
 };
 
-typedef ::std::hash_set<void const*, VoidPtrHash, ::std::equal_to<void const*> > VoidPointerSet;
+typedef ::std::unordered_set<void const*, VoidPtrHash, ::std::equal_to<void const*> > VoidPointerSet;
 
 struct ObjectRegistryData {
     ObjectRegistryData( ::std::type_info const& rTypeInfo )

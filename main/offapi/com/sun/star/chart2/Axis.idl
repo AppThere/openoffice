@@ -32,6 +32,7 @@
 
 #include <com/sun/star/chart2/XAxis.idl>
 #include <com/sun/star/chart2/XTitled.idl>
+#include <com/sun/star/awt/Size.idl>
 
 #include <com/sun/star/drawing/LineProperties.idl>
 #include <com/sun/star/style/CharacterProperties.idl>

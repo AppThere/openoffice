@@ -319,7 +319,13 @@ void RegistryTypeManager::freeRegistries()
 RegistryKey	RegistryTypeManager::searchTypeKey(const OString& name_, sal_Bool * pIsExtraType )
     const
 {
-    OUString name( OStringToOUString(m_pImpl->m_base + "/" + name_, RTL_TEXTENCODING_UTF8) );
+    OString fullPath;
+    if (m_pImpl->m_base.equals("/")) {
+        fullPath = name_;
+    } else {
+        fullPath = m_pImpl->m_base + "/" + name_;
+    }
+    OUString name( OStringToOUString(fullPath, RTL_TEXTENCODING_UTF8) );
 	RegistryKey key, rootKey;
 
     RegistryList::const_iterator iter = m_pImpl->m_registries.begin();

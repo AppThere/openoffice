@@ -1285,7 +1285,11 @@ void MetaTextAction::Read( SvStream& rIStm, ImplMetaReadData* pData )
 		rIStm >> nLen;
 		sal_Unicode* pBuffer = maStr.AllocBuffer( nLen );
 		while ( nLen-- )
-			rIStm >> *pBuffer++;
+		{
+			sal_uInt16 nUni;
+			rIStm >> nUni;
+			*pBuffer++ = nUni;
+		}
 	}
 }
 
@@ -1476,7 +1480,11 @@ void MetaTextArrayAction::Read( SvStream& rIStm, ImplMetaReadData* pData )
 		rIStm >> nLen;
 		sal_Unicode* pBuffer = maStr.AllocBuffer( nLen );
 		while ( nLen-- )
-			rIStm >> *pBuffer++;
+		{
+			sal_uInt16 nUni;
+			rIStm >> nUni;
+			*pBuffer++ = nUni;
+		}
 
 		if ( mnIndex + mnLen > maStr.Len() )
 		{
@@ -1583,7 +1591,11 @@ void MetaStretchTextAction::Read( SvStream& rIStm, ImplMetaReadData* pData )
 		rIStm >> nLen;
 		sal_Unicode* pBuffer = maStr.AllocBuffer( nLen );
 		while ( nLen-- )
-			rIStm >> *pBuffer++;
+		{
+			sal_uInt16 nUni;
+			rIStm >> nUni;
+			*pBuffer++ = nUni;
+		}
 	}
 }
 
@@ -1674,7 +1686,11 @@ void MetaTextRectAction::Read( SvStream& rIStm, ImplMetaReadData* pData )
 		rIStm >> nLen;
 		sal_Unicode* pBuffer = maStr.AllocBuffer( nLen );
 		while ( nLen-- )
-			rIStm >> *pBuffer++;
+		{
+			sal_uInt16 nUni;
+			rIStm >> nUni;
+			*pBuffer++ = nUni;
+		}
 	}
 }
 

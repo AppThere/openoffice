@@ -624,7 +624,7 @@ public:
                                       xub_StrLen nIndex = 0, xub_StrLen nLen = STRING_LEN,
                                       long nCharExtra = 0, sal_Bool bCellBreaking = sal_True ) const;
     xub_StrLen          GetTextBreak( const XubString& rStr, long nTextWidth,
-                                      sal_uInt16 nExtraChar, xub_StrLen& rExtraCharPos,
+                                      sal_Unicode nExtraChar, xub_StrLen& rExtraCharPos,
                                       xub_StrLen nIndex, xub_StrLen nLen,
                                       long nCharExtra = 0 ) const;
     /** Generate MetaTextActions for the text rect

@@ -394,7 +394,7 @@ IMPL_LINK( ImplWheelWindow, ImplScrollHdl, Timer*, EMPTYARG )
 			pWindow->Command( aCEvt );
 			if( aDel.IsDead() )
 				return 0;
-			mnRepaintTime = Max( Time::GetSystemTicks() - nTime, 1UL );
+			mnRepaintTime = Max( static_cast<sal_uLong>(Time::GetSystemTicks() - nTime), sal_uLong(1) );
 			ImplRecalcScrollValues();
 		}
 	}
