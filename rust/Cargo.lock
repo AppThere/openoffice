@@ -2805,6 +2805,7 @@ dependencies = [
  "i_overlay",
  "kurbo",
  "oo-base",
+ "thiserror",
 ]
 
 [[package]]

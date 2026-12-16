@@ -15,6 +15,7 @@ ported-from = ["main/basegfx"]
 oo-base.workspace = true
 kurbo.workspace = true
 i_overlay.workspace = true
+thiserror.workspace = true
 
 [lints]
 workspace = true

@@ -69,3 +69,16 @@ pub fn is_rectangle(poly: &Polygon) -> bool {
     }
     true
 }
+
+/// `B2VectorOrientation`: which way a polygon turns.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Orientation {
+    Positive,
+    Negative,
+    Neutral,
+}
+
+/// `tools::getOrientation`.
+pub fn orientation(_poly: &Polygon) -> Orientation {
+    todo!("port getOrientation")
+}

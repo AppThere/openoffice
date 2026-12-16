@@ -6,14 +6,22 @@
 //! every point, colour model conversions and gradient key stops. Each keeps AOO's numeric rules
 //! (see [`oo_base::numeric`]) so documents lay out the same way.
 
+pub mod bezier;
 pub mod color;
 pub mod keystops;
 pub mod matrix;
 pub mod polygon;
+pub mod polypolygon;
+pub mod polyrange;
+pub mod svg;
 pub mod tools;
 
+pub use bezier::CubicBezier;
 pub use color::Color;
 pub use keystops::KeyStopLerp;
 pub use kurbo::{Point, Rect, Vec2};
 pub use matrix::{Decomposition, HomMatrix};
 pub use polygon::{Continuity, Polygon};
+pub use polypolygon::PolyPolygon;
+pub use polyrange::PolyRange;
+pub use tools::Orientation;
