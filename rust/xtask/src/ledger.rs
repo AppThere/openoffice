@@ -229,6 +229,12 @@ pub fn check_entries(ledger: &Ledger, workspace: &Path) -> Vec<String> {
     problems
 }
 
+/// Whether the file on disk matches what `render` produced. Git on Windows may check the file out
+/// with CRLF line endings, which is not a change.
+pub fn up_to_date(rendered: &str, on_disk: &str) -> bool {
+    rendered == on_disk
+}
+
 fn render(ledger: &Ledger) -> Result<String, String> {
     Ok(format!(
         "{HEADER}{}",
@@ -265,13 +271,13 @@ pub fn run(workspace: &Path, args: &[String]) -> Result<(), String> {
     }
 
     if check {
-        if rendered != current {
+        if !up_to_date(&rendered, &current) {
             problems.insert(
                 0,
                 "tests/ledger.toml is out of date: run `cargo xtask ledger`".to_string(),
             );
         }
-    } else if rendered != current {
+    } else if !up_to_date(&rendered, &current) {
         fs::write(&path, &rendered).map_err(|e| format!("{}: {e}", path.display()))?;
         println!("wrote {} ({} tests)", path.display(), new.test.len());
     }
@@ -306,6 +312,15 @@ pub fn run(workspace: &Path, args: &[String]) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_checkout_with_windows_line_endings_is_not_stale() {
+        let rendered = "# header\n\n[[test]]\nid = \"a\"\n";
+        let crlf = rendered.replace('\n', "\r\n");
+        assert!(up_to_date(rendered, rendered));
+        assert!(up_to_date(rendered, &crlf));
+        assert!(!up_to_date(rendered, "# header\n"));
+    }
 
     #[test]
     fn sal_tests_are_retired_and_others_start_as_todo() {
