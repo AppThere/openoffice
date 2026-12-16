@@ -232,7 +232,7 @@ pub fn check_entries(ledger: &Ledger, workspace: &Path) -> Vec<String> {
 /// Whether the file on disk matches what `render` produced. Git on Windows may check the file out
 /// with CRLF line endings, which is not a change.
 pub fn up_to_date(rendered: &str, on_disk: &str) -> bool {
-    rendered == on_disk
+    rendered == on_disk || rendered == on_disk.replace("\r\n", "\n")
 }
 
 fn render(ledger: &Ledger) -> Result<String, String> {
