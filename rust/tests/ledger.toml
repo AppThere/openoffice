@@ -749,14 +749,14 @@ status = "todo"
 [[test]]
 id = "gtest:basegfx/basegfx2d/b2dbeziertools.adaptiveByAngle"
 source = "main/basegfx/test/basegfx2d.cxx:452"
-status = "red"
+status = "green"
 rust = "oo-geom/tests/basegfx2d.rs::b2dbeziertools_adaptive_by_angle"
 note = "AOO only plots the result and asserts true; the port checks the points lie on the curve and straight lines stay whole"
 
 [[test]]
 id = "gtest:basegfx/basegfx2d/b2dbeziertools.adaptiveByDistance"
 source = "main/basegfx/test/basegfx2d.cxx:404"
-status = "red"
+status = "green"
 rust = "oo-geom/tests/basegfx2d.rs::b2dbeziertools_adaptive_by_distance"
 note = "AOO only plots the result and asserts true; the port checks the points lie on the curve within the bound"
 
@@ -817,13 +817,13 @@ rust = "oo-geom/tests/basegfx2d.rs::b2dpolygontools_test_is_rectangle"
 [[test]]
 id = "gtest:basegfx/basegfx2d/b2dpolyrange.check"
 source = "main/basegfx/test/basegfx2d.cxx:262"
-status = "red"
+status = "green"
 rust = "oo-geom/tests/basegfx2d.rs::b2dpolyrange_check"
 
 [[test]]
 id = "gtest:basegfx/basegfx2d/b2dsvgdimpex.impex"
 source = "main/basegfx/test/basegfx2d.cxx:146"
-status = "red"
+status = "green"
 rust = "oo-geom/tests/basegfx2d.rs::b2dsvgdimpex_impex"
 
 [[test]]

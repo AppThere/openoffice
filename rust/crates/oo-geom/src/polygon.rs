@@ -18,7 +18,10 @@ pub enum Continuity {
 
 /// A polygon whose points may each carry a control vector before and after them, making the
 /// edges cubic Bézier curves.
-#[derive(Clone, Debug, Default, PartialEq)]
+///
+/// Two polygons are equal as AOO's `B2DPolygon::operator==` has it: the same closed flag, and
+/// points and control vectors equal within `fTools::equal`.
+#[derive(Clone, Debug, Default)]
 pub struct Polygon {
     points: Vec<Point>,
     /// `(prev, next)` control vectors, relative to the point; one entry per point.
@@ -29,6 +32,24 @@ pub struct Polygon {
 /// `B2DTuple::equalZero`: both components within [`oo_base::numeric::SMALL_VALUE`] of zero.
 fn vec_is_zero(v: Vec2) -> bool {
     equal_zero(v.x) && equal_zero(v.y)
+}
+
+impl PartialEq for Polygon {
+    fn eq(&self, other: &Self) -> bool {
+        let same = |a: Vec2, b: Vec2| equal(a.x, b.x) && equal(a.y, b.y);
+        self.closed == other.closed
+            && self.points.len() == other.points.len()
+            && self
+                .points
+                .iter()
+                .zip(&other.points)
+                .all(|(a, b)| same(a.to_vec2(), b.to_vec2()))
+            && self
+                .controls
+                .iter()
+                .zip(&other.controls)
+                .all(|(a, b)| same(a.0, b.0) && same(a.1, b.1))
+    }
 }
 
 impl Polygon {

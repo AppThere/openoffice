@@ -1,4 +1,6 @@
 //! `B2DPolyRange`, ported from `main/basegfx/source/range/b2dpolyrange.cxx`.
+//!
+//! So far only the list itself; the set operations AOO builds on it come with the clipper tests.
 
 use crate::tools::Orientation;
 use kurbo::Rect;
@@ -15,14 +17,24 @@ impl PolyRange {
     }
 
     pub fn count(&self) -> usize {
-        todo!("port B2DPolyRange::count")
+        self.elements.len()
     }
 
-    pub fn element(&self, _index: usize) -> (Rect, Orientation) {
-        todo!("port B2DPolyRange::getElement")
+    /// `getElement`: the rectangle and its orientation.
+    pub fn element(&self, index: usize) -> (Rect, Orientation) {
+        self.elements[index]
     }
 
-    pub fn append_element(&mut self, _rect: Rect, _orientation: Orientation) {
-        todo!("port B2DPolyRange::appendElement")
+    pub fn append_element(&mut self, rect: Rect, orientation: Orientation) {
+        self.elements.push((rect.abs(), orientation));
+    }
+
+    pub fn clear(&mut self) {
+        self.elements.clear();
+    }
+
+    /// `getBounds`: the rectangle around every element.
+    pub fn bounds(&self) -> Option<Rect> {
+        self.elements.iter().map(|&(r, _)| r).reduce(|a, b| a.union(b))
     }
 }
