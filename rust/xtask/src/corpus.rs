@@ -19,15 +19,34 @@ pub enum Kind {
 
 /// The document kind for `name`, or `None` if it is not an office document the oracle opens.
 pub fn classify(name: &str) -> Option<Kind> {
-    let _ = name;
-    None
+    let (_, ext) = name.rsplit_once('.')?;
+    Some(match ext.to_ascii_lowercase().as_str() {
+        "odt" | "ott" | "sxw" | "stw" | "doc" | "dot" | "docx" | "rtf" => Kind::Text,
+        "ods" | "ots" | "sxc" | "stc" | "xls" | "xlt" | "xlsx" => Kind::Sheet,
+        "odp" | "otp" | "sxi" | "sti" | "ppt" | "pot" | "pptx" => Kind::Presentation,
+        "odg" | "otg" | "sxd" | "std" => Kind::Drawing,
+        _ => return None,
+    })
 }
+
+/// Folder names that hold tests and their data in AOO's tree.
+const TEST_FOLDERS: &[&str] = &[
+    "qa",
+    "test",
+    "tests",
+    "testdocs",
+    "test_docs",
+    "testdocuments",
+    "document-pool",
+    "smoketestdoc",
+];
 
 /// Whether `rel` (a path from the repository root, `/`-separated) lies in one of AOO's test
 /// folders rather than among templates, examples or sources.
 pub fn in_test_folder(rel: &str) -> bool {
-    let _ = rel;
-    false
+    let parts: Vec<&str> = rel.split('/').collect();
+    let folders = &parts[..parts.len().saturating_sub(1)];
+    folders.first() == Some(&"test") || folders.iter().skip(1).any(|f| TEST_FOLDERS.contains(f))
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]

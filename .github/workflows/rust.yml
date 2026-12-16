@@ -35,6 +35,7 @@ jobs:
       - run: cargo test --workspace --doc
       - run: cargo xtask layers
       - run: cargo xtask ledger --check --summary
+      - run: cargo xtask corpus --check
 
   deny:
     runs-on: ubuntu-latest
