@@ -11,5 +11,9 @@ repository.workspace = true
 layer = 0
 ported-from = ["main/sal/inc/rtl/math.hxx", "main/basegfx/inc/basegfx/numeric/ftools.hxx"]
 
+[dependencies]
+thiserror.workspace = true
+url.workspace = true
+
 [lints]
 workspace = true

@@ -1,0 +1,18 @@
+[package]
+name = "oo-a11y"
+description = "Accessibility trees for every front end, through AccessKit."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[package.metadata.oo]
+layer = 6
+ported-from = ["main/accessibility", "main/vcl/source/window/accessibility.cxx"]
+
+[dependencies]
+accesskit.workspace = true
+
+[lints]
+workspace = true

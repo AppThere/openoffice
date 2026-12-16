@@ -14,6 +14,7 @@ ported-from = ["officecfg/registry/data/org/openoffice/Office/UI/*Commands.xcu (
 [dependencies]
 serde.workspace = true
 serde_json.workspace = true
+schemars.workspace = true
 thiserror.workspace = true
 
 [lints]

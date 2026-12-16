@@ -1,0 +1,19 @@
+[package]
+name = "oo-odf"
+description = "ODF XML read and write, keeping unknown elements and attributes."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[package.metadata.oo]
+layer = 2
+ported-from = ["main/xmloff", "main/sw/source/filter/xml", "main/sc/source/filter/xml"]
+
+[dependencies]
+quick-xml.workspace = true
+roxmltree.workspace = true
+
+[lints]
+workspace = true

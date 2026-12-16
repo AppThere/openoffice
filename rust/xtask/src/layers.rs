@@ -65,8 +65,20 @@ pub const PLANNED: &[(&str, u64)] = &[
 
 /// Planned crates that are missing or sit in another layer than the plan gives them.
 pub fn missing(planned: &[(&str, u64)], crates: &[(String, Option<u64>, Vec<String>)]) -> Vec<String> {
-    let _ = (planned, crates);
-    Vec::new()
+    let layers: std::collections::HashMap<&str, Option<u64>> = crates
+        .iter()
+        .map(|(name, layer, _)| (name.as_str(), *layer))
+        .collect();
+    planned
+        .iter()
+        .filter_map(|&(name, want)| match layers.get(name) {
+            None => Some(format!("{name} is in the plan but not in the workspace")),
+            Some(Some(have)) if *have != want => Some(format!(
+                "{name} is in layer {have}, the plan puts it in layer {want}"
+            )),
+            _ => None,
+        })
+        .collect()
 }
 
 pub fn run(workspace: &Path) -> Result<(), String> {
