@@ -854,46 +854,55 @@ rust = "oo-geom/tests/basegfxtools.rs::key_stop_lerp_test"
 id = "gtest:basegfx/boxclipper/boxclipper.getPolyPolygon"
 source = "main/basegfx/test/boxclipper.cxx:377"
 status = "todo"
+note = "AOO only dumps the results and asserts true; needs the polygon cutter (solveCrossovers); waits on the choice between porting AOO's cutter and i_overlay"
 
 [[test]]
 id = "gtest:basegfx/boxclipper/boxclipper.validatePoly"
 source = "main/basegfx/test/boxclipper.cxx:316"
 status = "todo"
+note = "needs the polygon cutter (solveCrossovers); waits on the choice between porting AOO's cutter and i_overlay"
 
 [[test]]
 id = "gtest:basegfx/boxclipper/boxclipper.verifyPoly"
 source = "main/basegfx/test/boxclipper.cxx:338"
 status = "todo"
+note = "AOO disables every check in it (RUN_OLD_FAILING_TESTS 0); needs the polygon cutter (solveCrossovers); waits on the choice between porting AOO's cutter and i_overlay"
 
 [[test]]
 id = "gtest:basegfx/clipstate/clipstate.verifyMixedClips"
 source = "main/basegfx/test/clipstate.cxx:143"
 status = "todo"
+note = "AOO disables its check (RUN_OLD_FAILING_TESTS 0); needs the polygon cutter (solveCrossovers); waits on the choice between porting AOO's cutter and i_overlay"
 
 [[test]]
 id = "gtest:basegfx/clipstate/clipstate.verifySimpleRange"
 source = "main/basegfx/test/clipstate.cxx:127"
 status = "todo"
+note = "AOO checks union and subtract only, intersect and xor are disabled; needs the polygon cutter (solveCrossovers); waits on the choice between porting AOO's cutter and i_overlay"
 
 [[test]]
 id = "gtest:basegfx/genericclipper/genericclipper.validateAnd"
 source = "main/basegfx/test/genericclipper.cxx:135"
 status = "todo"
+note = "needs the polygon cutter (solveCrossovers); waits on the choice between porting AOO's cutter and i_overlay"
 
 [[test]]
 id = "gtest:basegfx/genericclipper/genericclipper.validateDiff"
 source = "main/basegfx/test/genericclipper.cxx:141"
 status = "todo"
+note = "AOO disables it (RUN_OLD_FAILING_TESTS 0); needs the polygon cutter (solveCrossovers); waits on the choice between porting AOO's cutter and i_overlay"
 
 [[test]]
 id = "gtest:basegfx/genericclipper/genericclipper.validateOr"
 source = "main/basegfx/test/genericclipper.cxx:119"
 status = "todo"
+note = "AOO disables it (RUN_OLD_FAILING_TESTS 0); needs the polygon cutter (solveCrossovers); waits on the choice between porting AOO's cutter and i_overlay"
 
 [[test]]
 id = "gtest:basegfx/genericclipper/genericclipper.validateXor"
 source = "main/basegfx/test/genericclipper.cxx:127"
 status = "todo"
+note = "AOO disables it (RUN_OLD_FAILING_TESTS 0); needs the polygon cutter (solveCrossovers); waits on the choice between porting AOO's cutter and i_overlay"
 
 [[test]]
 id = "gtest:binaryurp/test-cache/Test.testNothingLostFromLruList"
