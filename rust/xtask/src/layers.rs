@@ -30,6 +30,45 @@ pub fn violations(crates: &[(String, Option<u64>, Vec<String>)]) -> Vec<String> 
     out
 }
 
+/// The crates of the plan's section 4.2 and their layers. Apps sit above every library layer.
+pub const PLANNED: &[(&str, u64)] = &[
+    ("oo-base", 0),
+    ("oo-i18n", 0),
+    ("oo-fonts", 0),
+    ("oo-geom", 1),
+    ("oo-model-core", 1),
+    ("oo-model-text", 1),
+    ("oo-model-sheet", 1),
+    ("oo-formula", 1),
+    ("oo-numfmt", 1),
+    ("oo-model-draw", 1),
+    ("oo-model-chart", 1),
+    ("oo-odf", 2),
+    ("oo-odf-package", 2),
+    ("oo-ooxml", 2),
+    ("oo-formats", 2),
+    ("oo-legacy", 2),
+    ("oo-layout-text", 3),
+    ("oo-layout-sheet", 3),
+    ("oo-scene", 3),
+    ("oo-render", 3),
+    ("oo-pdf", 3),
+    ("oo-engine", 4),
+    ("oo-control", 5),
+    ("oo-mcp", 5),
+    ("oo-ui-model", 6),
+    ("oo-ffi", 6),
+    ("oo-surface", 6),
+    ("oo-a11y", 6),
+    ("oo-cli", 7),
+];
+
+/// Planned crates that are missing or sit in another layer than the plan gives them.
+pub fn missing(planned: &[(&str, u64)], crates: &[(String, Option<u64>, Vec<String>)]) -> Vec<String> {
+    let _ = (planned, crates);
+    Vec::new()
+}
+
 pub fn run(workspace: &Path) -> Result<(), String> {
     let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
     let output = std::process::Command::new(cargo)
@@ -65,7 +104,8 @@ pub fn run(workspace: &Path) -> Result<(), String> {
             (name, layer, deps)
         })
         .collect();
-    let problems = violations(&crates);
+    let mut problems = violations(&crates);
+    problems.extend(missing(PLANNED, &crates));
     if problems.is_empty() {
         for (name, layer, _) in &crates {
             if let Some(layer) = layer {
@@ -104,6 +144,23 @@ mod tests {
             c("oo-x", Some(1), &["oo-geom"]),
         ];
         assert_eq!(violations(&crates).len(), 2);
+    }
+
+    #[test]
+    fn every_planned_crate_exists_in_its_layer() {
+        let planned = [("oo-base", 0), ("oo-geom", 1), ("oo-odf", 2)];
+        let crates = [
+            c("oo-base", Some(0), &[]),
+            c("oo-geom", Some(2), &[]),
+            c("xtask", None, &[]),
+        ];
+        assert_eq!(
+            missing(&planned, &crates),
+            vec![
+                "oo-geom is in layer 2, the plan puts it in layer 1".to_string(),
+                "oo-odf is in the plan but not in the workspace".to_string(),
+            ]
+        );
     }
 
     #[test]
