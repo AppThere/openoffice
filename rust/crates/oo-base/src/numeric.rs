@@ -10,22 +10,23 @@ pub const SMALL_VALUE: f64 = 0.000_000_001;
 ///
 /// As in the C++, a non-zero value is never approximately equal to `0.0`.
 pub fn approx_equal(a: f64, b: f64) -> bool {
-    todo!("port rtl::math::approxEqual")
+    const EPSILON: f64 = 1.0 / (16_777_216.0 * 16_777_216.0);
+    a == b || (a - b).abs() < a.abs() * EPSILON
 }
 
 /// `fTools::equalZero`: `|value| <= SMALL_VALUE`.
 pub fn equal_zero(value: f64) -> bool {
-    todo!("port fTools::equalZero")
+    value.abs() <= SMALL_VALUE
 }
 
 /// `fTools::equal`: the same as [`approx_equal`].
 pub fn equal(a: f64, b: f64) -> bool {
-    todo!("port fTools::equal")
+    approx_equal(a, b)
 }
 
 /// `fTools::equal(a, b, small)`: `|a - b| <= small`.
 pub fn equal_within(a: f64, b: f64, small: f64) -> bool {
-    todo!("port fTools::equal with a threshold")
+    (a - b).abs() <= small
 }
 
 #[cfg(test)]
@@ -37,7 +38,10 @@ mod tests {
     fn approx_equal_matches_rtl_math() {
         assert!(approx_equal(1.0, 1.0));
         assert!(approx_equal(0.0, 0.0));
-        assert!(!approx_equal(1e-300, 0.0), "a non-zero value is never approximately 0.0");
+        assert!(
+            !approx_equal(1e-300, 0.0),
+            "a non-zero value is never approximately 0.0"
+        );
         assert!(approx_equal(1.0, 1.0 + 2f64.powi(-50)));
         assert!(!approx_equal(1.0, 1.0 + 2f64.powi(-40)));
     }

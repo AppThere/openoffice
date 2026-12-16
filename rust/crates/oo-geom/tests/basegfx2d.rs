@@ -32,11 +32,25 @@ struct Fixture {
 /// `b2dhommatrix::SetUp`.
 fn fixture() -> Fixture {
     Fixture {
-        identity: matrix(&[(0, 0, 1.0), (0, 1, 0.0), (0, 2, 0.0), (1, 0, 0.0), (1, 1, 1.0), (1, 2, 0.0)]),
+        identity: matrix(&[
+            (0, 0, 1.0),
+            (0, 1, 0.0),
+            (0, 2, 0.0),
+            (1, 0, 0.0),
+            (1, 1, 1.0),
+            (1, 2, 0.0),
+        ]),
         scale: matrix(&[(0, 0, 2.0), (1, 1, 20.0)]),
         translate: matrix(&[(0, 2, 20.0), (1, 2, 2.0)]),
         shear: matrix(&[(0, 1, 3.0), (1, 0, 7.0), (1, 1, 22.0)]),
-        affine: matrix(&[(0, 0, 1.0), (0, 1, 2.0), (0, 2, 3.0), (1, 0, 4.0), (1, 1, 5.0), (1, 2, 6.0)]),
+        affine: matrix(&[
+            (0, 0, 1.0),
+            (0, 1, 2.0),
+            (0, 2, 3.0),
+            (1, 0, 4.0),
+            (1, 1, 5.0),
+            (1, 2, 6.0),
+        ]),
         perspective: matrix(&[
             (0, 0, 1.0),
             (0, 1, 2.0),
@@ -102,8 +116,14 @@ fn b2dhommatrix_shear() {
 #[test]
 fn b2dhommatrix_multiply() {
     let f = fixture();
-    let affine_affine =
-        matrix(&[(0, 0, 9.0), (0, 1, 12.0), (0, 2, 18.0), (1, 0, 24.0), (1, 1, 33.0), (1, 2, 48.0)]);
+    let affine_affine = matrix(&[
+        (0, 0, 9.0),
+        (0, 1, 12.0),
+        (0, 2, 18.0),
+        (1, 0, 24.0),
+        (1, 1, 33.0),
+        (1, 2, 48.0),
+    ]);
     let full = |v: [f64; 9]| {
         let mut m = HomMatrix::identity();
         for (i, x) in v.into_iter().enumerate() {
@@ -168,8 +188,15 @@ fn b2dhommatrix_decompose() {
         ("I", (-s).tan(), -r),
     ];
     for (name, shear, rot) in cases {
-        for (n, (x, y)) in [(sx, sy), (-sx, sy), (sx, -sy), (-sx, -sy)].into_iter().enumerate() {
-            assert!(decompose_compose(x, y, shear, rot), "decompose: error test {name}{}", n + 1);
+        for (n, (x, y)) in [(sx, sy), (-sx, sy), (sx, -sy), (-sx, -sy)]
+            .into_iter()
+            .enumerate()
+        {
+            assert!(
+                decompose_compose(x, y, shear, rot),
+                "decompose: error test {name}{}",
+                n + 1
+            );
         }
     }
 }
@@ -185,20 +212,44 @@ fn b2dpolygon_test_basics() {
     poly.append_bezier_segment(p(1.0, 1.0), p(2.0, 2.0), p(3.0, 3.0));
 
     assert_eq!(poly.point(0), p(3.0, 3.0), "#1 first polygon point wrong");
-    assert_eq!(poly.prev_control_point(0), p(2.0, 2.0), "#1 first control point wrong");
-    assert_eq!(poly.next_control_point(0), p(3.0, 3.0), "#1 second control point wrong");
+    assert_eq!(
+        poly.prev_control_point(0),
+        p(2.0, 2.0),
+        "#1 first control point wrong"
+    );
+    assert_eq!(
+        poly.next_control_point(0),
+        p(3.0, 3.0),
+        "#1 second control point wrong"
+    );
     assert!(!poly.is_next_control_point_used(0), "next control point not used");
 
     poly.set_next_control_point(0, p(4.0, 4.0));
-    assert_eq!(poly.next_control_point(0), p(4.0, 4.0), "#1.1 second control point wrong");
+    assert_eq!(
+        poly.next_control_point(0),
+        p(4.0, 4.0),
+        "#1.1 second control point wrong"
+    );
     assert!(poly.is_next_control_point_used(0), "next control point used");
     assert!(poly.are_control_points_used(), "areControlPointsUsed() wrong");
-    assert_eq!(poly.continuity_in_point(0), Continuity::C2, "getContinuityInPoint() wrong");
+    assert_eq!(
+        poly.continuity_in_point(0),
+        Continuity::C2,
+        "getContinuityInPoint() wrong"
+    );
 
     poly.reset_control_points();
     assert_eq!(poly.point(0), p(3.0, 3.0), "resetControlPoints() did not clear");
-    assert_eq!(poly.prev_control_point(0), p(3.0, 3.0), "resetControlPoints() did not clear");
-    assert_eq!(poly.next_control_point(0), p(3.0, 3.0), "resetControlPoints() did not clear");
+    assert_eq!(
+        poly.prev_control_point(0),
+        p(3.0, 3.0),
+        "resetControlPoints() did not clear"
+    );
+    assert_eq!(
+        poly.next_control_point(0),
+        p(3.0, 3.0),
+        "resetControlPoints() did not clear"
+    );
     assert!(!poly.are_control_points_used(), "areControlPointsUsed() wrong #2");
 
     poly.clear();
@@ -206,10 +257,26 @@ fn b2dpolygon_test_basics() {
     poly.append_bezier_segment(p(1.0, 1.0), p(2.0, 2.0), p(3.0, 3.0));
 
     assert_eq!(poly.point(0), p(0.0, 0.0), "#2 first polygon point wrong");
-    assert_eq!(poly.prev_control_point(0), p(0.0, 0.0), "#2 first control point wrong");
-    assert_eq!(poly.next_control_point(0), p(1.0, 1.0), "#2 second control point wrong");
-    assert_eq!(poly.prev_control_point(1), p(2.0, 2.0), "#2 third control point wrong");
-    assert_eq!(poly.next_control_point(1), p(3.0, 3.0), "#2 fourth control point wrong");
+    assert_eq!(
+        poly.prev_control_point(0),
+        p(0.0, 0.0),
+        "#2 first control point wrong"
+    );
+    assert_eq!(
+        poly.next_control_point(0),
+        p(1.0, 1.0),
+        "#2 second control point wrong"
+    );
+    assert_eq!(
+        poly.prev_control_point(1),
+        p(2.0, 2.0),
+        "#2 third control point wrong"
+    );
+    assert_eq!(
+        poly.next_control_point(1),
+        p(3.0, 3.0),
+        "#2 fourth control point wrong"
+    );
     assert_eq!(poly.point(1), p(3.0, 3.0), "#2 second polygon point wrong");
 }
 
@@ -229,8 +296,14 @@ fn closed(points: &[(f64, f64)], close: bool) -> Polygon {
 #[test]
 fn b2dpolygontools_test_is_rectangle() {
     let rect1 = polygon_from_rect(Rect::new(0.0, 0.0, 1.0, 1.0));
-    let rect2 = closed(&[(0.0, 0.0), (1.0, 0.0), (1.0, 0.5), (1.0, 1.0), (0.0, 1.0)], true);
-    let non_rect1 = closed(&[(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.5, 1.0), (0.5, 0.0)], true);
+    let rect2 = closed(
+        &[(0.0, 0.0), (1.0, 0.0), (1.0, 0.5), (1.0, 1.0), (0.0, 1.0)],
+        true,
+    );
+    let non_rect1 = closed(
+        &[(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.5, 1.0), (0.5, 0.0)],
+        true,
+    );
     let non_rect2 = closed(&[(0.0, 0.0), (1.0, 1.0), (1.0, 0.0), (0.0, 1.0)], true);
     let non_rect3 = closed(&[(0.0, 0.0), (1.0, 0.0), (1.0, 1.0)], true);
     let non_rect4 = closed(&[(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)], false);
@@ -240,11 +313,26 @@ fn b2dpolygontools_test_is_rectangle() {
 
     assert!(is_rectangle(&rect1), "checking rectangle-ness of rectangle 1");
     assert!(is_rectangle(&rect2), "checking rectangle-ness of rectangle 2");
-    assert!(!is_rectangle(&non_rect1), "checking non-rectangle-ness of polygon 1");
-    assert!(!is_rectangle(&non_rect2), "checking non-rectangle-ness of polygon 2");
-    assert!(!is_rectangle(&non_rect3), "checking non-rectangle-ness of polygon 3");
-    assert!(!is_rectangle(&non_rect4), "checking non-rectangle-ness of polygon 4");
-    assert!(!is_rectangle(&non_rect5), "checking non-rectangle-ness of polygon 5");
+    assert!(
+        !is_rectangle(&non_rect1),
+        "checking non-rectangle-ness of polygon 1"
+    );
+    assert!(
+        !is_rectangle(&non_rect2),
+        "checking non-rectangle-ness of polygon 2"
+    );
+    assert!(
+        !is_rectangle(&non_rect3),
+        "checking non-rectangle-ness of polygon 3"
+    );
+    assert!(
+        !is_rectangle(&non_rect4),
+        "checking non-rectangle-ness of polygon 4"
+    );
+    assert!(
+        !is_rectangle(&non_rect5),
+        "checking non-rectangle-ness of polygon 5"
+    );
 }
 
 // ---------------------------------------------------------------------------------------------

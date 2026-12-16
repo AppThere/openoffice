@@ -3,6 +3,7 @@
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
+use oo_engine::builtin::{AppContext, app_registry};
 
 #[derive(Parser)]
 #[command(name = "oo", version, about = "Headless office suite (placeholder name)")]
@@ -27,6 +28,30 @@ enum Command {
 }
 
 fn main() -> ExitCode {
-    let _cli = Cli::parse();
-    todo!("dispatch to oo-engine")
+    match run(Cli::parse()) {
+        Ok(output) => {
+            println!("{output}");
+            ExitCode::SUCCESS
+        }
+        Err(message) => {
+            eprintln!("oo: {message}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn run(cli: Cli) -> Result<String, String> {
+    let registry = app_registry();
+    let pretty = |v: &serde_json::Value| serde_json::to_string_pretty(v).expect("JSON values serialize");
+    match cli.command {
+        Command::Commands => Ok(pretty(&registry.describe())),
+        Command::Run { cmd, params } => {
+            let params: serde_json::Value =
+                serde_json::from_str(&params).map_err(|e| format!("--params is not valid JSON: {e}"))?;
+            let result = registry
+                .execute(&cmd, &mut AppContext, &params)
+                .map_err(|e| e.to_string())?;
+            Ok(pretty(&result))
+        }
+    }
 }

@@ -4,6 +4,7 @@
 //! everything kurbo already does (bounds, flattening, hit testing).
 
 use kurbo::{BezPath, Point, Vec2};
+use oo_base::numeric::{equal, equal_zero};
 
 /// How smoothly a curve passes through a point (`B2VectorContinuity`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -25,69 +26,169 @@ pub struct Polygon {
     closed: bool,
 }
 
+/// `B2DTuple::equalZero`: both components within [`oo_base::numeric::SMALL_VALUE`] of zero.
+fn vec_is_zero(v: Vec2) -> bool {
+    equal_zero(v.x) && equal_zero(v.y)
+}
+
 impl Polygon {
     pub fn new() -> Self {
         Self::default()
     }
+
     pub fn count(&self) -> usize {
-        todo!()
+        self.points.len()
     }
+
     pub fn clear(&mut self) {
-        todo!()
+        self.points.clear();
+        self.controls.clear();
+        self.closed = false;
     }
+
     pub fn append(&mut self, p: Point) {
-        todo!()
+        self.points.push(p);
+        self.controls.push((Vec2::ZERO, Vec2::ZERO));
     }
+
     pub fn point(&self, index: usize) -> Point {
-        todo!()
+        self.points[index]
     }
+
     pub fn is_closed(&self) -> bool {
-        todo!()
+        self.closed
     }
+
     pub fn set_closed(&mut self, closed: bool) {
-        todo!()
+        self.closed = closed;
     }
-    /// `appendBezierSegment(next control, prev control, point)`.
+
+    /// `appendBezierSegment(next control, prev control, point)`: a curve from the last point to
+    /// `p`. If both control points sit on their end points, this is a plain [`Polygon::append`].
     pub fn append_bezier_segment(&mut self, next_control: Point, prev_control: Point, p: Point) {
-        todo!()
+        let next = self.points.last().map_or(Vec2::ZERO, |&last| next_control - last);
+        let prev = prev_control - p;
+        if vec_is_zero(next) && vec_is_zero(prev) {
+            self.append(p);
+            return;
+        }
+        if let Some(last) = self.controls.last_mut() {
+            last.1 = next;
+        }
+        self.points.push(p);
+        self.controls.push((prev, Vec2::ZERO));
     }
+
     pub fn prev_control_point(&self, index: usize) -> Point {
-        todo!()
+        if self.are_control_points_used() {
+            self.points[index] + self.controls[index].0
+        } else {
+            self.points[index]
+        }
     }
+
     pub fn next_control_point(&self, index: usize) -> Point {
-        todo!()
+        if self.are_control_points_used() {
+            self.points[index] + self.controls[index].1
+        } else {
+            self.points[index]
+        }
     }
+
     pub fn set_prev_control_point(&mut self, index: usize, p: Point) {
-        todo!()
+        self.controls[index].0 = p - self.points[index];
     }
+
     pub fn set_next_control_point(&mut self, index: usize, p: Point) {
-        todo!()
+        self.controls[index].1 = p - self.points[index];
     }
+
     pub fn set_control_points(&mut self, index: usize, prev: Point, next: Point) {
-        todo!()
+        let point = self.points[index];
+        self.controls[index] = (prev - point, next - point);
     }
+
     pub fn reset_control_points(&mut self) {
-        todo!()
+        self.controls.fill((Vec2::ZERO, Vec2::ZERO));
     }
+
     pub fn is_prev_control_point_used(&self, index: usize) -> bool {
-        todo!()
+        !vec_is_zero(self.controls[index].0)
     }
+
     pub fn is_next_control_point_used(&self, index: usize) -> bool {
-        todo!()
+        !vec_is_zero(self.controls[index].1)
     }
+
+    /// Whether any point has a control vector, so some edge is a curve.
     pub fn are_control_points_used(&self) -> bool {
-        todo!()
+        self.controls
+            .iter()
+            .any(|&(prev, next)| !vec_is_zero(prev) || !vec_is_zero(next))
     }
+
     pub fn continuity_in_point(&self, index: usize) -> Continuity {
-        todo!()
+        let (prev, next) = self.controls[index];
+        continuity(prev, next)
     }
+
     /// The same outline as a kurbo path.
     pub fn to_bez_path(&self) -> BezPath {
-        todo!()
+        let mut path = BezPath::new();
+        let Some(&first) = self.points.first() else {
+            return path;
+        };
+        path.move_to(first);
+        let n = self.points.len();
+        let edges = if self.closed { n } else { n.saturating_sub(1) };
+        for i in 0..edges {
+            let j = (i + 1) % n;
+            if self.is_next_control_point_used(i) || self.is_prev_control_point_used(j) {
+                path.curve_to(
+                    self.points[i] + self.controls[i].1,
+                    self.points[j] + self.controls[j].0,
+                    self.points[j],
+                );
+            } else if j != 0 {
+                path.line_to(self.points[j]);
+            }
+        }
+        if self.closed {
+            path.close_path();
+        }
+        path
     }
 }
 
 /// `basegfx::getContinuity`.
 pub fn continuity(back: Vec2, forward: Vec2) -> Continuity {
-    todo!()
+    if vec_is_zero(back) || vec_is_zero(forward) {
+        return Continuity::None;
+    }
+    if equal(back.x, -forward.x) && equal(back.y, -forward.y) {
+        return Continuity::C2;
+    }
+    let parallel = equal(back.x * forward.y, back.y * forward.x);
+    if parallel && back.dot(forward) < 0.0 {
+        Continuity::C1
+    } else {
+        Continuity::None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // New: the kurbo conversion has no AOO counterpart.
+    #[test]
+    fn converts_to_a_kurbo_path() {
+        let mut poly = Polygon::new();
+        poly.append(Point::new(0.0, 0.0));
+        poly.append_bezier_segment(Point::new(1.0, 0.0), Point::new(2.0, 1.0), Point::new(2.0, 2.0));
+        poly.append(Point::new(0.0, 2.0));
+        poly.set_closed(true);
+        let svg = poly.to_bez_path().to_svg();
+        assert_eq!(svg, "M0,0 C1,0 2,1 2,2 L0,2 Z");
+    }
 }

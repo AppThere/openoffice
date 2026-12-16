@@ -44,10 +44,18 @@ fn spec(id: &'static str, uno: Option<&'static str>, run: oo_engine::RunFn<Doc>)
 
 fn registry() -> Registry<Doc> {
     let mut r = Registry::new();
-    r.register(CommandSpec { shortcut: Some("Ctrl+B"), ..spec("format.bold", Some(".uno:Bold"), toggle_bold) })
-        .unwrap();
     r.register(CommandSpec {
-        params: vec![ParamSpec { name: "text", kind: "string", required: true, help: "Text to insert" }],
+        shortcut: Some("Ctrl+B"),
+        ..spec("format.bold", Some(".uno:Bold"), toggle_bold)
+    })
+    .unwrap();
+    r.register(CommandSpec {
+        params: vec![ParamSpec {
+            name: "text",
+            kind: "string",
+            required: true,
+            help: "Text to insert",
+        }],
         ..spec("edit.insert_text", Some(".uno:InsertText"), insert_text)
     })
     .unwrap();
@@ -86,15 +94,24 @@ fn rejects_duplicate_ids_and_uno_names() {
 fn executes_by_either_name() {
     let r = registry();
     let mut doc = Doc::default();
-    assert_eq!(r.execute(".uno:Bold", &mut doc, &json!({})), Ok(json!({ "bold": true })));
-    assert_eq!(r.execute("format.bold", &mut doc, &json!({})), Ok(json!({ "bold": false })));
+    assert_eq!(
+        r.execute(".uno:Bold", &mut doc, &json!({})),
+        Ok(json!({ "bold": true }))
+    );
+    assert_eq!(
+        r.execute("format.bold", &mut doc, &json!({})),
+        Ok(json!({ "bold": false }))
+    );
 }
 
 #[test]
 fn unknown_command_is_an_error() {
     let r = registry();
     let mut doc = Doc::default();
-    assert_eq!(r.execute("nope", &mut doc, &json!({})), Err(CommandError::Unknown("nope".into())));
+    assert_eq!(
+        r.execute("nope", &mut doc, &json!({})),
+        Err(CommandError::Unknown("nope".into()))
+    );
 }
 
 #[test]
@@ -109,7 +126,10 @@ fn checks_required_params_and_types() {
         r.execute("edit.insert_text", &mut doc, &json!({ "text": 3 })),
         Err(CommandError::InvalidParams { .. })
     ));
-    assert_eq!(r.execute("edit.insert_text", &mut doc, &json!({ "text": "hi" })), Ok(json!({ "length": 2 })));
+    assert_eq!(
+        r.execute("edit.insert_text", &mut doc, &json!({ "text": "hi" })),
+        Ok(json!({ "length": 2 }))
+    );
 }
 
 #[test]
@@ -129,10 +149,15 @@ fn disabled_commands_do_not_run() {
 fn read_only_sessions_refuse_mutating_commands() {
     let mut r = registry();
     r.set_read_only(true);
-    let mut doc = Doc { text: "a b".into(), ..Doc::default() };
+    let mut doc = Doc {
+        text: "a b".into(),
+        ..Doc::default()
+    };
     assert_eq!(
         r.execute(".uno:Bold", &mut doc, &json!({})),
-        Err(CommandError::ReadOnly { id: "format.bold".into() })
+        Err(CommandError::ReadOnly {
+            id: "format.bold".into()
+        })
     );
     assert!(!doc.bold);
     assert_eq!(r.execute("tools.word_count", &mut doc, &json!({})), Ok(json!(2)));
@@ -155,7 +180,10 @@ fn describe_lists_every_command_in_id_order() {
             "mutates": true,
         })
     );
-    assert_eq!(list[0]["params"][0], json!({ "name": "text", "kind": "string", "required": true, "help": "Text to insert" }));
+    assert_eq!(
+        list[0]["params"][0],
+        json!({ "name": "text", "kind": "string", "required": true, "help": "Text to insert" })
+    );
 }
 
 #[test]

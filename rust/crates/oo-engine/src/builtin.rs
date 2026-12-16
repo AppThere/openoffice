@@ -10,14 +10,17 @@ pub struct AppContext;
 
 /// The application-level commands every front end has.
 pub fn app_registry() -> Registry<AppContext> {
-    todo!("build the app registry")
+    let mut registry = Registry::new();
+    registry
+        .register(version_spec())
+        .expect("built-in command ids are unique");
+    registry
 }
 
 fn version(_: &mut AppContext, _: &Value) -> Result<Value, CommandError> {
     Ok(json!({ "name": "oo", "version": env!("CARGO_PKG_VERSION") }))
 }
 
-#[allow(dead_code)]
 fn version_spec() -> CommandSpec<AppContext> {
     CommandSpec {
         id: "app.version",

@@ -8,7 +8,7 @@
 use std::collections::BTreeMap;
 
 use serde::Serialize;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 pub mod builtin;
 
@@ -69,7 +69,11 @@ pub struct Registry<C> {
 
 impl<C> Default for Registry<C> {
     fn default() -> Self {
-        Self { commands: BTreeMap::new(), uno: BTreeMap::new(), read_only: false }
+        Self {
+            commands: BTreeMap::new(),
+            uno: BTreeMap::new(),
+            read_only: false,
+        }
     }
 }
 
@@ -79,35 +83,116 @@ impl<C> Registry<C> {
     }
 
     pub fn register(&mut self, spec: CommandSpec<C>) -> Result<(), CommandError> {
-        todo!("register a command")
+        if self.commands.contains_key(spec.id) || self.uno.contains_key(spec.id) {
+            return Err(CommandError::Duplicate(spec.id.to_string()));
+        }
+        if let Some(uno) = spec.uno {
+            if self.uno.contains_key(uno) || self.commands.contains_key(uno) {
+                return Err(CommandError::Duplicate(uno.to_string()));
+            }
+            self.uno.insert(uno, spec.id);
+        }
+        self.commands.insert(spec.id, spec);
+        Ok(())
     }
 
     /// Finds a command by id or by `.uno:` name.
     pub fn get(&self, name: &str) -> Option<&CommandSpec<C>> {
-        todo!("look up a command")
+        let id = self.uno.get(name).copied().unwrap_or(name);
+        self.commands.get(id)
+    }
+
+    fn require(&self, name: &str) -> Result<&CommandSpec<C>, CommandError> {
+        self.get(name)
+            .ok_or_else(|| CommandError::Unknown(name.to_string()))
     }
 
     /// Ids in sorted order.
     pub fn ids(&self) -> Vec<&'static str> {
-        todo!("list command ids")
+        self.commands.keys().copied().collect()
     }
 
     /// Refuse commands that mutate the document.
     pub fn set_read_only(&mut self, read_only: bool) {
-        todo!("set read-only")
+        self.read_only = read_only;
     }
 
     pub fn is_enabled(&self, name: &str, ctx: &C) -> Result<bool, CommandError> {
-        todo!("check enabled")
+        let spec = self.require(name)?;
+        Ok(spec.enabled.is_none_or(|enabled| enabled(ctx)))
     }
 
     /// Checks required parameters and their JSON types, then runs the command.
     pub fn execute(&self, name: &str, ctx: &mut C, params: &Value) -> Result<Value, CommandError> {
-        todo!("execute a command")
+        let spec = self.require(name)?;
+        if self.read_only && spec.mutates {
+            return Err(CommandError::ReadOnly {
+                id: spec.id.to_string(),
+            });
+        }
+        if !spec.enabled.is_none_or(|enabled| enabled(ctx)) {
+            return Err(CommandError::Disabled(spec.id.to_string()));
+        }
+        check_params(spec, params)?;
+        (spec.run)(ctx, params)
     }
 
     /// Every command as JSON, for `oo commands`, `list_commands` over MCP and UI generators.
     pub fn describe(&self) -> Value {
-        todo!("describe commands")
+        Value::Array(
+            self.commands
+                .values()
+                .map(|c| {
+                    json!({
+                        "id": c.id,
+                        "label": c.label,
+                        "uno": c.uno,
+                        "location": c.location,
+                        "shortcut": c.shortcut,
+                        "params": c.params,
+                        "mutates": c.mutates,
+                    })
+                })
+                .collect(),
+        )
+    }
+}
+
+fn check_params<C>(spec: &CommandSpec<C>, params: &Value) -> Result<(), CommandError> {
+    let invalid = |message: String| CommandError::InvalidParams {
+        id: spec.id.to_string(),
+        message,
+    };
+    let Some(object) = params.as_object() else {
+        return Err(invalid("parameters must be a JSON object".into()));
+    };
+    for p in &spec.params {
+        match object.get(p.name) {
+            None | Some(Value::Null) if p.required => {
+                return Err(invalid(format!("missing required parameter `{}`", p.name)));
+            }
+            None | Some(Value::Null) => {}
+            Some(value) if json_kind(value) != p.kind => {
+                return Err(invalid(format!(
+                    "`{}` must be a {}, not a {}",
+                    p.name,
+                    p.kind,
+                    json_kind(value)
+                )));
+            }
+            Some(_) => {}
+        }
+    }
+    Ok(())
+}
+
+fn json_kind(value: &Value) -> &'static str {
+    match value {
+        Value::Null => "null",
+        Value::Bool(_) => "boolean",
+        Value::Number(_) => "number",
+        Value::String(_) => "string",
+        Value::Array(_) => "array",
+        Value::Object(_) => "object",
     }
 }
