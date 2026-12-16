@@ -6,6 +6,11 @@ on:
   pull_request:
     paths: ["rust/**", ".github/workflows/rust.yml"]
 
+# A newer push to the same branch replaces a run still waiting or running.
+concurrency:
+  group: rust-${{ github.ref }}
+  cancel-in-progress: true
+
 defaults:
   run:
     working-directory: rust
