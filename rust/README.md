@@ -9,13 +9,23 @@ in [docs/PLAN.md](docs/PLAN.md).
 
 ## Layout
 
-| Crate | Layer | Replaces | Built on |
-|---|---|---|---|
-| `oo-base` | 0 | `rtl::math`, `basegfx::fTools` | std |
-| `oo-geom` | 1 | `main/basegfx` | kurbo |
-| `oo-engine` | 4 | the `.uno:` dispatch layer | serde_json, thiserror |
-| `oo-cli` | 6 | `soffice -headless` | clap |
-| `xtask` | | build chores | toml, serde |
+Every crate of the plan exists. Most are empty shells until their first ported test goes red;
+`oo-base`, `oo-geom`, `oo-engine` and `oo-cli` have code.
+
+| Layer | Crates | Built on |
+|---|---|---|
+| 0 | `oo-base`, `oo-i18n`, `oo-fonts` | std, ICU4X, skrifa, fontique |
+| 1 | `oo-geom` (replaces `main/basegfx`), `oo-model-core`, `oo-model-text`, `oo-model-sheet`, `oo-model-draw`, `oo-model-chart`, `oo-formula`, `oo-numfmt` | kurbo, i_overlay |
+| 2 | `oo-odf`, `oo-odf-package`, `oo-ooxml`, `oo-formats`, `oo-legacy` | quick-xml, zip, cfb |
+| 3 | `oo-layout-text`, `oo-layout-sheet`, `oo-scene`, `oo-render`, `oo-pdf` | harfrust, vello, tiny-skia, krilla |
+| 4 | `oo-engine`: the command registry every front end shares | serde_json, schemars |
+| 5 | `oo-control`, `oo-mcp` | tokio, rmcp |
+| 6 | `oo-ui-model`, `oo-ffi`, `oo-surface`, `oo-a11y` | uniffi, wgpu, AccessKit |
+| 7 | `oo-cli`, the `oo` binary | clap |
+| | `xtask`: build chores | toml, serde |
+
+The crates.io versions are pinned once, in the workspace `Cargo.toml`. `oo-gtk` is left out
+until CI installs GTK 4.
 
 A crate may only depend on crates in lower layers. `cargo xtask layers` checks this, using
 `package.metadata.oo.layer` in each `Cargo.toml`.
@@ -37,10 +47,17 @@ A crate may only depend on crates in lower layers. `cargo xtask layers` checks t
 cargo test --workspace         # every test
 cargo xtask ledger --summary   # rebuild the ledger and print counts by status
 cargo xtask ledger --check     # what CI runs: ledger fresh, every green entry has its test
-cargo xtask layers             # dependency direction
+cargo xtask layers             # dependency direction, and every planned crate in its layer
+cargo xtask corpus --check     # the corpus list matches AOO's test documents
+cargo deny check               # licences, advisories, sources
 cargo run -p oo-cli -- commands
 cargo run -p oo-cli -- run --cmd app.version
 ```
+
+## Comparing against AOO
+
+[`oracle/`](oracle/README.md) runs Apache OpenOffice 4.1.17 headless over the corpus and keeps its
+output as golden files in `tests/golden/`.
 
 ## Licence
 

@@ -1,0 +1,28 @@
+# The AOO oracle
+
+Phase 0 of the plan compares the rewrite against Apache OpenOffice itself. This folder runs AOO
+4.1.17, the last release, headless over the corpus and keeps what it produced as golden files.
+
+- `tests/corpus.toml` lists the documents: every Writer, Calc, Impress and Draw file in AOO's own
+  test folders, with its SHA-256 (`cargo xtask corpus` rebuilds it, `--check` is in CI).
+- `run_oracle.py` starts AOO, and for each document runs `aoo_export.py` in AOO's own Python
+  (2.7, through UNO). It keeps `text.txt` for text documents and `cells.json` for spreadsheets
+  under `tests/golden/<document path>/`. The ODF round-trip and the PDF are written to a scratch
+  folder and not committed; page-image goldens come with phase 2.
+- `tests/golden/oracle.toml` records the AOO build, each document's hash and whether AOO
+  converted it, with the reason when it didn't.
+- `install_aoo.sh` downloads AOO from Apache's own servers, checks Apache's SHA-512 and unpacks
+  it without installing anything system-wide.
+
+## Running it
+
+```sh
+sh rust/oracle/install_aoo.sh /opt/aoo
+python3 rust/oracle/run_oracle.py --aoo /opt/aoo/opt/openoffice4/program
+python3 rust/oracle/run_oracle.py --aoo ... --only sw/qa   # a subset, oracle.toml untouched
+```
+
+Or in a container, with the fonts fixed: see the `Dockerfile`.
+
+Volatile cells (`NOW()`, `RAND()` and the like) are marked `volatile` in `cells.json`, so a
+comparison skips their values.
