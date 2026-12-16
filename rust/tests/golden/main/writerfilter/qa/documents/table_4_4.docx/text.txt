@@ -1,0 +1,18 @@
+﻿Table 4*4, 1pt orange border, centered, width 12cm
+Cell alignment center
+Header repeat
+
+
+Disallow row to break across pages
+3pt border blue,around
+
+
+Center aligned cells
+1cm min. Line height
+
+
+
+
+
+
+

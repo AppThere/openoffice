@@ -1,0 +1,58 @@
+{
+ "sheets": [
+  {
+   "cells": [
+    {
+     "cell": "A1",
+     "text": "Units",
+     "type": "text"
+    },
+    {
+     "cell": "A2",
+     "text": "$32.00",
+     "type": "value",
+     "value": "32.0"
+    },
+    {
+     "cell": "A3",
+     "text": "57.00 €",
+     "type": "value",
+     "value": "57.0"
+    },
+    {
+     "cell": "A4",
+     "text": "₤ 74",
+     "type": "value",
+     "value": "74.0"
+    },
+    {
+     "cell": "A5",
+     "text": "R$ 50.00",
+     "type": "value",
+     "value": "50.0"
+    },
+    {
+     "cell": "A6",
+     "text": "ج.م. 27",
+     "type": "value",
+     "value": "27.0"
+    },
+    {
+     "cell": "A7",
+     "text": "7.00 руб",
+     "type": "value",
+     "value": "7.0"
+    }
+   ],
+   "name": "Sheet1"
+  },
+  {
+   "cells": [],
+   "name": "Sheet2"
+  },
+  {
+   "cells": [],
+   "name": "Sheet3"
+  }
+ ]
+}

@@ -1,0 +1,27 @@
+﻿Testdokument for direct cross-references:
+XXX
+-1- A
++b+*i*
++a+ B
++b+ 
+*i* CCC cross-reference bookmark __RefNumPara__47110815
+*ii* D *i*
+-2- E -1-+b+*i*
++a+ F
+*i* G
+-3- H
++a+ I
+*i* J
+YYY
+ZZZ
+A. A
+ 1.
+B
+1. CCCC cross-reference bookmark __RefNumPara__471108151
+2. D 1.
+B. E
+F A. 1.
+1. G
+C. H
+I
+1. J

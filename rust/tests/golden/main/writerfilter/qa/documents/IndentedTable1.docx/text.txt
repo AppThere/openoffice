@@ -1,0 +1,20 @@
+﻿Indented table left, 1,46cm
+
+
+
+
+Indented table right 1,2cm width
+
+
+
+
+
+
+Indented table, left, with given width
+
+
+
+
+
+
+

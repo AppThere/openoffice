@@ -6,12 +6,14 @@
 For each corpus document it keeps, under rust/tests/golden/<document path>/:
     text.txt     AOO's plain text export (text documents)
     cells.json   every non-empty cell with its formula, value and text (spreadsheets)
+Files over 512 KiB are stored gzipped, as text.txt.gz or cells.json.gz.
 The ODF round-trip and the PDF go to --scratch and are not committed, to keep the repository
 small; page image goldens come with phase 2. rust/tests/golden/oracle.toml records the AOO
 version, each document's hash and whether AOO converted it.
 """
 
 import argparse
+import gzip
 import hashlib
 import os
 import shutil
@@ -25,6 +27,10 @@ from pathlib import Path
 RUST = Path(__file__).resolve().parent.parent
 REPO = RUST.parent
 KEPT = ("text.txt", "cells.json")
+# Golden files larger than this are stored gzipped (name.gz), so the few huge performance-test
+# sheets don't bloat the repository. The gzip header carries no name or time, so reruns are
+# byte-identical.
+GZIP_ABOVE = 512 * 1024
 
 
 class Office:
@@ -104,7 +110,11 @@ def main():
             for name in KEPT:
                 if (out / name).exists():
                     golden.mkdir(parents=True, exist_ok=True)
-                    shutil.copyfile(out / name, golden / name)
+                    data = (out / name).read_bytes()
+                    if len(data) > GZIP_ABOVE:
+                        name += ".gz"
+                        data = gzip.compress(data, compresslevel=9, mtime=0)
+                    (golden / name).write_bytes(data)
                     kept.append(name)
             results.append((doc, status, reason, kept))
             print(f"[{i}/{len(corpus)}] {status:6} {doc['path']} {reason}", flush=True)

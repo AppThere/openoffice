@@ -1,0 +1,672 @@
+{
+ "sheets": [
+  {
+   "cells": [
+    {
+     "cell": "A1",
+     "text": "File",
+     "type": "text"
+    },
+    {
+     "cell": "B1",
+     "text": "Test Name",
+     "type": "text"
+    },
+    {
+     "cell": "C1",
+     "text": "Description",
+     "type": "text"
+    },
+    {
+     "cell": "D1",
+     "text": "Comment",
+     "type": "text"
+    },
+    {
+     "cell": "A2",
+     "text": "a_animatedgif.sxw",
+     "type": "text"
+    },
+    {
+     "cell": "B2",
+     "text": "Animated GIF",
+     "type": "text"
+    },
+    {
+     "cell": "C2",
+     "text": "An animated gif placed between two paragraphs of text",
+     "type": "text"
+    },
+    {
+     "cell": "A3",
+     "text": "a_bolddoc.sxw",
+     "type": "text"
+    },
+    {
+     "cell": "B3",
+     "text": "Bold Text",
+     "type": "text"
+    },
+    {
+     "cell": "C3",
+     "text": "A line of Times New Roman text in bold, all 12 point, except for one work “Bold” which is 22 point",
+     "type": "text"
+    },
+    {
+     "cell": "A4",
+     "text": "a_bookmarks.sxw",
+     "type": "text"
+    },
+    {
+     "cell": "B4",
+     "text": "Bookmarks",
+     "type": "text"
+    },
+    {
+     "cell": "C4",
+     "text": "A document with two dookmarks, one at the very start of the document and one in the second paragraph",
+     "type": "text"
+    },
+    {
+     "cell": "A5",
+     "text": "a_bulletorderedlist.sxw",
+     "type": "text"
+    },
+    {
+     "cell": "B5",
+     "text": "Ordered Bullet List",
+     "type": "text"
+    },
+    {
+     "cell": "C5",
+     "text": "Simple bullet order list example – a line of text, four bulleted items, another line of text",
+     "type": "text"
+    },
+    {
+     "cell": "A6",
+     "text": "a_bulletunorderedlist.sxw",
+     "type": "text"
+    },
+    {
+     "cell": "B6",
+     "text": "Unordered Bullet List",
+     "type": "text"
+    },
+    {
+     "cell": "C6",
+     "text": "Bulleted list with nested bullet items",
+     "type": "text"
+    },
+    {
+     "cell": "A7",
+     "text": "a_changetrack.sxw",
+     "type": "text"
+    },
+    {
+     "cell": "B7",
+     "text": "Change Track",
+     "type": "text"
+    },
+    {
+     "cell": "C7",
+     "text": "Change Tracking has been switched on for this document",
+     "type": "text"
+    },
+    {
+     "cell": "D7",
+     "text": "The comments in this document talk about the XML filters in OO not having support for change tracking. This information may be out of date. If so we need to update the test case",
+     "type": "text"
+    },
+    {
+     "cell": "A8",
+     "text": "a_emptydoc.sxw",
+     "type": "text"
+    },
+    {
+     "cell": "B8",
+     "text": "Empty Document",
+     "type": "text"
+    },
+    {
+     "cell": "C8",
+     "text": "An empty document",
+     "type": "text"
+    },
+    {
+     "cell": "A9",
+     "text": "a_firstlineindent.sxw",
+     "type": "text"
+    },
+    {
+     "cell": "B9",
+     "text": "First Line Indent",
+     "type": "text"
+    },
+    {
+     "cell": "C9",
+     "text": "The first line is indented, and the text in the document is long enough that the text wraps to the next line in order to emphasise the indent",
+     "type": "text"
+    },
+    {
+     "cell": "A10",
+     "text": "a_fontsize.sxw",
+     "type": "text"
+    },
+    {
+     "cell": "B10",
+     "text": "Font Size",
+     "type": "text"
+    },
+    {
+     "cell": "C10",
+     "text": "All text is in Times New Roman. Font sizes are 10, 16, 20 40 and 96",
+     "type": "text"
+    },
+    {
+     "cell": "A11",
+     "text": "a_heading.sxw",
+     "type": "text"
+    },
+    {
+     "cell": "B11",
+     "text": "Heading (style)",
+     "type": "text"
+    },
+    {
+     "cell": "C11",
+     "text": "A document with Heading style applied",
+     "type": "text"
+    },
+    {
+     "cell": "A12",
+     "text": "a_heading1.sxw",
+     "type": "text"
+    },
+    {
+     "cell": "B12",
+     "text": "Heading 1 (style)",
+     "type": "text"
+    },
+    {
+     "cell": "C12",
+     "text": "A document with Heading style 1 applied",
+     "type": "text"
+    },
+    {
+     "cell": "A13",
+     "text": "a_heading2.sxw",
+     "type": "text"
+    },
+    {
+     "cell": "B13",
+     "text": "Heading 2 (style)",
+     "type": "text"
+    },
+    {
+     "cell": "C13",
+     "text": "A document with Heading style 2 applied",
+     "type": "text"
+    },
+    {
+     "cell": "A14",
+     "text": "a_hyperlink.sxw",
+     "type": "text"
+    },
+    {
+     "cell": "B14",
+     "text": "Hyperlink",
+     "type": "text"
+    },
+    {
+     "cell": "C14",
+     "text": "Two type of hyperlink, one is a bookmark internal to the document, the other is a regular URL",
+     "type": "text"
+    },
+    {
+     "cell": "A15",
+     "text": "a_italicsdoc.sxw",
+     "type": "text"
+    },
+    {
+     "cell": "B15",
+     "text": "Italics Text",
+     "type": "text"
+    },
+    {
+     "cell": "C15",
+     "text": "The entire document has font Times New Roman in 12 point, except for the word italics which is 22 point",
+     "type": "text"
+    },
+    {
+     "cell": "A16",
+     "text": "a_justified.sxw",
+     "type": "text"
+    },
+    {
+     "cell": "B16",
+     "text": "Justified Text",
+     "type": "text"
+    },
+    {
+     "cell": "C16",
+     "text": "Text formatted as Left aligned, Center Aligned, Justifed aligned and Right aligned",
+     "type": "text"
+    },
+    {
+     "cell": "D16",
+     "text": "This document is incorrect – either it was converted incorrectly from SDW or it was incorrect always. I'm leaving it be for now, but it should be verified.",
+     "type": "text"
+    },
+    {
+     "cell": "A17",
+     "text": "a_linebreaks.sxw",
+     "type": "text"
+    },
+    {
+     "cell": "B17",
+     "text": "Line Breaks",
+     "type": "text"
+    },
+    {
+     "cell": "C17",
+     "text": "Paragraphs of text containing line breaks",
+     "type": "text"
+    },
+    {
+     "cell": "A18",
+     "text": "a_linespacing.sxw",
+     "type": "text"
+    },
+    {
+     "cell": "B18",
+     "text": "Line Spacing",
+     "type": "text"
+    },
+    {
+     "cell": "C18",
+     "text": "Document containing double, single and 1.5 line spacing",
+     "type": "text"
+    },
+    {
+     "cell": "A19",
+     "text": "a_numberorderedlist.sxw",
+     "type": "text"
+    },
+    {
+     "cell": "B19",
+     "text": "Number Ordered List",
+     "type": "text"
+    },
+    {
+     "cell": "C19",
+     "text": "A numbered ordered list with 4 list items between two paragraphs of text",
+     "type": "text"
+    },
+    {
+     "cell": "A20",
+     "text": "a_pagebreak.sxw",
+     "type": "text"
+    },
+    {
+     "cell": "B20",
+     "text": "Page Break",
+     "type": "text"
+    },
+    {
+     "cell": "C20",
+     "text": "A page break inserted after the first paragraph forces the document to contain two lines",
+     "type": "text"
+    },
+    {
+     "cell": "A21",
+     "text": "a_paragraph.sxw",
+     "type": "text"
+    },
+    {
+     "cell": "B21",
+     "text": "Paragraph Settings",
+     "type": "text"
+    },
+    {
+     "cell": "C21",
+     "text": "Test paragraph settings with a paragraph indented from both left and right by one inch",
+     "type": "text"
+    },
+    {
+     "cell": "A22",
+     "text": "a_standard.sxw",
+     "type": "text"
+    },
+    {
+     "cell": "B22",
+     "text": "Standard Style",
+     "type": "text"
+    },
+    {
+     "cell": "C22",
+     "text": "A simple document with one line of text formatted in Normal style",
+     "type": "text"
+    },
+    {
+     "cell": "A23",
+     "text": "a_subscript.sxw",
+     "type": "text"
+    },
+    {
+     "cell": "B23",
+     "text": "Subscript Style",
+     "type": "text"
+    },
+    {
+     "cell": "C23",
+     "text": "A document where the last piece of text in the line has the subscript style applied to it",
+     "type": "text"
+    },
+    {
+     "cell": "A24",
+     "text": "a_superscript.sxw",
+     "type": "text"
+    },
+    {
+     "cell": "B24",
+     "text": "Superscript Style",
+     "type": "text"
+    },
+    {
+     "cell": "C24",
+     "text": "A document where the last piece of text in the line has the superscript style applied to it",
+     "type": "text"
+    },
+    {
+     "cell": "A25",
+     "text": "a_tab.sxw",
+     "type": "text"
+    },
+    {
+     "cell": "B25",
+     "text": "Tabs",
+     "type": "text"
+    },
+    {
+     "cell": "C25",
+     "text": "Lines of text indented with 1, 2 ,3  and 4 tabs",
+     "type": "text"
+    },
+    {
+     "cell": "A26",
+     "text": "a_table.sxw",
+     "type": "text"
+    },
+    {
+     "cell": "B26",
+     "text": "Table",
+     "type": "text"
+    },
+    {
+     "cell": "C26",
+     "text": "A 3 row 3 column table in a document. The first row has the table heading style",
+     "type": "text"
+    },
+    {
+     "cell": "A27",
+     "text": "a_textspan.sxw",
+     "type": "text"
+    },
+    {
+     "cell": "B27",
+     "text": "Text Span",
+     "type": "text"
+    },
+    {
+     "cell": "C27",
+     "text": "Testing text span",
+     "type": "text"
+    },
+    {
+     "cell": "D27",
+     "text": "I'm not clear on what Text Span means exactly. Need to find out",
+     "type": "text"
+    },
+    {
+     "cell": "A28",
+     "text": "a_unorderedlist.sxw",
+     "type": "text"
+    },
+    {
+     "cell": "B28",
+     "text": "Unordered List",
+     "type": "text"
+    },
+    {
+     "cell": "C28",
+     "text": "Testing numbered and bulleted unordered lists",
+     "type": "text"
+    },
+    {
+     "cell": "D28",
+     "text": "?????",
+     "type": "text"
+    },
+    {
+     "cell": "A29",
+     "text": "a_wordwrap.sxw",
+     "type": "text"
+    },
+    {
+     "cell": "B29",
+     "text": "Word Wrap",
+     "type": "text"
+    },
+    {
+     "cell": "C29",
+     "text": "A long line of text to ensure that word wrapping occurs on the palm device",
+     "type": "text"
+    },
+    {
+     "cell": "A30",
+     "text": "c_addition.sxc",
+     "type": "text"
+    },
+    {
+     "cell": "A31",
+     "text": "c_alignment.sxc",
+     "type": "text"
+    },
+    {
+     "cell": "A32",
+     "text": "c_backwardrange.sxc",
+     "type": "text"
+    },
+    {
+     "cell": "A33",
+     "text": "c_boolean.sxc",
+     "type": "text"
+    },
+    {
+     "cell": "A34",
+     "text": "c_cellcurrencyalue.sxc",
+     "type": "text"
+    },
+    {
+     "cell": "A35",
+     "text": "c_cellfloatvalue.sxc",
+     "type": "text"
+    },
+    {
+     "cell": "A36",
+     "text": "c_cellpercentvalue.sxc",
+     "type": "text"
+    },
+    {
+     "cell": "A37",
+     "text": "c_cellstringvalue.sxc",
+     "type": "text"
+    },
+    {
+     "cell": "A38",
+     "text": "c_cellvalue.sxc",
+     "type": "text"
+    },
+    {
+     "cell": "A39",
+     "text": "c_changetracking.sxc",
+     "type": "text"
+    },
+    {
+     "cell": "A40",
+     "text": "c_character.sxc",
+     "type": "text"
+    },
+    {
+     "cell": "A41",
+     "text": "c_chart.sxc",
+     "type": "text"
+    },
+    {
+     "cell": "A42",
+     "text": "c_check.sxc",
+     "type": "text"
+    },
+    {
+     "cell": "A43",
+     "text": "c_columnswidth.sxc",
+     "type": "text"
+    },
+    {
+     "cell": "A44",
+     "text": "c_cyclic.sxc",
+     "type": "text"
+    },
+    {
+     "cell": "A45",
+     "text": "c_dividebyzero.sxc",
+     "type": "text"
+    },
+    {
+     "cell": "A46",
+     "text": "c_dividefloating.sxc",
+     "type": "text"
+    },
+    {
+     "cell": "A47",
+     "text": "c_emptysheet.sxc",
+     "type": "text"
+    },
+    {
+     "cell": "A48",
+     "text": "c_filter.sxc",
+     "type": "text"
+    },
+    {
+     "cell": "A49",
+     "text": "c_forwardrange.sxc",
+     "type": "text"
+    },
+    {
+     "cell": "A50",
+     "text": "c_hiddenrow.sxc",
+     "type": "text"
+    },
+    {
+     "cell": "A51",
+     "text": "c_insertimage.sxc",
+     "type": "text"
+    },
+    {
+     "cell": "A52",
+     "text": "c_invalidcellref.sxc",
+     "type": "text"
+    },
+    {
+     "cell": "A53",
+     "text": "c_largerange.sxc",
+     "type": "text"
+    },
+    {
+     "cell": "A54",
+     "text": "c_listrange.sxc",
+     "type": "text"
+    },
+    {
+     "cell": "A55",
+     "text": "c_mathematical.sxc",
+     "type": "text"
+    },
+    {
+     "cell": "A56",
+     "text": "c_null.sxc",
+     "type": "text"
+    },
+    {
+     "cell": "A57",
+     "text": "c_protection.sxc",
+     "type": "text"
+    },
+    {
+     "cell": "A58",
+     "text": "c_renamedsheets.sxc",
+     "type": "text"
+    },
+    {
+     "cell": "A59",
+     "text": "c_rowheight.sxc",
+     "type": "text"
+    },
+    {
+     "cell": "A60",
+     "text": "c_rowstyles.sxc",
+     "type": "text"
+    },
+    {
+     "cell": "A61",
+     "text": "c_sheetreference.sxc",
+     "type": "text"
+    },
+    {
+     "cell": "A62",
+     "text": "c_simpleformula.sxc",
+     "type": "text"
+    },
+    {
+     "cell": "A63",
+     "text": "c_smallrange.sxc",
+     "type": "text"
+    },
+    {
+     "cell": "A64",
+     "text": "c_styles.sxc",
+     "type": "text"
+    },
+    {
+     "cell": "A65",
+     "text": "c_sumbackward.sxc",
+     "type": "text"
+    },
+    {
+     "cell": "A66",
+     "text": "c_sumforward.sxc",
+     "type": "text"
+    },
+    {
+     "cell": "A67",
+     "text": "c_threeemptysheet.sxc",
+     "type": "text"
+    },
+    {
+     "cell": "A68",
+     "text": "calc1.sxc",
+     "type": "text"
+    }
+   ],
+   "name": "Sheet1"
+  },
+  {
+   "cells": [],
+   "name": "Sheet2"
+  },
+  {
+   "cells": [],
+   "name": "Sheet3"
+  }
+ ]
+}

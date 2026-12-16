@@ -1,0 +1,12 @@
+﻿OOo replaces on Windows the type 'S' (stateAndProvinceName) to 'ST'. This affects the subject and issuer distinguished names. 
+Certificates:
+
+
+uno1_stateAndProvince_replacement3.cer
+
+E = uno1@openoffice.org
+ST = Sachsen
+CN = uno1 stateAndProvice replacement3
+OU = ST=OOO
+O = ST=OOO
+C = DE

@@ -1,0 +1,43 @@
+{
+ "sheets": [
+  {
+   "cells": [
+    {
+     "cell": "A1",
+     "text": "TestID",
+     "type": "text"
+    },
+    {
+     "cell": "B1",
+     "text": "TestOK",
+     "type": "text"
+    },
+    {
+     "cell": "A2",
+     "text": "Test Line as a variable",
+     "type": "text"
+    },
+    {
+     "cell": "B2",
+     "error": 519,
+     "formula": "=TSTLINEVAR() = 1",
+     "text": "#VALUE!",
+     "type": "formula"
+    },
+    {
+     "cell": "A3",
+     "text": "Test Line Input",
+     "type": "text"
+    },
+    {
+     "cell": "B3",
+     "error": 519,
+     "formula": "=TSTLINEINPUT() = 1",
+     "text": "#VALUE!",
+     "type": "formula"
+    }
+   ],
+   "name": "Sheet1"
+  }
+ ]
+}

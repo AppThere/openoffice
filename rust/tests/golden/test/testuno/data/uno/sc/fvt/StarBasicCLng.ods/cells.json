@@ -1,0 +1,54 @@
+{
+ "sheets": [
+  {
+   "cells": [
+    {
+     "cell": "A1",
+     "text": "TestID",
+     "type": "text"
+    },
+    {
+     "cell": "B1",
+     "text": "StarBasic Clng",
+     "type": "text"
+    },
+    {
+     "cell": "C1",
+     "text": "Expected",
+     "type": "text"
+    },
+    {
+     "cell": "D1",
+     "text": "TestOK",
+     "type": "text"
+    },
+    {
+     "cell": "A2",
+     "text": "&HFFFFFFFF",
+     "type": "text"
+    },
+    {
+     "cell": "B2",
+     "error": 519,
+     "formula": "=STARBASICCLNG(A2)",
+     "text": "#VALUE!",
+     "type": "formula"
+    },
+    {
+     "cell": "C2",
+     "text": "-1",
+     "type": "value",
+     "value": "-1.0"
+    },
+    {
+     "cell": "D2",
+     "error": 519,
+     "formula": "=B2=C2",
+     "text": "#VALUE!",
+     "type": "formula"
+    }
+   ],
+   "name": "Sheet1"
+  }
+ ]
+}

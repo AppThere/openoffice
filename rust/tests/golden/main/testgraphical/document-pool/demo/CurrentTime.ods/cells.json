@@ -1,0 +1,54 @@
+{
+ "sheets": [
+  {
+   "cells": [
+    {
+     "cell": "A3",
+     "error": 0,
+     "formula": "=HOUR(NOW())",
+     "text": "13",
+     "type": "formula",
+     "value": "13.0",
+     "volatile": true
+    },
+    {
+     "cell": "B3",
+     "text": ":",
+     "type": "text"
+    },
+    {
+     "cell": "C3",
+     "error": 0,
+     "formula": "=MINUTE(NOW())",
+     "text": "34",
+     "type": "formula",
+     "value": "34.0",
+     "volatile": true
+    },
+    {
+     "cell": "D3",
+     "text": ":",
+     "type": "text"
+    },
+    {
+     "cell": "E3",
+     "error": 0,
+     "formula": "=SECOND(NOW())",
+     "text": "29",
+     "type": "formula",
+     "value": "29.0",
+     "volatile": true
+    }
+   ],
+   "name": "Sheet1"
+  },
+  {
+   "cells": [],
+   "name": "Sheet2"
+  },
+  {
+   "cells": [],
+   "name": "Sheet3"
+  }
+ ]
+}

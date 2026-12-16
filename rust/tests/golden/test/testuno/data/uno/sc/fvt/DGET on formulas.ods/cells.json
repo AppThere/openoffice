@@ -1,0 +1,338 @@
+{
+ "sheets": [
+  {
+   "cells": [
+    {
+     "cell": "A1",
+     "text": "TestID",
+     "type": "text"
+    },
+    {
+     "cell": "B1",
+     "text": "DGET",
+     "type": "text"
+    },
+    {
+     "cell": "C1",
+     "text": "TestOK",
+     "type": "text"
+    },
+    {
+     "cell": "A2",
+     "text": "F10",
+     "type": "text"
+    },
+    {
+     "cell": "B2",
+     "error": 0,
+     "formula": "=DGET($E$9:$G$15;\"FORMULA\";I$9:I$10)",
+     "text": "Monday",
+     "type": "formula"
+    },
+    {
+     "cell": "C2",
+     "error": 0,
+     "formula": "=B2=INDIRECT(A2)",
+     "text": "TRUE",
+     "type": "formula",
+     "value": "1.0"
+    },
+    {
+     "cell": "A3",
+     "text": "F11",
+     "type": "text"
+    },
+    {
+     "cell": "B3",
+     "error": 0,
+     "formula": "=DGET($E$9:$G$15;\"FORMULA\";J$9:J$10)",
+     "text": "Tuesday",
+     "type": "formula"
+    },
+    {
+     "cell": "C3",
+     "error": 0,
+     "formula": "=B3=INDIRECT(A3)",
+     "text": "TRUE",
+     "type": "formula",
+     "value": "1.0"
+    },
+    {
+     "cell": "A4",
+     "text": "F12",
+     "type": "text"
+    },
+    {
+     "cell": "B4",
+     "error": 0,
+     "formula": "=DGET($E$9:$G$15;\"FORMULA\";K$9:K$10)",
+     "text": "Wednesday",
+     "type": "formula"
+    },
+    {
+     "cell": "C4",
+     "error": 0,
+     "formula": "=B4=INDIRECT(A4)",
+     "text": "TRUE",
+     "type": "formula",
+     "value": "1.0"
+    },
+    {
+     "cell": "A5",
+     "text": "F13",
+     "type": "text"
+    },
+    {
+     "cell": "B5",
+     "error": 0,
+     "formula": "=DGET($E$9:$G$15;\"FORMULA\";L$9:L$10)",
+     "text": "123",
+     "type": "formula",
+     "value": "123.0"
+    },
+    {
+     "cell": "C5",
+     "error": 0,
+     "formula": "=B5=INDIRECT(A5)",
+     "text": "TRUE",
+     "type": "formula",
+     "value": "1.0"
+    },
+    {
+     "cell": "A6",
+     "text": "F14",
+     "type": "text"
+    },
+    {
+     "cell": "B6",
+     "error": 0,
+     "formula": "=DGET($E$9:$G$15;\"FORMULA\";M$9:M$10)",
+     "text": "1234",
+     "type": "formula",
+     "value": "1234.0"
+    },
+    {
+     "cell": "C6",
+     "error": 0,
+     "formula": "=B6=INDIRECT(A6)",
+     "text": "TRUE",
+     "type": "formula",
+     "value": "1.0"
+    },
+    {
+     "cell": "A7",
+     "text": "F15",
+     "type": "text"
+    },
+    {
+     "cell": "B7",
+     "error": 0,
+     "formula": "=DGET($E$9:$G$15;\"FORMULA\";N$9:N$10)",
+     "text": "12345",
+     "type": "formula",
+     "value": "12345.0"
+    },
+    {
+     "cell": "C7",
+     "error": 0,
+     "formula": "=B7=INDIRECT(A7)",
+     "text": "TRUE",
+     "type": "formula",
+     "value": "1.0"
+    },
+    {
+     "cell": "E9",
+     "text": "NUMBER",
+     "type": "text"
+    },
+    {
+     "cell": "F9",
+     "text": "ORIGINAL",
+     "type": "text"
+    },
+    {
+     "cell": "G9",
+     "text": "FORMULA",
+     "type": "text"
+    },
+    {
+     "cell": "I9",
+     "text": "NUMBER",
+     "type": "text"
+    },
+    {
+     "cell": "J9",
+     "text": "NUMBER",
+     "type": "text"
+    },
+    {
+     "cell": "K9",
+     "text": "NUMBER",
+     "type": "text"
+    },
+    {
+     "cell": "L9",
+     "text": "NUMBER",
+     "type": "text"
+    },
+    {
+     "cell": "M9",
+     "text": "NUMBER",
+     "type": "text"
+    },
+    {
+     "cell": "N9",
+     "text": "NUMBER",
+     "type": "text"
+    },
+    {
+     "cell": "E10",
+     "text": "1",
+     "type": "value",
+     "value": "1.0"
+    },
+    {
+     "cell": "F10",
+     "text": "Monday",
+     "type": "text"
+    },
+    {
+     "cell": "G10",
+     "text": "Monday",
+     "type": "text"
+    },
+    {
+     "cell": "I10",
+     "text": "1",
+     "type": "value",
+     "value": "1.0"
+    },
+    {
+     "cell": "J10",
+     "text": "2",
+     "type": "value",
+     "value": "2.0"
+    },
+    {
+     "cell": "K10",
+     "text": "3",
+     "type": "value",
+     "value": "3.0"
+    },
+    {
+     "cell": "L10",
+     "text": "4",
+     "type": "value",
+     "value": "4.0"
+    },
+    {
+     "cell": "M10",
+     "text": "5",
+     "type": "value",
+     "value": "5.0"
+    },
+    {
+     "cell": "N10",
+     "text": "6",
+     "type": "value",
+     "value": "6.0"
+    },
+    {
+     "cell": "E11",
+     "text": "2",
+     "type": "value",
+     "value": "2.0"
+    },
+    {
+     "cell": "F11",
+     "text": "Tuesday",
+     "type": "text"
+    },
+    {
+     "cell": "G11",
+     "error": 0,
+     "formula": "=\"Tuesday\"",
+     "text": "Tuesday",
+     "type": "formula"
+    },
+    {
+     "cell": "E12",
+     "text": "3",
+     "type": "value",
+     "value": "3.0"
+    },
+    {
+     "cell": "F12",
+     "text": "Wednesday",
+     "type": "text"
+    },
+    {
+     "cell": "G12",
+     "error": 0,
+     "formula": "=F12",
+     "text": "Wednesday",
+     "type": "formula"
+    },
+    {
+     "cell": "E13",
+     "text": "4",
+     "type": "value",
+     "value": "4.0"
+    },
+    {
+     "cell": "F13",
+     "text": "123",
+     "type": "value",
+     "value": "123.0"
+    },
+    {
+     "cell": "G13",
+     "text": "123",
+     "type": "value",
+     "value": "123.0"
+    },
+    {
+     "cell": "E14",
+     "text": "5",
+     "type": "value",
+     "value": "5.0"
+    },
+    {
+     "cell": "F14",
+     "text": "1234",
+     "type": "value",
+     "value": "1234.0"
+    },
+    {
+     "cell": "G14",
+     "error": 0,
+     "formula": "=1234",
+     "text": "1234",
+     "type": "formula",
+     "value": "1234.0"
+    },
+    {
+     "cell": "E15",
+     "text": "6",
+     "type": "value",
+     "value": "6.0"
+    },
+    {
+     "cell": "F15",
+     "text": "12345",
+     "type": "value",
+     "value": "12345.0"
+    },
+    {
+     "cell": "G15",
+     "error": 0,
+     "formula": "=F15",
+     "text": "12345",
+     "type": "formula",
+     "value": "12345.0"
+    }
+   ],
+   "name": "Sheet1"
+  }
+ ]
+}

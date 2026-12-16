@@ -1,0 +1,11 @@
+﻿VertAlign
+Unset
+
+
+
+
+
+top
+center
+bottom
+

@@ -1,0 +1,762 @@
+{
+ "sheets": [
+  {
+   "cells": [
+    {
+     "cell": "A1",
+     "text": "Locale",
+     "type": "text"
+    },
+    {
+     "cell": "B1",
+     "text": "Name",
+     "type": "text"
+    },
+    {
+     "cell": "C1",
+     "text": "Date",
+     "type": "text"
+    },
+    {
+     "cell": "D1",
+     "text": "Order Number",
+     "type": "text"
+    },
+    {
+     "cell": "E1",
+     "text": "Amount",
+     "type": "text"
+    },
+    {
+     "cell": "A2",
+     "text": "China",
+     "type": "text"
+    },
+    {
+     "cell": "B2",
+     "text": "Kevin Wang",
+     "type": "text"
+    },
+    {
+     "cell": "C2",
+     "text": "07/16/2003",
+     "type": "value",
+     "value": "37818.0"
+    },
+    {
+     "cell": "D2",
+     "text": "10248",
+     "type": "value",
+     "value": "10248.0"
+    },
+    {
+     "cell": "E2",
+     "text": "440.00 ",
+     "type": "value",
+     "value": "440.0"
+    },
+    {
+     "cell": "A3",
+     "text": "China",
+     "type": "text"
+    },
+    {
+     "cell": "B3",
+     "text": "Joe Liu",
+     "type": "text"
+    },
+    {
+     "cell": "C3",
+     "text": "07/10/2003",
+     "type": "value",
+     "value": "37812.0"
+    },
+    {
+     "cell": "D3",
+     "text": "10249",
+     "type": "value",
+     "value": "10249.0"
+    },
+    {
+     "cell": "E3",
+     "text": "1863.40 ",
+     "type": "value",
+     "value": "1863.4"
+    },
+    {
+     "cell": "A4",
+     "text": "USA",
+     "type": "text"
+    },
+    {
+     "cell": "B4",
+     "text": "Amy Zhao",
+     "type": "text"
+    },
+    {
+     "cell": "C4",
+     "text": "07/12/2003",
+     "type": "value",
+     "value": "37814.0"
+    },
+    {
+     "cell": "D4",
+     "text": "10250",
+     "type": "value",
+     "value": "10250.0"
+    },
+    {
+     "cell": "E4",
+     "text": "1552.60 ",
+     "type": "value",
+     "value": "1552.6"
+    },
+    {
+     "cell": "A5",
+     "text": "USA",
+     "type": "text"
+    },
+    {
+     "cell": "B5",
+     "text": "Bill Zhang",
+     "type": "text"
+    },
+    {
+     "cell": "C5",
+     "text": "07/15/2003",
+     "type": "value",
+     "value": "37817.0"
+    },
+    {
+     "cell": "D5",
+     "text": "10251",
+     "type": "value",
+     "value": "10251.0"
+    },
+    {
+     "cell": "E5",
+     "text": "654.06 ",
+     "type": "value",
+     "value": "654.06"
+    },
+    {
+     "cell": "A6",
+     "text": "USA",
+     "type": "text"
+    },
+    {
+     "cell": "B6",
+     "text": "Amy Zhao",
+     "type": "text"
+    },
+    {
+     "cell": "C6",
+     "text": "07/11/2003",
+     "type": "value",
+     "value": "37813.0"
+    },
+    {
+     "cell": "D6",
+     "text": "10252",
+     "type": "value",
+     "value": "10252.0"
+    },
+    {
+     "cell": "E6",
+     "text": "3597.90 ",
+     "type": "value",
+     "value": "3597.9"
+    },
+    {
+     "cell": "A7",
+     "text": "USA",
+     "type": "text"
+    },
+    {
+     "cell": "B7",
+     "text": "Bill Zhang",
+     "type": "text"
+    },
+    {
+     "cell": "C7",
+     "text": "07/16/2003",
+     "type": "value",
+     "value": "37818.0"
+    },
+    {
+     "cell": "D7",
+     "text": "10253",
+     "type": "value",
+     "value": "10253.0"
+    },
+    {
+     "cell": "E7",
+     "text": "1444.80 ",
+     "type": "value",
+     "value": "1444.8"
+    },
+    {
+     "cell": "A8",
+     "text": "China",
+     "type": "text"
+    },
+    {
+     "cell": "B8",
+     "text": "Kevin Wang",
+     "type": "text"
+    },
+    {
+     "cell": "C8",
+     "text": "07/23/2003",
+     "type": "value",
+     "value": "37825.0"
+    },
+    {
+     "cell": "D8",
+     "text": "10254",
+     "type": "value",
+     "value": "10254.0"
+    },
+    {
+     "cell": "E8",
+     "text": "556.62 ",
+     "type": "value",
+     "value": "556.62"
+    },
+    {
+     "cell": "A9",
+     "text": "China",
+     "type": "text"
+    },
+    {
+     "cell": "B9",
+     "text": "Emmy Ma",
+     "type": "text"
+    },
+    {
+     "cell": "C9",
+     "text": "07/15/2003",
+     "type": "value",
+     "value": "37817.0"
+    },
+    {
+     "cell": "D9",
+     "text": "10255",
+     "type": "value",
+     "value": "10255.0"
+    },
+    {
+     "cell": "E9",
+     "text": "2490.50 ",
+     "type": "value",
+     "value": "2490.5"
+    },
+    {
+     "cell": "A10",
+     "text": "USA",
+     "type": "text"
+    },
+    {
+     "cell": "B10",
+     "text": "Bill Zhang",
+     "type": "text"
+    },
+    {
+     "cell": "C10",
+     "text": "07/17/2003",
+     "type": "value",
+     "value": "37819.0"
+    },
+    {
+     "cell": "D10",
+     "text": "10256",
+     "type": "value",
+     "value": "10256.0"
+    },
+    {
+     "cell": "E10",
+     "text": "517.80 ",
+     "type": "value",
+     "value": "517.8"
+    },
+    {
+     "cell": "A11",
+     "text": "USA",
+     "type": "text"
+    },
+    {
+     "cell": "B11",
+     "text": "Amy Zhao",
+     "type": "text"
+    },
+    {
+     "cell": "C11",
+     "text": "07/22/2003",
+     "type": "value",
+     "value": "37824.0"
+    },
+    {
+     "cell": "D11",
+     "text": "10257",
+     "type": "value",
+     "value": "10257.0"
+    },
+    {
+     "cell": "E11",
+     "text": "1119.90 ",
+     "type": "value",
+     "value": "1119.9"
+    },
+    {
+     "cell": "A12",
+     "text": "USA",
+     "type": "text"
+    },
+    {
+     "cell": "B12",
+     "text": "Anne Lee",
+     "type": "text"
+    },
+    {
+     "cell": "C12",
+     "text": "07/23/2003",
+     "type": "value",
+     "value": "37825.0"
+    },
+    {
+     "cell": "D12",
+     "text": "10258",
+     "type": "value",
+     "value": "10258.0"
+    },
+    {
+     "cell": "E12",
+     "text": "1614.88 ",
+     "type": "value",
+     "value": "1614.88"
+    },
+    {
+     "cell": "A13",
+     "text": "USA",
+     "type": "text"
+    },
+    {
+     "cell": "B13",
+     "text": "Amy Zhao",
+     "type": "text"
+    },
+    {
+     "cell": "C13",
+     "text": "07/25/2003",
+     "type": "value",
+     "value": "37827.0"
+    },
+    {
+     "cell": "D13",
+     "text": "10259",
+     "type": "value",
+     "value": "10259.0"
+    },
+    {
+     "cell": "E13",
+     "text": "100.80 ",
+     "type": "value",
+     "value": "100.8"
+    },
+    {
+     "cell": "A14",
+     "text": "USA",
+     "type": "text"
+    },
+    {
+     "cell": "B14",
+     "text": "Amy Zhao",
+     "type": "text"
+    },
+    {
+     "cell": "C14",
+     "text": "07/29/2003",
+     "type": "value",
+     "value": "37831.0"
+    },
+    {
+     "cell": "D14",
+     "text": "10260",
+     "type": "value",
+     "value": "10260.0"
+    },
+    {
+     "cell": "E14",
+     "text": "1504.65 ",
+     "type": "value",
+     "value": "1504.65"
+    },
+    {
+     "cell": "A15",
+     "text": "USA",
+     "type": "text"
+    },
+    {
+     "cell": "B15",
+     "text": "Amy Zhao",
+     "type": "text"
+    },
+    {
+     "cell": "C15",
+     "text": "07/30/2003",
+     "type": "value",
+     "value": "37832.0"
+    },
+    {
+     "cell": "D15",
+     "text": "10261",
+     "type": "value",
+     "value": "10261.0"
+    },
+    {
+     "cell": "E15",
+     "text": "448.00 ",
+     "type": "value",
+     "value": "448.0"
+    },
+    {
+     "cell": "A16",
+     "text": "USA",
+     "type": "text"
+    },
+    {
+     "cell": "B16",
+     "text": "Jerry Lu",
+     "type": "text"
+    },
+    {
+     "cell": "C16",
+     "text": "07/25/2003",
+     "type": "value",
+     "value": "37827.0"
+    },
+    {
+     "cell": "D16",
+     "text": "10262",
+     "type": "value",
+     "value": "10262.0"
+    },
+    {
+     "cell": "E16",
+     "text": "584.00 ",
+     "type": "value",
+     "value": "584.0"
+    },
+    {
+     "cell": "A17",
+     "text": "China",
+     "type": "text"
+    },
+    {
+     "cell": "B17",
+     "text": "Emmy Ma",
+     "type": "text"
+    },
+    {
+     "cell": "C17",
+     "text": "07/31/2003",
+     "type": "value",
+     "value": "37833.0"
+    },
+    {
+     "cell": "D17",
+     "text": "10263",
+     "type": "value",
+     "value": "10263.0"
+    },
+    {
+     "cell": "E17",
+     "text": "1873.80 ",
+     "type": "value",
+     "value": "1873.8"
+    },
+    {
+     "cell": "A18",
+     "text": "China",
+     "type": "text"
+    },
+    {
+     "cell": "B18",
+     "text": "Joe Liu",
+     "type": "text"
+    },
+    {
+     "cell": "C18",
+     "text": "08/23/2003",
+     "type": "value",
+     "value": "37856.0"
+    },
+    {
+     "cell": "D18",
+     "text": "10264",
+     "type": "value",
+     "value": "10264.0"
+    },
+    {
+     "cell": "E18",
+     "text": "695.62 ",
+     "type": "value",
+     "value": "695.62"
+    },
+    {
+     "cell": "A19",
+     "text": "USA",
+     "type": "text"
+    },
+    {
+     "cell": "B19",
+     "text": "Harry Wu",
+     "type": "text"
+    },
+    {
+     "cell": "C19",
+     "text": "08/12/2003",
+     "type": "value",
+     "value": "37845.0"
+    },
+    {
+     "cell": "D19",
+     "text": "10265",
+     "type": "value",
+     "value": "10265.0"
+    },
+    {
+     "cell": "E19",
+     "text": "1176.00 ",
+     "type": "value",
+     "value": "1176.0"
+    },
+    {
+     "cell": "A20",
+     "text": "USA",
+     "type": "text"
+    },
+    {
+     "cell": "B20",
+     "text": "Bill Zhang",
+     "type": "text"
+    },
+    {
+     "cell": "C20",
+     "text": "07/31/2003",
+     "type": "value",
+     "value": "37833.0"
+    },
+    {
+     "cell": "D20",
+     "text": "10266",
+     "type": "value",
+     "value": "10266.0"
+    },
+    {
+     "cell": "E20",
+     "text": "346.56 ",
+     "type": "value",
+     "value": "346.56"
+    },
+    {
+     "cell": "A21",
+     "text": "USA",
+     "type": "text"
+    },
+    {
+     "cell": "B21",
+     "text": "Amy Zhao",
+     "type": "text"
+    },
+    {
+     "cell": "C21",
+     "text": "08/06/2003",
+     "type": "value",
+     "value": "37839.0"
+    },
+    {
+     "cell": "D21",
+     "text": "10267",
+     "type": "value",
+     "value": "10267.0"
+    },
+    {
+     "cell": "E21",
+     "text": "3536.60 ",
+     "type": "value",
+     "value": "3536.6"
+    },
+    {
+     "cell": "A22",
+     "text": "USA",
+     "type": "text"
+    },
+    {
+     "cell": "B22",
+     "text": "Jerry Lu",
+     "type": "text"
+    },
+    {
+     "cell": "C22",
+     "text": "08/02/2003",
+     "type": "value",
+     "value": "37835.0"
+    },
+    {
+     "cell": "D22",
+     "text": "10268",
+     "type": "value",
+     "value": "10268.0"
+    },
+    {
+     "cell": "E22",
+     "text": "1101.20 ",
+     "type": "value",
+     "value": "1101.2"
+    },
+    {
+     "cell": "A23",
+     "text": "China",
+     "type": "text"
+    },
+    {
+     "cell": "B23",
+     "text": "Kevin Wang",
+     "type": "text"
+    },
+    {
+     "cell": "C23",
+     "text": "08/09/2003",
+     "type": "value",
+     "value": "37842.0"
+    },
+    {
+     "cell": "D23",
+     "text": "10269",
+     "type": "value",
+     "value": "10269.0"
+    },
+    {
+     "cell": "E23",
+     "text": "642.20 ",
+     "type": "value",
+     "value": "642.2"
+    },
+    {
+     "cell": "A24",
+     "text": "USA",
+     "type": "text"
+    },
+    {
+     "cell": "B24",
+     "text": "Anne Lee",
+     "type": "text"
+    },
+    {
+     "cell": "C24",
+     "text": "08/02/2003",
+     "type": "value",
+     "value": "37835.0"
+    },
+    {
+     "cell": "D24",
+     "text": "10270",
+     "type": "value",
+     "value": "10270.0"
+    },
+    {
+     "cell": "E24",
+     "text": "1376.00 ",
+     "type": "value",
+     "value": "1376.0"
+    },
+    {
+     "cell": "A25",
+     "text": "China",
+     "type": "text"
+    },
+    {
+     "cell": "B25",
+     "text": "Joe Liu",
+     "type": "text"
+    },
+    {
+     "cell": "C25",
+     "text": "08/30/2003",
+     "type": "value",
+     "value": "37863.0"
+    },
+    {
+     "cell": "D25",
+     "text": "10271",
+     "type": "value",
+     "value": "10271.0"
+    },
+    {
+     "cell": "E25",
+     "text": "48.00 ",
+     "type": "value",
+     "value": "48.0"
+    },
+    {
+     "cell": "A26",
+     "text": "China",
+     "type": "text"
+    },
+    {
+     "cell": "B26",
+     "text": "Joe Liu",
+     "type": "text"
+    },
+    {
+     "cell": "C26",
+     "text": "08/06/2003",
+     "type": "value",
+     "value": "37839.0"
+    },
+    {
+     "cell": "D26",
+     "text": "10272",
+     "type": "value",
+     "value": "10272.0"
+    },
+    {
+     "cell": "E26",
+     "text": "1456.00 ",
+     "type": "value",
+     "value": "1456.0"
+    },
+    {
+     "cell": "A27",
+     "text": "USA",
+     "type": "text"
+    },
+    {
+     "cell": "B27",
+     "text": "Bill Zhang",
+     "type": "text"
+    },
+    {
+     "cell": "C27",
+     "text": "08/12/2003",
+     "type": "value",
+     "value": "37845.0"
+    },
+    {
+     "cell": "D27",
+     "text": "10273",
+     "type": "value",
+     "value": "10273.0"
+    },
+    {
+     "cell": "E27",
+     "text": "2037.28 ",
+     "type": "value",
+     "value": "2037.28"
+    }
+   ],
+   "name": "A"
+  }
+ ]
+}

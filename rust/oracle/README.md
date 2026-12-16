@@ -7,10 +7,12 @@ Phase 0 of the plan compares the rewrite against Apache OpenOffice itself. This 
   test folders, with its SHA-256 (`cargo xtask corpus` rebuilds it, `--check` is in CI).
 - `run_oracle.py` starts AOO, and for each document runs `aoo_export.py` in AOO's own Python
   (2.7, through UNO). It keeps `text.txt` for text documents and `cells.json` for spreadsheets
-  under `tests/golden/<document path>/`. The ODF round-trip and the PDF are written to a scratch
+  under `tests/golden/<document path>/`, gzipped (`.gz`) when over 512 KiB. The ODF round-trip and the PDF are written to a scratch
   folder and not committed; page-image goldens come with phase 2.
 - `tests/golden/oracle.toml` records the AOO build, each document's hash and whether AOO
-  converted it, with the reason when it didn't.
+  converted it, with the reason when it didn't. The first run converted 244 of 256: AOO refuses
+  the deliberately broken xmlsecurity documents and a few others, and two big performance-test
+  sheets take over five minutes.
 - `install_aoo.sh` downloads AOO from Apache's own servers, checks Apache's SHA-512 and unpacks
   it without installing anything system-wide.
 

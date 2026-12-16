@@ -1,0 +1,92 @@
+﻿Type size (pts.)
+Appearance
+
+Regular
+Bold
+Italic
+6
+Table superscripts
+
+
+8
+Section titlesa, references, tables, table namesa, table captions, figure captions, footnotes, text subscripts, and superscripts
+
+
+9
+
+Abstract, Index Terms
+
+10
+Authors' affiliations, main text, equations, first letter in section titlesa
+
+Subheading
+11
+Authors' names
+
+
+22
+Paper title
+
+
+
+
+test
+
+
+
+
+
+
+
+
+
+
+test
+
+
+test
+test
+test
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Some tst
+
+
+
+
+
+test
+Some test
+
+
+
+
+
+
+test
+
+
+
+
+
+
+
+
+
+

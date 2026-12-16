@@ -1,0 +1,143 @@
+{
+ "sheets": [
+  {
+   "cells": [
+    {
+     "cell": "E5",
+     "text": "5",
+     "type": "value",
+     "value": "5.0"
+    },
+    {
+     "cell": "F5",
+     "text": "8",
+     "type": "value",
+     "value": "8.0"
+    },
+    {
+     "cell": "G5",
+     "text": "45",
+     "type": "value",
+     "value": "45.0"
+    },
+    {
+     "cell": "H5",
+     "text": "45",
+     "type": "value",
+     "value": "45.0"
+    },
+    {
+     "cell": "E6",
+     "text": "54",
+     "type": "value",
+     "value": "54.0"
+    },
+    {
+     "cell": "F6",
+     "text": "56",
+     "type": "value",
+     "value": "56.0"
+    },
+    {
+     "cell": "G6",
+     "text": "23",
+     "type": "value",
+     "value": "23.0"
+    },
+    {
+     "cell": "H6",
+     "text": "345",
+     "type": "value",
+     "value": "345.0"
+    },
+    {
+     "cell": "E7",
+     "text": "34",
+     "type": "value",
+     "value": "34.0"
+    },
+    {
+     "cell": "F7",
+     "text": "768",
+     "type": "value",
+     "value": "768.0"
+    },
+    {
+     "cell": "G7",
+     "text": "5",
+     "type": "value",
+     "value": "5.0"
+    },
+    {
+     "cell": "H7",
+     "text": "66",
+     "type": "value",
+     "value": "66.0"
+    },
+    {
+     "cell": "E8",
+     "text": "45",
+     "type": "value",
+     "value": "45.0"
+    },
+    {
+     "cell": "F8",
+     "text": "46",
+     "type": "value",
+     "value": "46.0"
+    },
+    {
+     "cell": "G8",
+     "text": "4",
+     "type": "value",
+     "value": "4.0"
+    },
+    {
+     "cell": "H8",
+     "text": "787",
+     "type": "value",
+     "value": "787.0"
+    },
+    {
+     "cell": "A15",
+     "text": "Testcase_ID",
+     "type": "text"
+    },
+    {
+     "cell": "B15",
+     "text": "FFC252FFCSC_XML_Datarange0205(Doesn't ignore blank - Integer)",
+     "type": "text"
+    },
+    {
+     "cell": "A16",
+     "text": "Sub-Function",
+     "type": "text"
+    },
+    {
+     "cell": "B16",
+     "text": "FFC\\FFC with MS office\\FFC with MS Excel 2003 XML\\Data range\\Data validation\\Use Blank",
+     "type": "text"
+    },
+    {
+     "cell": "A17",
+     "text": "TestPoint",
+     "type": "text"
+    },
+    {
+     "cell": "B17",
+     "text": "Doesn't ignore blank - Integer",
+     "type": "text"
+    }
+   ],
+   "name": "Sheet1"
+  },
+  {
+   "cells": [],
+   "name": "Sheet2"
+  },
+  {
+   "cells": [],
+   "name": "Sheet3"
+  }
+ ]
+}

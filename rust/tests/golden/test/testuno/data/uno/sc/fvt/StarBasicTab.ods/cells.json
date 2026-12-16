@@ -1,0 +1,137 @@
+{
+ "sheets": [
+  {
+   "cells": [
+    {
+     "cell": "A1",
+     "text": "TestID",
+     "type": "text"
+    },
+    {
+     "cell": "B1",
+     "text": "StarBasic Tab",
+     "type": "text"
+    },
+    {
+     "cell": "C1",
+     "text": "Expected",
+     "type": "text"
+    },
+    {
+     "cell": "D1",
+     "text": "TestOK",
+     "type": "text"
+    },
+    {
+     "cell": "A2",
+     "text": "1",
+     "type": "value",
+     "value": "1.0"
+    },
+    {
+     "cell": "B2",
+     "error": 519,
+     "formula": "=STARBASICTAB(A2)",
+     "text": "#VALUE!",
+     "type": "formula"
+    },
+    {
+     "cell": "C2",
+     "error": 0,
+     "formula": "=REPT(UNICHAR(9);A2)",
+     "text": "\t",
+     "type": "formula"
+    },
+    {
+     "cell": "D2",
+     "error": 519,
+     "formula": "=(B2=C2)",
+     "text": "#VALUE!",
+     "type": "formula"
+    },
+    {
+     "cell": "A3",
+     "text": "2",
+     "type": "value",
+     "value": "2.0"
+    },
+    {
+     "cell": "B3",
+     "error": 519,
+     "formula": "=STARBASICTAB(A3)",
+     "text": "#VALUE!",
+     "type": "formula"
+    },
+    {
+     "cell": "C3",
+     "error": 0,
+     "formula": "=REPT(UNICHAR(9);A3)",
+     "text": "\t\t",
+     "type": "formula"
+    },
+    {
+     "cell": "D3",
+     "error": 519,
+     "formula": "=(B3=C3)",
+     "text": "#VALUE!",
+     "type": "formula"
+    },
+    {
+     "cell": "A4",
+     "text": "3",
+     "type": "value",
+     "value": "3.0"
+    },
+    {
+     "cell": "B4",
+     "error": 519,
+     "formula": "=STARBASICTAB(A4)",
+     "text": "#VALUE!",
+     "type": "formula"
+    },
+    {
+     "cell": "C4",
+     "error": 0,
+     "formula": "=REPT(UNICHAR(9);A4)",
+     "text": "\t\t\t",
+     "type": "formula"
+    },
+    {
+     "cell": "D4",
+     "error": 519,
+     "formula": "=(B4=C4)",
+     "text": "#VALUE!",
+     "type": "formula"
+    },
+    {
+     "cell": "A5",
+     "text": "4",
+     "type": "value",
+     "value": "4.0"
+    },
+    {
+     "cell": "B5",
+     "error": 519,
+     "formula": "=STARBASICTAB(A5)",
+     "text": "#VALUE!",
+     "type": "formula"
+    },
+    {
+     "cell": "C5",
+     "error": 0,
+     "formula": "=REPT(UNICHAR(9);A5)",
+     "text": "\t\t\t\t",
+     "type": "formula"
+    },
+    {
+     "cell": "D5",
+     "error": 519,
+     "formula": "=(B5=C5)",
+     "text": "#VALUE!",
+     "type": "formula"
+    }
+   ],
+   "name": "Sheet1"
+  }
+ ]
+}

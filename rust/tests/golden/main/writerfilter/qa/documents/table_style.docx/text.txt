@@ -1,0 +1,10 @@
+﻿This is my new table
+With italic
+Centered, disallowed page breaks, cells vertically centered
+
+
+
+
+
+
+

@@ -1,0 +1,10 @@
+﻿Starting bookmark.This is a bookmark. The name is bkm1.
+And now a bookmark  without size.
+
+A
+B
+C
+Bookmark_table_start
+E
+F
+Bookmark_table_end 

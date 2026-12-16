@@ -1,0 +1,34 @@
+{
+ "sheets": [
+  {
+   "cells": [
+    {
+     "cell": "A1",
+     "text": "This page contains a lick which lets a message box pop up.",
+     "type": "text"
+    },
+    {
+     "cell": "A2",
+     "text": "This is avoided via API using the \"UpdateDocMode\" property in the media descriptor.",
+     "type": "text"
+    },
+    {
+     "cell": "A5",
+     "error": 32767,
+     "formula": "=DDE(\"soffice\";\"external.sxc\";\"Sheet1.A2\")",
+     "text": "#N/A",
+     "type": "formula"
+    }
+   ],
+   "name": "Sheet1"
+  },
+  {
+   "cells": [],
+   "name": "Sheet2"
+  },
+  {
+   "cells": [],
+   "name": "Sheet3"
+  }
+ ]
+}

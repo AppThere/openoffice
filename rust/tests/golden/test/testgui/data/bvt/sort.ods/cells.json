@@ -1,0 +1,277 @@
+{
+ "sheets": [
+  {
+   "cells": [
+    {
+     "cell": "A1",
+     "text": "10",
+     "type": "value",
+     "value": "10.0"
+    },
+    {
+     "cell": "B1",
+     "text": "FALSE",
+     "type": "value",
+     "value": "0.0"
+    },
+    {
+     "cell": "C1",
+     "text": "IBM",
+     "type": "text"
+    },
+    {
+     "cell": "D1",
+     "text": "Monday",
+     "type": "text"
+    },
+    {
+     "cell": "E1",
+     "text": "$200.00",
+     "type": "value",
+     "value": "200.0"
+    },
+    {
+     "cell": "A2",
+     "text": "0",
+     "type": "value",
+     "value": "0.0"
+    },
+    {
+     "cell": "B2",
+     "text": "TRUE",
+     "type": "value",
+     "value": "1.0"
+    },
+    {
+     "cell": "D2",
+     "text": "Thursday",
+     "type": "text"
+    },
+    {
+     "cell": "E2",
+     "text": "$0.00",
+     "type": "value",
+     "value": "0.0"
+    },
+    {
+     "cell": "A3",
+     "text": "0",
+     "type": "value",
+     "value": "-0.0"
+    },
+    {
+     "cell": "B3",
+     "text": "TRUE",
+     "type": "value",
+     "value": "1.0"
+    },
+    {
+     "cell": "C3",
+     "text": "OpenOffice",
+     "type": "text"
+    },
+    {
+     "cell": "D3",
+     "text": "Tuesday",
+     "type": "text"
+    },
+    {
+     "cell": "E3",
+     "text": "$400.00",
+     "type": "value",
+     "value": "400.0"
+    },
+    {
+     "cell": "A4",
+     "text": "9999999",
+     "type": "value",
+     "value": "9999999.0"
+    },
+    {
+     "cell": "B4",
+     "text": "TRUE",
+     "type": "value",
+     "value": "1.0"
+    },
+    {
+     "cell": "C4",
+     "text": "Apache",
+     "type": "text"
+    },
+    {
+     "cell": "D4",
+     "text": "Wednesday",
+     "type": "text"
+    },
+    {
+     "cell": "E4",
+     "text": "$1.00",
+     "type": "value",
+     "value": "1.0"
+    },
+    {
+     "cell": "A5",
+     "text": "-9999999",
+     "type": "value",
+     "value": "-9999999.0"
+    },
+    {
+     "cell": "B5",
+     "text": "TRUE",
+     "type": "value",
+     "value": "1.0"
+    },
+    {
+     "cell": "C5",
+     "text": "Oracle",
+     "type": "text"
+    },
+    {
+     "cell": "D5",
+     "text": "Saturday",
+     "type": "text"
+    },
+    {
+     "cell": "E5",
+     "text": "$3.00",
+     "type": "value",
+     "value": "3.0"
+    },
+    {
+     "cell": "A6",
+     "text": "-1.1",
+     "type": "value",
+     "value": "-1.1"
+    },
+    {
+     "cell": "B6",
+     "text": "TRUE",
+     "type": "value",
+     "value": "1.0"
+    },
+    {
+     "cell": "C6",
+     "text": "Google",
+     "type": "text"
+    },
+    {
+     "cell": "D6",
+     "text": "Sunday",
+     "type": "text"
+    },
+    {
+     "cell": "E6",
+     "text": "$0.00",
+     "type": "value",
+     "value": "0.0"
+    },
+    {
+     "cell": "A7",
+     "text": "0.1",
+     "type": "value",
+     "value": "0.1"
+    },
+    {
+     "cell": "B7",
+     "text": "FALSE",
+     "type": "value",
+     "value": "0.0"
+    },
+    {
+     "cell": "C7",
+     "text": "OpenOffice",
+     "type": "text"
+    },
+    {
+     "cell": "D7",
+     "text": "Friday",
+     "type": "text"
+    },
+    {
+     "cell": "E7",
+     "text": "$10,000.00",
+     "type": "value",
+     "value": "10000.0"
+    },
+    {
+     "cell": "A8",
+     "text": "12",
+     "type": "value",
+     "value": "12.0"
+    },
+    {
+     "cell": "B8",
+     "text": "FALSE",
+     "type": "value",
+     "value": "0.0"
+    },
+    {
+     "cell": "C8",
+     "text": "facebook ",
+     "type": "text"
+    },
+    {
+     "cell": "E8",
+     "text": "$123.00",
+     "type": "value",
+     "value": "123.0"
+    },
+    {
+     "cell": "A9",
+     "text": "-1.1",
+     "type": "value",
+     "value": "-1.1"
+    },
+    {
+     "cell": "B9",
+     "text": "TRUE",
+     "type": "value",
+     "value": "1.0"
+    },
+    {
+     "cell": "C9",
+     "text": "!yahoo",
+     "type": "text"
+    },
+    {
+     "cell": "E9",
+     "text": "-$10.00",
+     "type": "value",
+     "value": "-10.0"
+    },
+    {
+     "cell": "A10",
+     "text": "9999999",
+     "type": "value",
+     "value": "9999999.0"
+    },
+    {
+     "cell": "B10",
+     "text": "TRUE",
+     "type": "value",
+     "value": "1.0"
+    },
+    {
+     "cell": "C10",
+     "text": "IBM",
+     "type": "text"
+    },
+    {
+     "cell": "E10",
+     "text": "$9.00",
+     "type": "value",
+     "value": "9.0"
+    }
+   ],
+   "name": "Sheet1"
+  },
+  {
+   "cells": [],
+   "name": "Sheet2"
+  },
+  {
+   "cells": [],
+   "name": "Sheet3"
+  }
+ ]
+}

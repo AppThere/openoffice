@@ -1,0 +1,26 @@
+﻿Cell Alignment
+
+
+
+Top, left
+Top,center
+Top, right
+
+
+
+Center, left
+Center,center
+Center, right
+
+
+
+
+
+
+
+
+
+Bottom left
+Bottom center
+Bottom right
+
