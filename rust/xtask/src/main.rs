@@ -3,8 +3,10 @@
 //! - `ledger [--check] [--summary]`: rebuild `tests/ledger.toml` from AOO's own test suites, keeping
 //!   each entry's status and Rust test. `--check` fails if the file is stale or a `green` entry
 //!   points at a Rust test that does not exist.
-//! - `layers`: fail if a crate depends on a crate in a higher layer.
+//! - `layers`: fail if a crate depends on a crate in a higher layer, or a planned crate is missing.
+//! - `corpus [--check]`: rebuild `tests/corpus.toml`, the documents in AOO's test folders.
 
+mod corpus;
 mod layers;
 mod ledger;
 mod scan;
@@ -18,7 +20,8 @@ fn main() -> ExitCode {
     let result = match args.first().map(String::as_str) {
         Some("ledger") => ledger::run(&root, &args[1..]),
         Some("layers") => layers::run(&root),
-        _ => Err("usage: cargo xtask ledger [--check] [--summary] | layers".to_string()),
+        Some("corpus") => corpus::run(&root, &args[1..]),
+        _ => Err("usage: cargo xtask ledger [--check] [--summary] | layers | corpus [--check]".to_string()),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
