@@ -1,0 +1,24 @@
+[package]
+name = "oo-cli"
+description = "The `oo` command line: headless conversion, inspection and command execution."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[package.metadata.oo]
+layer = 6
+ported-from = ["main/desktop/source/app/cmdlineargs.cxx (headless options)"]
+
+[[bin]]
+name = "oo"
+path = "src/main.rs"
+
+[dependencies]
+oo-engine.workspace = true
+clap.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true
