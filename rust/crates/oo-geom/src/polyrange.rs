@@ -1,6 +1,6 @@
 //! `B2DPolyRange`, ported from `main/basegfx/source/range/b2dpolyrange.cxx`.
 //!
-//! So far only the list itself; the set operations AOO builds on it come with the clipper tests.
+//! The rectangles' union comes from the sweep in `range_clipper`.
 
 use crate::tools::Orientation;
 use kurbo::Rect;
@@ -29,13 +29,18 @@ impl PolyRange {
         self.elements.push((rect.abs(), orientation));
     }
 
+    /// `appendPolyRange`: every element of `other`, after this one's.
+    pub fn append_poly_range(&mut self, other: &PolyRange) {
+        self.elements.extend_from_slice(&other.elements);
+    }
+
     pub fn clear(&mut self) {
         self.elements.clear();
     }
 
     /// `solveCrossovers`: the outline of the rectangles' union, as polygons.
     pub fn solve_crossovers(&self) -> crate::PolyPolygon {
-        todo!("port the range clipper")
+        crate::range_clipper::solve_crossovers(&self.elements)
     }
 
     /// `getBounds`: the rectangle around every element.

@@ -3,7 +3,9 @@
 //! Points and vectors are kurbo types. [`Polygon::to_bez_path`] hands the result to kurbo for
 //! everything kurbo already does (bounds, flattening, hit testing).
 
-use kurbo::{BezPath, Point, Vec2};
+use crate::CubicBezier;
+use crate::range::Range2D;
+use kurbo::{BezPath, Point, Rect, Vec2};
 use oo_base::numeric::{equal, equal_zero};
 
 /// How smoothly a curve passes through a point (`B2VectorContinuity`).
@@ -30,7 +32,7 @@ pub struct Polygon {
 }
 
 /// `B2DTuple::equalZero`: both components within [`oo_base::numeric::SMALL_VALUE`] of zero.
-fn vec_is_zero(v: Vec2) -> bool {
+pub(crate) fn vec_is_zero(v: Vec2) -> bool {
     equal_zero(v.x) && equal_zero(v.y)
 }
 
@@ -153,14 +155,140 @@ impl Polygon {
         continuity(prev, next)
     }
 
-    /// `flip`: reverses the direction.
-    pub fn flip(&mut self) {
-        todo!("port flip")
+    /// `setB2DPoint`.
+    pub fn set_point(&mut self, index: usize, p: Point) {
+        self.points[index] = p;
     }
 
-    /// `getB2DRange`: the bounds, curves included.
-    pub fn bounds(&self) -> Option<kurbo::Rect> {
-        todo!("port getB2DRange")
+    /// `remove(index, 1)`: drops a point and its control vectors.
+    pub fn remove(&mut self, index: usize) {
+        self.points.remove(index);
+        self.controls.remove(index);
+    }
+
+    /// `flip`: reverses the direction. A closed polygon keeps its first point first.
+    pub fn flip(&mut self) {
+        let n = self.points.len();
+        if n <= 1 {
+            return;
+        }
+        let from = usize::from(self.closed);
+        self.points[from..].reverse();
+        self.controls[from..].reverse();
+        for (prev, next) in &mut self.controls {
+            std::mem::swap(prev, next);
+        }
+    }
+
+    /// `hasDoublePoints`: two neighbours at exactly the same place with no curve between them.
+    pub fn has_double_points(&self) -> bool {
+        let n = self.points.len();
+        if n <= 1 {
+            return false;
+        }
+        let straight =
+            |a: usize, b: usize| vec_is_zero(self.controls[a].1) && vec_is_zero(self.controls[b].0);
+        if self.closed && self.points[0] == self.points[n - 1] && straight(n - 1, 0) {
+            return true;
+        }
+        (0..n - 1).any(|a| self.points[a] == self.points[a + 1] && straight(a, a + 1))
+    }
+
+    /// `removeDoublePoints`: drops the points [`Polygon::has_double_points`] finds, keeping
+    /// the curve into a dropped point on the point that stays.
+    pub fn remove_double_points(&mut self) {
+        if !self.has_double_points() {
+            return;
+        }
+        if self.closed {
+            while self.points.len() > 1 {
+                let last = self.points.len() - 1;
+                if !(self.points[0] == self.points[last]
+                    && vec_is_zero(self.controls[last].1)
+                    && vec_is_zero(self.controls[0].0))
+                {
+                    break;
+                }
+                if !vec_is_zero(self.controls[last].0) {
+                    self.controls[0].0 = self.controls[last].0;
+                }
+                self.remove(last);
+            }
+        }
+        let mut index = 0;
+        while self.points.len() > 1 && index + 2 <= self.points.len() {
+            let remove = self.points[index] == self.points[index + 1]
+                && vec_is_zero(self.controls[index].1)
+                && vec_is_zero(self.controls[index + 1].0);
+            if remove {
+                if !vec_is_zero(self.controls[index].0) {
+                    self.controls[index + 1].0 = self.controls[index].0;
+                }
+                self.remove(index);
+            } else {
+                index += 1;
+            }
+        }
+    }
+
+    /// `getBezierSegment`: the edge from `index` to the next point. For the last point of an
+    /// open polygon, which starts no edge, a curve collapsed onto that point.
+    pub fn bezier_segment(&self, index: usize) -> CubicBezier {
+        let n = self.points.len();
+        if index + 1 < n || self.closed {
+            let next = if index + 1 < n { index + 1 } else { 0 };
+            let (start, end) = (self.points[index], self.points[next]);
+            if self.are_control_points_used() {
+                CubicBezier::new(
+                    start,
+                    start + self.controls[index].1,
+                    end + self.controls[next].0,
+                    end,
+                )
+            } else {
+                CubicBezier::new(start, start, end, end)
+            }
+        } else {
+            let p = self.points[index];
+            CubicBezier::new(p, p, p, p)
+        }
+    }
+
+    /// `getB2DRange`: the box around the points and, for curves, their extrema.
+    pub(crate) fn range(&self) -> Range2D {
+        let mut range = Range2D::EMPTY;
+        let n = self.points.len();
+        for &p in &self.points {
+            range.expand(p);
+        }
+        if n > 0 && self.are_control_points_used() {
+            let edges = if self.closed { n } else { n - 1 };
+            for b in 0..edges {
+                let next = (b + 1) % n;
+                let edge = CubicBezier::new(
+                    self.points[b],
+                    self.next_control_point(b),
+                    self.prev_control_point(next),
+                    self.points[next],
+                );
+                if edge.is_bezier() && !range.is_inside_range(&edge.range()) {
+                    for t in edge.all_extremum_positions() {
+                        range.expand(edge.interpolate_point(t));
+                    }
+                }
+            }
+        }
+        range
+    }
+
+    /// `getB2DRange`: the bounds, curve extrema included; `None` with no points.
+    pub fn bounds(&self) -> Option<Rect> {
+        self.range().to_rect()
+    }
+
+    /// `getDefaultAdaptiveSubdivision`: curves flattened to nine points per edge.
+    pub fn default_adaptive_subdivision(&self) -> Polygon {
+        crate::tools::adaptive_subdivide_by_count(self, 9)
     }
 
     /// The same outline as a kurbo path.

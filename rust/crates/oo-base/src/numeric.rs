@@ -24,6 +24,26 @@ pub fn equal(a: f64, b: f64) -> bool {
     approx_equal(a, b)
 }
 
+/// `fTools::less`: smaller and not [`equal`].
+pub fn less(a: f64, b: f64) -> bool {
+    a < b && !equal(a, b)
+}
+
+/// `fTools::lessOrEqual`: smaller or [`equal`].
+pub fn less_or_equal(a: f64, b: f64) -> bool {
+    a < b || equal(a, b)
+}
+
+/// `fTools::more`: larger and not [`equal`].
+pub fn more(a: f64, b: f64) -> bool {
+    a > b && !equal(a, b)
+}
+
+/// `fTools::moreOrEqual`: larger or [`equal`].
+pub fn more_or_equal(a: f64, b: f64) -> bool {
+    a > b || equal(a, b)
+}
+
 /// `fTools::equal(a, b, small)`: `|a - b| <= small`.
 pub fn equal_within(a: f64, b: f64, small: f64) -> bool {
     (a - b).abs() <= small

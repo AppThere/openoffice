@@ -9,12 +9,15 @@
 pub mod bezier;
 pub mod clipstate;
 pub mod color;
+pub mod cut_and_touch;
 pub mod cutter;
 pub mod keystops;
 pub mod matrix;
 pub mod polygon;
 pub mod polypolygon;
 pub mod polyrange;
+mod range;
+mod range_clipper;
 pub mod svg;
 pub mod tools;
 

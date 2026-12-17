@@ -7,8 +7,9 @@
 use std::f64::consts::PI;
 
 use crate::Polygon;
+use crate::range::Range2D;
 use kurbo::{Point, Vec2};
-use oo_base::numeric::{equal, equal_zero};
+use oo_base::numeric::{equal, equal_zero, less_or_equal, more_or_equal};
 
 /// `#i37443#`: how much the angle criterion loosens with each level of recursion.
 const FACTOR_FOR_UNSHARPEN: f64 = 1.6;
@@ -22,8 +23,13 @@ pub struct CubicBezier {
     pub end: Point,
 }
 
-/// `B2DTuple::operator==`: both coordinates within `fTools::equal`.
+/// `B2DTuple::operator==`: both coordinates exactly equal.
 fn same(a: Point, b: Point) -> bool {
+    a.x == b.x && a.y == b.y
+}
+
+/// `B2DTuple::equal`: both coordinates within `fTools::equal`.
+pub(crate) fn point_equal(a: Point, b: Point) -> bool {
     equal(a.x, b.x) && equal(a.y, b.y)
 }
 
@@ -32,7 +38,7 @@ fn vec_is_zero(v: Vec2) -> bool {
 }
 
 /// `basegfx::interpolate` for tuples.
-fn interpolate(a: Point, b: Point, t: f64) -> Point {
+pub(crate) fn interpolate(a: Point, b: Point, t: f64) -> Point {
     if same(a, b) || t <= 0.0 {
         a
     } else if t >= 1.0 {
@@ -53,8 +59,19 @@ fn angle(a: Vec2, b: Vec2) -> f64 {
     (a.x * b.y - a.y * b.x).atan2(a.x * b.x + a.y * b.y)
 }
 
+/// `B2DVector::getLength`.
+pub(crate) fn vector_length(v: Vec2) -> f64 {
+    if equal_zero(v.x) {
+        v.y.abs()
+    } else if equal_zero(v.y) {
+        v.x.abs()
+    } else {
+        v.x.hypot(v.y)
+    }
+}
+
 /// `basegfx::areParallel`.
-fn are_parallel(a: Vec2, b: Vec2) -> bool {
+pub(crate) fn are_parallel(a: Vec2, b: Vec2) -> bool {
     equal(a.x * b.y, a.y * b.x)
 }
 
@@ -77,6 +94,69 @@ impl CubicBezier {
             control_b,
             end,
         }
+    }
+
+    /// `equal`: all four points within `fTools::equal`.
+    pub fn equal(&self, other: &CubicBezier) -> bool {
+        point_equal(self.start, other.start)
+            && point_equal(self.end, other.end)
+            && point_equal(self.control_a, other.control_a)
+            && point_equal(self.control_b, other.control_b)
+    }
+
+    /// `testAndSolveTrivialBezier`: a curve whose control points lie on the chord, between its
+    /// ends, is a straight line; put the control points back on the end points.
+    pub fn test_and_solve_trivial(&mut self) {
+        if same(self.control_a, self.start) && same(self.control_b, self.end) {
+            return;
+        }
+        let edge = self.end - self.start;
+        if vec_is_zero(edge) {
+            return;
+        }
+        let vec_a = self.control_a - self.start;
+        let vec_b = self.control_b - self.end;
+        let mut a_trivial = vec_is_zero(vec_a);
+        let mut b_trivial = vec_is_zero(vec_b);
+        let inverse_edge_length = if a_trivial && b_trivial {
+            1.0
+        } else {
+            1.0 / vector_length(edge)
+        };
+        if !a_trivial && equal_zero(vec_a.cross(edge) * inverse_edge_length) {
+            let scale = factor_along(vec_a, edge);
+            if more_or_equal(scale, 0.0) && less_or_equal(scale, 1.0) {
+                a_trivial = true;
+            }
+        }
+        if a_trivial && !b_trivial && equal_zero(vec_b.cross(edge) * inverse_edge_length) {
+            let scale = factor_along(vec_b, edge);
+            if less_or_equal(scale, 0.0) && more_or_equal(scale, -1.0) {
+                b_trivial = true;
+            }
+        }
+        if a_trivial && b_trivial {
+            self.control_a = self.start;
+            self.control_b = self.end;
+        }
+    }
+
+    /// `getRange`: the box around all four points.
+    pub(crate) fn range(&self) -> Range2D {
+        let mut r = Range2D::from_points(self.start, self.end);
+        r.expand(self.control_a);
+        r.expand(self.control_b);
+        r
+    }
+
+    /// `adaptiveSubdivideByCount`: appends `count` evenly spaced points, then the end point (not
+    /// the start point).
+    pub fn adaptive_subdivide_by_count(&self, target: &mut Polygon, count: u32) {
+        let len_fact = 1.0 / f64::from(count + 1);
+        for a in 1..=count {
+            target.append(self.interpolate_point(f64::from(a) * len_fact));
+        }
+        target.append(self.end);
     }
 
     /// Whether either control point is off its end point, so this is a curve.
