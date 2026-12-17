@@ -33,6 +33,11 @@ impl PolyRange {
         self.elements.clear();
     }
 
+    /// `solveCrossovers`: the outline of the rectangles' union, as polygons.
+    pub fn solve_crossovers(&self) -> crate::PolyPolygon {
+        todo!("port the range clipper")
+    }
+
     /// `getBounds`: the rectangle around every element.
     pub fn bounds(&self) -> Option<Rect> {
         self.elements.iter().map(|&(r, _)| r).reduce(|a, b| a.union(b))

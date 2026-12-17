@@ -153,6 +153,16 @@ impl Polygon {
         continuity(prev, next)
     }
 
+    /// `flip`: reverses the direction.
+    pub fn flip(&mut self) {
+        todo!("port flip")
+    }
+
+    /// `getB2DRange`: the bounds, curves included.
+    pub fn bounds(&self) -> Option<kurbo::Rect> {
+        todo!("port getB2DRange")
+    }
+
     /// The same outline as a kurbo path.
     pub fn to_bez_path(&self) -> BezPath {
         let mut path = BezPath::new();

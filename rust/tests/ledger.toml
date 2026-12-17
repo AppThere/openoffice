@@ -853,56 +853,64 @@ rust = "oo-geom/tests/basegfxtools.rs::key_stop_lerp_test"
 [[test]]
 id = "gtest:basegfx/boxclipper/boxclipper.getPolyPolygon"
 source = "main/basegfx/test/boxclipper.cxx:377"
-status = "todo"
-note = "AOO only dumps the results and asserts true; needs the polygon cutter (solveCrossovers); waits on the choice between porting AOO's cutter and i_overlay"
+status = "red"
+rust = "oo-geom/tests/boxclipper.rs::get_poly_polygon"
+note = "AOO only dumps the results and asserts true; the port checks each against AOO 4.1.17's own output for the same ranges"
 
 [[test]]
 id = "gtest:basegfx/boxclipper/boxclipper.validatePoly"
 source = "main/basegfx/test/boxclipper.cxx:316"
-status = "todo"
-note = "needs the polygon cutter (solveCrossovers); waits on the choice between porting AOO's cutter and i_overlay"
+status = "red"
+rust = "oo-geom/tests/boxclipper.rs::validate_poly_test"
+note = "the port also checks both clippers' raw results against AOO 4.1.17's own output"
 
 [[test]]
 id = "gtest:basegfx/boxclipper/boxclipper.verifyPoly"
 source = "main/basegfx/test/boxclipper.cxx:338"
-status = "todo"
-note = "AOO disables every check in it (RUN_OLD_FAILING_TESTS 0); needs the polygon cutter (solveCrossovers); waits on the choice between porting AOO's cutter and i_overlay"
+status = "red"
+rust = "oo-geom/tests/boxclipper.rs::verify_poly"
+note = "AOO disables every check in it (RUN_OLD_FAILING_TESTS 0) because its expected strings are stale; the port checks against AOO 4.1.17's own output for the same ranges"
 
 [[test]]
 id = "gtest:basegfx/clipstate/clipstate.verifyMixedClips"
 source = "main/basegfx/test/clipstate.cxx:143"
-status = "todo"
-note = "AOO disables its check (RUN_OLD_FAILING_TESTS 0); needs the polygon cutter (solveCrossovers); waits on the choice between porting AOO's cutter and i_overlay"
+status = "red"
+rust = "oo-geom/tests/clipstate.rs::verify_mixed_clips"
+note = "AOO disables its check (RUN_OLD_FAILING_TESTS 0) because the expected string is stale; the port checks against AOO 4.1.17's own output for the same calls"
 
 [[test]]
 id = "gtest:basegfx/clipstate/clipstate.verifySimpleRange"
 source = "main/basegfx/test/clipstate.cxx:127"
-status = "todo"
-note = "AOO checks union and subtract only, intersect and xor are disabled; needs the polygon cutter (solveCrossovers); waits on the choice between porting AOO's cutter and i_overlay"
+status = "red"
+rust = "oo-geom/tests/clipstate.rs::verify_simple_range"
+note = "AOO checks union and subtract only; the port also checks intersect and xor against AOO 4.1.17's own output"
 
 [[test]]
 id = "gtest:basegfx/genericclipper/genericclipper.validateAnd"
 source = "main/basegfx/test/genericclipper.cxx:135"
-status = "todo"
-note = "needs the polygon cutter (solveCrossovers); waits on the choice between porting AOO's cutter and i_overlay"
+status = "red"
+rust = "oo-geom/tests/genericclipper.rs::validate_and"
 
 [[test]]
 id = "gtest:basegfx/genericclipper/genericclipper.validateDiff"
 source = "main/basegfx/test/genericclipper.cxx:141"
-status = "todo"
-note = "AOO disables it (RUN_OLD_FAILING_TESTS 0); needs the polygon cutter (solveCrossovers); waits on the choice between porting AOO's cutter and i_overlay"
+status = "red"
+rust = "oo-geom/tests/genericclipper.rs::validate_diff"
+note = "AOO disables it (RUN_OLD_FAILING_TESTS 0) because the expected string is stale; the port checks against AOO 4.1.17's own output"
 
 [[test]]
 id = "gtest:basegfx/genericclipper/genericclipper.validateOr"
 source = "main/basegfx/test/genericclipper.cxx:119"
-status = "todo"
-note = "AOO disables it (RUN_OLD_FAILING_TESTS 0); needs the polygon cutter (solveCrossovers); waits on the choice between porting AOO's cutter and i_overlay"
+status = "red"
+rust = "oo-geom/tests/genericclipper.rs::validate_or"
+note = "AOO disables it (RUN_OLD_FAILING_TESTS 0) because the expected string is stale; the port checks against AOO 4.1.17's own output"
 
 [[test]]
 id = "gtest:basegfx/genericclipper/genericclipper.validateXor"
 source = "main/basegfx/test/genericclipper.cxx:127"
-status = "todo"
-note = "AOO disables it (RUN_OLD_FAILING_TESTS 0); needs the polygon cutter (solveCrossovers); waits on the choice between porting AOO's cutter and i_overlay"
+status = "red"
+rust = "oo-geom/tests/genericclipper.rs::validate_xor"
+note = "AOO disables it (RUN_OLD_FAILING_TESTS 0) because the expected string is stale; the port checks against AOO 4.1.17's own output"
 
 [[test]]
 id = "gtest:binaryurp/test-cache/Test.testNothingLostFromLruList"

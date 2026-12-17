@@ -7,7 +7,9 @@
 //! (see [`oo_base::numeric`]) so documents lay out the same way.
 
 pub mod bezier;
+pub mod clipstate;
 pub mod color;
+pub mod cutter;
 pub mod keystops;
 pub mod matrix;
 pub mod polygon;

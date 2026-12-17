@@ -140,3 +140,8 @@ pub fn orientation(poly: &Polygon) -> Orientation {
 
 /// `ANGLE_BOUND_START_VALUE`: the default angle, in degrees, for flattening curves.
 const ANGLE_BOUND_START_VALUE: f64 = 2.25;
+
+/// `tools::removeNeutralPoints`.
+pub fn remove_neutral_points(_poly: &Polygon) -> Polygon {
+    todo!("port removeNeutralPoints")
+}
