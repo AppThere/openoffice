@@ -2725,236 +2725,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "384b8ab6d37215f3c5301a95a4accb5d64aa607f1fcb26a11b5303878451b4fe"
 
 [[package]]
-name = "oo-a11y"
-version = "0.0.1"
-dependencies = [
- "accesskit",
-]
-
-[[package]]
-name = "oo-base"
-version = "0.0.1"
-dependencies = [
- "thiserror",
- "url",
-]
-
-[[package]]
-name = "oo-cli"
-version = "0.0.1"
-dependencies = [
- "clap",
- "oo-engine",
- "serde_json",
-]
-
-[[package]]
-name = "oo-control"
-version = "0.0.1"
-dependencies = [
- "serde_json",
- "tokio",
-]
-
-[[package]]
-name = "oo-engine"
-version = "0.0.1"
-dependencies = [
- "schemars",
- "serde",
- "serde_json",
- "thiserror",
-]
-
-[[package]]
-name = "oo-ffi"
-version = "0.0.1"
-dependencies = [
- "uniffi",
-]
-
-[[package]]
-name = "oo-fonts"
-version = "0.0.1"
-dependencies = [
- "fontique",
- "harfrust",
- "skrifa 0.50.0",
-]
-
-[[package]]
-name = "oo-formats"
-version = "0.0.1"
-dependencies = [
- "csv",
- "encoding_rs",
- "pulldown-cmark",
-]
-
-[[package]]
-name = "oo-formula"
-version = "0.0.1"
-dependencies = [
- "rust_decimal",
-]
-
-[[package]]
-name = "oo-geom"
-version = "0.0.1"
-dependencies = [
- "i_overlay",
- "kurbo",
- "oo-base",
- "thiserror",
-]
-
-[[package]]
-name = "oo-i18n"
-version = "0.0.1"
-dependencies = [
- "encoding_rs",
- "icu",
- "jiff",
-]
-
-[[package]]
-name = "oo-layout-sheet"
-version = "0.0.1"
-
-[[package]]
-name = "oo-layout-text"
-version = "0.0.1"
-dependencies = [
- "harfrust",
- "hyphenation",
- "icu_segmenter",
- "unicode-bidi",
-]
-
-[[package]]
-name = "oo-legacy"
-version = "0.0.1"
-dependencies = [
- "cfb",
-]
-
-[[package]]
-name = "oo-mcp"
-version = "0.0.1"
-dependencies = [
- "rmcp",
- "tokio",
-]
-
-[[package]]
-name = "oo-model-chart"
-version = "0.0.1"
-
-[[package]]
-name = "oo-model-core"
-version = "0.0.1"
-dependencies = [
- "serde",
- "slotmap",
- "smallvec",
- "thiserror",
-]
-
-[[package]]
-name = "oo-model-draw"
-version = "0.0.1"
-
-[[package]]
-name = "oo-model-sheet"
-version = "0.0.1"
-dependencies = [
- "rust_decimal",
-]
-
-[[package]]
-name = "oo-model-text"
-version = "0.0.1"
-dependencies = [
- "fancy-regex",
- "regex",
-]
-
-[[package]]
-name = "oo-numfmt"
-version = "0.0.1"
-
-[[package]]
-name = "oo-odf"
-version = "0.0.1"
-dependencies = [
- "quick-xml",
- "roxmltree",
-]
-
-[[package]]
-name = "oo-odf-package"
-version = "0.0.1"
-dependencies = [
- "aes",
- "blowfish",
- "flate2",
- "pbkdf2",
- "sha1",
- "sha2",
- "zip",
-]
-
-[[package]]
-name = "oo-ooxml"
-version = "0.0.1"
-dependencies = [
- "quick-xml",
- "zip",
-]
-
-[[package]]
-name = "oo-pdf"
-version = "0.0.1"
-dependencies = [
- "krilla",
-]
-
-[[package]]
-name = "oo-render"
-version = "0.0.1"
-dependencies = [
- "image",
- "lyon",
- "png",
- "resvg",
- "tiny-skia",
- "vello",
- "zune-jpeg",
-]
-
-[[package]]
-name = "oo-scene"
-version = "0.0.1"
-dependencies = [
- "kurbo",
-]
-
-[[package]]
-name = "oo-surface"
-version = "0.0.1"
-dependencies = [
- "raw-window-handle",
- "wgpu",
-]
-
-[[package]]
-name = "oo-ui-model"
-version = "0.0.1"
-dependencies = [
- "serde",
-]
-
-[[package]]
 name = "ordered-float"
 version = "5.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3561,6 +3331,236 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4a9cd7b33b8883867a277a43930e18c9ba8a6e0c4950fddc95e4bab50609787a"
 dependencies = [
  "memchr",
+]
+
+[[package]]
+name = "rso-a11y"
+version = "0.0.1"
+dependencies = [
+ "accesskit",
+]
+
+[[package]]
+name = "rso-base"
+version = "0.0.1"
+dependencies = [
+ "thiserror",
+ "url",
+]
+
+[[package]]
+name = "rso-cli"
+version = "0.0.1"
+dependencies = [
+ "clap",
+ "rso-engine",
+ "serde_json",
+]
+
+[[package]]
+name = "rso-control"
+version = "0.0.1"
+dependencies = [
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
+name = "rso-engine"
+version = "0.0.1"
+dependencies = [
+ "schemars",
+ "serde",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
+name = "rso-ffi"
+version = "0.0.1"
+dependencies = [
+ "uniffi",
+]
+
+[[package]]
+name = "rso-fonts"
+version = "0.0.1"
+dependencies = [
+ "fontique",
+ "harfrust",
+ "skrifa 0.50.0",
+]
+
+[[package]]
+name = "rso-formats"
+version = "0.0.1"
+dependencies = [
+ "csv",
+ "encoding_rs",
+ "pulldown-cmark",
+]
+
+[[package]]
+name = "rso-formula"
+version = "0.0.1"
+dependencies = [
+ "rust_decimal",
+]
+
+[[package]]
+name = "rso-geom"
+version = "0.0.1"
+dependencies = [
+ "i_overlay",
+ "kurbo",
+ "rso-base",
+ "thiserror",
+]
+
+[[package]]
+name = "rso-i18n"
+version = "0.0.1"
+dependencies = [
+ "encoding_rs",
+ "icu",
+ "jiff",
+]
+
+[[package]]
+name = "rso-layout-sheet"
+version = "0.0.1"
+
+[[package]]
+name = "rso-layout-text"
+version = "0.0.1"
+dependencies = [
+ "harfrust",
+ "hyphenation",
+ "icu_segmenter",
+ "unicode-bidi",
+]
+
+[[package]]
+name = "rso-legacy"
+version = "0.0.1"
+dependencies = [
+ "cfb",
+]
+
+[[package]]
+name = "rso-mcp"
+version = "0.0.1"
+dependencies = [
+ "rmcp",
+ "tokio",
+]
+
+[[package]]
+name = "rso-model-chart"
+version = "0.0.1"
+
+[[package]]
+name = "rso-model-core"
+version = "0.0.1"
+dependencies = [
+ "serde",
+ "slotmap",
+ "smallvec",
+ "thiserror",
+]
+
+[[package]]
+name = "rso-model-draw"
+version = "0.0.1"
+
+[[package]]
+name = "rso-model-sheet"
+version = "0.0.1"
+dependencies = [
+ "rust_decimal",
+]
+
+[[package]]
+name = "rso-model-text"
+version = "0.0.1"
+dependencies = [
+ "fancy-regex",
+ "regex",
+]
+
+[[package]]
+name = "rso-numfmt"
+version = "0.0.1"
+
+[[package]]
+name = "rso-odf"
+version = "0.0.1"
+dependencies = [
+ "quick-xml",
+ "roxmltree",
+]
+
+[[package]]
+name = "rso-odf-package"
+version = "0.0.1"
+dependencies = [
+ "aes",
+ "blowfish",
+ "flate2",
+ "pbkdf2",
+ "sha1",
+ "sha2",
+ "zip",
+]
+
+[[package]]
+name = "rso-ooxml"
+version = "0.0.1"
+dependencies = [
+ "quick-xml",
+ "zip",
+]
+
+[[package]]
+name = "rso-pdf"
+version = "0.0.1"
+dependencies = [
+ "krilla",
+]
+
+[[package]]
+name = "rso-render"
+version = "0.0.1"
+dependencies = [
+ "image",
+ "lyon",
+ "png",
+ "resvg",
+ "tiny-skia",
+ "vello",
+ "zune-jpeg",
+]
+
+[[package]]
+name = "rso-scene"
+version = "0.0.1"
+dependencies = [
+ "kurbo",
+]
+
+[[package]]
+name = "rso-surface"
+version = "0.0.1"
+dependencies = [
+ "raw-window-handle",
+ "wgpu",
+]
+
+[[package]]
+name = "rso-ui-model"
+version = "0.0.1"
+dependencies = [
+ "serde",
 ]
 
 [[package]]

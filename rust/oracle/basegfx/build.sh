@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds and runs harness.cxx against AOO 4.1.17's own libbasegfx, printing what AOO produces
-# for the inputs of the clipper tests. Its output is crates/oo-geom/tests/data/aoo-clipper.tsv.
+# for the inputs of the clipper tests. Its output is crates/rso-geom/tests/data/aoo-clipper.tsv.
 #
 #   sh rust/oracle/basegfx/build.sh <AOO source main/> <AOO program/> > aoo-clipper.tsv
 #

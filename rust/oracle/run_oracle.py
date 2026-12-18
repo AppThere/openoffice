@@ -67,7 +67,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--aoo", required=True, type=Path, help="AOO's program/ directory")
     ap.add_argument("--golden", type=Path, default=RUST / "tests" / "golden")
-    ap.add_argument("--scratch", type=Path, default=Path(tempfile.gettempdir()) / "oo-oracle")
+    ap.add_argument("--scratch", type=Path, default=Path(tempfile.gettempdir()) / "rso-oracle")
     ap.add_argument("--timeout", type=int, default=120, help="seconds per document")
     ap.add_argument("--only", action="append", default=[],
                     help="convert only documents whose path contains this (repeatable)")
@@ -81,7 +81,7 @@ def main():
         corpus = [d for d in corpus if any(o in d["path"] for o in args.only)]
     if args.kind:
         corpus = [d for d in corpus if d["kind"] == args.kind]
-    office = Office(args.aoo, f"oo-oracle-{os.getpid()}")
+    office = Office(args.aoo, f"rso-oracle-{os.getpid()}")
     office.start()
     results = []
     try:

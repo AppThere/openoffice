@@ -11,9 +11,9 @@ repository = "https://github.com/AppThere/openoffice"
 
 [workspace.dependencies]
 # internal crates
-oo-base = { path = "crates/oo-base" }
-oo-geom = { path = "crates/oo-geom" }
-oo-engine = { path = "crates/oo-engine" }
+rso-base = { path = "crates/rso-base" }
+rso-geom = { path = "crates/rso-geom" }
+rso-engine = { path = "crates/rso-engine" }
 
 # test tooling
 proptest = "1.12"

@@ -1,7 +1,7 @@
 # The AOO oracle: Apache OpenOffice 4.1.17 running headless, for writing golden files.
 #
-#     docker build -t oo-oracle rust/oracle
-#     docker run --rm -v "$PWD:/repo" -w /repo oo-oracle
+#     docker build -t rso-oracle rust/oracle
+#     docker run --rm -v "$PWD:/repo" -w /repo rso-oracle
 #
 # The run writes rust/tests/golden/ in the mounted checkout. Fonts are fixed here (DejaVu,
 # Liberation, Carlito, Caladea) so later page-image goldens don't depend on the host.

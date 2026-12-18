@@ -32,11 +32,11 @@ comparison skips their values.
 ## Geometry outputs
 
 AOO disables most of its own clipper tests because their expected strings went stale. The
-ports in `oo-geom` check against what AOO 4.1.17's `libbasegfx` actually returns for the same
-inputs, kept in `crates/oo-geom/tests/data/aoo-clipper.tsv`. `basegfx/build.sh` rebuilds that
+ports in `rso-geom` check against what AOO 4.1.17's `libbasegfx` actually returns for the same
+inputs, kept in `crates/rso-geom/tests/data/aoo-clipper.tsv`. `basegfx/build.sh` rebuilds that
 file: it compiles `basegfx/harness.cxx` against the installed AOO and AOO's source headers.
 
 ```sh
 sh rust/oracle/basegfx/build.sh <openoffice>/main /opt/aoo/opt/openoffice4/program \
-    > rust/crates/oo-geom/tests/data/aoo-clipper.tsv
+    > rust/crates/rso-geom/tests/data/aoo-clipper.tsv
 ```

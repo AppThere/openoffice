@@ -1,0 +1,15 @@
+[package]
+name = "rso-layout-sheet"
+description = "Sheet layout: column widths, row heights, page breaks and print ranges."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[package.metadata.rso]
+layer = 3
+ported-from = ["main/sc/source/ui/view (layout parts)"]
+
+[lints]
+workspace = true

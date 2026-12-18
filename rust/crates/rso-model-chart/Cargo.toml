@@ -1,0 +1,15 @@
+[package]
+name = "rso-model-chart"
+description = "The chart model: series, axes, legends and chart types."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[package.metadata.rso]
+layer = 1
+ported-from = ["main/chart2/source/model"]
+
+[lints]
+workspace = true

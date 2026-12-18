@@ -1,0 +1,18 @@
+[package]
+name = "rso-model-sheet"
+description = "The Calc document model: sheets, cells, ranges, names and its editing operations."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[package.metadata.rso]
+layer = 1
+ported-from = ["main/sc/source/core/data"]
+
+[dependencies]
+rust_decimal.workspace = true
+
+[lints]
+workspace = true

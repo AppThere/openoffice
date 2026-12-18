@@ -1,0 +1,20 @@
+[package]
+name = "rso-formats"
+description = "Plain formats: text, CSV, HTML, Markdown and RTF."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[package.metadata.rso]
+layer = 2
+ported-from = ["main/sw/source/filter/ascii", "main/sw/source/filter/html", "main/sc/source/filter/csv", "main/sw/source/filter/rtf"]
+
+[dependencies]
+csv.workspace = true
+pulldown-cmark.workspace = true
+encoding_rs.workspace = true
+
+[lints]
+workspace = true

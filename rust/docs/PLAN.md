@@ -87,20 +87,20 @@ One difference matters: WordCraft draws its whole UI itself with egui on the GPU
 
 ### 4.2 Workspace layout
 
-Crate names use a placeholder `oo-` prefix until the product name is settled (decision 6).
+Crates use the `rso-` prefix and the binary is `rso` (decision 6, settled on 18 December 2026). The display name shown to people is still open.
 
 Each crate is thin where crates.io already does the work: our crates hold the office-specific logic and the glue, and depend on established crates for everything else.
 
 | Layer | Our crates | Built on (crates.io) | Job |
 |---|---|---|---|
-| L0 | `oo-base` (units: twips, 1/100 mm, EMU; ids; errors; colours), `oo-i18n` (locale data glue), `oo-fonts` (font database, fallback rules, metric-compatible substitution) | `kurbo`, `thiserror`, `jiff`, `encoding_rs`, `url`, `icu` (ICU4X: collation, segmentation, calendars, decimals, plural rules), `skrifa`/`read-fonts`, `fontique`, `harfrust` | foundations, no document knowledge |
-| L1 | `oo-model-core` (styles, property sets, undo journal, change tracking, fields), `oo-model-text`, `oo-model-sheet`, `oo-formula`, `oo-numfmt` (AOO number format codes), `oo-model-draw`, `oo-model-chart` | `serde`, `slotmap`, `smallvec`, `rust_decimal` where exact decimals matter, `regex`/`fancy-regex` for find and replace | document models and editing operations |
-| L2 | `oo-odf` (ODF XML both ways, keeps unknown elements), `oo-odf-package` (manifest, encryption), `oo-ooxml`, `oo-formats` (txt, csv, html, md, rtf), `oo-legacy` (doc/xls/ppt, later) | `quick-xml` (streaming read and write), `roxmltree` (tests and small parts), `zip`, `flate2` on `zlib-rs`, `aes`/`blowfish`/`sha1`/`sha2`/`pbkdf2` (ODF encryption), `cfb` (OLE compound files), `csv`, `pulldown-cmark` | file I/O |
-| L3 | `oo-layout-text` (line breaking, pagination, tables, notes, hit testing), `oo-layout-sheet`, `oo-scene` (display list), `oo-render`, `oo-pdf` | `harfrust` (HarfBuzz port) for shaping, `icu_segmenter` for line and word breaks, `unicode-bidi`, `hyphenation`, `vello` on `wgpu` for the GPU canvas, `tiny-skia` or `vello_cpu` for headless raster, `lyon` for tessellation, `i_overlay` for polygon clipping, `image`/`zune-jpeg`/`png`, `resvg`/`usvg` for SVG, `krilla` for PDF export | layout and drawing |
-| L4 | `oo-engine`: sessions, documents, selection, view state, the command registry with `.uno:` aliases, undo, macros as command logs, document inspection | `serde_json`, `schemars` (parameter schemas for agents) | the single source of behaviour |
-| L5 | `oo-control` (JSON-lines channel), `oo-mcp` (tool definitions and root confinement) | `rmcp` (the official Rust MCP SDK), `tokio`, `clap` for the CLI | automation |
-| L6 | `oo-ui-model` (menus, toolbars, sidebar panels and dialogs as data; command state subscriptions; view-models), `oo-ffi`, `oo-surface`, `oo-a11y` | `uniffi` (Swift and Kotlin bindings; C# through the `uniffi-bindgen-cs` generator), `wgpu` surfaces, `accesskit`, `raw-window-handle` | what native front ends bind to |
-| apps | `oo-cli`, `oo-gtk`, `winui/`, `apple/`, `android/`, later `oo-web` | `gtk4`, `libadwaita`, `cargo-ndk`, `arboard` for the GTK clipboard | entry points |
+| L0 | `rso-base` (units: twips, 1/100 mm, EMU; ids; errors; colours), `rso-i18n` (locale data glue), `rso-fonts` (font database, fallback rules, metric-compatible substitution) | `kurbo`, `thiserror`, `jiff`, `encoding_rs`, `url`, `icu` (ICU4X: collation, segmentation, calendars, decimals, plural rules), `skrifa`/`read-fonts`, `fontique`, `harfrust` | foundations, no document knowledge |
+| L1 | `rso-model-core` (styles, property sets, undo journal, change tracking, fields), `rso-model-text`, `rso-model-sheet`, `rso-formula`, `rso-numfmt` (AOO number format codes), `rso-model-draw`, `rso-model-chart` | `serde`, `slotmap`, `smallvec`, `rust_decimal` where exact decimals matter, `regex`/`fancy-regex` for find and replace | document models and editing operations |
+| L2 | `rso-odf` (ODF XML both ways, keeps unknown elements), `rso-odf-package` (manifest, encryption), `rso-ooxml`, `rso-formats` (txt, csv, html, md, rtf), `rso-legacy` (doc/xls/ppt, later) | `quick-xml` (streaming read and write), `roxmltree` (tests and small parts), `zip`, `flate2` on `zlib-rs`, `aes`/`blowfish`/`sha1`/`sha2`/`pbkdf2` (ODF encryption), `cfb` (OLE compound files), `csv`, `pulldown-cmark` | file I/O |
+| L3 | `rso-layout-text` (line breaking, pagination, tables, notes, hit testing), `rso-layout-sheet`, `rso-scene` (display list), `rso-render`, `rso-pdf` | `harfrust` (HarfBuzz port) for shaping, `icu_segmenter` for line and word breaks, `unicode-bidi`, `hyphenation`, `vello` on `wgpu` for the GPU canvas, `tiny-skia` or `vello_cpu` for headless raster, `lyon` for tessellation, `i_overlay` for polygon clipping, `image`/`zune-jpeg`/`png`, `resvg`/`usvg` for SVG, `krilla` for PDF export | layout and drawing |
+| L4 | `rso-engine`: sessions, documents, selection, view state, the command registry with `.uno:` aliases, undo, macros as command logs, document inspection | `serde_json`, `schemars` (parameter schemas for agents) | the single source of behaviour |
+| L5 | `rso-control` (JSON-lines channel), `rso-mcp` (tool definitions and root confinement) | `rmcp` (the official Rust MCP SDK), `tokio`, `clap` for the CLI | automation |
+| L6 | `rso-ui-model` (menus, toolbars, sidebar panels and dialogs as data; command state subscriptions; view-models), `rso-ffi`, `rso-surface`, `rso-a11y` | `uniffi` (Swift and Kotlin bindings; C# through the `uniffi-bindgen-cs` generator), `wgpu` surfaces, `accesskit`, `raw-window-handle` | what native front ends bind to |
+| apps | `rso-cli`, `rso-gtk`, `winui/`, `apple/`, `android/`, later `rso-web` | `gtk4`, `libadwaita`, `cargo-ndk`, `arboard` for the GTK clipboard | entry points |
 
 Test tooling for the whole workspace: `cargo-nextest`, `insta` (snapshot tests), `proptest` (property tests), `rstest` (table-driven cases), `criterion` (benchmarks), `image-compare` or `dssim` (page image comparison), `cargo-deny` (licences), `cargo-llvm-cov` (coverage).
 
@@ -113,13 +113,13 @@ Test tooling for the whole workspace: `cargo-nextest`, `insta` (snapshot tests),
 
 ### 4.4 The headless and command surfaces
 
-- `oo convert IN OUT [--to fmt]` replaces `soffice -headless -convert-to`.
-- `oo info FILE` prints document structure, styles, page count and warnings as JSON.
-- `oo run FILE --cmd ID --params JSON ... --out FILE` applies a chain of commands.
-- `oo commands [--app writer|calc|impress]` prints the registry.
-- `oo render FILE --page N --out page.png` for visual checks.
-- `oo mcp --headless --automation-read-root DIR --automation-write-root DIR`, with tools `list_commands`, `execute`, `batch`, `inspect_document`, `render_page`, `open_document`, `save_document`. Refuses to start without both roots.
-- `oo serve --control PORT`: JSON-lines control channel on loopback with token authentication, for the desktop app and tests.
+- `rso convert IN OUT [--to fmt]` replaces `soffice -headless -convert-to`.
+- `rso info FILE` prints document structure, styles, page count and warnings as JSON.
+- `rso run FILE --cmd ID --params JSON ... --out FILE` applies a chain of commands.
+- `rso commands [--app writer|calc|impress]` prints the registry.
+- `rso render FILE --page N --out page.png` for visual checks.
+- `rso mcp --headless --automation-read-root DIR --automation-write-root DIR`, with tools `list_commands`, `execute`, `batch`, `inspect_document`, `render_page`, `open_document`, `save_document`. Refuses to start without both roots.
+- `rso serve --control PORT`: JSON-lines control channel on loopback with token authentication, for the desktop app and tests.
 - Driving an open window from an agent is off by default and only the person can turn it on in the app's own settings.
 
 ### 4.5 Native UI on four platforms
@@ -135,7 +135,7 @@ Each front end is a thin native app over the same engine:
 
 How the chrome stays consistent without writing everything four times:
 
-- **Menus, toolbars, ribbon tabs, context menus and the sidebar are data** in `oo-ui-model` (as `officecfg`'s XCU files are today). Each front end renders that data with its own controls and binds each item to a command id and its published state.
+- **Menus, toolbars, ribbon tabs, context menus and the sidebar are data** in `rso-ui-model` (as `officecfg`'s XCU files are today). Each front end renders that data with its own controls and binds each item to a command id and its published state.
 - **Dialogs:** the common property dialogs (Character, Paragraph, Page Style, Cell Format and so on) are described once as a form schema with fields bound to command parameters, and each platform renders the schema natively. A few surfaces where the platform conventions matter (file open/save, print, start screen, mobile editing toolbars) are written natively per platform.
 - **Text input** goes through each platform's input protocol (TSF on Windows, `NSTextInputClient`/`UITextInput`, `GtkIMContext`, Android `InputConnection`) into one engine-side IME interface.
 - **Accessibility:** the canvas exposes an AccessKit tree (UI Automation, NSAccessibility, AT-SPI, Android); native chrome is accessible for free.
@@ -162,13 +162,13 @@ Counted in `trunk` at `7246410b`:
 
 | Suite | Where | Size | What it tests | How it is used |
 |---|---|---|---|---|
-| UNO functional tests (Java, JUnit) | `test/testuno/source/fvt` | 379 tests: Writer 217, Impress/Draw 94, Calc 58, mixed 7, other 3; 29 sample files in `test/testuno/data` | Behaviour through the document API: set a property, save as ODT and as DOC/XLS/PPT, reopen, assert it survived. Example: `sw/puretext/CharacterBackColor.java` sets a character background colour, saves both formats, reloads and checks the colour | **The main specification.** Each test is translated into a Rust integration test against `oo-engine` commands and `oo-odf` round-trips. Legacy-format halves wait for `oo-legacy` and are marked as pending in the ledger |
+| UNO functional tests (Java, JUnit) | `test/testuno/source/fvt` | 379 tests: Writer 217, Impress/Draw 94, Calc 58, mixed 7, other 3; 29 sample files in `test/testuno/data` | Behaviour through the document API: set a property, save as ODT and as DOC/XLS/PPT, reopen, assert it survived. Example: `sw/puretext/CharacterBackColor.java` sets a character background colour, saves both formats, reloads and checks the colour | **The main specification.** Each test is translated into a Rust integration test against `rso-engine` commands and `rso-odf` round-trips. Legacy-format halves wait for `rso-legacy` and are marked as pending in the ledger |
 | GUI tests (Java) | `test/testgui` | 222 tests, with sample data | Menus, dialogs and typing in the running app | Become UI tests per front end in phases 4 and 5; until then, their assertions are rewritten as engine command tests where they test behaviour rather than widgets |
 | gtest unit tests (C++) | `*/qa`, `*/test` | about 2,480 tests, of which about 2,230 are `sal` (strings, threads, files) | Mostly the runtime that Rust's standard library replaces. The ones that matter: `basegfx` (polygons, clipping, lines; about 50), `sw/qa/core` (20), `basebmp`, `slideshow`, `sax`, `unoxml` DOM, `svl` URI helper | `sal` tests are dropped (no `sal` in Rust). The others are ported one to one as `#[test]`s on the crate that replaces the module (for example `basegfx` clipping cases against our `i_overlay` wrapper) |
 | CppUnit (older C++) | `writerfilter/qa`, `sal` | 124 tests | OOXML tokenizer pieces | Ported where the code they cover is rewritten; otherwise retired |
 | UNO API conformance (Java) | `qadevOOo` | about 1,545 files, 63 test documents | That every UNO service implements its interfaces | Not ported, since binary UNO isn't kept. Its test documents join the corpus. It comes back only if the UNO compatibility layer is built (phase 7) |
 | Visual comparison ("convwatch") | `testgraphical` | small document pool and references | Renders documents and compares page images with references | Becomes the page-image oracle in section 6.3, with a much larger corpus |
-| Filter test documents | `writerfilter/qa/documents`, `sw/qa/*/testdocuments`, `sc/qa/unoapi/testdocuments`, `xmloff/qa` | about 90 files, mostly .docx | Import of tables, pictures, numbering, tracked changes | Corpus for `oo-ooxml` and `oo-odf` |
+| Filter test documents | `writerfilter/qa/documents`, `sw/qa/*/testdocuments`, `sc/qa/unoapi/testdocuments`, `xmloff/qa` | about 90 files, mostly .docx | Import of tables, pictures, numbering, tracked changes | Corpus for `rso-ooxml` and `rso-odf` |
 | Smoke test | `test/smoketestdoc` | one end-to-end macro run | Install and basic operation | Rewritten as a CLI smoke test |
 
 The honest picture: AOO has thin unit coverage of document logic. The behavioural specification lives in the Java functional tests and in what AOO does with real files. So the loop leans on two things: translated functional tests, and differential checks against AOO itself.
@@ -197,7 +197,7 @@ fn character_back_color_survives_odt_round_trip() {
 }
 ```
 
-Its `.doc` half stays in the ledger as `pending-format` until `oo-legacy` exists.
+Its `.doc` half stays in the ledger as `pending-format` until `rso-legacy` exists.
 
 ### 6.3 Differential checks against AOO
 
@@ -248,30 +248,30 @@ Tests written from AOO's behaviour need AOO to tell us what the behaviour is:
 | AOO module | Replaced by | Status |
 |---|---|---|
 | `sal`, `salhelper`, `osl`, `rtl` | standard library, `encoding_rs` for text encodings | reuse |
-| `tools` | `oo-base` over `kurbo`, `jiff`, `url` | glue |
+| `tools` | `rso-base` over `kurbo`, `jiff`, `url` | glue |
 | `basegfx` | `kurbo`, `lyon`, `i_overlay` | glue; port its ~50 gtests first |
 | `i18npool`, `i18nutil` | `icu` (ICU4X) | glue |
-| `svl` number formatter | `oo-numfmt` | new; port from `svl/source/numbers` |
-| `vcl` text layout and fonts | `harfrust`, `skrifa`, `fontique`, `icu_segmenter`, `unicode-bidi` | glue in `oo-fonts`; Writer's own paragraph layout is new |
-| `vcl` drawing, `drawinglayer` | `oo-scene` + `vello`/`tiny-skia` | glue |
+| `svl` number formatter | `rso-numfmt` | new; port from `svl/source/numbers` |
+| `vcl` text layout and fonts | `harfrust`, `skrifa`, `fontique`, `icu_segmenter`, `unicode-bidi` | glue in `rso-fonts`; Writer's own paragraph layout is new |
+| `vcl` drawing, `drawinglayer` | `rso-scene` + `vello`/`tiny-skia` | glue |
 | `vcl` PDF writer | `krilla` | reuse |
 | `vcl` widgets, `toolkit`, `svtools` widgets, `UnoControls` | native UIs | replaced |
 | `vcl` platform back ends | `wgpu` surfaces, `gtk4`, `uniffi` | replaced |
 | `accessibility`, `winaccessibility` | `accesskit` | reuse |
 | `dtrans`, `fpicker` | `arboard` on GTK; native clipboard and file pickers elsewhere | reuse/native |
-| `package` | `zip` + RustCrypto in `oo-odf-package` | glue |
-| `xmloff` | `oo-odf` on `quick-xml` | new |
-| `oox`, `writerfilter` | `oo-ooxml` on `quick-xml` | new |
-| `sw` filters `ww8`, `sc` binary, `sd` binary | `oo-legacy` on `cfb` | new |
+| `package` | `zip` + RustCrypto in `rso-odf-package` | glue |
+| `xmloff` | `rso-odf` on `quick-xml` | new |
+| `oox`, `writerfilter` | `rso-ooxml` on `quick-xml` | new |
+| `sw` filters `ww8`, `sc` binary, `sd` binary | `rso-legacy` on `cfb` | new |
 | `filter` graphics (WMF/EMF, SVG) | `usvg`/`resvg` for SVG; WMF/EMF new, or adapt `craft-metafile` from craft-libs (MIT OR Apache-2.0) | reuse + new |
 | `sdext` PDF import | `hayro` (PDF parsing and rendering) | reuse |
-| `sw`, `sc`, `sd`, `svx`, `editeng`, `chart2`, `starmath` | `oo-model-*`, `oo-layout-*`, `oo-formula` | new; this is the core of the work |
-| `sfx2`, `framework`, `desktop` | `oo-engine`, `oo-ui-model`, apps | new |
+| `sw`, `sc`, `sd`, `svx`, `editeng`, `chart2`, `starmath` | `rso-model-*`, `rso-layout-*`, `rso-formula` | new; this is the core of the work |
+| `sfx2`, `framework`, `desktop` | `rso-engine`, `rso-ui-model`, apps | new |
 | `configmgr`, `officecfg` | `serde` with TOML/JSON; XCU menu and command data converted once by a script | new (small) |
-| `basic`, `basctl`, `scripting` | `oo-basic` interpreter over commands | new, phase 7 |
+| `basic`, `basctl`, `scripting` | `rso-basic` interpreter over commands | new, phase 7 |
 | `cppu`, `cppuhelper`, `bridges`, `stoc`, `binaryurp`, `remotebridges`, `udkapi`, `offapi` | command API, control channel, MCP | replaced |
 | `l10ntools`, `extras/l10n` translations | `fluent` with the existing `.po` translations converted, or kept as `.po` | reuse |
-| `slideshow`, `avmedia` | `oo-slideshow` on `wgpu`; native media players | new |
+| `slideshow`, `avmedia` | `rso-slideshow` on `wgpu`; native media players | new |
 | `ucb`, `ucbhelper` | `std::fs`, `url`, `opendal` | reuse |
 
 Every reused crate is pinned in the workspace `Cargo.toml`, checked by `cargo deny`, and wrapped behind our own crate's API, so swapping one later (for example `tiny-skia` for `skia-safe`) touches one crate.
@@ -285,12 +285,12 @@ Every phase runs the loop in section 6: its features are chosen from the test le
 **Phase 0: foundations.** Cargo workspace with the crates of section 4.2 as empty shells and their crates.io dependencies pinned; CI on Linux, Windows and macOS with `cargo-nextest`, clippy, the layering check and `cargo deny`; the test ledger generated from the inventory in 6.1; the corpus gathered from AOO's own test folders; the AOO oracle container and its first golden files.
 
 **Phase 1, the first milestone: headless ODT CLI.**
-- `oo-odf` reads the ODF package and `content.xml`/`styles.xml`/`meta.xml` for text documents: paragraphs, spans, paragraph and character styles, lists, tables, sections, frames as anchors, and fields as text. Unknown elements and attributes are kept and written back.
-- `oo convert` to `.txt`, `.html`, `.md` and back to `.odt`; `oo info`; `oo commands`; `oo mcp --headless` with read-only tools (`inspect_document`, `list_commands`).
+- `rso-odf` reads the ODF package and `content.xml`/`styles.xml`/`meta.xml` for text documents: paragraphs, spans, paragraph and character styles, lists, tables, sections, frames as anchors, and fields as text. Unknown elements and attributes are kept and written back.
+- `rso convert` to `.txt`, `.html`, `.md` and back to `.odt`; `rso info`; `rso commands`; `rso mcp --headless` with read-only tools (`inspect_document`, `list_commands`).
 - Tests first: the `basegfx` gtests the layout code will need, and the ODT halves of the Writer functional tests in `test/testuno/source/fvt/uno/sw` (`puretext`, `paragraph`, `table`, `field`, `bookmark`), built through the document model and checked after a save and reload.
 - Done when: those ledger entries are green; it loads every ODT in the corpus without a panic; its text output matches AOO's text export on at least 99% of paragraphs; an ODT that goes through open and save opens in AOO and LibreOffice with no visible change; one binary runs on Linux, Windows and macOS.
 
-**Phase 2: Writer layout and PDF.** Line breaking, pagination, tables, headers/footers, footnotes; `oo convert odt→pdf`, `oo render`; page images compared with AOO's PDF export.
+**Phase 2: Writer layout and PDF.** Line breaking, pagination, tables, headers/footers, footnotes; `rso convert odt→pdf`, `rso render`; page images compared with AOO's PDF export.
 
 **Phase 3: editing engine.** Session, selection, undo, change tracking; the first 100 or so Writer commands, mapped to their `.uno:` names; MCP editing tools (`execute`, `batch`, `save_document`); macro recording.
 
@@ -331,7 +331,7 @@ Every phase runs the loop in section 6: its features are chosen from the test le
 3. **The C++20/CMake work already in the fork.** Keep it going as the oracle and maintenance line, or pause it and use a released AOO 4.1.x as the oracle.
 4. **Where the Rust code lives.** A `rust/` folder in AppThere/openoffice on a new branch, or a new repository.
 5. **First application and format priority.** Recommended: Writer first, ODF before OOXML.
-6. **Product name**, since "OpenOffice" can't be used for the new binaries.
+6. **Product name**, since "OpenOffice" can't be used for the new binaries. Settled on 18 December 2026 for the crates and the binary: `rso`. The display name is still open.
 7. **Which platform ships first** after GTK 4: WinUI, macOS or a mobile app.
 8. **XSLT-based filters** (DocBook, MS Office 2003 XML, XHTML export and others). No mature pure-Rust XSLT engine exists, so they are dropped, rewritten as Rust code, or kept by calling an external XSLT tool.
 9. **Drawing library.** Recommended: `vello` on `wgpu` for the on-screen canvas and `tiny-skia` for headless rendering, both pure Rust. The alternative is `skia-safe` (bindings to Google's C++ Skia): more mature and closer to what browsers do, but it brings a large C++ build back into every platform, including Android and iOS.

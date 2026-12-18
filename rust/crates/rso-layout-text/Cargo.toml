@@ -1,0 +1,21 @@
+[package]
+name = "rso-layout-text"
+description = "Text layout: shaping, line breaking, pagination, tables, notes and hit testing."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[package.metadata.rso]
+layer = 3
+ported-from = ["main/sw/source/core/layout", "main/sw/source/core/text"]
+
+[dependencies]
+harfrust.workspace = true
+icu_segmenter.workspace = true
+unicode-bidi.workspace = true
+hyphenation.workspace = true
+
+[lints]
+workspace = true

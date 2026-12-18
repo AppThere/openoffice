@@ -1,0 +1,19 @@
+[package]
+name = "rso-ooxml"
+description = "OOXML (docx, xlsx, pptx) read and write."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[package.metadata.rso]
+layer = 2
+ported-from = ["main/oox", "main/writerfilter"]
+
+[dependencies]
+quick-xml.workspace = true
+zip.workspace = true
+
+[lints]
+workspace = true

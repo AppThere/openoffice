@@ -3,32 +3,31 @@
 A Rust port of Apache OpenOffice, built test-first against AOO's own test suites. The full plan is
 in [docs/PLAN.md](docs/PLAN.md).
 
-> **Placeholder name.** `oo` (the binary) and the `oo-` crate prefix are stand-ins until a product
-> name is chosen. "OpenOffice" is an Apache trademark and can't be the new product's name. Renaming
-> is a search and replace in this directory.
+> **Name.** The binary is `rso` and the crates use the `rso-` prefix. "OpenOffice" is an Apache
+> trademark and can't be the new product's name; the display name shown to people is still open.
 
 ## Layout
 
 Every crate of the plan exists. Most are empty shells until their first ported test goes red;
-`oo-base`, `oo-geom`, `oo-engine` and `oo-cli` have code.
+`rso-base`, `rso-geom`, `rso-engine` and `rso-cli` have code.
 
 | Layer | Crates | Built on |
 |---|---|---|
-| 0 | `oo-base`, `oo-i18n`, `oo-fonts` | std, ICU4X, skrifa, fontique |
-| 1 | `oo-geom` (replaces `main/basegfx`), `oo-model-core`, `oo-model-text`, `oo-model-sheet`, `oo-model-draw`, `oo-model-chart`, `oo-formula`, `oo-numfmt` | kurbo, i_overlay |
-| 2 | `oo-odf`, `oo-odf-package`, `oo-ooxml`, `oo-formats`, `oo-legacy` | quick-xml, zip, cfb |
-| 3 | `oo-layout-text`, `oo-layout-sheet`, `oo-scene`, `oo-render`, `oo-pdf` | harfrust, vello, tiny-skia, krilla |
-| 4 | `oo-engine`: the command registry every front end shares | serde_json, schemars |
-| 5 | `oo-control`, `oo-mcp` | tokio, rmcp |
-| 6 | `oo-ui-model`, `oo-ffi`, `oo-surface`, `oo-a11y` | uniffi, wgpu, AccessKit |
-| 7 | `oo-cli`, the `oo` binary | clap |
+| 0 | `rso-base`, `rso-i18n`, `rso-fonts` | std, ICU4X, skrifa, fontique |
+| 1 | `rso-geom` (replaces `main/basegfx`), `rso-model-core`, `rso-model-text`, `rso-model-sheet`, `rso-model-draw`, `rso-model-chart`, `rso-formula`, `rso-numfmt` | kurbo, i_overlay |
+| 2 | `rso-odf`, `rso-odf-package`, `rso-ooxml`, `rso-formats`, `rso-legacy` | quick-xml, zip, cfb |
+| 3 | `rso-layout-text`, `rso-layout-sheet`, `rso-scene`, `rso-render`, `rso-pdf` | harfrust, vello, tiny-skia, krilla |
+| 4 | `rso-engine`: the command registry every front end shares | serde_json, schemars |
+| 5 | `rso-control`, `rso-mcp` | tokio, rmcp |
+| 6 | `rso-ui-model`, `rso-ffi`, `rso-surface`, `rso-a11y` | uniffi, wgpu, AccessKit |
+| 7 | `rso-cli`, the `rso` binary | clap |
 | | `xtask`: build chores | toml, serde |
 
-The crates.io versions are pinned once, in the workspace `Cargo.toml`. `oo-gtk` is left out
+The crates.io versions are pinned once, in the workspace `Cargo.toml`. `rso-gtk` is left out
 until CI installs GTK 4.
 
 A crate may only depend on crates in lower layers. `cargo xtask layers` checks this, using
-`package.metadata.oo.layer` in each `Cargo.toml`.
+`package.metadata.rso.layer` in each `Cargo.toml`.
 
 ## The loop
 
@@ -50,8 +49,8 @@ cargo xtask ledger --check     # what CI runs: ledger fresh, every green entry h
 cargo xtask layers             # dependency direction, and every planned crate in its layer
 cargo xtask corpus --check     # the corpus list matches AOO's test documents
 cargo deny check               # licences, advisories, sources
-cargo run -p oo-cli -- commands
-cargo run -p oo-cli -- run --cmd app.version
+cargo run -p rso-cli -- commands
+cargo run -p rso-cli -- run --cmd app.version
 ```
 
 ## Comparing against AOO

@@ -1,0 +1,24 @@
+[package]
+name = "rso-cli"
+description = "The `rso` command line: headless conversion, inspection and command execution."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[package.metadata.rso]
+layer = 7
+ported-from = ["main/desktop/source/app/cmdlineargs.cxx (headless options)"]
+
+[[bin]]
+name = "rso"
+path = "src/main.rs"
+
+[dependencies]
+rso-engine.workspace = true
+clap.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

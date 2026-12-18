@@ -1,0 +1,18 @@
+[package]
+name = "rso-ffi"
+description = "Bindings for the native front ends: Swift, Kotlin and C# through uniffi."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[package.metadata.rso]
+layer = 6
+ported-from = []
+
+[dependencies]
+uniffi.workspace = true
+
+[lints]
+workspace = true

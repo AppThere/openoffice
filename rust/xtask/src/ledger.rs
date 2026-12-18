@@ -349,12 +349,12 @@ mod tests {
         let good = Ledger {
             test: vec![entry(
                 "green",
-                Some("oo-geom/tests/basegfx2d.rs::b2dhommatrix_equal"),
+                Some("rso-geom/tests/basegfx2d.rs::b2dhommatrix_equal"),
             )],
         };
         assert_eq!(check_entries(&good, &ws), Vec::<String>::new());
         let missing = Ledger {
-            test: vec![entry("green", Some("oo-geom/tests/basegfx2d.rs::no_such_test"))],
+            test: vec![entry("green", Some("rso-geom/tests/basegfx2d.rs::no_such_test"))],
         };
         assert_eq!(check_entries(&missing, &ws).len(), 1);
         let unported = Ledger {

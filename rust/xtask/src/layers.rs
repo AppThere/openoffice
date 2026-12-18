@@ -1,6 +1,6 @@
-//! Checks that crates only depend downward: a crate's `package.metadata.oo.layer` must be higher
+//! Checks that crates only depend downward: a crate's `package.metadata.rso.layer` must be higher
 //! than the layer of every workspace crate it depends on. A crate may also depend on a crate in
-//! its own layer when it names that crate in `package.metadata.oo.same-layer`, so every sideways
+//! its own layer when it names that crate in `package.metadata.rso.same-layer`, so every sideways
 //! edge is declared where reviewers see it. Cargo already rejects cycles.
 
 use std::path::Path;
@@ -18,7 +18,7 @@ pub fn violations(crates: &[Crate]) -> Vec<String> {
     for (name, layer, deps, same_layer) in crates {
         let Some(layer) = layer else {
             if name != "xtask" {
-                out.push(format!("{name} has no package.metadata.oo.layer"));
+                out.push(format!("{name} has no package.metadata.rso.layer"));
             }
             continue;
         };
@@ -41,35 +41,35 @@ pub fn violations(crates: &[Crate]) -> Vec<String> {
 
 /// The crates of the plan's section 4.2 and their layers. Apps sit above every library layer.
 pub const PLANNED: &[(&str, u64)] = &[
-    ("oo-base", 0),
-    ("oo-i18n", 0),
-    ("oo-fonts", 0),
-    ("oo-geom", 1),
-    ("oo-model-core", 1),
-    ("oo-model-text", 1),
-    ("oo-model-sheet", 1),
-    ("oo-formula", 1),
-    ("oo-numfmt", 1),
-    ("oo-model-draw", 1),
-    ("oo-model-chart", 1),
-    ("oo-odf", 2),
-    ("oo-odf-package", 2),
-    ("oo-ooxml", 2),
-    ("oo-formats", 2),
-    ("oo-legacy", 2),
-    ("oo-layout-text", 3),
-    ("oo-layout-sheet", 3),
-    ("oo-scene", 3),
-    ("oo-render", 3),
-    ("oo-pdf", 3),
-    ("oo-engine", 4),
-    ("oo-control", 5),
-    ("oo-mcp", 5),
-    ("oo-ui-model", 6),
-    ("oo-ffi", 6),
-    ("oo-surface", 6),
-    ("oo-a11y", 6),
-    ("oo-cli", 7),
+    ("rso-base", 0),
+    ("rso-i18n", 0),
+    ("rso-fonts", 0),
+    ("rso-geom", 1),
+    ("rso-model-core", 1),
+    ("rso-model-text", 1),
+    ("rso-model-sheet", 1),
+    ("rso-formula", 1),
+    ("rso-numfmt", 1),
+    ("rso-model-draw", 1),
+    ("rso-model-chart", 1),
+    ("rso-odf", 2),
+    ("rso-odf-package", 2),
+    ("rso-ooxml", 2),
+    ("rso-formats", 2),
+    ("rso-legacy", 2),
+    ("rso-layout-text", 3),
+    ("rso-layout-sheet", 3),
+    ("rso-scene", 3),
+    ("rso-render", 3),
+    ("rso-pdf", 3),
+    ("rso-engine", 4),
+    ("rso-control", 5),
+    ("rso-mcp", 5),
+    ("rso-ui-model", 6),
+    ("rso-ffi", 6),
+    ("rso-surface", 6),
+    ("rso-a11y", 6),
+    ("rso-cli", 7),
 ];
 
 /// Planned crates that are missing or sit in another layer than the plan gives them.
@@ -113,7 +113,7 @@ pub fn run(workspace: &Path) -> Result<(), String> {
         .iter()
         .map(|p| {
             let name = p["name"].as_str().unwrap_or_default().to_string();
-            let layer = p["metadata"]["oo"]["layer"].as_u64();
+            let layer = p["metadata"]["rso"]["layer"].as_u64();
             let deps = p["dependencies"]
                 .as_array()
                 .into_iter()
@@ -122,7 +122,7 @@ pub fn run(workspace: &Path) -> Result<(), String> {
                 .filter_map(|d| d["name"].as_str().map(String::from))
                 .filter(|d| names.contains(d))
                 .collect();
-            let same_layer = p["metadata"]["oo"]["same-layer"]
+            let same_layer = p["metadata"]["rso"]["same-layer"]
                 .as_array()
                 .into_iter()
                 .flatten()
@@ -167,8 +167,8 @@ mod tests {
     #[test]
     fn declared_same_layer_dependencies_pass() {
         let crates = [
-            c("oo-model-core", Some(1), &[]),
-            sideways("oo-model-text", 1, &["oo-model-core"], &["oo-model-core"]),
+            c("rso-model-core", Some(1), &[]),
+            sideways("rso-model-text", 1, &["rso-model-core"], &["rso-model-core"]),
         ];
         assert!(violations(&crates).is_empty());
     }
@@ -176,20 +176,20 @@ mod tests {
     #[test]
     fn undeclared_same_layer_dependencies_fail() {
         let crates = [
-            c("oo-model-core", Some(1), &[]),
-            sideways("oo-model-text", 1, &["oo-model-core"], &[]),
+            c("rso-model-core", Some(1), &[]),
+            sideways("rso-model-text", 1, &["rso-model-core"], &[]),
         ];
         assert_eq!(
             violations(&crates),
-            vec!["oo-model-text (layer 1) depends on oo-model-core (layer 1)".to_string()]
+            vec!["rso-model-text (layer 1) depends on rso-model-core (layer 1)".to_string()]
         );
     }
 
     #[test]
     fn declaring_an_upward_dependency_does_not_allow_it() {
         let crates = [
-            c("oo-odf", Some(2), &[]),
-            sideways("oo-model-text", 1, &["oo-odf"], &["oo-odf"]),
+            c("rso-odf", Some(2), &[]),
+            sideways("rso-model-text", 1, &["rso-odf"], &["rso-odf"]),
         ];
         assert_eq!(violations(&crates).len(), 1);
     }
@@ -197,8 +197,8 @@ mod tests {
     #[test]
     fn downward_dependencies_pass() {
         let crates = [
-            c("oo-base", Some(0), &[]),
-            c("oo-geom", Some(1), &["oo-base"]),
+            c("rso-base", Some(0), &[]),
+            c("rso-geom", Some(1), &["rso-base"]),
             c("xtask", None, &[]),
         ];
         assert!(violations(&crates).is_empty());
@@ -207,36 +207,36 @@ mod tests {
     #[test]
     fn upward_or_sideways_dependencies_fail() {
         let crates = [
-            c("oo-base", Some(0), &["oo-geom"]),
-            c("oo-geom", Some(1), &[]),
-            c("oo-x", Some(1), &["oo-geom"]),
+            c("rso-base", Some(0), &["rso-geom"]),
+            c("rso-geom", Some(1), &[]),
+            c("rso-x", Some(1), &["rso-geom"]),
         ];
         assert_eq!(violations(&crates).len(), 2);
     }
 
     #[test]
     fn every_planned_crate_exists_in_its_layer() {
-        let planned = [("oo-base", 0), ("oo-geom", 1), ("oo-odf", 2)];
+        let planned = [("rso-base", 0), ("rso-geom", 1), ("rso-odf", 2)];
         let crates = [
-            c("oo-base", Some(0), &[]),
-            c("oo-geom", Some(2), &[]),
+            c("rso-base", Some(0), &[]),
+            c("rso-geom", Some(2), &[]),
             c("xtask", None, &[]),
         ];
         assert_eq!(
             missing(&planned, &crates),
             vec![
-                "oo-geom is in layer 2, the plan puts it in layer 1".to_string(),
-                "oo-odf is in the plan but not in the workspace".to_string(),
+                "rso-geom is in layer 2, the plan puts it in layer 1".to_string(),
+                "rso-odf is in the plan but not in the workspace".to_string(),
             ]
         );
     }
 
     #[test]
     fn crates_without_a_layer_fail_unless_xtask() {
-        let crates = [c("oo-new", None, &[]), c("xtask", None, &[])];
+        let crates = [c("rso-new", None, &[]), c("xtask", None, &[])];
         assert_eq!(
             violations(&crates),
-            vec!["oo-new has no package.metadata.oo.layer".to_string()]
+            vec!["rso-new has no package.metadata.rso.layer".to_string()]
         );
     }
 }
