@@ -1,16 +1,21 @@
 //! Checks that crates only depend downward: a crate's `package.metadata.oo.layer` must be higher
-//! than the layer of every workspace crate it depends on.
+//! than the layer of every workspace crate it depends on. A crate may also depend on a crate in
+//! its own layer when it names that crate in `package.metadata.oo.same-layer`, so every sideways
+//! edge is declared where reviewers see it. Cargo already rejects cycles.
 
 use std::path::Path;
 
-/// `(crate, layer, workspace dependencies)` → violations.
-pub fn violations(crates: &[(String, Option<u64>, Vec<String>)]) -> Vec<String> {
+/// A workspace crate: name, layer, workspace dependencies, and the same-layer crates it declares.
+pub type Crate = (String, Option<u64>, Vec<String>, Vec<String>);
+
+/// Crates → violations.
+pub fn violations(crates: &[Crate]) -> Vec<String> {
     let layers: std::collections::HashMap<&str, Option<u64>> = crates
         .iter()
-        .map(|(name, layer, _)| (name.as_str(), *layer))
+        .map(|(name, layer, _, _)| (name.as_str(), *layer))
         .collect();
     let mut out = Vec::new();
-    for (name, layer, deps) in crates {
+    for (name, layer, deps, same_layer) in crates {
         let Some(layer) = layer else {
             if name != "xtask" {
                 out.push(format!("{name} has no package.metadata.oo.layer"));
@@ -18,9 +23,13 @@ pub fn violations(crates: &[(String, Option<u64>, Vec<String>)]) -> Vec<String> 
             continue;
         };
         for dep in deps {
-            if let Some(Some(dep_layer)) = layers.get(dep.as_str())
-                && dep_layer >= layer
-            {
+            let Some(Some(dep_layer)) = layers.get(dep.as_str()) else {
+                continue;
+            };
+            if dep_layer == layer && same_layer.contains(dep) {
+                continue;
+            }
+            if dep_layer >= layer {
                 out.push(format!(
                     "{name} (layer {layer}) depends on {dep} (layer {dep_layer})"
                 ));
@@ -64,10 +73,10 @@ pub const PLANNED: &[(&str, u64)] = &[
 ];
 
 /// Planned crates that are missing or sit in another layer than the plan gives them.
-pub fn missing(planned: &[(&str, u64)], crates: &[(String, Option<u64>, Vec<String>)]) -> Vec<String> {
+pub fn missing(planned: &[(&str, u64)], crates: &[Crate]) -> Vec<String> {
     let layers: std::collections::HashMap<&str, Option<u64>> = crates
         .iter()
-        .map(|(name, layer, _)| (name.as_str(), *layer))
+        .map(|(name, layer, _, _)| (name.as_str(), *layer))
         .collect();
     planned
         .iter()
@@ -113,13 +122,19 @@ pub fn run(workspace: &Path) -> Result<(), String> {
                 .filter_map(|d| d["name"].as_str().map(String::from))
                 .filter(|d| names.contains(d))
                 .collect();
-            (name, layer, deps)
+            let same_layer = p["metadata"]["oo"]["same-layer"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|d| d.as_str().map(String::from))
+                .collect();
+            (name, layer, deps, same_layer)
         })
         .collect();
     let mut problems = violations(&crates);
     problems.extend(missing(PLANNED, &crates));
     if problems.is_empty() {
-        for (name, layer, _) in &crates {
+        for (name, layer, _, _) in &crates {
             if let Some(layer) = layer {
                 println!("layer {layer}  {name}");
             }
@@ -134,8 +149,49 @@ pub fn run(workspace: &Path) -> Result<(), String> {
 mod tests {
     use super::*;
 
-    fn c(name: &str, layer: Option<u64>, deps: &[&str]) -> (String, Option<u64>, Vec<String>) {
-        (name.into(), layer, deps.iter().map(|d| d.to_string()).collect())
+    fn c(name: &str, layer: Option<u64>, deps: &[&str]) -> Crate {
+        (
+            name.into(),
+            layer,
+            deps.iter().map(|d| d.to_string()).collect(),
+            Vec::new(),
+        )
+    }
+
+    fn sideways(name: &str, layer: u64, deps: &[&str], declared: &[&str]) -> Crate {
+        let mut k = c(name, Some(layer), deps);
+        k.3 = declared.iter().map(|d| d.to_string()).collect();
+        k
+    }
+
+    #[test]
+    fn declared_same_layer_dependencies_pass() {
+        let crates = [
+            c("oo-model-core", Some(1), &[]),
+            sideways("oo-model-text", 1, &["oo-model-core"], &["oo-model-core"]),
+        ];
+        assert!(violations(&crates).is_empty());
+    }
+
+    #[test]
+    fn undeclared_same_layer_dependencies_fail() {
+        let crates = [
+            c("oo-model-core", Some(1), &[]),
+            sideways("oo-model-text", 1, &["oo-model-core"], &[]),
+        ];
+        assert_eq!(
+            violations(&crates),
+            vec!["oo-model-text (layer 1) depends on oo-model-core (layer 1)".to_string()]
+        );
+    }
+
+    #[test]
+    fn declaring_an_upward_dependency_does_not_allow_it() {
+        let crates = [
+            c("oo-odf", Some(2), &[]),
+            sideways("oo-model-text", 1, &["oo-odf"], &["oo-odf"]),
+        ];
+        assert_eq!(violations(&crates).len(), 1);
     }
 
     #[test]
