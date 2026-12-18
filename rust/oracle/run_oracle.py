@@ -104,6 +104,13 @@ def main():
                 status, reason = "failed", f"timed out after {args.timeout}s"
             if status != "ok":
                 office.restart()
+                # Keep the goldens of an earlier good run: a timeout or crash can leave a
+                # partial or empty file in the scratch folder, which must not replace them.
+                golden = args.golden / doc["path"]
+                kept = sorted(p.name for p in golden.iterdir()) if golden.is_dir() else []
+                results.append((doc, status, reason, kept))
+                print(f"[{i}/{len(corpus)}] {status:6} {doc['path']} {reason}", flush=True)
+                continue
             golden = args.golden / doc["path"]
             shutil.rmtree(golden, ignore_errors=True)
             kept = []

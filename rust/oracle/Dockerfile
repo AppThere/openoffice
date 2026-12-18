@@ -18,4 +18,5 @@ RUN apt-get update \
 COPY install_aoo.sh /usr/local/bin/install_aoo.sh
 RUN sh /usr/local/bin/install_aoo.sh /opt/aoo
 
-ENTRYPOINT ["python3", "rust/oracle/run_oracle.py", "--aoo", "/opt/aoo/opt/openoffice4/program"]
+# The big performance-test sheets need up to five minutes each, as in the committed goldens.
+ENTRYPOINT ["python3", "rust/oracle/run_oracle.py", "--aoo", "/opt/aoo/opt/openoffice4/program", "--timeout", "300"]
