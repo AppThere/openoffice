@@ -195,3 +195,9 @@ StAX
 [no notices]
 
 $HeadURL$
+
+----------------------------------------------------------------------------
+
+The fonts in crates/rso-fonts/fonts (Arimo, Tinos and Cousine) are
+Copyright 2010-2013 Google Inc., designed by Steve Matteson, and licensed
+under the Apache License, Version 2.0.

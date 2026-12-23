@@ -16,7 +16,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Convert a document: odt, ott, txt, html and md, chosen by extension or --to.
+    /// Convert a document to odt, ott, txt, html, md or pdf, chosen by extension or --to.
     Convert {
         /// The document to read.
         input: PathBuf,
@@ -41,6 +41,22 @@ enum Command {
         /// Also include the plain text.
         #[arg(long)]
         text: bool,
+    },
+    /// Draw a document's pages as PNG files named `<input name>-<page>.png`.
+    Render {
+        input: PathBuf,
+        /// The folder to write into; the current folder by default.
+        #[arg(long)]
+        outdir: Option<PathBuf>,
+        /// Resolution in dots per inch.
+        #[arg(long, default_value_t = 96.0)]
+        dpi: f64,
+        /// Only these pages, from 1; repeat or separate with commas.
+        #[arg(long = "page", value_delimiter = ',')]
+        pages: Vec<usize>,
+        /// Read it as this format whatever its extension.
+        #[arg(long)]
+        from: Option<String>,
     },
     /// List every command as JSON.
     Commands,
@@ -138,6 +154,29 @@ fn run(cli: Cli) -> Result<Option<String>, String> {
                 }),
             )?;
             Ok(None)
+        }
+        Command::Render {
+            input,
+            outdir,
+            dpi,
+            pages,
+            from,
+        } => {
+            let v = exec(
+                "document.render",
+                json!({
+                    "input": input.to_string_lossy(),
+                    "outdir": outdir.map(|d| d.to_string_lossy().into_owned()),
+                    "dpi": dpi,
+                    "pages": pages,
+                    "format": from,
+                }),
+            )?;
+            let files: Vec<&str> = v["files"]
+                .as_array()
+                .map(|a| a.iter().filter_map(Value::as_str).collect())
+                .unwrap_or_default();
+            Ok(Some(files.join("\n")))
         }
         Command::Mcp { headless, roots } => {
             if !headless {

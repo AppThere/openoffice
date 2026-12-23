@@ -29,3 +29,5 @@
 
 # AOO's golden output is compared byte for byte too.
 rust/tests/golden/** -text
+*.ttf binary
+*.png binary

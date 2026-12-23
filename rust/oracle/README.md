@@ -27,7 +27,7 @@ Phase 0 of the plan compares the rewrite against Apache OpenOffice itself. This 
 - `run_oracle.py` starts AOO, and for each document runs `aoo_export.py` in AOO's own Python
   (2.7, through UNO). It keeps `text.txt` for text documents and `cells.json` for spreadsheets
   under `tests/golden/<document path>/`, gzipped (`.gz`) when over 512 KiB. The ODF round-trip and the PDF are written to a scratch
-  folder and not committed; page-image goldens come with phase 2.
+  folder and not committed; `compare_pages.py` checks our pages against those PDFs.
 - `tests/golden/oracle.toml` records the AOO build, each document's hash and whether AOO
   converted it, with the reason when it didn't. The first run converted 244 of 256: AOO refuses
   the deliberately broken xmlsecurity documents and a few others, and two big performance-test
@@ -68,6 +68,30 @@ UNO through `aoo_export.py`, the same way `run_oracle.py` does.
 On Dec 23, 2026 both passed: AOO 4.1.17 on all 73 corpus documents it opens, LibreOffice 24.2 on
 all 69. `rso` refuses two corpus files that have no `content.xml` (CUSTOM.odt and
 invalid_ooo2_x_macro5.odt) with an error, not a crash.
+
+## Page images
+
+`compare_pages.py` lays out every text document in the corpus that AOO exported to PDF, with
+`rso convert`, and compares our PDF with AOO's: page count, page sizes, the first line of each
+page, the shift of matching lines, and the share of pixels that differ at 50 dpi.
+
+```sh
+cargo build --release -p rso-cli
+RSO_FONT_PATH=/opt/aoo/opt/openoffice4/share/fonts/truetype RSO_NO_SYSTEM_FONTS=1 \
+  python3 rust/oracle/compare_pages.py --ref /tmp/rso-oracle --report pages.md
+```
+
+`--ref` is the scratch folder that `run_oracle.py` wrote the PDFs to. Point `RSO_FONT_PATH` at
+AOO's own fonts so both lay out with the same ones. We still prefer the bundled Arimo, Tinos and
+Cousine, which have the same metrics as Liberation Sans, Serif and Mono, so line positions read
+from the PDF text differ by about half a point (the fonts' bounding boxes) where the pixels
+agree. It needs `pdftotext` and `pdftoppm` (poppler) and Pillow.
+
+On Dec 23, 2026, 67 of the 71 documents had AOO's page count. The four that don't are the two
+copies of `CheckFlies.odt` (floating frames aren't laid out yet) and the two long performance
+documents `plain_200p.odt` (236 pages to AOO's 237) and `complex_800p.odt` (872 to 860), which
+lay out on the printer (`PrinterIndependentLayout` is `disabled`), whose glyph widths we only
+approximate.
 
 ## Geometry outputs
 

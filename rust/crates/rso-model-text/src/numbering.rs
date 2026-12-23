@@ -54,22 +54,38 @@ impl<'a> Numbering<'a> {
     }
 
     /// Calls `f` for every paragraph in document order with its label, if it has one.
-    pub fn walk(mut self, f: &mut dyn FnMut(&'a Paragraph, Option<Label>)) {
+    pub fn walk(self, f: &mut dyn FnMut(&'a Paragraph, Option<Label>)) {
+        self.walk_placed(&mut |p, label, _| f(p, label));
+    }
+
+    /// Like [`Numbering::walk`], also saying which list and level each paragraph sits in (a
+    /// paragraph in a list item keeps its item's indent even without a label).
+    pub fn walk_placed(mut self, f: &mut dyn FnMut(&'a Paragraph, Option<Label>, Option<Place>)) {
         let doc = self.doc;
         self.blocks(&doc.body, None, f);
+    }
+
+    /// Walks the paragraphs of `blocks` that are not part of the body, such as a header's, with
+    /// numbering of their own.
+    pub fn walk_blocks(
+        mut self,
+        blocks: &'a [Block],
+        f: &mut dyn FnMut(&'a Paragraph, Option<Label>, Option<Place>),
+    ) {
+        self.blocks(blocks, None, f);
     }
 
     fn blocks(
         &mut self,
         blocks: &'a [Block],
         ctx: Option<&ListCtx>,
-        f: &mut dyn FnMut(&'a Paragraph, Option<Label>),
+        f: &mut dyn FnMut(&'a Paragraph, Option<Label>, Option<Place>),
     ) {
         for b in blocks {
             match b {
                 Block::Para(p) => {
-                    let label = self.free_paragraph(p);
-                    f(p, label);
+                    let (label, place) = self.free_paragraph(p);
+                    f(p, label, place);
                 }
                 Block::List(l) => self.list(l, ctx, f),
                 Block::Table(t) => self.table(&t.parts, f),
@@ -79,7 +95,11 @@ impl<'a> Numbering<'a> {
         }
     }
 
-    fn table(&mut self, parts: &'a [TablePart], f: &mut dyn FnMut(&'a Paragraph, Option<Label>)) {
+    fn table(
+        &mut self,
+        parts: &'a [TablePart],
+        f: &mut dyn FnMut(&'a Paragraph, Option<Label>, Option<Place>),
+    ) {
         for part in parts {
             match part {
                 TablePart::Row(r) => {
@@ -99,7 +119,7 @@ impl<'a> Numbering<'a> {
         &mut self,
         l: &'a List,
         parent: Option<&ListCtx>,
-        f: &mut dyn FnMut(&'a Paragraph, Option<Label>),
+        f: &mut dyn FnMut(&'a Paragraph, Option<Label>, Option<Place>),
     ) {
         let own_style = attr(&l.attrs, "text:style-name").map(str::to_string);
         let ctx = match parent {
@@ -143,16 +163,22 @@ impl<'a> Numbering<'a> {
             for b in &item.blocks {
                 match b {
                     Block::Para(p) => {
+                        let style = ctx.style.clone().or_else(|| {
+                            styles::paragraph_list_style(self.doc, p.style_name()).map(str::to_string)
+                        });
                         let label = if first && !item.header {
-                            let style = ctx.style.clone().or_else(|| {
-                                styles::paragraph_list_style(self.doc, p.style_name()).map(str::to_string)
-                            });
-                            style.and_then(|s| self.count(Target::List(ctx.list), &s, ctx.level, start))
+                            style
+                                .as_ref()
+                                .and_then(|s| self.count(Target::List(ctx.list), s, ctx.level, start))
                         } else {
                             None
                         };
                         first = false;
-                        f(p, label);
+                        let place = style.map(|s| Place {
+                            style: Some(s),
+                            level: ctx.level,
+                        });
+                        f(p, label, place);
                     }
                     Block::List(inner) => {
                         first = false;
@@ -168,16 +194,16 @@ impl<'a> Numbering<'a> {
     }
 
     /// A paragraph or heading outside any list.
-    fn free_paragraph(&mut self, p: &Paragraph) -> Option<Label> {
+    fn free_paragraph(&mut self, p: &Paragraph) -> (Option<Label>, Option<Place>) {
         if p.heading {
             if attr(&p.attrs, "text:is-list-header") == Some("true") {
-                return None;
+                return (None, None);
             }
             let level = attr(&p.attrs, "text:outline-level")
                 .and_then(|l| l.parse::<usize>().ok())
                 .unwrap_or(1);
             if level == 0 {
-                return None;
+                return (None, None);
             }
             let start = if attr(&p.attrs, "text:restart-numbering") == Some("true") {
                 Some(
@@ -188,9 +214,14 @@ impl<'a> Numbering<'a> {
             } else {
                 None
             };
-            return self.count(Target::Outline, "", level.min(MAX_LEVEL), start);
+            let level = level.min(MAX_LEVEL);
+            let label = self.count(Target::Outline, "", level, start);
+            return (label, Some(Place { style: None, level }));
         }
-        let style = styles::paragraph_list_style(self.doc, p.style_name())?.to_string();
+        let Some(style) = styles::paragraph_list_style(self.doc, p.style_name()) else {
+            return (None, None);
+        };
+        let style = style.to_string();
         let next = self.lists.len();
         let list = *self.by_para_style.entry(style.clone()).or_insert(next);
         if list == next {
@@ -200,7 +231,14 @@ impl<'a> Numbering<'a> {
             .and_then(|l| l.parse::<usize>().ok())
             .unwrap_or(1)
             .clamp(1, MAX_LEVEL);
-        self.count(Target::List(list), &style, level, None)
+        let label = self.count(Target::List(list), &style, level, None);
+        (
+            label,
+            Some(Place {
+                style: Some(style),
+                level,
+            }),
+        )
     }
 
     /// Counts one paragraph at `level` and builds its label.
@@ -280,6 +318,14 @@ impl<'a> Numbering<'a> {
             })
         }
     }
+}
+
+/// The list a paragraph sits in: its list style (`None` for the outline numbering of
+/// headings) and level, from 1.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Place {
+    pub style: Option<String>,
+    pub level: usize,
 }
 
 /// A paragraph's list label.

@@ -1,6 +1,10 @@
 //! Opening, saving, converting and describing Writer documents, for every front end.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, OnceLock};
+
+use rso_fonts::FontDb;
+use rso_layout_text::{Compat, Options};
 
 use rso_model_core::Element;
 use rso_model_text::model::{Block, Inline, Paragraph, RowItem, TablePart, TextDocument, for_each_paragraph};
@@ -16,15 +20,18 @@ pub enum Format {
     Txt,
     Html,
     Markdown,
+    /// Written only: the laid-out pages.
+    Pdf,
 }
 
 impl Format {
-    pub const ALL: [Format; 5] = [
+    pub const ALL: [Format; 6] = [
         Format::Odt,
         Format::Ott,
         Format::Txt,
         Format::Html,
         Format::Markdown,
+        Format::Pdf,
     ];
 
     /// The name used on the command line and in JSON.
@@ -35,6 +42,7 @@ impl Format {
             Format::Txt => "txt",
             Format::Html => "html",
             Format::Markdown => "md",
+            Format::Pdf => "pdf",
         }
     }
 
@@ -46,6 +54,7 @@ impl Format {
             "txt" | "text" => Some(Format::Txt),
             "html" | "htm" | "xhtml" => Some(Format::Html),
             "md" | "markdown" => Some(Format::Markdown),
+            "pdf" => Some(Format::Pdf),
             _ => None,
         }
     }
@@ -64,7 +73,7 @@ pub enum DocError {
     Io { path: String, source: std::io::Error },
     #[error("can't tell the format of `{0}`; name one of odt, ott, txt, html or md")]
     UnknownFormat(String),
-    #[error("unknown format `{0}`; use one of odt, ott, txt, html or md")]
+    #[error("unknown format `{0}`; use one of odt, ott, txt, html, md or pdf")]
     BadFormat(String),
     #[error("{path}: {source}")]
     Odt { path: String, source: OdtError },
@@ -72,6 +81,8 @@ pub enum DocError {
     Save { path: String, message: String },
     #[error("{path}: the text isn't UTF-8")]
     NotUtf8 { path: String },
+    #[error("{path}: rso writes PDF but can't read it")]
+    WriteOnly { path: String },
 }
 
 fn format_for(path: &Path, explicit: Option<&str>) -> Result<Format, DocError> {
@@ -119,6 +130,9 @@ pub fn read(bytes: &[u8], format: Format, path: &str) -> Result<OdtDocument, Doc
             rso_formats::md::import(&mut doc.text, &text()?);
             Ok(doc)
         }
+        Format::Pdf => Err(DocError::WriteOnly {
+            path: path.to_string(),
+        }),
     }
 }
 
@@ -139,7 +153,63 @@ pub fn write(doc: &OdtDocument, format: Format, title: &str) -> Result<Vec<u8>, 
         Format::Txt => rso_formats::txt::export(&doc.text).into_bytes(),
         Format::Html => rso_formats::html::export(&doc.text, title).into_bytes(),
         Format::Markdown => rso_formats::md::export(&doc.text).into_bytes(),
+        Format::Pdf => {
+            let mut pages = lay_out(doc);
+            pages.title = Some(title.to_string()).filter(|t| !t.is_empty());
+            rso_pdf::export(&pages).map_err(|e| e.to_string())?
+        }
     })
+}
+
+/// The fonts layout uses: those the system has, those in `RSO_FONT_PATH`, and the bundled ones.
+pub fn fonts() -> &'static FontDb {
+    static FONTS: OnceLock<FontDb> = OnceLock::new();
+    FONTS.get_or_init(FontDb::new)
+}
+
+/// Lays a document out into pages, with its compatibility settings and pictures.
+pub fn lay_out(doc: &OdtDocument) -> rso_scene::Document {
+    let settings = doc
+        .package
+        .read("settings.xml")
+        .ok()
+        .flatten()
+        .map(<[u8]>::to_vec);
+    let pkg = &doc.package;
+    let resources = |p: &str| pkg.read(p).ok().flatten().map(|b| Arc::new(b.to_vec()));
+    let opts = Options {
+        fonts: fonts(),
+        resources: &resources,
+        compat: Compat::from_settings(settings.as_deref()),
+    };
+    rso_layout_text::layout(&doc.text, &opts)
+}
+
+/// Draws pages as PNG files, `<stem>-<page>.png` in `outdir`, at `dpi`. `pages` picks some by
+/// number from 1; empty means all. Returns the files written.
+pub fn render(
+    doc: &OdtDocument,
+    outdir: &Path,
+    stem: &str,
+    dpi: f64,
+    pages: &[usize],
+) -> Result<Vec<PathBuf>, DocError> {
+    let laid = lay_out(doc);
+    let renderer = rso_render::Renderer::new(dpi);
+    let mut written = Vec::new();
+    for (i, page) in laid.pages.iter().enumerate() {
+        let n = i + 1;
+        if !pages.is_empty() && !pages.contains(&n) {
+            continue;
+        }
+        let path = outdir.join(format!("{stem}-{n}.png"));
+        std::fs::write(&path, renderer.render_png(page)).map_err(|source| DocError::Io {
+            path: path.display().to_string(),
+            source,
+        })?;
+        written.push(path);
+    }
+    Ok(written)
 }
 
 /// Saves to a file; `format` overrides the extension.
