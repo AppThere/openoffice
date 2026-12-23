@@ -1,3 +1,22 @@
+<!--
+ Licensed to the Apache Software Foundation (ASF) under one
+ or more contributor license agreements.  See the NOTICE file
+ distributed with this work for additional information
+ regarding copyright ownership.  The ASF licenses this file
+ to you under the Apache License, Version 2.0 (the
+ "License"); you may not use this file except in compliance
+ with the License.  You may obtain a copy of the License at
+
+   http://www.apache.org/licenses/LICENSE-2.0
+
+ Unless required by applicable law or agreed to in writing,
+ software distributed under the License is distributed on an
+ "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ KIND, either express or implied.  See the License for the
+ specific language governing permissions and limitations
+ under the License.
+-->
+
 # AppThere OpenOffice: Rust rewrite and native UI plan
 
 Draft for Kevin's review, 2026-12-16. Nothing has been scaffolded or pushed yet; the repository is untouched.
@@ -19,7 +38,7 @@ Read from a shallow clone of `trunk` at commit `7246410b` (1 June 2026, "C++20 t
 ### 2.1 Size by module (lines of C/C++/ObjC/Java/IDL, approximate)
 
 | Module | Lines | What it is |
-|---|---|---|
+| --- | --- | --- |
 | sw | 746k | Writer: document model, layout, filters (ww8, rtf, html, xml) |
 | sc | 693k | Calc: model, formula interpreter (`interpr*.cxx` alone is 23k), filters |
 | svx | 470k | shared drawing layer, shapes, galleries, dialogs |
@@ -92,7 +111,7 @@ Crates use the `rso-` prefix and the binary is `rso` (decision 6, settled on 18 
 Each crate is thin where crates.io already does the work: our crates hold the office-specific logic and the glue, and depend on established crates for everything else.
 
 | Layer | Our crates | Built on (crates.io) | Job |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | L0 | `rso-base` (units: twips, 1/100 mm, EMU; ids; errors; colours), `rso-i18n` (locale data glue), `rso-fonts` (font database, fallback rules, metric-compatible substitution) | `kurbo`, `thiserror`, `jiff`, `encoding_rs`, `url`, `icu` (ICU4X: collation, segmentation, calendars, decimals, plural rules), `skrifa`/`read-fonts`, `fontique`, `harfrust` | foundations, no document knowledge |
 | L1 | `rso-model-core` (styles, property sets, undo journal, change tracking, fields), `rso-model-text`, `rso-model-sheet`, `rso-formula`, `rso-numfmt` (AOO number format codes), `rso-model-draw`, `rso-model-chart` | `serde`, `slotmap`, `smallvec`, `rust_decimal` where exact decimals matter, `regex`/`fancy-regex` for find and replace | document models and editing operations |
 | L2 | `rso-odf` (ODF XML both ways, keeps unknown elements), `rso-odf-package` (manifest, encryption), `rso-ooxml`, `rso-formats` (txt, csv, html, md, rtf), `rso-legacy` (doc/xls/ppt, later) | `quick-xml` (streaming read and write), `roxmltree` (tests and small parts), `zip`, `flate2` on `zlib-rs`, `aes`/`blowfish`/`sha1`/`sha2`/`pbkdf2` (ODF encryption), `cfb` (OLE compound files), `csv`, `pulldown-cmark` | file I/O |
@@ -127,7 +146,7 @@ Test tooling for the whole workspace: `cargo-nextest`, `insta` (snapshot tests),
 Each front end is a thin native app over the same engine:
 
 | Platform | UI | How it reaches Rust | Canvas |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Linux (and BSD) | GTK 4 + libadwaita | directly, gtk4-rs in Rust, no FFI | wgpu (Vulkan/GL) into a `GtkGLArea` or a GDK texture |
 | Windows | WinUI 3 (Windows App SDK) in C# | UniFFI with the C# generator (`uniffi-bindgen-cs`) over a C ABI | wgpu on DirectX 12 into a `SwapChainPanel` |
 | macOS, iOS, iPadOS | SwiftUI | UniFFI Swift bindings, Rust shipped as an XCFramework in a Swift package | wgpu on Metal in a `CAMetalLayer` view, wrapped with `NSViewRepresentable`/`UIViewRepresentable` |
@@ -161,7 +180,7 @@ The alternative, rebuilding VCL as a new `SalInstance` for each toolkit and keep
 Counted in `trunk` at `7246410b`:
 
 | Suite | Where | Size | What it tests | How it is used |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | UNO functional tests (Java, JUnit) | `test/testuno/source/fvt` | 379 tests: Writer 217, Impress/Draw 94, Calc 58, mixed 7, other 3; 29 sample files in `test/testuno/data` | Behaviour through the document API: set a property, save as ODT and as DOC/XLS/PPT, reopen, assert it survived. Example: `sw/puretext/CharacterBackColor.java` sets a character background colour, saves both formats, reloads and checks the colour | **The main specification.** Each test is translated into a Rust integration test against `rso-engine` commands and `rso-odf` round-trips. Legacy-format halves wait for `rso-legacy` and are marked as pending in the ledger |
 | GUI tests (Java) | `test/testgui` | 222 tests, with sample data | Menus, dialogs and typing in the running app | Become UI tests per front end in phases 4 and 5; until then, their assertions are rewritten as engine command tests where they test behaviour rather than widgets |
 | gtest unit tests (C++) | `*/qa`, `*/test` | about 2,480 tests, of which about 2,230 are `sal` (strings, threads, files) | Mostly the runtime that Rust's standard library replaces. The ones that matter: `basegfx` (polygons, clipping, lines; about 50), `sw/qa/core` (20), `basebmp`, `slideshow`, `sax`, `unoxml` DOM, `svl` URI helper | `sal` tests are dropped (no `sal` in Rust). The others are ported one to one as `#[test]`s on the crate that replaces the module (for example `basegfx` clipping cases against our `i_overlay` wrapper) |
@@ -221,7 +240,7 @@ Tests written from AOO's behaviour need AOO to tell us what the behaviour is:
 ### 7.1 Bundled third-party libraries
 
 | AOO bundles | Replaced by | Status |
-|---|---|---|
+| --- | --- | --- |
 | `icu` | `icu` (ICU4X) | reuse |
 | `zlib` | `flate2` on `zlib-rs` | reuse |
 | `libxml2`, `expat`, `sax`, `unoxml` | `quick-xml`, `roxmltree` | reuse |
@@ -246,7 +265,7 @@ Tests written from AOO's behaviour need AOO to tell us what the behaviour is:
 ### 7.2 AOO's own modules
 
 | AOO module | Replaced by | Status |
-|---|---|---|
+| --- | --- | --- |
 | `sal`, `salhelper`, `osl`, `rtl` | standard library, `encoding_rs` for text encodings | reuse |
 | `tools` | `rso-base` over `kurbo`, `jiff`, `url` | glue |
 | `basegfx` | `kurbo`, `lyon`, `i_overlay` | glue; port its ~50 gtests first |
@@ -285,6 +304,7 @@ Every phase runs the loop in section 6: its features are chosen from the test le
 **Phase 0: foundations.** Cargo workspace with the crates of section 4.2 as empty shells and their crates.io dependencies pinned; CI on Linux, Windows and macOS with `cargo-nextest`, clippy, the layering check and `cargo deny`; the test ledger generated from the inventory in 6.1; the corpus gathered from AOO's own test folders; the AOO oracle container and its first golden files.
 
 **Phase 1, the first milestone: headless ODT CLI.**
+
 - `rso-odf` reads the ODF package and `content.xml`/`styles.xml`/`meta.xml` for text documents: paragraphs, spans, paragraph and character styles, lists, tables, sections, frames as anchors, and fields as text. Unknown elements and attributes are kept and written back.
 - `rso convert` to `.txt`, `.html`, `.md` and back to `.odt`; `rso info`; `rso commands`; `rso mcp --headless` with read-only tools (`inspect_document`, `list_commands`).
 - Tests first: the `basegfx` gtests the layout code will need, and the ODT halves of the Writer functional tests in `test/testuno/source/fvt/uno/sw` (`puretext`, `paragraph`, `table`, `field`, `bookmark`), built through the document model and checked after a save and reload.
@@ -340,8 +360,8 @@ Once these are settled, the next step is scaffolding the phase 0 workspace and p
 
 ## Sources
 
-- AppThere/openoffice, `trunk` at `7246410b`: https://github.com/AppThere/openoffice
-- WordCraft README, architecture and agent sections: https://github.com/storytold/wordcraft
-- WordCraft control protocol: https://github.com/storytold/wordcraft/blob/main/docs/control-protocol.md
-- WordCraft MCP server: https://github.com/storytold/wordcraft/blob/main/docs/mcp.md
-- Review of ArtCraft's Crafting Apps CLI and MCP: https://jacar.es/en/artcraft-crafting-apps-open-source-rust/
+- AppThere/openoffice, `trunk` at `7246410b`: <https://github.com/AppThere/openoffice>
+- WordCraft README, architecture and agent sections: <https://github.com/storytold/wordcraft>
+- WordCraft control protocol: <https://github.com/storytold/wordcraft/blob/main/docs/control-protocol.md>
+- WordCraft MCP server: <https://github.com/storytold/wordcraft/blob/main/docs/mcp.md>
+- Review of ArtCraft's Crafting Apps CLI and MCP: <https://jacar.es/en/artcraft-crafting-apps-open-source-rust/>
