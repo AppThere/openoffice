@@ -5,6 +5,8 @@ use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
 use rso_engine::builtin::{AppContext, app_registry};
+use rso_engine::session::Session;
+use rso_engine::writer::writer_registry;
 use serde_json::{Value, json};
 
 #[derive(Parser)]
@@ -60,14 +62,30 @@ enum Command {
     },
     /// List every command as JSON.
     Commands,
-    /// Run one command and print its result as JSON.
+    /// Run one command, or play a recorded macro, and print the result as JSON.
+    ///
+    /// Writer commands (`writer.*` or their `.uno:` names) run on the document given by
+    /// --doc, or on a new one, and --out saves the result.
     Run {
         /// Command id or `.uno:` name.
-        #[arg(long = "cmd")]
-        cmd: String,
+        #[arg(
+            long = "cmd",
+            required_unless_present = "macro_file",
+            conflicts_with = "macro_file"
+        )]
+        cmd: Option<String>,
         /// Parameters as a JSON object.
         #[arg(long, default_value = "{}")]
         params: String,
+        /// The Writer document to edit; a new one if not given.
+        #[arg(long)]
+        doc: Option<PathBuf>,
+        /// Play a macro recorded with .uno:MacroRecorder: its JSON list of commands, or its Basic.
+        #[arg(long = "macro")]
+        macro_file: Option<PathBuf>,
+        /// Save the edited document here, in the format its extension names.
+        #[arg(long)]
+        out: Option<PathBuf>,
     },
     /// Serve MCP over standard input and output.
     Mcp {
@@ -75,8 +93,11 @@ enum Command {
         #[arg(long)]
         headless: bool,
         /// A folder the server may read; repeat for more. Defaults to the current folder.
-        #[arg(long = "root")]
+        #[arg(long = "automation-read-root", alias = "root")]
         roots: Vec<PathBuf>,
+        /// A folder save_document may write into; repeat for more. Without one, nothing is saved.
+        #[arg(long = "automation-write-root")]
+        write_roots: Vec<PathBuf>,
     },
 }
 
@@ -106,11 +127,54 @@ fn run(cli: Cli) -> Result<Option<String>, String> {
             .map_err(|e| e.to_string())
     };
     match cli.command {
-        Command::Commands => Ok(Some(pretty(&registry.describe()))),
-        Command::Run { cmd, params } => {
+        Command::Commands => {
+            let mut all = registry.describe().as_array().cloned().unwrap_or_default();
+            all.extend(
+                writer_registry()
+                    .describe()
+                    .as_array()
+                    .cloned()
+                    .unwrap_or_default(),
+            );
+            Ok(Some(pretty(&Value::Array(all))))
+        }
+        Command::Run {
+            cmd,
+            params,
+            doc,
+            macro_file,
+            out,
+        } => {
             let params: Value =
                 serde_json::from_str(&params).map_err(|e| format!("--params is not valid JSON: {e}"))?;
-            Ok(Some(pretty(&exec(&cmd, params)?)))
+            let writer = cmd.as_deref().is_none_or(|c| writer_registry().get(c).is_some());
+            if !writer {
+                if doc.is_some() || out.is_some() {
+                    return Err("--doc and --out are for Writer commands".into());
+                }
+                let cmd = cmd.expect("clap requires --cmd without --macro");
+                return Ok(Some(pretty(&exec(&cmd, params)?)));
+            }
+            let mut session = match &doc {
+                Some(path) => Session::open(path, None).map_err(|e| format!("{}: {e}", path.display()))?,
+                None => Session::new_text_document(),
+            };
+            let result = match (&cmd, &macro_file) {
+                (Some(cmd), _) => session.run(cmd, &params).map_err(|e| e.to_string())?,
+                (None, Some(m)) => {
+                    let text = std::fs::read_to_string(m).map_err(|e| format!("{}: {e}", m.display()))?;
+                    let steps = rso_engine::recorder::play(&mut session, &text)
+                        .map_err(|(i, e)| format!("step {} of the macro failed: {e}", i + 1))?;
+                    json!({ "steps": steps })
+                }
+                (None, None) => unreachable!("clap requires --cmd or --macro"),
+            };
+            if let Some(out) = &out {
+                session
+                    .save_as(out, None)
+                    .map_err(|e| format!("{}: {e}", out.display()))?;
+            }
+            Ok(Some(pretty(&result)))
         }
         Command::Info { input, from, text } => {
             let v = exec(
@@ -178,12 +242,16 @@ fn run(cli: Cli) -> Result<Option<String>, String> {
                 .unwrap_or_default();
             Ok(Some(files.join("\n")))
         }
-        Command::Mcp { headless, roots } => {
+        Command::Mcp {
+            headless,
+            roots,
+            write_roots,
+        } => {
             if !headless {
                 return Err("phase 1 has no window yet; run `rso mcp --headless`".into());
             }
-            let server =
-                rso_mcp::Server::new(&roots).map_err(|e| format!("can't use the --root folders: {e}"))?;
+            let server = rso_mcp::Server::with_roots(&roots, &write_roots)
+                .map_err(|e| format!("can't use those folders: {e}"))?;
             let rt = tokio::runtime::Builder::new_multi_thread()
                 .enable_all()
                 .build()

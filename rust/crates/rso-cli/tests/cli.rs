@@ -185,3 +185,92 @@ fn mcp_needs_headless_in_phase_1() {
     assert!(!ok);
     assert!(err.contains("--headless"), "{err}");
 }
+
+#[test]
+fn lists_writer_commands_with_uno_names() {
+    let (ok, out, _) = rso(&["commands"]);
+    assert!(ok);
+    let v: serde_json::Value = serde_json::from_str(&out).expect("JSON");
+    assert!(
+        v.as_array()
+            .unwrap()
+            .iter()
+            .any(|c| c["id"] == "writer.format.bold" && c["uno"] == ".uno:Bold")
+    );
+}
+
+#[test]
+fn runs_a_writer_command_and_saves_the_result() {
+    let d = scratch("writer-run");
+    let out = d.join("hello.odt");
+    let out = out.to_str().unwrap();
+    let (ok, stdout, err) = rso(&[
+        "run",
+        "--cmd",
+        ".uno:InsertText",
+        "--params",
+        r#"{"Text": "Hello from rso"}"#,
+        "--out",
+        out,
+    ]);
+    assert!(ok, "{err}");
+    assert!(
+        stdout.trim_start().starts_with('{') || stdout.trim() == "null",
+        "{stdout}"
+    );
+    let (ok, info, err) = rso(&["info", out, "--text"]);
+    assert!(ok, "{err}");
+    assert!(info.contains("Hello from rso"), "{info}");
+
+    // Edit it again in place and save as text.
+    let txt = d.join("hello.txt");
+    let (ok, _, err) = rso(&[
+        "run",
+        "--doc",
+        out,
+        "--cmd",
+        "writer.edit.insert_text",
+        "--params",
+        r#"{"Text": ">> "}"#,
+        "--out",
+        txt.to_str().unwrap(),
+    ]);
+    assert!(ok, "{err}");
+    assert_eq!(
+        std::fs::read_to_string(&txt).unwrap().trim_end(),
+        ">> Hello from rso"
+    );
+}
+
+#[test]
+fn plays_a_recorded_macro() {
+    let d = scratch("macro");
+    let m = d.join("steps.json");
+    std::fs::write(
+        &m,
+        r#"[
+            {"command": ".uno:InsertText", "params": {"Text": "one"}},
+            {"command": ".uno:InsertPara"},
+            {"command": ".uno:InsertText", "params": {"Text": "two"}}
+        ]"#,
+    )
+    .unwrap();
+    let out = d.join("played.txt");
+    let (ok, stdout, err) = rso(&[
+        "run",
+        "--macro",
+        m.to_str().unwrap(),
+        "--out",
+        out.to_str().unwrap(),
+    ]);
+    assert!(ok, "{err}");
+    assert!(stdout.contains("\"steps\": 3"), "{stdout}");
+    assert_eq!(std::fs::read_to_string(&out).unwrap(), "one\ntwo\n");
+}
+
+#[test]
+fn doc_and_out_are_for_writer_commands_only() {
+    let (ok, _, err) = rso(&["run", "--cmd", "app.version", "--out", "/tmp/x.odt"]);
+    assert!(!ok);
+    assert!(err.contains("Writer commands"), "{err}");
+}
