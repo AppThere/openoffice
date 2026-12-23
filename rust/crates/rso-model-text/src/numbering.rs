@@ -221,9 +221,9 @@ impl<'a> Numbering<'a> {
                 .unwrap_or(1)
         };
         // Levels above that were never counted count as their start value, as in Writer.
-        for l in 1..level {
-            if counters.values[l].is_none() {
-                counters.values[l] = Some(start_of(styles::level_style(list_style, l)));
+        for (l, v) in counters.values.iter_mut().enumerate().take(level).skip(1) {
+            if v.is_none() {
+                *v = Some(start_of(styles::level_style(list_style, l)));
             }
         }
         let value = match (start, counters.values[level]) {
@@ -253,14 +253,15 @@ impl<'a> Numbering<'a> {
             .unwrap_or(1)
             .clamp(1, level);
         let mut parts = Vec::new();
-        for l in (level + 1 - shown)..=level {
+        let first = level + 1 - shown;
+        for (l, value) in counters.values.iter().enumerate().take(level + 1).skip(first) {
             let ls = styles::level_style(list_style, l);
             let format = ls.and_then(|e| e.attr("style:num-format")).unwrap_or("");
             if ls.is_some_and(|e| !e.is("text:list-level-style-number") && !e.is("text:outline-level-style"))
             {
                 continue;
             }
-            let n = counters.values[l].unwrap_or_else(|| start_of(ls));
+            let n = value.unwrap_or_else(|| start_of(ls));
             let sync = ls.and_then(|e| e.attr("style:num-letter-sync")) == Some("true");
             let s = format_number(n, format, sync);
             if !s.is_empty() {
