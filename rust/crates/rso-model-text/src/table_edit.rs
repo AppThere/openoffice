@@ -45,7 +45,7 @@ fn rows_in(parts: &[TablePart]) -> usize {
 
 /// Inserts `new` rows so the first of them becomes row `idx` of `parts` (rows counted through
 /// groups). `idx` equal to the row count appends after the last row.
-fn insert_rows_at(parts: &mut Vec<TablePart>, mut idx: usize, new: &mut Vec<Row>) -> bool {
+pub(crate) fn insert_rows_at(parts: &mut Vec<TablePart>, mut idx: usize, new: &mut Vec<Row>) -> bool {
     let mut last_row_part = None;
     let mut i = 0;
     while i < parts.len() {
@@ -84,7 +84,11 @@ fn insert_rows_at(parts: &mut Vec<TablePart>, mut idx: usize, new: &mut Vec<Row>
     true
 }
 
-fn remove_rows_in(parts: &mut Vec<TablePart>, counter: &mut usize, range: &std::ops::Range<usize>) {
+pub(crate) fn remove_rows_in(
+    parts: &mut Vec<TablePart>,
+    counter: &mut usize,
+    range: &std::ops::Range<usize>,
+) {
     parts.retain_mut(|p| match p {
         TablePart::Row(_) => {
             let k = *counter;
@@ -102,7 +106,7 @@ fn remove_rows_in(parts: &mut Vec<TablePart>, counter: &mut usize, range: &std::
 }
 
 /// A new, empty row shaped like `like`: the same styles, one empty paragraph per cell.
-fn empty_row_like(like: &Row) -> Row {
+pub(crate) fn empty_row_like(like: &Row) -> Row {
     Row {
         attrs: like.attrs.clone(),
         cells: like
@@ -116,7 +120,7 @@ fn empty_row_like(like: &Row) -> Row {
     }
 }
 
-fn empty_cell_like(c: &Cell) -> Cell {
+pub(crate) fn empty_cell_like(c: &Cell) -> Cell {
     let mut p = crate::model::Paragraph::new();
     let style = first_paragraph_style(&c.blocks);
     if let Some(s) = style {
@@ -142,7 +146,7 @@ fn first_paragraph_style(blocks: &[Block]) -> Option<String> {
 }
 
 /// Column positions of a row's cells: `(index into row.cells, columns it takes)`.
-fn cell_slots(row: &Row) -> Vec<usize> {
+pub(crate) fn cell_slots(row: &Row) -> Vec<usize> {
     let mut out = Vec::new();
     for (i, c) in row.cells.iter().enumerate() {
         if let RowItem::Cell(c) = c {
@@ -156,7 +160,7 @@ fn cell_slots(row: &Row) -> Vec<usize> {
 }
 
 /// Splits repeated cells so each column has its own cell.
-fn expand_repeated(row: &mut Row) {
+pub(crate) fn expand_repeated(row: &mut Row) {
     let mut out = Vec::new();
     for c in row.cells.drain(..) {
         match c {
@@ -177,7 +181,7 @@ fn expand_repeated(row: &mut Row) {
 
 /// The column definitions of a table, one element per column, if they all sit directly in the
 /// table (the case for every table Writer writes without header columns).
-fn column_elements(t: &Table) -> Option<Vec<Element>> {
+pub(crate) fn column_elements(t: &Table) -> Option<Vec<Element>> {
     let mut out = Vec::new();
     for p in &t.parts {
         if let TablePart::Other(e) = p {
@@ -200,7 +204,7 @@ fn column_elements(t: &Table) -> Option<Vec<Element>> {
     Some(out)
 }
 
-fn set_column_elements(t: &mut Table, cols: Vec<Element>) {
+pub(crate) fn set_column_elements(t: &mut Table, cols: Vec<Element>) {
     let first = t
         .parts
         .iter()

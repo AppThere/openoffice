@@ -183,7 +183,7 @@ pub fn parse_cell_name(name: &str) -> Option<(usize, usize)> {
     Some((col, row.checked_sub(1)?))
 }
 
-fn blocks_mut<'a>(doc: &'a mut TextDocument, text: &TextId) -> Option<&'a mut Vec<Block>> {
+pub(crate) fn blocks_mut<'a>(doc: &'a mut TextDocument, text: &TextId) -> Option<&'a mut Vec<Block>> {
     match text {
         TextId::Body => Some(&mut doc.body),
         TextId::Cell { table, cell } => {
@@ -196,7 +196,7 @@ fn blocks_mut<'a>(doc: &'a mut TextDocument, text: &TextId) -> Option<&'a mut Ve
     }
 }
 
-fn blocks<'a>(doc: &'a TextDocument, text: &TextId) -> Option<&'a Vec<Block>> {
+pub(crate) fn blocks<'a>(doc: &'a TextDocument, text: &TextId) -> Option<&'a Vec<Block>> {
     match text {
         TextId::Body => Some(&doc.body),
         TextId::Cell { table, cell } => {
@@ -209,7 +209,7 @@ fn blocks<'a>(doc: &'a TextDocument, text: &TextId) -> Option<&'a Vec<Block>> {
     }
 }
 
-fn paras<'a>(blocks: &'a [Block], out: &mut Vec<&'a Paragraph>) {
+pub(crate) fn paras<'a>(blocks: &'a [Block], out: &mut Vec<&'a Paragraph>) {
     for b in blocks {
         match b {
             Block::Para(p) => out.push(p),
@@ -220,7 +220,7 @@ fn paras<'a>(blocks: &'a [Block], out: &mut Vec<&'a Paragraph>) {
     }
 }
 
-fn paras_mut<'a>(blocks: &'a mut [Block], out: &mut Vec<&'a mut Paragraph>) {
+pub(crate) fn paras_mut<'a>(blocks: &'a mut [Block], out: &mut Vec<&'a mut Paragraph>) {
     for b in blocks {
         match b {
             Block::Para(p) => out.push(p),
@@ -251,7 +251,7 @@ pub(crate) fn for_each_paragraph_mut(
     }
 }
 
-fn paragraphs_mut<'a>(doc: &'a mut TextDocument, text: &TextId) -> Vec<&'a mut Paragraph> {
+pub(crate) fn paragraphs_mut<'a>(doc: &'a mut TextDocument, text: &TextId) -> Vec<&'a mut Paragraph> {
     let mut v = Vec::new();
     if let Some(b) = blocks_mut(doc, text) {
         paras_mut(b, &mut v);
@@ -263,13 +263,13 @@ fn paragraphs_mut<'a>(doc: &'a mut TextDocument, text: &TextId) -> Vec<&'a mut P
 // Inline content as leaves with the spans around them
 
 #[derive(Clone, Debug, PartialEq)]
-struct Frame {
-    name: String,
-    attrs: Attrs,
+pub(crate) struct Frame {
+    pub(crate) name: String,
+    pub(crate) attrs: Attrs,
 }
 
 #[derive(Clone, Debug, PartialEq)]
-enum Item {
+pub(crate) enum Item {
     Text(String),
     Tab,
     LineBreak,
@@ -277,14 +277,14 @@ enum Item {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-struct Leaf {
-    item: Item,
+pub(crate) struct Leaf {
+    pub(crate) item: Item,
     /// Spans around the leaf, outermost first.
-    frames: Vec<Frame>,
+    pub(crate) frames: Vec<Frame>,
 }
 
 impl Leaf {
-    fn width(&self) -> usize {
+    pub(crate) fn width(&self) -> usize {
         match &self.item {
             Item::Text(t) => t.chars().count(),
             Item::Tab | Item::LineBreak => 1,
@@ -293,7 +293,7 @@ impl Leaf {
     }
 }
 
-fn flatten(content: &[Inline], frames: &mut Vec<Frame>, out: &mut Vec<Leaf>) {
+pub(crate) fn flatten(content: &[Inline], frames: &mut Vec<Frame>, out: &mut Vec<Leaf>) {
     for i in content {
         let item = match i {
             Inline::Span(s) => {
@@ -318,7 +318,7 @@ fn flatten(content: &[Inline], frames: &mut Vec<Frame>, out: &mut Vec<Leaf>) {
 }
 
 /// Puts `items` into `p` at `offset`, formatted like the leaf before them, as typing does.
-fn insert_items(p: &mut Paragraph, offset: usize, items: Vec<Item>) {
+pub(crate) fn insert_items(p: &mut Paragraph, offset: usize, items: Vec<Item>) {
     let mut ls = leaves(p);
     split_at(&mut ls, offset);
     let mut idx = 0;
@@ -343,14 +343,14 @@ fn insert_items(p: &mut Paragraph, offset: usize, items: Vec<Item>) {
     p.content = regroup(&ls, 0);
 }
 
-fn leaves(p: &Paragraph) -> Vec<Leaf> {
+pub(crate) fn leaves(p: &Paragraph) -> Vec<Leaf> {
     let mut out = Vec::new();
     flatten(&p.content, &mut Vec::new(), &mut out);
     out
 }
 
 /// Rebuilds inline content from leaves, joining neighbours under equal spans.
-fn regroup(leaves: &[Leaf], depth: usize) -> Vec<Inline> {
+pub(crate) fn regroup(leaves: &[Leaf], depth: usize) -> Vec<Inline> {
     let mut out: Vec<Inline> = Vec::new();
     let mut i = 0;
     while i < leaves.len() {
@@ -389,7 +389,7 @@ fn regroup(leaves: &[Leaf], depth: usize) -> Vec<Inline> {
 }
 
 /// Splits leaves so that `at` falls between two of them.
-fn split_at(leaves: &mut Vec<Leaf>, at: usize) {
+pub(crate) fn split_at(leaves: &mut Vec<Leaf>, at: usize) {
     let mut pos = 0;
     for i in 0..leaves.len() {
         let w = leaves[i].width();
@@ -416,7 +416,13 @@ fn split_at(leaves: &mut Vec<Leaf>, at: usize) {
 /// Indices of the leaves inside `[from, to)`. A zero-width leaf counts when it sits inside.
 /// Zero-width atoms (marks) between two offsets: strictly inside unless `from_incl` /
 /// `to_incl` take in those at the ends.
-fn zero_width_between(leaves: &[Leaf], from: usize, to: usize, from_incl: bool, to_incl: bool) -> Vec<usize> {
+pub(crate) fn zero_width_between(
+    leaves: &[Leaf],
+    from: usize,
+    to: usize,
+    from_incl: bool,
+    to_incl: bool,
+) -> Vec<usize> {
     let mut out = Vec::new();
     let mut pos = 0;
     for (i, l) in leaves.iter().enumerate() {
@@ -493,7 +499,7 @@ fn marks_to_remove(leaves: &[Leaf], inside: &[usize]) -> Vec<usize> {
         .collect()
 }
 
-fn leaves_in(leaves: &[Leaf], from: usize, to: usize) -> Vec<usize> {
+pub(crate) fn leaves_in(leaves: &[Leaf], from: usize, to: usize) -> Vec<usize> {
     let mut out = Vec::new();
     let mut pos = 0;
     for (i, l) in leaves.iter().enumerate() {
@@ -508,7 +514,7 @@ fn leaves_in(leaves: &[Leaf], from: usize, to: usize) -> Vec<usize> {
 
 /// The leaf whose formatting shows at an offset: the character before it, or the first one at
 /// the start of the paragraph.
-fn leaf_at(leaves: &[Leaf], offset: usize) -> Option<&Leaf> {
+pub(crate) fn leaf_at(leaves: &[Leaf], offset: usize) -> Option<&Leaf> {
     let target = offset.saturating_sub(1);
     let mut pos = 0;
     for l in leaves {
@@ -1262,7 +1268,7 @@ impl TextDocument {
                 p.content = regroup(&ls, 0);
             }
             let blocks = blocks_mut(self, &c.text).ok_or(EditError::NoText)?;
-            remove_paragraphs(blocks, s.para + 1, e.para);
+            remove_paragraphs(blocks, s.para + 1, e.para, true);
         }
         c.anchor = s;
         c.point = s;
@@ -1702,8 +1708,8 @@ fn display_name_list(doc: &TextDocument, name: &str) -> String {
         .unwrap_or_else(|| decode_style_name(name))
 }
 
-fn remove_paragraphs(blocks: &mut Vec<Block>, first: usize, last: usize) {
-    fn go(blocks: &mut Vec<Block>, idx: &mut usize, first: usize, last: usize) {
+pub(crate) fn remove_paragraphs(blocks: &mut Vec<Block>, first: usize, last: usize, with_tables: bool) {
+    fn go(blocks: &mut Vec<Block>, idx: &mut usize, first: usize, last: usize, with_tables: bool) {
         let mut i = 0;
         while i < blocks.len() {
             match &mut blocks[i] {
@@ -1717,7 +1723,7 @@ fn remove_paragraphs(blocks: &mut Vec<Block>, first: usize, last: usize) {
                 }
                 Block::List(l) => {
                     for item in &mut l.items {
-                        go(&mut item.blocks, idx, first, last);
+                        go(&mut item.blocks, idx, first, last, with_tables);
                     }
                     l.items.retain(|it| !it.blocks.is_empty());
                     if l.items.is_empty() {
@@ -1725,14 +1731,20 @@ fn remove_paragraphs(blocks: &mut Vec<Block>, first: usize, last: usize) {
                         continue;
                     }
                 }
-                Block::Section(s) => go(&mut s.blocks, idx, first, last),
+                Block::Section(s) => go(&mut s.blocks, idx, first, last, with_tables),
+                // A table between two paragraphs of the range goes with them, as a selection
+                // over it deletes it in Writer.
+                Block::Table(_) if with_tables && *idx >= first && *idx <= last && first <= last => {
+                    blocks.remove(i);
+                    continue;
+                }
                 _ => {}
             }
             i += 1;
         }
     }
     let mut idx = 0;
-    go(blocks, &mut idx, first, last);
+    go(blocks, &mut idx, first, last, with_tables);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -2558,7 +2570,12 @@ fn find_item(blocks: &mut [Block], mut target: usize) -> Option<&mut crate::mode
 // ---------------------------------------------------------------------------------------------
 // Tables
 
-fn insert_at_para(blocks: &mut Vec<Block>, target: &mut usize, after: bool, new: &mut Option<Block>) -> bool {
+pub(crate) fn insert_at_para(
+    blocks: &mut Vec<Block>,
+    target: &mut usize,
+    after: bool,
+    new: &mut Option<Block>,
+) -> bool {
     let mut i = 0;
     while i < blocks.len() {
         match &mut blocks[i] {
@@ -2676,7 +2693,7 @@ impl TextDocument {
     }
 }
 
-fn count_paras(blocks: &[Block]) -> usize {
+pub(crate) fn count_paras(blocks: &[Block]) -> usize {
     let mut v = Vec::new();
     paras(blocks, &mut v);
     v.len()
