@@ -112,6 +112,9 @@ public sealed class WriterWindow : Window, IShellHost
     public IReadOnlyList<Control> ControlsFor(string command) =>
         controls.TryGetValue(command, out var c) ? c : [];
 
+    /// Every menu item and toolbar button made for a command.
+    public IEnumerable<Control> AllControls => controls.Values.SelectMany(c => c);
+
     void Track(string command, Control c)
     {
         if (!controls.TryGetValue(command, out var list))
