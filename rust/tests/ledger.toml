@@ -18136,72 +18136,87 @@ rust = "rso-odf/tests/sw_puretext.rs::insert_character_to_table"
 [[test]]
 id = "testuno:fvt/uno/sw/table/TableBasic.testCreateTable"
 source = "test/testuno/source/fvt/uno/sw/table/TableBasic.java:65"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_table.rs::create_table"
 
 [[test]]
 id = "testuno:fvt/uno/sw/table/TableBasic.testInsert_Delete_Rows_Columns"
 source = "test/testuno/source/fvt/uno/sw/table/TableBasic.java:108"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_table.rs::insert_and_delete_rows_and_columns"
 
 [[test]]
 id = "testuno:fvt/uno/sw/table/TableBasic.testSetRowHeight"
 source = "test/testuno/source/fvt/uno/sw/table/TableBasic.java:138"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_table.rs::set_row_height"
 
 [[test]]
 id = "testuno:fvt/uno/sw/table/TableBasic.testSetTableBackColor"
 source = "test/testuno/source/fvt/uno/sw/table/TableBasic.java:404"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_table.rs::set_table_back_color"
 
 [[test]]
 id = "testuno:fvt/uno/sw/table/TableBasic.testSetTableBackGraphic"
 source = "test/testuno/source/fvt/uno/sw/table/TableBasic.java:595"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_table.rs::set_table_back_graphic"
+note = "The picture stays a linked file URL; embedding linked pictures into the package comes with the graphics work."
 
 [[test]]
 id = "testuno:fvt/uno/sw/table/TableBasic.testSetTableBorder"
 source = "test/testuno/source/fvt/uno/sw/table/TableBasic.java:183"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_table.rs::set_table_border"
 
 [[test]]
 id = "testuno:fvt/uno/sw/table/TableBasic.testSetTableRepeatHeading"
 source = "test/testuno/source/fvt/uno/sw/table/TableBasic.java:445"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_table.rs::set_table_repeat_heading"
 
 [[test]]
 id = "testuno:fvt/uno/sw/table/TableBasic.testSetTableShadow"
 source = "test/testuno/source/fvt/uno/sw/table/TableBasic.java:490"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_table.rs::set_table_shadow"
 
 [[test]]
 id = "testuno:fvt/uno/sw/table/TableBasic.testSetTable_AlignmentAndMarginToPage"
 source = "test/testuno/source/fvt/uno/sw/table/TableBasic.java:288"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_table.rs::set_table_alignment_and_margin_to_page"
 
 [[test]]
 id = "testuno:fvt/uno/sw/table/TableBorderSpacingtoContent.testtableBorderSpacingtoContent"
 source = "test/testuno/source/fvt/uno/sw/table/TableBorderSpacingtoContent.java:65"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_table.rs::table_border_spacing_to_content"
 
 [[test]]
 id = "testuno:fvt/uno/sw/table/TableInsertBreak.InsertPage_Firstpage_BeforeBreak"
 source = "test/testuno/source/fvt/uno/sw/table/TableInsertBreak.java:409"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_table.rs::table_insert_page_break_first_page"
 
 [[test]]
 id = "testuno:fvt/uno/sw/table/TableVerticalAlignment.testtableVerticalAlignment_Bottom"
 source = "test/testuno/source/fvt/uno/sw/table/TableVerticalAlignment.java:65"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_table.rs::vertical_alignment_bottom"
 
 [[test]]
 id = "testuno:fvt/uno/sw/table/TableVerticalAlignment.testtableVerticalAlignment_Center"
 source = "test/testuno/source/fvt/uno/sw/table/TableVerticalAlignment.java:138"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_table.rs::vertical_alignment_center"
 
 [[test]]
 id = "testuno:fvt/uno/sw/table/TableVerticalAlignment.testtableVerticalAlignment_Top"
 source = "test/testuno/source/fvt/uno/sw/table/TableVerticalAlignment.java:211"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_table.rs::vertical_alignment_top"
 
 [[test]]
 id = "testuno:pvt/uno/Conversion.testConversion"

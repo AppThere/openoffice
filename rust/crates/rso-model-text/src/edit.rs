@@ -54,7 +54,7 @@ impl From<props::PropError> for EditError {
     }
 }
 
-fn bad(name: &str, v: &Value) -> EditError {
+pub(crate) fn bad(name: &str, v: &Value) -> EditError {
     EditError::BadValue {
         name: name.to_string(),
         value: format!("{v:?}"),
@@ -409,7 +409,7 @@ fn leaf_at(leaves: &[Leaf], offset: usize) -> Option<&Leaf> {
 // Automatic styles
 
 /// The `office:automatic-styles` of `content.xml`, created if missing.
-fn auto_styles(doc: &mut TextDocument) -> &mut Element {
+pub(crate) fn auto_styles(doc: &mut TextDocument) -> &mut Element {
     doc.content.root.child_or_insert("office:automatic-styles")
 }
 
@@ -541,7 +541,7 @@ pub fn to_twips_and_back(mm100: i64) -> i64 {
     }
 }
 
-fn writer_units(name: &str, value: &Value) -> Value {
+pub(crate) fn writer_units(name: &str, value: &Value) -> Value {
     use rso_model_core::props::{Conv, def};
     let round_field = |v: &Value, field: &str| -> Value {
         match v {
@@ -577,7 +577,7 @@ fn writer_units(name: &str, value: &Value) -> Value {
 }
 
 /// The stored name of a named style from its API name.
-fn stored_name(doc: &TextDocument, family: &str, api: &str) -> String {
+pub(crate) fn stored_name(doc: &TextDocument, family: &str, api: &str) -> String {
     let api = programmatic_name(family, api);
     if let Some(n) = styles::named(doc).and_then(|s| {
         s.elements()
@@ -1501,9 +1501,11 @@ impl TextDocument {
         let mut st = derive_style(self, "paragraph", Some(current.as_deref().unwrap_or("Standard")));
         match name {
             "ParaTabStops" => write_tab_stops(&mut st, value).ok_or_else(|| bad(name, value))?,
-            "ParaBackGraphicLocation" => {
-                write_graphic_location(&mut st, value.as_int().ok_or_else(|| bad(name, value))?)
-            }
+            "ParaBackGraphicLocation" => write_graphic_location(
+                &mut st,
+                "style:paragraph-properties",
+                value.as_int().ok_or_else(|| bad(name, value))?,
+            ),
             "PageDescName" => {
                 let api = value.as_str().ok_or_else(|| bad(name, value))?;
                 if api.is_empty() {
@@ -1659,7 +1661,7 @@ const GRAPHIC_POSITIONS: &[(&str, i64)] = &[
     ("right bottom", 9),
 ];
 
-fn read_graphic_location(bi: &Element) -> i64 {
+pub(crate) fn read_graphic_location(bi: &Element) -> i64 {
     let has_image =
         bi.attr("xlink:href").is_some_and(|h| !h.is_empty()) || bi.child("office:binary-data").is_some();
     if !has_image {
@@ -1678,8 +1680,8 @@ fn read_graphic_location(bi: &Element) -> i64 {
     }
 }
 
-fn write_graphic_location(style: &mut Element, loc: i64) {
-    let pp = style.child_or_insert("style:paragraph-properties");
+pub(crate) fn write_graphic_location(style: &mut Element, props: &str, loc: i64) {
+    let pp = style.child_or_insert(props);
     if loc == 0 {
         // No graphic: keep an empty background image so the paragraph overrides any image its
         // style has, the way Writer writes it.
@@ -1712,7 +1714,7 @@ fn master_pages(doc: &TextDocument) -> impl Iterator<Item = &Element> {
         .flat_map(|m| m.elements().filter(|e| e.is("style:master-page")))
 }
 
-fn master_page_display_name(doc: &TextDocument, stored: &str) -> String {
+pub(crate) fn master_page_display_name(doc: &TextDocument, stored: &str) -> String {
     master_pages(doc)
         .find(|m| m.attr("style:name") == Some(stored))
         .and_then(|m| m.attr("style:display-name"))
@@ -1722,7 +1724,7 @@ fn master_page_display_name(doc: &TextDocument, stored: &str) -> String {
 
 /// The stored name of the master page a page style name (`PageDescName`) refers to. Writer's
 /// pool page styles a document doesn't have yet are added, on the default page's layout.
-fn ensure_master_page(doc: &mut TextDocument, api: &str) -> String {
+pub(crate) fn ensure_master_page(doc: &mut TextDocument, api: &str) -> String {
     let api = programmatic_name("page", api);
     if let Some(n) = master_pages(doc)
         .find(|m| m.attr("style:display-name") == Some(api) || m.attr("style:name") == Some(api))
@@ -2451,21 +2453,13 @@ impl TextDocument {
             Element::new("table:table-column")
                 .with_attr("table:number-columns-repeated", columns.to_string()),
         )];
-        for _ in 0..rows {
-            let cells = (0..columns)
-                .map(|_| {
-                    let mut p = Paragraph::new();
-                    p.attrs = vec![("text:style-name".into(), "Table_20_Contents".into())];
-                    crate::model::RowItem::Cell(crate::model::Cell {
-                        covered: false,
-                        attrs: vec![("office:value-type".into(), "string".into())],
-                        blocks: vec![Block::Para(p)],
-                    })
-                })
-                .collect();
+        // Writer's defaults for a table inserted through the API: a heading row and thin
+        // black lines round every cell.
+        let grid = crate::table_edit::writer_default_cells(self, &name, rows, columns);
+        for cells in grid {
             parts.push(crate::model::TablePart::Row(crate::model::Row {
                 attrs: vec![],
-                cells,
+                cells: cells.into_iter().map(crate::model::RowItem::Cell).collect(),
             }));
         }
         let table = Block::Table(crate::model::Table {

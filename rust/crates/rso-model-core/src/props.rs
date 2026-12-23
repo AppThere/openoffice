@@ -279,6 +279,118 @@ pub fn def(name: &str) -> Option<&'static PropDef> {
     PROPERTIES.iter().find(|d| d.name == name)
 }
 
+/// The objects of a text table that have their own properties.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TableObject {
+    Table,
+    Row,
+    Cell,
+}
+
+/// `com.sun.star.text.VertOrientation` for a table cell: NONE 0, TOP 1, CENTER 2, BOTTOM 3.
+const CELL_VERT_ALIGN: &[(&str, i64)] = &[("automatic", 0), ("top", 1), ("middle", 2), ("bottom", 3)];
+
+const TABLE_PROPERTIES: &[PropDef] = &[
+    p("BackColor", Group::Table, Color("fo:background-color", true)),
+    p("LeftMargin", Group::Table, Length("fo:margin-left")),
+    p("RightMargin", Group::Table, Length("fo:margin-right")),
+    p("TopMargin", Group::Table, Length("fo:margin-top")),
+    p("BottomMargin", Group::Table, Length("fo:margin-bottom")),
+    p(
+        "KeepTogether",
+        Group::Table,
+        NamedBool("fo:keep-with-next", "always", "auto"),
+    ),
+    p("Split", Group::Table, Bool("style:may-break-between-rows")),
+    p("BreakType", Group::Table, Break),
+    p("PageNumberOffset", Group::Table, Int("style:page-number")),
+    p("ShadowFormat", Group::Table, ShadowFormat),
+    p("PageDescName", StyleAttr, Str("style:master-page-name")),
+];
+
+const ROW_PROPERTIES: &[PropDef] = &[p(
+    "BackColor",
+    Group::TableRow,
+    Color("fo:background-color", true),
+)];
+
+const CELL_PROPERTIES: &[PropDef] = &[
+    p("BackColor", Group::TableCell, Color("fo:background-color", true)),
+    p("LeftBorderDistance", Group::TableCell, Length("fo:padding-left")),
+    p(
+        "RightBorderDistance",
+        Group::TableCell,
+        Length("fo:padding-right"),
+    ),
+    p("TopBorderDistance", Group::TableCell, Length("fo:padding-top")),
+    p(
+        "BottomBorderDistance",
+        Group::TableCell,
+        Length("fo:padding-bottom"),
+    ),
+    p(
+        "TopBorder",
+        Group::TableCell,
+        Border("fo:border-top", "style:border-line-width-top"),
+    ),
+    p(
+        "BottomBorder",
+        Group::TableCell,
+        Border("fo:border-bottom", "style:border-line-width-bottom"),
+    ),
+    p(
+        "LeftBorder",
+        Group::TableCell,
+        Border("fo:border-left", "style:border-line-width-left"),
+    ),
+    p(
+        "RightBorder",
+        Group::TableCell,
+        Border("fo:border-right", "style:border-line-width-right"),
+    ),
+    p(
+        "VertOrient",
+        Group::TableCell,
+        Enum("style:vertical-align", CELL_VERT_ALIGN),
+    ),
+];
+
+/// A table, row or cell property by its API name.
+pub fn table_def(object: TableObject, name: &str) -> Option<&'static PropDef> {
+    let list = match object {
+        TableObject::Table => TABLE_PROPERTIES,
+        TableObject::Row => ROW_PROPERTIES,
+        TableObject::Cell => CELL_PROPERTIES,
+    };
+    list.iter().find(|d| d.name == name)
+}
+
+/// Reads a property described by `d` directly set on `style`.
+pub fn get_def(style: &Element, d: &PropDef, fonts: FontLookup) -> Option<Value> {
+    let el = group_el(style, d.group)?;
+    read(el, d.conv, fonts)
+}
+
+/// Sets a property described by `d` on `style`.
+pub fn set_def(style: &mut Element, d: &PropDef, value: &Value) -> Result<(), PropError> {
+    let mut attrs: Vec<(String, Option<String>)> = Vec::new();
+    write(d, value, &mut attrs, style)?;
+    let el = if d.group == Group::Style {
+        style
+    } else {
+        style.child_or_insert(d.group.element())
+    };
+    for (k, v) in attrs {
+        match v {
+            Some(v) => el.set_attr(k, v),
+            None => {
+                el.remove_attr(&k);
+            }
+        }
+    }
+    Ok(())
+}
+
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
 pub enum PropError {
     #[error("unknown property `{0}`")]
@@ -307,30 +419,13 @@ fn group_el(style: &Element, g: Group) -> Option<&Element> {
 
 /// Reads a property directly set on `style` (not inherited). `fonts` resolves font declarations.
 pub fn get(style: &Element, name: &str, fonts: FontLookup) -> Option<Value> {
-    let d = def(name)?;
-    let el = group_el(style, d.group)?;
-    read(el, d.conv, fonts)
+    get_def(style, def(name)?, fonts)
 }
 
 /// Sets a property on `style`. A `Value` the property can't hold is an error and changes nothing.
 pub fn set(style: &mut Element, name: &str, value: &Value) -> Result<(), PropError> {
     let d = def(name).ok_or_else(|| PropError::Unknown(name.into()))?;
-    let mut attrs: Vec<(String, Option<String>)> = Vec::new();
-    write(d, value, &mut attrs, style)?;
-    let el = if d.group == Group::Style {
-        style
-    } else {
-        style.child_or_insert(d.group.element())
-    };
-    for (k, v) in attrs {
-        match v {
-            Some(v) => el.set_attr(k, v),
-            None => {
-                el.remove_attr(&k);
-            }
-        }
-    }
-    Ok(())
+    set_def(style, d, value)
 }
 
 /// Whether a property is set directly on `style`.

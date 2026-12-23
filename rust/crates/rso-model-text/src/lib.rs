@@ -6,5 +6,6 @@ pub mod format;
 pub mod model;
 pub mod numbering;
 pub mod styles;
+pub mod table_edit;
 
 pub use model::{Block, Inline, Paragraph, TextDocument};
