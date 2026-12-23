@@ -15,7 +15,13 @@ pub struct AppContext;
 /// The application-level commands every front end has.
 pub fn app_registry() -> Registry<AppContext> {
     let mut registry = Registry::new();
-    for spec in [version_spec(), inspect_spec(), convert_spec(), formats_spec()] {
+    for spec in [
+        version_spec(),
+        inspect_spec(),
+        convert_spec(),
+        render_spec(),
+        formats_spec(),
+    ] {
         registry.register(spec).expect("built-in command ids are unique");
     }
     registry
@@ -136,6 +142,76 @@ fn convert_spec() -> CommandSpec<AppContext> {
         mutates: true,
         enabled: None,
         run: convert,
+    }
+}
+
+fn render(_: &mut AppContext, p: &Value) -> Result<Value, CommandError> {
+    const ID: &str = "document.render";
+    let input = Path::new(p["input"].as_str().unwrap_or_default());
+    let doc = document::open(input, p["format"].as_str()).map_err(|e| failed(ID, e))?;
+    let outdir = Path::new(p["outdir"].as_str().unwrap_or("."));
+    std::fs::create_dir_all(outdir).map_err(|e| failed(ID, format!("{}: {e}", outdir.display())))?;
+    let stem = input
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "page".into());
+    let dpi = p["dpi"].as_f64().unwrap_or(96.0);
+    if !(1.0..=2400.0).contains(&dpi) {
+        return Err(failed(ID, "dpi must be between 1 and 2400"));
+    }
+    let pages: Vec<usize> = p["pages"]
+        .as_array()
+        .map(|a| a.iter().filter_map(|v| v.as_u64()).map(|n| n as usize).collect())
+        .unwrap_or_default();
+    let written = document::render(&doc, outdir, &stem, dpi, &pages).map_err(|e| failed(ID, e))?;
+    Ok(json!({
+        "input": input.to_string_lossy(),
+        "files": written.iter().map(|w| w.to_string_lossy()).collect::<Vec<_>>(),
+    }))
+}
+
+fn render_spec() -> CommandSpec<AppContext> {
+    CommandSpec {
+        id: "document.render",
+        label: "Export as Images",
+        uno: None,
+        location: "File",
+        shortcut: None,
+        params: vec![
+            ParamSpec {
+                name: "input",
+                kind: "string",
+                required: true,
+                help: "The document to lay out.",
+            },
+            ParamSpec {
+                name: "outdir",
+                kind: "string",
+                required: false,
+                help: "The folder for the PNG files, `<name>-<page>.png`; the current folder by default.",
+            },
+            ParamSpec {
+                name: "dpi",
+                kind: "number",
+                required: false,
+                help: "Resolution in dots per inch; 96 by default.",
+            },
+            ParamSpec {
+                name: "pages",
+                kind: "array",
+                required: false,
+                help: "Page numbers to draw, from 1; all pages by default.",
+            },
+            ParamSpec {
+                name: "format",
+                kind: "string",
+                required: false,
+                help: "Read the input as this format whatever its extension.",
+            },
+        ],
+        mutates: true,
+        enabled: None,
+        run: render,
     }
 }
 

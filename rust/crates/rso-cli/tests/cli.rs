@@ -130,7 +130,7 @@ fn convert_to_with_outdir_names_the_file() {
 #[test]
 fn convert_refuses_unknown_formats_and_missing_files() {
     let d = scratch("errors");
-    let (ok, _, err) = rso(&["convert", &repo_file(XREF), d.join("x.pdf").to_str().unwrap()]);
+    let (ok, _, err) = rso(&["convert", &repo_file(XREF), d.join("x.xyz").to_str().unwrap()]);
     assert!(!ok);
     assert!(err.contains("can't tell the format"), "{err}");
     let (ok, _, err) = rso(&[
@@ -140,6 +140,43 @@ fn convert_refuses_unknown_formats_and_missing_files() {
     ]);
     assert!(!ok);
     assert!(err.contains("missing.odt"), "{err}");
+}
+
+#[test]
+fn convert_to_pdf() {
+    let d = scratch("pdf");
+    let out = d.join("x.pdf");
+    let (ok, _, err) = rso(&["convert", &repo_file(XREF), out.to_str().unwrap()]);
+    assert!(ok, "{err}");
+    let bytes = std::fs::read(&out).expect("writes the PDF");
+    assert!(bytes.starts_with(b"%PDF-"));
+    // PDF is written, never read.
+    let (ok, _, err) = rso(&[
+        "convert",
+        out.to_str().unwrap(),
+        d.join("y.odt").to_str().unwrap(),
+    ]);
+    assert!(!ok);
+    assert!(err.contains("can't read it"), "{err}");
+}
+
+#[test]
+fn render_writes_a_png_per_page() {
+    let d = scratch("render");
+    let (ok, out, err) = rso(&[
+        "render",
+        &repo_file(XREF),
+        "--outdir",
+        d.to_str().unwrap(),
+        "--dpi",
+        "20",
+        "--page",
+        "1",
+    ]);
+    assert!(ok, "{err}");
+    let png = d.join("CheckCrossReferences-1.png");
+    assert!(png.is_file(), "{out}");
+    assert!(out.contains("CheckCrossReferences-1.png"), "{out}");
 }
 
 #[test]

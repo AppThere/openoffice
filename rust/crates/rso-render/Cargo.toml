@@ -1,6 +1,6 @@
 [package]
 name = "rso-render"
-description = "Drawing the display list: vello on the GPU, tiny-skia headless, images and SVG."
+description = "Drawing the display list: tiny-skia headless now, vello on the GPU with the UI."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -10,15 +10,13 @@ repository.workspace = true
 [package.metadata.rso]
 layer = 3
 ported-from = ["main/drawinglayer/source/processor2d", "main/vcl/source/gdi", "main/svtools/source/graphic"]
+same-layer = ["rso-scene"]
 
 [dependencies]
-vello.workspace = true
+rso-scene.workspace = true
 tiny-skia.workspace = true
-lyon.workspace = true
+skrifa.workspace = true
 image.workspace = true
-zune-jpeg.workspace = true
-png.workspace = true
-resvg.workspace = true
 
 [lints]
 workspace = true

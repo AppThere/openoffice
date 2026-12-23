@@ -17358,7 +17358,9 @@ status = "todo"
 [[test]]
 id = "testuno:fvt/uno/sw/DocumentTest.testExportAsPDF"
 source = "test/testuno/source/fvt/uno/sw/DocumentTest.java:159"
-status = "todo"
+status = "green"
+rust = "rso-engine/tests/sw_document.rs::export_as_pdf"
+note = "Also checks that the file is a PDF and the sample has pages."
 
 [[test]]
 id = "testuno:fvt/uno/sw/DocumentTest.testNewAndCloseDocument"
@@ -17406,12 +17408,16 @@ rust = "rso-odf/tests/sw_bookmark.rs::update_bookmark_content"
 [[test]]
 id = "testuno:fvt/uno/sw/breaks/CheckBreaks.testInsertDeleteLineBreak"
 source = "test/testuno/source/fvt/uno/sw/breaks/CheckBreaks.java:84"
-status = "todo"
+status = "green"
+rust = "rso-layout-text/tests/sw_breaks.rs::insert_delete_line_break"
+note = "New-document and ODT halves; the .doc half waits for the binary Word filter."
 
 [[test]]
 id = "testuno:fvt/uno/sw/breaks/CheckBreaks.testInsertDeletePageBreak"
 source = "test/testuno/source/fvt/uno/sw/breaks/CheckBreaks.java:131"
-status = "todo"
+status = "green"
+rust = "rso-layout-text/tests/sw_breaks.rs::insert_delete_page_break"
+note = "New-document and ODT halves; the .doc half waits for the binary Word filter."
 
 [[test]]
 id = "testuno:fvt/uno/sw/crossreference/CheckCrossReferences.checkCrossReferences"

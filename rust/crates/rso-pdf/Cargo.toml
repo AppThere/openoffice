@@ -10,9 +10,12 @@ repository.workspace = true
 [package.metadata.rso]
 layer = 3
 ported-from = ["main/filter/source/pdf", "main/vcl/source/gdi/pdfwriter_impl.cxx"]
+same-layer = ["rso-scene"]
 
 [dependencies]
+rso-scene.workspace = true
 krilla.workspace = true
+image.workspace = true
 
 [lints]
 workspace = true

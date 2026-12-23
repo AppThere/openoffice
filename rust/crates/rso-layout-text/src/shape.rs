@@ -2,7 +2,12 @@
 //!
 //! Writer measures text on a 600 dpi reference device (`REFDEV_MODE06`), so a glyph's advance
 //! and a font's ascent and descent are whole device pixels there. We round the same way, which
-//! keeps line breaks and line heights where Writer puts them.
+//! keeps line breaks and line heights where Writer puts them. Documents saved with
+//! `PrinterIndependentLayout` set to `disabled` are measured on the printer instead; headless,
+//! that is AOO's generic 300 dpi PostScript printer, which keeps font metrics in thousandths of
+//! an em (psprint's AFM-style metrics) and has no external leading. Line heights on it are
+//! checked against AOO; its advances are a best fit, so long printer-laid documents can still
+//! break lines a little differently.
 
 use std::str::FromStr;
 use std::sync::Arc;
@@ -12,11 +17,46 @@ use rso_fonts::{Face, FontDb};
 
 use crate::fmt::{Caps, CharFmt, ScriptKind};
 
-/// Twips per pixel of the 600 dpi reference device.
-pub const PX: f64 = 1440.0 / 600.0;
+/// The device text is measured on.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Device {
+    /// Writer's 600 dpi reference device, for printer-independent layout.
+    #[default]
+    Reference,
+    /// The generic 300 dpi printer, for documents that lay out on the printer.
+    Printer,
+}
 
-fn px_size(pt: f64) -> f64 {
-    pt * 600.0 / 72.0
+impl Device {
+    fn dpi(self) -> f64 {
+        match self {
+            Device::Reference => 600.0,
+            Device::Printer => 300.0,
+        }
+    }
+
+    /// Twips per device pixel.
+    fn twips(self) -> f64 {
+        1440.0 / self.dpi()
+    }
+
+    /// The font's size in device pixels.
+    fn px_size(self, pt: f64) -> f64 {
+        match self {
+            Device::Reference => pt * self.dpi() / 72.0,
+            Device::Printer => (pt * self.dpi() / 72.0).round(),
+        }
+    }
+
+    /// A length in font units as whole device pixels, in twips.
+    fn whole(self, units: i32, upem: u16, pt: f64) -> f64 {
+        let upem = f64::from(upem.max(1));
+        let (units, upem) = match self {
+            Device::Reference => (f64::from(units), upem),
+            Device::Printer => ((f64::from(units) * 1000.0 / upem).round(), 1000.0),
+        };
+        (units * self.px_size(pt) / upem).round() * self.twips()
+    }
 }
 
 /// A face at a size, with its vertical metrics in twips.
@@ -29,19 +69,29 @@ pub struct SizedFont {
     pub descent: f64,
     /// The font's line gap, which Writer adds below the line (`AddExternalLeading`).
     pub leading: f64,
+    pub device: Device,
 }
 
 impl SizedFont {
-    pub fn new(face: Arc<Face>, size: f64) -> SizedFont {
+    pub fn new(face: Arc<Face>, size: f64, device: Device) -> SizedFont {
         let m = face.metrics;
-        let s = px_size(size) / f64::from(m.units_per_em.max(1));
-        let px = |v: i32| (f64::from(v) * s).round() * PX;
+        let px = |v: i32| device.whole(v, m.units_per_em, size);
+        // Writer keeps lengths in whole twips, so a line's height is its pixel height rounded to
+        // twips, not the sum of rounded parts.
+        let ascent = px(m.ascent).round();
+        let height = (px(m.ascent) + px(m.descent)).round();
+        let gap = match device {
+            Device::Reference => px(m.line_gap.max(0)),
+            Device::Printer => 0.0,
+        };
+        let full = (px(m.ascent) + px(m.descent) + gap).round();
         SizedFont {
-            ascent: px(m.ascent),
-            descent: px(m.descent),
-            leading: px(m.line_gap.max(0)),
+            ascent,
+            descent: height - ascent,
+            leading: full - height,
             face,
             size,
+            device,
         }
     }
 
@@ -51,13 +101,13 @@ impl SizedFont {
 
     /// An advance in font units, in twips, rounded to device pixels.
     pub fn advance(&self, units: i32) -> f64 {
-        let s = px_size(self.size) / f64::from(self.face.metrics.units_per_em.max(1));
-        (f64::from(units) * s).round() * PX
+        self.device
+            .whole(units, self.face.metrics.units_per_em, self.size)
     }
 
     fn offset(&self, units: i32) -> f64 {
-        let s = px_size(self.size) / f64::from(self.face.metrics.units_per_em.max(1));
-        f64::from(units) * s * PX
+        let d = self.device;
+        f64::from(units) * d.px_size(self.size) / f64::from(self.face.metrics.units_per_em.max(1)) * d.twips()
     }
 }
 
@@ -125,6 +175,7 @@ pub enum SegKind {
 /// A shaped paragraph.
 #[derive(Clone, Debug, Default)]
 pub struct Shaped {
+    pub device: Device,
     pub text: String,
     pub clusters: Vec<Cluster>,
     pub fonts: Vec<SizedFont>,
@@ -139,7 +190,7 @@ impl Shaped {
         {
             return i;
         }
-        self.fonts.push(SizedFont::new(face.clone(), size));
+        self.fonts.push(SizedFont::new(face.clone(), size, self.device));
         self.fonts.len() - 1
     }
 }
@@ -177,8 +228,9 @@ fn transform(c: char, caps: Caps, word_start: bool) -> (char, bool) {
 }
 
 /// Shapes `text`, split into `segments`, with the character formats `fmts`.
-pub fn shape(db: &FontDb, text: &str, segments: &[Segment], fmts: &[CharFmt]) -> Shaped {
+pub fn shape(db: &FontDb, device: Device, text: &str, segments: &[Segment], fmts: &[CharFmt]) -> Shaped {
     let mut out = Shaped {
+        device,
         text: text.to_string(),
         ..Shaped::default()
     };

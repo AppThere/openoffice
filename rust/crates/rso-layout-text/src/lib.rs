@@ -38,6 +38,9 @@ pub struct Compat {
     pub spacing_in_cells: bool,
     /// Tab positions count from the paragraph's indent, not the page margin.
     pub tabs_relative_to_indent: bool,
+    /// Text is measured on the printer, not the reference device (`PrinterIndependentLayout`
+    /// set to `disabled`).
+    pub printer_metrics: bool,
 }
 
 impl Default for Compat {
@@ -49,6 +52,7 @@ impl Default for Compat {
             external_leading: true,
             spacing_in_cells: true,
             tabs_relative_to_indent: true,
+            printer_metrics: false,
         }
     }
 }
@@ -85,6 +89,9 @@ impl Compat {
                 && !get("UnxForceZeroExtLeading").unwrap_or(false),
             spacing_in_cells: get("AddParaSpacingToTableCells").unwrap_or(false),
             tabs_relative_to_indent: get("TabsRelativeToIndent").unwrap_or(true),
+            printer_metrics: items
+                .get("PrinterIndependentLayout")
+                .is_some_and(|v| v.trim() == "disabled"),
         }
     }
 }
@@ -227,6 +234,7 @@ impl<'a> Flow<'a> {
             resources: self.ctx.resources,
             external_leading: self.compat.external_leading,
             tabs_relative_to_indent: self.compat.tabs_relative_to_indent,
+            device: self.ctx.device,
         };
         let lists = self.lists.borrow();
         para::layout(&ctx, p, lists.get(&(p as *const Paragraph)), width, prefix)
@@ -387,6 +395,11 @@ fn run(doc: &TextDocument, opts: &Options<'_>, page_count: u32) -> (rso_scene::D
             resources: opts.resources,
             external_leading: opts.compat.external_leading,
             tabs_relative_to_indent: opts.compat.tabs_relative_to_indent,
+            device: if opts.compat.printer_metrics {
+                shape::Device::Printer
+            } else {
+                shape::Device::Reference
+            },
         },
         compat: opts.compat,
         lists: RefCell::new(HashMap::new()),
@@ -535,6 +548,11 @@ impl<'a, 'f> Pager<'a, 'f> {
         };
         let header = self.layout_hf(header_blocks, &st.header, body_w);
         let footer = self.layout_hf(footer_blocks, &st.footer, body_w);
+        // A page count in a header or footer needs the second pass as much as one in the body.
+        self.page_fields |= [&header, &footer]
+            .into_iter()
+            .flatten()
+            .any(|h| has_page_fields(&h.boxes));
         let top = st.margin[0] + st.boxf.top() + header.as_ref().map_or(0.0, |h| h.height);
         let bottom = st.margin[1] + st.boxf.bottom() + footer.as_ref().map_or(0.0, |h| h.height);
         let body_h = (st.height - top - bottom).max(100.0);
@@ -946,6 +964,16 @@ impl<'a, 'f> Pager<'a, 'f> {
         }
         out
     }
+}
+
+fn has_page_fields(boxes: &[BlockBox]) -> bool {
+    boxes.iter().any(|b| match b {
+        BlockBox::Para(p) => p.page_fields,
+        BlockBox::Table(t) => t
+            .rows
+            .iter()
+            .any(|r| r.cells.iter().any(|c| has_page_fields(&c.content))),
+    })
 }
 
 fn render_hf(

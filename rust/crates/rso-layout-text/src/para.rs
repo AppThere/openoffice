@@ -34,6 +34,8 @@ pub struct Ctx<'a> {
     pub external_leading: bool,
     /// Tab positions count from the left indent rather than the frame's edge.
     pub tabs_relative_to_indent: bool,
+    /// What text is measured on.
+    pub device: shape::Device,
 }
 
 /// A footnote or endnote anchored in a paragraph.
@@ -257,13 +259,14 @@ impl ParaBox {
     }
 
     fn tab_leader(&self, li: usize, ci: usize) -> Option<char> {
+        // The stop a tab goes to is the first one past where it starts, as in `next_tab`; for a
+        // right, centre or decimal stop that is past the tab's own end.
         let line = &self.lines[li];
-        let x_end = line.xs[ci - line.start] + line.widths[ci - line.start];
-        let origin = self.line_origin(li);
+        let x_start = line.xs[ci - line.start] + self.line_origin(li);
         self.fmt
             .tabs
             .iter()
-            .find(|t| (t.pos - (x_end + origin)).abs() < 30.0 || (t.pos - (x_end + origin)).abs() < 1.0)
+            .find(|t| t.pos > x_start + 0.5)
             .and_then(|t| t.leader)
     }
 
@@ -649,6 +652,9 @@ pub fn note_style<'a>(doc: &'a TextDocument, endnote: bool, which: &str) -> Vec<
 /// How a list label is followed.
 enum Follow {
     Tab(Option<f64>),
+    /// The older list layout: the text starts at the indent, or this far after the label if that
+    /// is further.
+    Gap(f64),
     Space,
     Nothing,
 }
@@ -688,7 +694,9 @@ fn list_layout<'a>(
             pfmt.left += before + min_w;
             pfmt.indent = -min_w;
         }
-        Some((lvl, Follow::Tab(Some(0.0))))
+        // The text follows the label after at least the minimum distance, and no sooner than the
+        // indent.
+        Some((lvl, Follow::Gap(g("text:min-label-distance"))))
     }
 }
 
@@ -723,7 +731,7 @@ pub fn layout(
         objects: Vec::new(),
         page_fields: false,
     };
-    let mut label_tab: Option<f64> = None;
+    let mut label_tab: Option<(f64, Option<f64>)> = None;
     if let Some((label, Some(place))) = list
         && let Some((lvl, follow)) = list_layout(doc, place, &mut pfmt, own_indent)
         && let Some(label) = label
@@ -757,7 +765,11 @@ pub fn layout(
         }
         match follow {
             Follow::Tab(pos) => {
-                label_tab = pos;
+                label_tab = pos.map(|p| (p, None));
+                b.push("\t", f, SegKind::Tab);
+            }
+            Follow::Gap(gap) => {
+                label_tab = Some((0.0, Some(gap)));
                 b.push("\t", f, SegKind::Tab);
             }
             Follow::Space => b.push(" ", f, SegKind::Text),
@@ -780,12 +792,13 @@ pub fn layout(
         page_fields,
         ..
     } = b;
-    let mut shaped = shape::shape(ctx.db, &text, &segs, &fmts);
+    let mut shaped = shape::shape(ctx.db, ctx.device, &text, &segs, &fmts);
     let mut end_font = {
         let f = &fmts[end_fmt];
         SizedFont::new(
             shape::face_for(ctx.db, f, fmt::ScriptKind::Western),
             f.western.size,
+            ctx.device,
         )
     };
     if !ctx.external_leading {
@@ -827,9 +840,19 @@ fn break_points(text: &str) -> Vec<bool> {
     ok
 }
 
-fn next_tab(fmt: &ParaFmt, x: f64, label_tab: Option<f64>, first: bool) -> (f64, TabKind, char) {
-    if let Some(p) = label_tab.filter(|p| *p > x + 0.5) {
-        return (p, TabKind::Left, '.');
+fn next_tab(
+    fmt: &ParaFmt,
+    x: f64,
+    label_tab: Option<(f64, Option<f64>)>,
+    first: bool,
+) -> (f64, TabKind, char) {
+    if let Some((p, gap)) = label_tab {
+        if let Some(gap) = gap {
+            return (p.max(x + gap), TabKind::Left, '.');
+        }
+        if p > x + 0.5 {
+            return (p, TabKind::Left, '.');
+        }
     }
     if first && fmt.indent < 0.0 && x < -0.5 {
         // A hanging indent has a tab stop at the left margin.
@@ -851,7 +874,7 @@ fn next_tab(fmt: &ParaFmt, x: f64, label_tab: Option<f64>, first: bool) -> (f64,
     (n * d, TabKind::Left, '.')
 }
 
-fn break_lines(pb: &mut ParaBox, end_font: &SizedFont, label_tab: Option<f64>) {
+fn break_lines(pb: &mut ParaBox, end_font: &SizedFont, label_tab: Option<(f64, Option<f64>)>) {
     let avail = pb.width - pb.fmt.left - pb.fmt.right - pb.fmt.boxf.left() - pb.fmt.boxf.right();
     let avail = avail.max(1.0);
     let breaks = break_points(&pb.shaped.text);
@@ -950,7 +973,7 @@ fn place_line(
     end: usize,
     first: bool,
     last: bool,
-    label_tab: Option<f64>,
+    label_tab: Option<(f64, Option<f64>)>,
     avail: f64,
     end_font: &SizedFont,
 ) -> Line {
