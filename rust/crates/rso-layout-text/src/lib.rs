@@ -729,8 +729,8 @@ impl<'a, 'f> Pager<'a, 'f> {
                     + if last_part { pb.fmt.boxf.bottom() } else { 0.0 };
                 page.y += h;
                 page.has_content = true;
-                for li in from..from + k {
-                    for &ni in &pb.lines[li].notes {
+                for line in &pb.lines[from..from + k] {
+                    for &ni in &line.notes {
                         if let Some(Some(nb)) = footnotes.get(ni) {
                             if page.notes.is_empty() {
                                 let s = page.style.sep;
