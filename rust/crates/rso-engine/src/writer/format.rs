@@ -443,13 +443,10 @@ pub(crate) fn commands() -> Vec<CommandSpec<Session>> {
                     ));
                 }
             };
-            let c = s.sel.cursor.clone();
             let mut out = Map::new();
             for n in names {
                 let v = s
-                    .doc
-                    .text
-                    .get_property(&c, &n)
+                    .cursor_property(&n)
                     .map_err(|e| invalid("writer.format.get", e))?;
                 out.insert(n, to_json(&v));
             }
@@ -564,7 +561,16 @@ impl Session {
         }
         let mut out: Vec<Cursor> = self.sel.more.clone();
         if self.sel.cursor.is_collapsed() {
-            out.extend(self.word_at());
+            // Only a cursor inside a word formats the word; at either end of it the formatting
+            // waits for what is typed (`SwCursor::IsInWordWT`).
+            let at = self.sel.cursor.point.offset;
+            out.extend(self.word_at().filter(|w| {
+                let (a, b) = (
+                    w.anchor.offset.min(w.point.offset),
+                    w.anchor.offset.max(w.point.offset),
+                );
+                a < at && at < b
+            }));
         } else {
             out.push(self.sel.cursor.clone());
         }
@@ -606,12 +612,40 @@ impl Session {
         } else {
             self.targets()
         };
+        if targets.is_empty() && !para && self.sel.cursor.is_collapsed() {
+            // Nothing to format: the formatting waits for what is typed here next.
+            let cursor = self.sel.cursor.clone();
+            let mut pending = match self.pending.take() {
+                Some((c, p)) if c == cursor => p,
+                _ => vec![],
+            };
+            for (k, v) in props {
+                pending.retain(|(n, _)| n != k);
+                pending.push((k.clone(), v.clone()));
+            }
+            self.pending = Some((cursor, pending));
+            return Ok(());
+        }
         for c in targets {
             for (k, v) in props {
                 self.doc.text.set_property(&c, k, v).map_err(|e| e.to_string())?;
             }
         }
         Ok(())
+    }
+
+    /// A property at the selection, counting formatting waiting to be typed.
+    pub(crate) fn cursor_property(&self, name: &str) -> Result<MV, String> {
+        if let Some((c, props)) = &self.pending
+            && *c == self.sel.cursor
+            && let Some((_, v)) = props.iter().find(|(k, _)| k == name)
+        {
+            return Ok(v.clone());
+        }
+        self.doc
+            .text
+            .get_property(&self.sel.cursor, name)
+            .map_err(|e| e.to_string())
     }
 
     fn set_char(&mut self, id: &str, props: &[(&str, MV)]) -> Result<Value, CommandError> {
@@ -638,7 +672,11 @@ impl Session {
         off: MV,
     ) -> Result<Value, CommandError> {
         let Some(first) = self.targets().into_iter().next() else {
-            return ok();
+            let want = match p[arg].as_bool() {
+                Some(b) => b,
+                None => self.cursor_property(prop).map_err(|e| failed(id, e))? != on,
+            };
+            return self.set_char(id, &[(prop, if want { on } else { off })]);
         };
         let want = match p[arg].as_bool() {
             Some(b) => b,

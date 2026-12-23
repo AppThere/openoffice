@@ -340,3 +340,38 @@ fn word_count_and_properties() {
     assert_eq!(p["Title"], "Count");
     assert_eq!(p["Keywords"], "a, b");
 }
+
+#[test]
+fn formatting_with_nothing_selected_applies_to_what_is_typed_next() {
+    let mut s = Session::new_text_document();
+    run(&mut s, "writer.format.bold", json!({}));
+    assert_eq!(
+        prop(&mut s, "CharWeight"),
+        json!(150.0),
+        "the toolbar shows bold on"
+    );
+    run(&mut s, "writer.edit.insert_text", json!({ "Text": "Bold" }));
+    run(&mut s, "writer.format.bold", json!({}));
+    assert_eq!(prop(&mut s, "CharWeight"), json!(100.0));
+    run(&mut s, "writer.edit.insert_text", json!({ "Text": " plain" }));
+    run(
+        &mut s,
+        "writer.nav.goto",
+        json!({ "Paragraph": 0, "Offset": 0, "ToOffset": 4 }),
+    );
+    assert_eq!(prop(&mut s, "CharWeight"), json!(150.0));
+    run(
+        &mut s,
+        "writer.nav.goto",
+        json!({ "Paragraph": 0, "Offset": 5, "ToOffset": 10 }),
+    );
+    assert_eq!(prop(&mut s, "CharWeight"), json!(100.0));
+    // Moving away drops formatting nobody typed with.
+    run(&mut s, "writer.nav.doc_end", json!({}));
+    run(&mut s, "writer.edit.insert_text", json!({ "Text": "\r" }));
+    run(&mut s, "writer.format.italic", json!({}));
+    run(&mut s, "writer.nav.doc_start", json!({}));
+    run(&mut s, "writer.nav.doc_end", json!({}));
+    run(&mut s, "writer.edit.insert_text", json!({ "Text": "x" }));
+    assert_eq!(prop(&mut s, "CharPosture"), json!(0));
+}

@@ -3007,6 +3007,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "roxmltree"
+version = "0.21.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4a9cd7b33b8883867a277a43930e18c9ba8a6e0c4950fddc95e4bab50609787a"
+dependencies = [
+ "memchr",
+]
+
+[[package]]
 name = "rso-a11y"
 version = "0.0.1"
 dependencies = [
@@ -3263,7 +3272,14 @@ dependencies = [
 name = "rso-ui-model"
 version = "0.0.1"
 dependencies = [
+ "roxmltree",
+ "rso-engine",
+ "rso-model-core",
+ "rso-model-text",
+ "rso-render",
+ "rso-scene",
  "serde",
+ "serde_json",
 ]
 
 [[package]]

@@ -109,6 +109,7 @@ impl Cx {
                         s.pop();
                     }
                 }
+                Item::TextLine(_) => {}
             }
         }
     }

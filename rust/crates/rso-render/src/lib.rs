@@ -138,6 +138,7 @@ impl Renderer {
                     };
                     self.draw_items(pixmap, items, ts, Some(&clip));
                 }
+                Item::TextLine(_) => {}
             }
         }
     }

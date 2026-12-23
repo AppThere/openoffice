@@ -118,6 +118,10 @@ pub struct Session {
     pub(crate) show_changes: bool,
     /// Whether the session refuses commands that change the document.
     read_only: bool,
+    /// Character formatting chosen with nothing selected, outside a word: the next text typed
+    /// at this cursor takes it (Writer keeps it as the cursor's attributes, `SwWrtShell`'s
+    /// `SetAttrItem` with no selection).
+    pub(crate) pending: Option<(Cursor, Vec<(String, rso_model_core::Value)>)>,
 }
 
 impl Session {
@@ -138,6 +142,7 @@ impl Session {
             typed: None,
             show_changes: true,
             read_only: false,
+            pending: None,
         };
         s.sel.cursor.goto_start(false);
         s
@@ -188,6 +193,11 @@ impl Session {
 
     pub fn format(&self) -> Format {
         self.format
+    }
+
+    /// Whether tracked changes are shown (View > Changes).
+    pub fn show_changes(&self) -> bool {
+        self.show_changes
     }
 
     pub fn is_modified(&self) -> bool {
@@ -292,6 +302,9 @@ impl Session {
                     && !NOT_RECORDED.contains(&id)
                 {
                     r.record(spec, params);
+                }
+                if self.pending.as_ref().is_some_and(|(c, _)| *c != self.sel.cursor) {
+                    self.pending = None;
                 }
                 Ok(v)
             }

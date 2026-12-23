@@ -104,6 +104,49 @@ pub enum Item {
         rect: Rect,
         items: Vec<Item>,
     },
+    /// Draws nothing: where a line of text sits, so a view can put the caret, draw a selection
+    /// and find what a click hits.
+    TextLine(TextLine),
+}
+
+/// Where one laid-out line of a paragraph sits on its page.
+///
+/// Offsets are characters of the source paragraph as the document model counts them (Writer's
+/// counting: a field or a frame is one character), not bytes of the shown text.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TextLine {
+    /// Which paragraph the line belongs to: the address of the source paragraph in the document
+    /// the layout was made from. It only means something next to that document, unchanged.
+    pub para: usize,
+    /// The first offset on the line and the offset after its last character.
+    pub start: usize,
+    pub end: usize,
+    /// The caret's x, in points from the page's left, for each offset `start..=end`.
+    pub carets: Vec<f64>,
+    /// The line's top and height, and its baseline, in points from the page's top.
+    pub top: f64,
+    pub height: f64,
+    pub baseline: f64,
+}
+
+impl TextLine {
+    /// The caret's x at `offset`, clamped to the line.
+    pub fn caret_x(&self, offset: usize) -> f64 {
+        let i = offset.clamp(self.start, self.end) - self.start;
+        self.carets.get(i).or(self.carets.last()).copied().unwrap_or(0.0)
+    }
+
+    /// The offset whose caret is nearest to `x`.
+    pub fn offset_at(&self, x: f64) -> usize {
+        let mut best = (self.start, f64::INFINITY);
+        for (i, cx) in self.carets.iter().enumerate() {
+            let d = (cx - x).abs();
+            if d < best.1 {
+                best = (self.start + i, d);
+            }
+        }
+        best.0
+    }
 }
 
 /// A page and what is drawn on it.
@@ -113,6 +156,24 @@ pub struct Page {
     pub width: f64,
     pub height: f64,
     pub items: Vec<Item>,
+}
+
+impl Page {
+    /// The text lines on the page, in drawing order, including those inside clips.
+    pub fn text_lines(&self) -> Vec<&TextLine> {
+        fn walk<'a>(items: &'a [Item], out: &mut Vec<&'a TextLine>) {
+            for i in items {
+                match i {
+                    Item::TextLine(l) => out.push(l),
+                    Item::Clip { items, .. } => walk(items, out),
+                    _ => {}
+                }
+            }
+        }
+        let mut out = Vec::new();
+        walk(&self.items, &mut out);
+        out
+    }
 }
 
 /// A laid-out document.
