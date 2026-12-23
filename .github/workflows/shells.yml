@@ -1,7 +1,8 @@
 name: shells
 
 # The native shells over rso-ffi: the WinUI 3 app on Windows (built, unit-tested and driven by
-# its self-test), and the shells' shared .NET logic on Linux too.
+# its self-test), the shells' shared .NET logic on Linux too, and the Android app (its shell
+# logic tested on the JVM, then the app built and driven on an emulator).
 on:
   push:
     paths: ["rust/**", ".github/workflows/shells.yml"]
@@ -84,3 +85,59 @@ jobs:
       - run: dotnet test apps/windows/Rso.Shell.Tests
       # The WinUI app compiles anywhere (its MSIX and resource steps need Windows).
       - run: dotnet build apps/windows/RsoWriter -p:Platform=x64 -p:WindowsAppSDKSelfContained=false -p:AppxGeneratePriEnabled=false -p:EnableMsixTooling=false
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      CARGO_NDK: "4.1.2"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,x86_64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+          key: shells-android
+      - uses: actions/cache@v4
+        id: ndk
+        with:
+          path: ~/.cargo/bin/cargo-ndk
+          key: cargo-ndk-${{ runner.os }}-${{ env.CARGO_NDK }}
+      - if: steps.ndk.outputs.cache-hit != 'true'
+        run: cargo install cargo-ndk --locked --version "${{ env.CARGO_NDK }}"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Shell logic on the JVM, against the desktop rso_ffi
+        run: apps/android/gradlew -p apps/android/shell test
+      - name: rso_ffi for the phone and the emulator
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          cargo ndk -t arm64-v8a -t x86_64 -o apps/android/app/src/main/jniLibs build -p rso-ffi --release
+      - run: apps/android/gradlew -p apps/android :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Drive the app on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          working-directory: rust
+          script: apps/android/gradlew -p apps/android :app:connectedDebugAndroidTest
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: RsoWriter-android
+          path: |
+            rust/apps/android/app/build/outputs/apk/debug/
+            rust/apps/android/app/build/reports/androidTests/
+          retention-days: 14
