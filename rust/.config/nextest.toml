@@ -5,3 +5,16 @@ fail-fast = false
 [profile.ci]
 fail-fast = false
 failure-output = "immediate-final"
+
+# The GTK tests share one X display in CI, so windows from tests running side by side would take
+# each other's keyboard focus. They run one at a time.
+[test-groups]
+gtk = { max-threads = 1 }
+
+[[profile.default.overrides]]
+filter = "package(rso-gtk)"
+test-group = "gtk"
+
+[[profile.ci.overrides]]
+filter = "package(rso-gtk)"
+test-group = "gtk"

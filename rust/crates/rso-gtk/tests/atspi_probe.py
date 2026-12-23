@@ -70,7 +70,11 @@ def main():
     st = doc.get_state_set()
     if not st.contains(Atspi.StateType.MULTI_LINE):
         fail("the document isn't multi-line")
-    if not st.contains(Atspi.StateType.FOCUSED):
+    for _ in range(50):
+        if doc.get_state_set().contains(Atspi.StateType.FOCUSED):
+            break
+        time.sleep(0.1)
+    else:
         fail("the document doesn't have the focus")
     if Atspi.Text.get_caret_offset(doc) != 0:
         fail("the caret doesn't start at 0")
