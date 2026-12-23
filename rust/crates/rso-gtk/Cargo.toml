@@ -1,0 +1,34 @@
+[package]
+name = "rso-gtk"
+description = "The Writer app on GTK 4 and libadwaita, for Linux."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[package.metadata.rso]
+layer = 7
+ported-from = [
+    "main/vcl/unx/gtk (the GTK window system layer)",
+    "main/sw/source/ui/docvw/edtwin.cxx",
+    "main/test/testgui (Writer GUI tests, as UI tests)",
+]
+
+[[bin]]
+name = "rso-writer"
+path = "src/main.rs"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = { package = "gtk4", version = "0.11", features = ["v4_14"] }
+adw = { package = "libadwaita", version = "0.9", features = ["v1_5"] }
+rso-a11y.workspace = true
+rso-engine.workspace = true
+rso-ui-model.workspace = true
+serde_json.workspace = true
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+rso-model-text.workspace = true
+
+[lints]
+workspace = true

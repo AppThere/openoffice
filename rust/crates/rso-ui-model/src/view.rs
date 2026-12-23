@@ -544,6 +544,33 @@ impl DocumentView {
     /// Puts the caret at `pos`, or with `extend` selects from the selection's anchor to it.
     pub fn move_to(&mut self, text: &TextId, pos: Pos, extend: bool) -> bool {
         let c = self.session.cursor().clone();
+        // Extending from one cell into another of the same table selects whole cells.
+        if extend
+            && c.text != *text
+            && let (
+                TextId::Cell {
+                    table: t1,
+                    cell: from,
+                },
+                TextId::Cell { table: t2, cell: to },
+            ) = (&c.text, text)
+            && t1 == t2
+        {
+            let Some(name) = tables(&self.session.document().text)
+                .get(*t1)
+                .and_then(|t| t.name())
+                .map(str::to_string)
+            else {
+                return false;
+            };
+            let p = json!({ "Table": name, "Cell": from, "ToCell": to });
+            return self.session.run("writer.nav.goto", &p).is_ok();
+        }
+        // A selection doesn't reach from one text into another yet (out of a table, or from
+        // the body into a cell), so it stays where it is, as the engine's own Shift+Down does.
+        if extend && c.text != *text {
+            return false;
+        }
         let params = if extend && c.text == *text {
             self.goto_params(text, c.anchor, Some(pos))
         } else {

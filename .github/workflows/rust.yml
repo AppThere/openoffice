@@ -37,9 +37,23 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-nextest
+      # The GTK front end (rso-gtk) builds on Linux only; its UI tests run under Xvfb with a
+      # session bus, and one reads the window over AT-SPI as a screen reader does.
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgtk-4-dev libadwaita-1-dev \
+            xvfb dbus at-spi2-core python3-gi gir1.2-atspi-2.0
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
-      - run: cargo nextest run --workspace --profile ci
+      - if: runner.os != 'Linux'
+        run: cargo nextest run --workspace --profile ci
+      - if: runner.os == 'Linux'
+        env:
+          RSO_GTK_TESTS_REQUIRE_DISPLAY: "1"
+          RSO_GTK_ATSPI_REQUIRED: "1"
+          RSO_PYTHON: /usr/bin/python3
+        run: xvfb-run -a -s "-screen 0 1280x900x24" dbus-run-session -- cargo nextest run --workspace --profile ci
       - run: cargo test --workspace --doc
       - run: cargo xtask layers
       - run: cargo xtask ledger --check --summary

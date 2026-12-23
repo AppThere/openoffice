@@ -375,3 +375,23 @@ fn formatting_with_nothing_selected_applies_to_what_is_typed_next() {
     run(&mut s, "writer.edit.insert_text", json!({ "Text": "x" }));
     assert_eq!(prop(&mut s, "CharPosture"), json!(0));
 }
+
+/// SwCursorShell starts the view cursor at the first content: a document that begins with a
+/// table starts in its first cell.
+#[test]
+fn a_document_that_starts_with_a_table_opens_in_its_first_cell() {
+    let mut s = Session::new_text_document();
+    s.run("writer.insert.table", &json!({ "Columns": 2, "Rows": 2 }))
+        .unwrap();
+    let dir = std::env::temp_dir().join(format!("rso-first-cell-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("t.odt");
+    s.run(
+        "writer.file.save_as",
+        &json!({ "URL": path.display().to_string() }),
+    )
+    .unwrap();
+    let again = Session::open(&path, None).unwrap();
+    assert!(again.in_table());
+    assert_eq!(again.table_cell().as_deref(), Some("Table1:A1"));
+}

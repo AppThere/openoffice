@@ -144,7 +144,11 @@ impl Session {
             read_only: false,
             pending: None,
         };
+        // The view cursor starts at the first text in reading order: a document that begins
+        // with a table starts in its first cell, as SwCursorShell places it.
         s.sel.cursor.goto_start(false);
+        s.doc_edge(false, false);
+        s.last = None;
         s
     }
 

@@ -70,6 +70,7 @@ pub const PLANNED: &[(&str, u64)] = &[
     ("rso-surface", 6),
     ("rso-a11y", 6),
     ("rso-cli", 7),
+    ("rso-gtk", 7),
 ];
 
 /// Planned crates that are missing or sit in another layer than the plan gives them.
