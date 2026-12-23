@@ -5,7 +5,7 @@
 #   spreadsheets     -> cells.json        (every non-empty cell: formula, value and text)
 #   every document   -> roundtrip.<ext>   (saved again as ODF; not committed)
 #                    -> document.pdf      (PDF export; not committed)
-# Usage: python aoo_export.py PIPE_NAME INPUT KIND OUT_DIR
+# Usage: python aoo_export.py PIPE_NAME INPUT KIND OUT_DIR [nopdf]
 from __future__ import print_function
 
 import io
@@ -90,6 +90,7 @@ def sheet_cells(doc):
 
 def main():
     pipe, src, kind, out_dir = sys.argv[1:5]
+    pdf = sys.argv[5:6] != ["nopdf"]
     local = uno.getComponentContext()
     resolver = local.ServiceManager.createInstanceWithContext(
         "com.sun.star.bridge.UnoUrlResolver", local)
@@ -110,7 +111,8 @@ def main():
                 f.write(u"\n")
         ext, filt = ODF[kind]
         doc.storeToURL(url(os.path.join(out_dir, "roundtrip." + ext)), props(FilterName=filt))
-        doc.storeToURL(url(os.path.join(out_dir, "document.pdf")), props(FilterName=PDF[kind]))
+        if pdf:
+            doc.storeToURL(url(os.path.join(out_dir, "document.pdf")), props(FilterName=PDF[kind]))
     finally:
         doc.close(True)
 

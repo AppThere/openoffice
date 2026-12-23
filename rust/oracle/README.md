@@ -40,8 +40,15 @@ values, and anything the office changes between two saves of the original itself
 ```sh
 cargo build --release -p rso-cli
 python3 rust/oracle/check_open_unchanged.py --office /usr/bin/soffice
-python3 rust/oracle/check_open_unchanged.py --office /opt/aoo/opt/openoffice4/program/soffice
+python3 rust/oracle/check_open_unchanged.py --aoo /opt/aoo/opt/openoffice4/program
 ```
+
+AOO's `-convert-to` never finishes when headless, so with `--aoo` the script drives AOO over
+UNO through `aoo_export.py`, the same way `run_oracle.py` does.
+
+On Dec 23, 2026 both passed: AOO 4.1.17 on all 73 corpus documents it opens, LibreOffice 24.2 on
+all 69. `rso` refuses two corpus files that have no `content.xml` (CUSTOM.odt and
+invalid_ooo2_x_macro5.odt) with an error, not a crash.
 
 ## Geometry outputs
 

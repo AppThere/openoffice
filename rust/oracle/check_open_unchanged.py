@@ -2,7 +2,7 @@
 """Checks that ODT files saved by `rso` open unchanged in an office suite.
 
     python3 rust/oracle/check_open_unchanged.py --office /usr/bin/soffice
-    python3 rust/oracle/check_open_unchanged.py --office /opt/aoo/opt/openoffice4/program/soffice
+    python3 rust/oracle/check_open_unchanged.py --aoo /opt/aoo/opt/openoffice4/program
 
 For every Writer document in tests/corpus.toml (.odt and .ott) it:
   1. round-trips the file through `rso convert` (open, then save as ODT);
@@ -17,12 +17,17 @@ around within a paragraph from one save to the next, so in step 4 only which par
 mark counts; steps 2 and 3 still check exact positions. Where step 4 still differs, the office
 saves the original a second time, and lines that differ between its own two saves don't count.
 
+LibreOffice is driven with --convert-to. AOO's --convert-to waits forever when headless here, so
+for AOO the script drives it over UNO with aoo_export.py, as run_oracle.py does.
+
 Exits 1 if any document that the office opens in its original form fails a check. Documents
 that the office can't open at all are listed, not failed.
 """
 
 import argparse
+import os
 import difflib
+import hashlib
 import re
 import shutil
 import subprocess
@@ -46,6 +51,8 @@ MARKS = {TEXT + n for n in (
     "change-end", "soft-page-break")}
 
 PARTS = ("content.xml", "styles.xml")
+OFFICE = "{urn:oasis:names:tc:opendocument:xmlns:office:1.0}"
+STYLE_NAME = "{urn:oasis:names:tc:opendocument:xmlns:style:1.0}name"
 
 
 def canon(data: bytes, loose: bool = False) -> list[str]:
@@ -91,10 +98,35 @@ def canon(data: bytes, loose: bool = False) -> list[str]:
                 out.append("  " * depth + "  T:" + text(c.tail))
         for b in sorted(run):
             out += b
+        if e.tag == OFFICE + "automatic-styles":
+            # Renamed by content above, so their order no longer means anything.
+            head, rest = out[:1], out[1:]
+            blocks, cur = [], []
+            for line in rest:
+                if line.startswith("  " * (depth + 1) + "<") and cur:
+                    blocks.append(cur)
+                    cur = []
+                cur.append(line)
+            if cur:
+                blocks.append(cur)
+            out = head + [line for b in sorted(blocks) for line in b]
         if loose and e.tag in (TEXT + "p", TEXT + "h"):
             for b in sorted(sink):
                 out += ["  " * depth + "  M:" + line for line in b]
         return out
+
+    # An office numbers automatic styles (P1, T3, L5) in whatever order it meets them, so name
+    # each by what it holds instead. A style can point at another (a list style), hence rounds.
+    autos = [c for a in root.iter(OFFICE + "automatic-styles") for c in a if STYLE_NAME in c.attrib]
+    own_name = re.compile(re.escape(STYLE_NAME) + r"='[^']*' ?")
+    for _ in range(3):
+        sigs = {}
+        for st in autos:
+            body = [line.strip() for line in lines(st, 0)]
+            body[0] = own_name.sub("", body[0], count=1)
+            digest = hashlib.sha1("\n".join(body).encode()).hexdigest()[:12]
+            sigs[st.attrib[STYLE_NAME]] = "AUTO-" + digest
+        ids.update(sigs)
 
     return lines(root, 0)
 
@@ -119,9 +151,29 @@ def office_convert(office: str, profile: Path, target: str, outdir: Path, files:
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=900, check=False)
 
 
+def aoo_convert(office, program: Path, txt_dir: Path, odt_dir: Path, files: list[Path]):
+    """Text and ODT copies of each file from AOO, over UNO (see run_oracle.py)."""
+    txt_dir.mkdir(parents=True, exist_ok=True)
+    odt_dir.mkdir(parents=True, exist_ok=True)
+    for f in files:
+        out = Path(tempfile.mkdtemp(prefix="aoo-out-"))
+        try:
+            subprocess.run([str(program / "python"), str(Path(__file__).parent / "aoo_export.py"),
+                            office.pipe, str(f), "text", str(out), "nopdf"],
+                           capture_output=True, timeout=600, check=True)
+            shutil.copyfile(out / "text.txt", txt_dir / f"{f.stem}.txt")
+            shutil.copyfile(out / "roundtrip.odt", odt_dir / f"{f.stem}.odt")
+        except (subprocess.SubprocessError, OSError):
+            office.restart()  # this file counts as not opened
+        finally:
+            shutil.rmtree(out, ignore_errors=True)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--office", required=True, help="path to soffice (LibreOffice or AOO)")
+    which_office = ap.add_mutually_exclusive_group(required=True)
+    which_office.add_argument("--office", help="path to LibreOffice's soffice")
+    which_office.add_argument("--aoo", type=Path, help="AOO's program/ directory")
     ap.add_argument("--rso", default=str(RUST / "target/release/rso"), help="path to rso")
     ap.add_argument("--scratch", help="work folder (default: a new temporary one)")
     ap.add_argument("--show", type=int, default=0, help="print this many differing lines each")
@@ -130,7 +182,7 @@ def main() -> int:
     corpus = tomllib.loads((RUST / "tests/corpus.toml").read_text())["doc"]
     docs = [d["path"] for d in corpus if d["kind"] == "text" and d["path"].endswith((".odt", ".ott"))]
     work = Path(args.scratch or tempfile.mkdtemp(prefix="rso-open-"))
-    for sub in ("orig", "ours", "txt_orig", "txt_ours", "odt_orig", "odt_ours", "odt_orig2", "stage"):
+    for sub in ("orig", "ours", "txt_orig", "txt_ours", "odt_orig", "odt_ours", "odt_orig2", "txt_orig2", "stage"):
         shutil.rmtree(work / sub, ignore_errors=True)
         (work / sub).mkdir(parents=True)
     profile = work / "profile"
@@ -164,10 +216,31 @@ def main() -> int:
                 out.append(stage / orig.name)
         return out
 
+    aoo = None
+    if args.aoo:
+        sys.path.insert(0, str(Path(__file__).parent))
+        from run_oracle import Office
+        aoo = Office(args.aoo, f"rso-open-{os.getpid()}")
+        aoo.start()
+
+    def convert(files, txt_dir, odt_dir):
+        if aoo:
+            aoo_convert(aoo, args.aoo, txt_dir, odt_dir, files)
+            return
+        if txt_dir:
+            office_convert(args.office, profile, "txt:Text (encoded):UTF8", txt_dir, files)
+        office_convert(args.office, profile, "odt", odt_dir, files)
+
+    try:
+        return check(args, work, names, failed_rso, staged, convert)
+    finally:
+        if aoo:
+            aoo.stop()
+
+
+def check(args, work, names, failed_rso, staged, convert) -> int:
     for which in ("orig", "ours"):
-        files = staged(which)
-        office_convert(args.office, profile, "txt:Text (encoded):UTF8", work / f"txt_{which}", files)
-        office_convert(args.office, profile, "odt", work / f"odt_{which}", files)
+        convert(staged(which), work / f"txt_{which}", work / f"odt_{which}")
 
     problems, not_opened, noisy, checked = [], [], [], 0
 
@@ -203,7 +276,7 @@ def main() -> int:
     # Where the office's saves differ, see what it changes between two saves of the original.
     if noisy:
         again = staged("orig", {n for n, *_ in noisy})
-        office_convert(args.office, profile, "odt", work / "odt_orig2", again)
+        convert(again, work / "txt_orig2", work / "odt_orig2")
     for name, path, found, d in noisy:
         o_orig2 = work / "odt_orig2" / f"{name}.odt"
         noise = ({line[1:] for line in differences(work / "odt_orig" / f"{name}.odt", o_orig2, loose=True)}
