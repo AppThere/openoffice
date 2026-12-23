@@ -60,9 +60,10 @@ def main():
     app = find_app()
     doc, nodes = canvas(app)
     roles = {r for r, _, _ in nodes}
-    for r in ("frame", "menu bar", "push button"):
-        if r not in roles:
-            fail(f"no {r} in the window: {sorted(roles)}")
+    # AT-SPI versions name the button role "push button" or "button".
+    for want in (("frame",), ("menu bar",), ("push button", "button")):
+        if not roles & set(want):
+            fail(f"no {want[0]} in the window: {sorted(roles)}")
     got = text_of(doc)
     if got != expected:
         fail(f"document text {got!r}, expected {expected!r}")
