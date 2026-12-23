@@ -1,0 +1,15 @@
+# Names the generated bindings take in each language.
+[bindings.swift]
+module_name = "RsoFfi"
+ffi_module_name = "RsoFfiFFI"
+ffi_module_filename = "rso_ffiFFI"
+
+[bindings.kotlin]
+package_name = "org.appthere.rso.ffi"
+cdylib_name = "rso_ffi"
+
+[bindings.csharp]
+namespace = "AppThere.Rso.Ffi"
+cdylib_name = "rso_ffi"
+access_modifier = "public"
+global_methods_class_name = "RsoFfi"

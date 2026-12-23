@@ -5,7 +5,10 @@
 //!   points at a Rust test that does not exist.
 //! - `layers`: fail if a crate depends on a crate in a higher layer, or a planned crate is missing.
 //! - `corpus [--check]`: rebuild `tests/corpus.toml`, the documents in AOO's test folders.
+//! - `bindings --lang swift,kotlin,csharp --out DIR`: build `rso-ffi` and generate the native apps'
+//!   bindings.
 
+mod bindings;
 mod corpus;
 mod layers;
 mod ledger;
@@ -21,7 +24,11 @@ fn main() -> ExitCode {
         Some("ledger") => ledger::run(&root, &args[1..]),
         Some("layers") => layers::run(&root),
         Some("corpus") => corpus::run(&root, &args[1..]),
-        _ => Err("usage: cargo xtask ledger [--check] [--summary] | layers | corpus [--check]".to_string()),
+        Some("bindings") => bindings::run_bindings(&root, &args[1..]),
+        _ => Err(
+            "usage: cargo xtask ledger [--check] [--summary] | layers | corpus [--check] | bindings --lang L --out DIR"
+                .to_string(),
+        ),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
