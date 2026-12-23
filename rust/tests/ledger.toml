@@ -14983,7 +14983,8 @@ status = "todo"
 [[test]]
 id = "testgui:bvt/gui/BasicFunctionTest.testExportAsPDF"
 source = "test/testgui/source/bvt/gui/BasicFunctionTest.java:94"
-status = "todo"
+status = "green"
+rust = "rso-engine/tests/sw_gui_bvt.rs::export_as_pdf"
 
 [[test]]
 id = "testgui:bvt/gui/BasicFunctionTest.testFillInSpreadsheet"
@@ -14993,7 +14994,8 @@ status = "todo"
 [[test]]
 id = "testgui:bvt/gui/BasicFunctionTest.testFind"
 source = "test/testgui/source/bvt/gui/BasicFunctionTest.java:312"
-status = "todo"
+status = "green"
+rust = "rso-engine/tests/sw_gui_bvt.rs::find"
 
 [[test]]
 id = "testgui:bvt/gui/BasicFunctionTest.testFindFormulasAndValues"
@@ -15053,7 +15055,8 @@ status = "todo"
 [[test]]
 id = "testgui:bvt/gui/BasicFunctionTest.testInsertTableInDocument"
 source = "test/testgui/source/bvt/gui/BasicFunctionTest.java:600"
-status = "todo"
+status = "green"
+rust = "rso-engine/tests/sw_gui_bvt.rs::insert_table_in_document"
 
 [[test]]
 id = "testgui:bvt/gui/BasicFunctionTest.testInsertTableInDraw"
@@ -15133,7 +15136,8 @@ status = "todo"
 [[test]]
 id = "testgui:bvt/gui/FileTypeTest.testSaveNewODT"
 source = "test/testgui/source/bvt/gui/FileTypeTest.java:77"
-status = "todo"
+status = "green"
+rust = "rso-engine/tests/sw_gui_bvt.rs::save_new_odt"
 
 [[test]]
 id = "testgui:bvt/gui/FileTypeTest.testSaveNewOTG"
@@ -15153,7 +15157,8 @@ status = "todo"
 [[test]]
 id = "testgui:bvt/gui/FileTypeTest.testSaveNewOTT"
 source = "test/testgui/source/bvt/gui/FileTypeTest.java:82"
-status = "todo"
+status = "green"
+rust = "rso-engine/tests/sw_gui_bvt.rs::save_new_ott"
 
 [[test]]
 id = "testgui:bvt/gui/FileTypeTest.testSaveNewPOT"
@@ -15213,7 +15218,8 @@ status = "todo"
 [[test]]
 id = "testgui:bvt/gui/FileTypeTest.testSaveNewTXT"
 source = "test/testgui/source/bvt/gui/FileTypeTest.java:102"
-status = "todo"
+status = "green"
+rust = "rso-engine/tests/sw_gui_bvt.rs::save_new_txt"
 
 [[test]]
 id = "testgui:bvt/gui/FileTypeTest.testSaveNewXLS"
@@ -15618,12 +15624,14 @@ status = "todo"
 [[test]]
 id = "testgui:fvt/gui/sw/table/TableGeneral.testConvertTableToText"
 source = "test/testgui/source/fvt/gui/sw/table/TableGeneral.java:508"
-status = "todo"
+status = "green"
+rust = "rso-engine/tests/sw_gui_table.rs::convert_table_to_text"
 
 [[test]]
 id = "testgui:fvt/gui/sw/table/TableGeneral.testTableAutoFormat"
 source = "test/testgui/source/fvt/gui/sw/table/TableGeneral.java:237"
 status = "todo"
+note = "Needs table AutoFormat styles (Table > AutoFormat), not in phase 3."
 
 [[test]]
 id = "testgui:fvt/gui/sw/table/TableGeneral.testTableBackground"
@@ -15633,57 +15641,70 @@ status = "todo"
 [[test]]
 id = "testgui:fvt/gui/sw/table/TableGeneral.testTableBorder"
 source = "test/testgui/source/fvt/gui/sw/table/TableGeneral.java:128"
-status = "todo"
+status = "green"
+rust = "rso-engine/tests/sw_gui_table.rs::table_border"
 
 [[test]]
 id = "testgui:fvt/gui/sw/table/TableGeneral.testTableBorderLineStyle"
 source = "test/testgui/source/fvt/gui/sw/table/TableGeneral.java:148"
-status = "todo"
+status = "green"
+rust = "rso-engine/tests/sw_gui_table.rs::table_border_line_style"
+note = """The dialog's line style 8 is given as its widths (2.60 pt double line). Distances and the shadow clamp at 5 cm (1.97") as the dialog does."""
 
 [[test]]
 id = "testgui:fvt/gui/sw/table/TableGeneral.testTableCellSplit"
 source = "test/testgui/source/fvt/gui/sw/table/TableGeneral.java:470"
-status = "todo"
+status = "green"
+rust = "rso-engine/tests/sw_gui_table.rs::table_cell_split"
+note = "Two splits of A1 leave 6 cells, so 5 Right presses stay in the table and the 6th leaves. The Java test presses 7 and only then checks, which works in AOO because the toolbar check lags."
 
 [[test]]
 id = "testgui:fvt/gui/sw/table/TableGeneral.testTableColumnInsert"
 source = "test/testgui/source/fvt/gui/sw/table/TableGeneral.java:416"
-status = "todo"
+status = "green"
+rust = "rso-engine/tests/sw_gui_table.rs::table_column_insert"
 
 [[test]]
 id = "testgui:fvt/gui/sw/table/TableGeneral.testTableColumnSelect"
 source = "test/testgui/source/fvt/gui/sw/table/TableGeneral.java:392"
-status = "todo"
+status = "green"
+rust = "rso-engine/tests/sw_gui_table.rs::table_column_select"
 
 [[test]]
 id = "testgui:fvt/gui/sw/table/TableGeneral.testTableColumnWidth"
 source = "test/testgui/source/fvt/gui/sw/table/TableGeneral.java:366"
-status = "todo"
+status = "green"
+rust = "rso-engine/tests/sw_gui_table.rs::table_column_width"
 
 [[test]]
 id = "testgui:fvt/gui/sw/table/TableGeneral.testTableInsertRow"
 source = "test/testgui/source/fvt/gui/sw/table/TableGeneral.java:313"
-status = "todo"
+status = "green"
+rust = "rso-engine/tests/sw_gui_table.rs::table_insert_row"
 
 [[test]]
 id = "testgui:fvt/gui/sw/table/TableGeneral.testTableRowDelete"
 source = "test/testgui/source/fvt/gui/sw/table/TableGeneral.java:344"
-status = "todo"
+status = "green"
+rust = "rso-engine/tests/sw_gui_table.rs::table_row_delete"
 
 [[test]]
 id = "testgui:fvt/gui/sw/table/TableGeneral.testTableRowHeight"
 source = "test/testgui/source/fvt/gui/sw/table/TableGeneral.java:258"
-status = "todo"
+status = "green"
+rust = "rso-engine/tests/sw_gui_table.rs::table_row_height"
 
 [[test]]
 id = "testgui:fvt/gui/sw/table/TableGeneral.testTableSelectRow"
 source = "test/testgui/source/fvt/gui/sw/table/TableGeneral.java:288"
-status = "todo"
+status = "green"
+rust = "rso-engine/tests/sw_gui_table.rs::table_select_row"
 
 [[test]]
 id = "testgui:fvt/gui/sw/table/TableGeneral.testTableSize"
 source = "test/testgui/source/fvt/gui/sw/table/TableGeneral.java:65"
-status = "todo"
+status = "green"
+rust = "rso-engine/tests/sw_gui_table.rs::table_size"
 
 [[test]]
 id = "testgui:pvt/gui/Benchmark.coolStartup"
@@ -17365,27 +17386,32 @@ note = "Also checks that the file is a PDF and the sample has pages."
 [[test]]
 id = "testuno:fvt/uno/sw/DocumentTest.testNewAndCloseDocument"
 source = "test/testuno/source/fvt/uno/sw/DocumentTest.java:76"
-status = "todo"
+status = "green"
+rust = "rso-engine/tests/sw_document.rs::new_and_close_document"
 
 [[test]]
 id = "testuno:fvt/uno/sw/DocumentTest.testNewDocumentFromTemplate"
 source = "test/testuno/source/fvt/uno/sw/DocumentTest.java:95"
-status = "todo"
+status = "green"
+rust = "rso-engine/tests/sw_document.rs::new_document_from_template"
 
 [[test]]
 id = "testuno:fvt/uno/sw/DocumentTest.testSaveAsDocument"
 source = "test/testuno/source/fvt/uno/sw/DocumentTest.java:139"
-status = "todo"
+status = "pending-format"
+note = "Saves as Word 97 (.doc), which rso does not write yet."
 
 [[test]]
 id = "testuno:fvt/uno/sw/DocumentTest.testSaveAsTemplate"
 source = "test/testuno/source/fvt/uno/sw/DocumentTest.java:190"
-status = "todo"
+status = "green"
+rust = "rso-engine/tests/sw_document.rs::save_as_template"
 
 [[test]]
 id = "testuno:fvt/uno/sw/DocumentTest.testSaveDocument"
 source = "test/testuno/source/fvt/uno/sw/DocumentTest.java:114"
-status = "todo"
+status = "green"
+rust = "rso-engine/tests/sw_document.rs::save_document"
 
 [[test]]
 id = "testuno:fvt/uno/sw/bookmark/CheckBookmarks.createBookmark"

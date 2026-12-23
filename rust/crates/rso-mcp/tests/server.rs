@@ -20,8 +20,12 @@ struct Client {
 
 impl Client {
     async fn start(roots: &[PathBuf]) -> Client {
+        Client::start_with(roots, &[]).await
+    }
+
+    async fn start_with(read: &[PathBuf], write: &[PathBuf]) -> Client {
         let (ours, theirs) = tokio::io::duplex(1 << 20);
-        let server = rso_mcp::Server::new(roots).unwrap();
+        let server = rso_mcp::Server::with_roots(read, write).unwrap();
         tokio::spawn(async move {
             let _ = rso_mcp::serve(server, theirs).await;
         });
@@ -81,7 +85,7 @@ impl Client {
 }
 
 #[tokio::test]
-async fn lists_its_two_tools() {
+async fn lists_its_tools() {
     let mut c = Client::start(&[repo()]).await;
     let r = c.request("tools/list", json!({})).await;
     let mut names: Vec<&str> = r["tools"]
@@ -91,7 +95,19 @@ async fn lists_its_two_tools() {
         .map(|t| t["name"].as_str().unwrap())
         .collect();
     names.sort();
-    assert_eq!(names, ["inspect_document", "list_commands"]);
+    assert_eq!(
+        names,
+        [
+            "batch",
+            "close_document",
+            "execute",
+            "inspect_document",
+            "list_commands",
+            "new_document",
+            "open_document",
+            "save_document"
+        ]
+    );
 }
 
 #[tokio::test]
@@ -157,4 +173,142 @@ fn resolves_relative_paths_from_the_first_root() {
         s.resolve("missing.odt"),
         Err(rso_mcp::PathError::Missing(_))
     ));
+}
+
+fn scratch(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("rso-mcp-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir.canonicalize().unwrap()
+}
+
+fn json_of(text: &str) -> Value {
+    serde_json::from_str(text).unwrap_or_else(|e| panic!("{e}: {text}"))
+}
+
+#[tokio::test]
+async fn edits_a_new_document_and_saves_it_inside_the_write_root() {
+    let dir = scratch("edit");
+    let mut c = Client::start_with(std::slice::from_ref(&dir), std::slice::from_ref(&dir)).await;
+    let (err, text) = c.call("new_document", json!({})).await;
+    assert!(!err, "{text}");
+    let doc = json_of(&text)["document"].as_str().unwrap().to_string();
+    assert!(json_of(&text)["title"].as_str().unwrap().starts_with("Untitled"));
+
+    let (err, text) = c
+        .call(
+            "execute",
+            json!({ "document": doc, "command": ".uno:InsertText", "params": { "Text": "Hello" } }),
+        )
+        .await;
+    assert!(!err, "{text}");
+    assert_eq!(json_of(&text)["modified"], true);
+
+    let (err, text) = c
+        .call(
+            "batch",
+            json!({ "document": doc, "commands": [
+                { "command": ".uno:InsertPara" },
+                { "command": "writer.edit.insert_text", "params": { "Text": "World" } },
+                { "command": ".uno:SelectAll" },
+                { "command": ".uno:Bold" },
+            ] }),
+        )
+        .await;
+    assert!(!err, "{text}");
+    assert_eq!(json_of(&text)["results"].as_array().unwrap().len(), 4);
+
+    // A failing batch changes nothing.
+    let (err, text) = c
+        .call(
+            "batch",
+            json!({ "document": doc, "commands": [
+                { "command": ".uno:InsertText", "params": { "Text": "lost" } },
+                { "command": ".uno:MergeCells" },
+            ] }),
+        )
+        .await;
+    assert!(err);
+    assert!(text.contains("command 2"), "{text}");
+    let (_, text) = c
+        .call("inspect_document", json!({ "document": doc, "text": true }))
+        .await;
+    assert_eq!(json_of(&text)["text"], "Hello\nWorld\n");
+
+    // Files are written by save_document only, and only inside the write root.
+    let (err, text) = c
+        .call(
+            "execute",
+            json!({ "document": doc, "command": ".uno:SaveAs", "params": { "URL": "/tmp/x.odt" } }),
+        )
+        .await;
+    assert!(err);
+    assert!(text.contains("save_document"), "{text}");
+    let (err, text) = c
+        .call(
+            "save_document",
+            json!({ "document": doc, "path": "../escape.odt" }),
+        )
+        .await;
+    assert!(err);
+    assert!(
+        text.contains("outside the folders this server may write"),
+        "{text}"
+    );
+    let (err, text) = c
+        .call("save_document", json!({ "document": doc, "path": "hello.odt" }))
+        .await;
+    assert!(!err, "{text}");
+    assert_eq!(json_of(&text)["modified"], false);
+    assert!(dir.join("hello.odt").exists());
+
+    let (_, text) = c.call("close_document", json!({ "document": doc })).await;
+    assert_eq!(json_of(&text)["unsaved_changes_dropped"], false);
+    let (err, _) = c
+        .call("execute", json!({ "document": doc, "command": ".uno:GoLeft" }))
+        .await;
+    assert!(err, "a closed document is gone");
+
+    // It opens again with its text.
+    let (err, text) = c.call("open_document", json!({ "path": "hello.odt" })).await;
+    assert!(!err, "{text}");
+    let doc = json_of(&text)["document"].as_str().unwrap().to_string();
+    let (_, text) = c
+        .call("inspect_document", json!({ "document": doc, "text": true }))
+        .await;
+    assert_eq!(json_of(&text)["text"], "Hello\nWorld\n");
+    // Saving over its own file is allowed, since that is inside the write root.
+    let (err, text) = c.call("save_document", json!({ "document": doc })).await;
+    assert!(!err, "{text}");
+}
+
+#[tokio::test]
+async fn without_a_write_root_nothing_is_saved() {
+    let mut c = Client::start(&[repo()]).await;
+    let (_, text) = c
+        .call(
+            "open_document",
+            json!({ "path": "test/testgui/data/bvt/find.odt" }),
+        )
+        .await;
+    let doc = json_of(&text)["document"].as_str().unwrap().to_string();
+    let (err, text) = c
+        .call(
+            "execute",
+            json!({ "document": doc, "command": ".uno:ExecuteSearch", "params": {
+                "SearchItem.SearchString": "OpenOffice", "SearchItem.ReplaceString": "AOO", "SearchItem.Command": 3 } }),
+        )
+        .await;
+    assert!(!err, "{text}");
+    assert_eq!(json_of(&text)["result"]["replaced"], 3);
+    let (err, text) = c.call("save_document", json!({ "document": doc })).await;
+    assert!(err);
+    assert!(text.contains("may write"), "{text}");
+    let (err, _) = c
+        .call(
+            "save_document",
+            json!({ "document": doc, "path": "/tmp/out.odt" }),
+        )
+        .await;
+    assert!(err);
 }
