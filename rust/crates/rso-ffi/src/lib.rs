@@ -22,4 +22,4 @@ mod ui;
 
 pub use document::{Document, DocumentListener};
 pub use types::*;
-pub use ui::{menubar, toolbars, version};
+pub use ui::{menubar, mobile_toolbar, toolbars, version};

@@ -498,6 +498,52 @@ pub fn writer_toolbars() -> Vec<Toolbar> {
     ]
 }
 
+/// The compact formatting bar a phone or tablet shows above its keyboard. AOO has no such
+/// configuration, so it is listed here by command, with the items the desktop menus and
+/// toolbars already describe.
+pub const MOBILE_TOOLS: &[&str] = &[
+    "writer.edit.undo",
+    "writer.edit.redo",
+    "",
+    "writer.format.bold",
+    "writer.format.italic",
+    "writer.format.underline",
+    "",
+    "writer.list.bullets",
+    "writer.list.numbering",
+    "",
+    "writer.format.align_left",
+    "writer.format.center",
+    "writer.format.align_right",
+];
+
+/// The mobile formatting bar: [`MOBILE_TOOLS`] as toolbar tools, an empty id a separator.
+pub fn writer_mobile_toolbar() -> Toolbar {
+    let bars = writer_toolbars();
+    let menus = writer_menubar();
+    let known: Vec<&Item> = bars
+        .iter()
+        .flat_map(Toolbar::items)
+        .chain(menus.iter().flat_map(Menu::items))
+        .collect();
+    let tools = MOBILE_TOOLS
+        .iter()
+        .filter_map(|id| {
+            if id.is_empty() {
+                return Some(Tool::Separator);
+            }
+            known
+                .iter()
+                .find(|i| i.command == *id)
+                .map(|i| Tool::Button((*i).clone()))
+        })
+        .collect();
+    Toolbar {
+        name: "mobilebar",
+        tools,
+    }
+}
+
 /// A neutral icon name for a command, which each front end maps to its platform's icons.
 pub fn icon(command: &str) -> Option<&'static str> {
     Some(match command {
@@ -537,6 +583,25 @@ pub fn icon(command: &str) -> Option<&'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_mobile_bar_has_every_listed_command_in_order() {
+        let bar = writer_mobile_toolbar();
+        assert_eq!(bar.tools.len(), MOBILE_TOOLS.len());
+        for (t, id) in bar.tools.iter().zip(MOBILE_TOOLS) {
+            match t {
+                Tool::Separator => assert!(id.is_empty()),
+                Tool::Button(i) => assert_eq!(i.command, *id),
+                other => panic!("unexpected {other:?}"),
+            }
+        }
+        let bold = bar
+            .items()
+            .into_iter()
+            .find(|i| i.command == "writer.format.bold")
+            .unwrap();
+        assert!(bold.toggle);
+    }
 
     fn find<'a>(menus: &'a [Menu], label: &str) -> &'a Menu {
         menus

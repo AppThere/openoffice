@@ -97,26 +97,33 @@ pub fn menubar() -> Vec<UiMenu> {
         .collect()
 }
 
+fn ui_toolbar(b: &menus::Toolbar) -> UiToolbar {
+    UiToolbar {
+        name: b.name.to_string(),
+        tools: b
+            .tools
+            .iter()
+            .map(|t| match t {
+                menus::Tool::Button(i) => UiTool::Button { item: ui_item(i) },
+                menus::Tool::StyleBox => UiTool::StyleBox,
+                menus::Tool::FontName => UiTool::FontName,
+                menus::Tool::FontSize => UiTool::FontSize,
+                menus::Tool::Separator => UiTool::Separator,
+            })
+            .collect(),
+    }
+}
+
 /// Writer's standard and formatting toolbars.
 #[uniffi::export]
 pub fn toolbars() -> Vec<UiToolbar> {
-    menus::writer_toolbars()
-        .iter()
-        .map(|b| UiToolbar {
-            name: b.name.to_string(),
-            tools: b
-                .tools
-                .iter()
-                .map(|t| match t {
-                    menus::Tool::Button(i) => UiTool::Button { item: ui_item(i) },
-                    menus::Tool::StyleBox => UiTool::StyleBox,
-                    menus::Tool::FontName => UiTool::FontName,
-                    menus::Tool::FontSize => UiTool::FontSize,
-                    menus::Tool::Separator => UiTool::Separator,
-                })
-                .collect(),
-        })
-        .collect()
+    menus::writer_toolbars().iter().map(ui_toolbar).collect()
+}
+
+/// The compact formatting bar a phone or tablet shows above its keyboard.
+#[uniffi::export]
+pub fn mobile_toolbar() -> UiToolbar {
+    ui_toolbar(&menus::writer_mobile_toolbar())
 }
 
 /// The engine's version, for an About box.

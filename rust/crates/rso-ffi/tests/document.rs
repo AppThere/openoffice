@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 
 use rso_ffi::{
     BoxKind, Document, DocumentListener, FieldValue, InvokeKind, KeyEvent, Outcome, PixelFormat, ShellAction,
-    StateUpdate, UiMenuEntryKind, UiTool, menubar, toolbars,
+    StateUpdate, UiMenuEntryKind, UiTool, menubar, mobile_toolbar, toolbars,
 };
 
 fn key(name: &str) -> KeyEvent {
@@ -65,6 +65,26 @@ fn menus_and_toolbars_come_from_aoo_configuration() {
         .expect("Bold button");
     assert!(bold.toggle);
     assert_eq!(bold.icon.as_deref(), Some("format-text-bold"));
+}
+
+#[test]
+fn the_mobile_bar_is_buttons_the_document_tracks() {
+    let bar = mobile_toolbar();
+    let commands: Vec<String> = bar
+        .tools
+        .iter()
+        .filter_map(|t| match t {
+            UiTool::Button { item } => Some(item.command.clone()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(commands.first().map(String::as_str), Some("writer.edit.undo"));
+    assert!(commands.iter().any(|c| c == "writer.format.bold"));
+    let d = Document::new_text();
+    let tracked: Vec<String> = d.state().commands.into_iter().map(|c| c.command).collect();
+    for c in &commands {
+        assert!(tracked.contains(c), "{c} isn't tracked");
+    }
 }
 
 #[test]
