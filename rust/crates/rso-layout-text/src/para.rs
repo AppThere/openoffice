@@ -14,7 +14,7 @@ use rso_model_core::Element;
 use rso_model_text::model::{Attrs, Block, Inline, ZERO_WIDTH, attr};
 use rso_model_text::numbering::{Label, Place, format_number};
 use rso_model_text::{Paragraph, TextDocument, styles};
-use rso_scene::{Color, Glyph, GlyphRun, Image, Item, Rect};
+use rso_scene::{Color, Glyph, GlyphRun, Image, Item, Rect, TextLine};
 
 use crate::fmt::{
     self, Align, BoxFmt, CharFmt, LineSpacing, ParaFmt, TabKind, TabStop, char_chain, para_chain, twips,
@@ -70,6 +70,26 @@ pub struct Line {
     pub height: f64,
     /// Notes anchored in this line, as indexes into [`ParaBox::notes`].
     pub notes: Vec<usize>,
+    /// Where text starts on the line after alignment, for a line with nothing on it.
+    pub origin: f64,
+    /// The model offsets the line covers: its first, and the one after its last character.
+    pub model: (usize, usize),
+    /// The caret's x for each model offset in `model`, from the paragraph's content box.
+    pub carets: Vec<f64>,
+}
+
+/// Where a stretch of the shown text comes from in the paragraph's model, for carets and hit
+/// testing. List labels and note numbers have none.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Src {
+    /// Bytes of the shown text.
+    pub start: usize,
+    pub end: usize,
+    /// The model offset where the stretch starts.
+    pub model: usize,
+    /// How many model characters the stretch stands for as a whole (a field shows several
+    /// characters for one), or `None` when each shown character is one model character.
+    pub atom: Option<usize>,
 }
 
 /// A laid-out paragraph.
@@ -87,6 +107,10 @@ pub struct ParaBox {
     pub page_fields: bool,
     /// Style name, for contextual spacing.
     pub style: Option<String>,
+    /// The source paragraph's address, which text lines carry so a view can find it.
+    pub key: usize,
+    /// Where the shown text comes from in the model.
+    pub src: Vec<Src>,
 }
 
 impl ParaBox {
@@ -138,6 +162,15 @@ impl ParaBox {
         let line = &self.lines[li];
         let base = top + line.ascent;
         let cl = &self.shaped.clusters;
+        out.push(Item::TextLine(TextLine {
+            para: self.key,
+            start: line.model.0,
+            end: line.model.1,
+            carets: line.carets.iter().map(|x| (cx + x) / 20.0).collect(),
+            top: top / 20.0,
+            height: line.height / 20.0,
+            baseline: base / 20.0,
+        }));
         let mut i = line.start;
         while i < line.end {
             let c = &cl[i];
@@ -454,9 +487,26 @@ struct Builder<'a, 'c> {
     notes: Vec<Note>,
     objects: Vec<Object>,
     page_fields: bool,
+    /// The model offset the next content starts at; `None` while labels are pushed.
+    model: Option<usize>,
+    src: Vec<Src>,
 }
 
 impl<'a, 'c> Builder<'a, 'c> {
+    /// Records that the text pushed since byte `from` stands for `width` model characters.
+    fn mark(&mut self, from: usize, atom: bool, width: usize) {
+        let Some(m) = self.model else { return };
+        if self.text.len() > from {
+            self.src.push(Src {
+                start: from,
+                end: self.text.len(),
+                model: m,
+                atom: atom.then_some(width),
+            });
+        }
+        self.model = Some(m + width);
+    }
+
     fn fmt_of(&mut self, extra: &[&'a Element], spans: &[&Attrs]) -> usize {
         let mut key: Vec<String> = extra
             .iter()
@@ -492,25 +542,35 @@ impl<'a, 'c> Builder<'a, 'c> {
 
     fn inlines(&mut self, content: &'a [Inline], spans: &mut Vec<&'a Attrs>) {
         for i in content {
+            let from = self.text.len();
             match i {
                 Inline::Text(t) => {
                     let f = self.fmt_of(&[], spans);
                     self.push(t, f, SegKind::Text);
+                    self.mark(from, false, t.chars().count());
                 }
                 Inline::Tab => {
                     let f = self.fmt_of(&[], spans);
                     self.push("\t", f, SegKind::Tab);
+                    self.mark(from, false, 1);
                 }
                 Inline::LineBreak => {
                     let f = self.fmt_of(&[], spans);
                     self.push("\u{2028}", f, SegKind::Break);
+                    self.mark(from, false, 1);
                 }
                 Inline::Span(s) => {
                     spans.push(&s.attrs);
                     self.inlines(&s.content, spans);
                     spans.pop();
                 }
-                Inline::Atom(e) => self.atom(e, spans),
+                Inline::Atom(e) => {
+                    self.atom(e, spans);
+                    // Ruby shows its base text, character for character.
+                    let shown = self.text[from..].chars().count();
+                    let width = i.width();
+                    self.mark(from, !(e.is("text:ruby") && shown == width), width);
+                }
             }
         }
     }
@@ -730,6 +790,8 @@ pub fn layout(
         notes: Vec::new(),
         objects: Vec::new(),
         page_fields: false,
+        model: None,
+        src: Vec::new(),
     };
     let mut label_tab: Option<(f64, Option<f64>)> = None;
     if let Some((label, Some(place))) = list
@@ -781,7 +843,9 @@ pub fn layout(
         b.push(text, f, SegKind::Text);
     }
     let mut spans = Vec::new();
+    b.model = Some(0);
     b.inlines(&p.content, &mut spans);
+    let model_len = b.model.unwrap_or(0);
     let end_fmt = b.fmt_of(&[], &[]);
     let Builder {
         text,
@@ -790,6 +854,7 @@ pub fn layout(
         notes,
         objects,
         page_fields,
+        src,
         ..
     } = b;
     let mut shaped = shape::shape(ctx.db, ctx.device, &text, &segs, &fmts);
@@ -823,9 +888,77 @@ pub fn layout(
         width,
         page_fields,
         style: p.style_name().map(str::to_string),
+        key: p as *const Paragraph as usize,
+        src,
     };
     break_lines(&mut pb, &end_font, label_tab);
+    map_carets(&mut pb, model_len);
     pb
+}
+
+/// Works out each line's model offsets and the caret's x at each of them.
+fn map_carets(pb: &mut ParaBox, model_len: usize) {
+    let text = &pb.shaped.text;
+    let cl = &pb.shaped.clusters;
+    let mut prev_end = 0;
+    for line in &mut pb.lines {
+        let mut pts: Vec<(usize, f64)> = Vec::new();
+        for i in line.start..line.end {
+            let c = &cl[i];
+            let x0 = line.xs[i - line.start];
+            let w = line.widths[i - line.start];
+            let Some(s) = pb.src.iter().find(|s| s.start <= c.start && c.start < s.end) else {
+                continue;
+            };
+            match s.atom {
+                None => {
+                    let m0 = s.model + text[s.start..c.start].chars().count();
+                    let n = text[c.start..c.end.min(s.end)].chars().count().max(1);
+                    for k in 0..n {
+                        pts.push((m0 + k, x0 + w * k as f64 / n as f64));
+                    }
+                    pts.push((m0 + n, x0 + w));
+                }
+                Some(width) => {
+                    if c.start == s.start {
+                        pts.push((s.model, x0));
+                    }
+                    if c.end >= s.end {
+                        pts.push((s.model + width, x0 + w));
+                    }
+                }
+            }
+        }
+        let (ms, me) = match (pts.iter().map(|p| p.0).min(), pts.iter().map(|p| p.0).max()) {
+            (Some(a), Some(b)) => (a, b),
+            _ => (prev_end, prev_end),
+        };
+        let mut carets = vec![f64::NAN; me - ms + 1];
+        for (m, x) in pts {
+            let c = &mut carets[m - ms];
+            if c.is_nan() {
+                *c = x;
+            }
+        }
+        let mut last = line.origin;
+        for c in &mut carets {
+            if c.is_nan() {
+                *c = last;
+            }
+            last = *c;
+        }
+        line.model = (ms, me);
+        line.carets = carets;
+        prev_end = me;
+    }
+    // Characters that show nothing at the paragraph's end belong to its last line.
+    if let Some(last) = pb.lines.last_mut()
+        && last.model.1 < model_len
+    {
+        let x = last.carets.last().copied().unwrap_or(last.origin);
+        last.carets.resize(model_len - last.model.0 + 1, x);
+        last.model.1 = model_len;
+    }
 }
 
 /// Lays out a paragraph made of a label and plain text, as for a note's number.
@@ -1042,6 +1175,12 @@ fn place_line(
         fmt.align
     };
     let last_tab = (start..used_end).rev().find(|&k| cl[k].kind == Kind::Tab);
+    let origin = indent
+        + match align {
+            Align::End => free,
+            Align::Center => free / 2.0,
+            Align::Start | Align::Justify => 0.0,
+        };
     match align {
         Align::Start => {}
         Align::End | Align::Center => {
@@ -1130,5 +1269,8 @@ fn place_line(
         ascent,
         height,
         notes,
+        origin,
+        model: (0, 0),
+        carets: Vec::new(),
     }
 }

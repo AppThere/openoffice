@@ -387,6 +387,27 @@ impl Session {
             .insert_string(&mut c, t, false)
             .map_err(|e| e.to_string())?;
         c.collapse_to_end();
+        if let Some((at, props)) = self.pending.take()
+            && at.text == c.text
+            && at.point == from
+        {
+            let typed = Cursor {
+                text: c.text.clone(),
+                anchor: from,
+                point: c.point,
+            };
+            for (k, v) in &props {
+                self.doc
+                    .text
+                    .set_property(&typed, k, v)
+                    .map_err(|e| e.to_string())?;
+            }
+            // Typing on at the same place keeps the formatting going, as Writer's cursor
+            // attributes do.
+            let mut next = c.clone();
+            next.anchor = next.point;
+            self.pending = Some((next, props));
+        }
         if self.tracking() {
             let author = self.author.clone();
             self.doc

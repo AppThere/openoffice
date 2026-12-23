@@ -9,10 +9,24 @@ repository.workspace = true
 
 [package.metadata.rso]
 layer = 6
-ported-from = ["main/framework", "main/sfx2/source/sidebar", "officecfg UI .xcu files"]
+ported-from = [
+    "main/framework",
+    "main/sfx2/source/sidebar",
+    "officecfg UI .xcu files",
+    "main/sw/uiconfig/swriter/menubar/menubar.xml",
+    "main/sw/uiconfig/swriter/toolbar/standardbar.xml, textobjectbar.xml",
+    "main/sw/source/ui/docvw/edtwin.cxx (keys, clicks and input methods)",
+]
 
 [dependencies]
+rso-engine.workspace = true
+rso-model-core.workspace = true
+rso-model-text.workspace = true
+rso-scene.workspace = true
+rso-render.workspace = true
 serde.workspace = true
+serde_json.workspace = true
+roxmltree.workspace = true
 
 [lints]
 workspace = true

@@ -9,10 +9,21 @@ repository.workspace = true
 
 [package.metadata.rso]
 layer = 6
-ported-from = ["main/accessibility", "main/vcl/source/window/accessibility.cxx"]
+same-layer = ["rso-ui-model"]
+ported-from = [
+    "main/accessibility",
+    "main/vcl/source/window/accessibility.cxx",
+    "main/sw/source/core/access (accpara.cxx)",
+]
 
 [dependencies]
 accesskit.workspace = true
+rso-model-text.workspace = true
+rso-ui-model.workspace = true
+
+[dev-dependencies]
+rso-engine.workspace = true
+serde_json.workspace = true
 
 [lints]
 workspace = true

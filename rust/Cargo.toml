@@ -25,6 +25,8 @@ rso-scene = { path = "crates/rso-scene" }
 rso-layout-text = { path = "crates/rso-layout-text" }
 rso-render = { path = "crates/rso-render" }
 rso-pdf = { path = "crates/rso-pdf" }
+rso-ui-model = { path = "crates/rso-ui-model" }
+rso-a11y = { path = "crates/rso-a11y" }
 
 # test tooling
 proptest = "1.12"

@@ -340,3 +340,58 @@ fn word_count_and_properties() {
     assert_eq!(p["Title"], "Count");
     assert_eq!(p["Keywords"], "a, b");
 }
+
+#[test]
+fn formatting_with_nothing_selected_applies_to_what_is_typed_next() {
+    let mut s = Session::new_text_document();
+    run(&mut s, "writer.format.bold", json!({}));
+    assert_eq!(
+        prop(&mut s, "CharWeight"),
+        json!(150.0),
+        "the toolbar shows bold on"
+    );
+    run(&mut s, "writer.edit.insert_text", json!({ "Text": "Bold" }));
+    run(&mut s, "writer.format.bold", json!({}));
+    assert_eq!(prop(&mut s, "CharWeight"), json!(100.0));
+    run(&mut s, "writer.edit.insert_text", json!({ "Text": " plain" }));
+    run(
+        &mut s,
+        "writer.nav.goto",
+        json!({ "Paragraph": 0, "Offset": 0, "ToOffset": 4 }),
+    );
+    assert_eq!(prop(&mut s, "CharWeight"), json!(150.0));
+    run(
+        &mut s,
+        "writer.nav.goto",
+        json!({ "Paragraph": 0, "Offset": 5, "ToOffset": 10 }),
+    );
+    assert_eq!(prop(&mut s, "CharWeight"), json!(100.0));
+    // Moving away drops formatting nobody typed with.
+    run(&mut s, "writer.nav.doc_end", json!({}));
+    run(&mut s, "writer.edit.insert_text", json!({ "Text": "\r" }));
+    run(&mut s, "writer.format.italic", json!({}));
+    run(&mut s, "writer.nav.doc_start", json!({}));
+    run(&mut s, "writer.nav.doc_end", json!({}));
+    run(&mut s, "writer.edit.insert_text", json!({ "Text": "x" }));
+    assert_eq!(prop(&mut s, "CharPosture"), json!(0));
+}
+
+/// SwCursorShell starts the view cursor at the first content: a document that begins with a
+/// table starts in its first cell.
+#[test]
+fn a_document_that_starts_with_a_table_opens_in_its_first_cell() {
+    let mut s = Session::new_text_document();
+    s.run("writer.insert.table", &json!({ "Columns": 2, "Rows": 2 }))
+        .unwrap();
+    let dir = std::env::temp_dir().join(format!("rso-first-cell-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("t.odt");
+    s.run(
+        "writer.file.save_as",
+        &json!({ "URL": path.display().to_string() }),
+    )
+    .unwrap();
+    let again = Session::open(&path, None).unwrap();
+    assert!(again.in_table());
+    assert_eq!(again.table_cell().as_deref(), Some("Table1:A1"));
+}

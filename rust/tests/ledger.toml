@@ -16019,7 +16019,8 @@ status = "todo"
 [[test]]
 id = "testgui:svt/gui/sw/BasicFuncOnWriter.addDelColumnsRowsInTableOnOpenedSW"
 source = "test/testgui/source/svt/gui/sw/BasicFuncOnWriter.java:329"
-status = "todo"
+status = "green"
+rust = "rso-gtk/tests/ui.rs::add_del_columns_rows_in_table_on_opened_sw"
 
 [[test]]
 id = "testgui:svt/gui/sw/BasicFuncOnWriter.openSWWithSecuritySignature"
@@ -16034,7 +16035,8 @@ status = "todo"
 [[test]]
 id = "testgui:svt/gui/sw/BasicFuncOnWriter.saveNewSWWithBullet"
 source = "test/testgui/source/svt/gui/sw/BasicFuncOnWriter.java:109"
-status = "todo"
+status = "green"
+rust = "rso-gtk/tests/ui.rs::save_new_sw_with_bullet"
 
 [[test]]
 id = "testgui:svt/gui/sw/BasicFuncOnWriter.saveNewSWWithFrameAnchor"
@@ -16079,7 +16081,9 @@ status = "todo"
 [[test]]
 id = "testgui:svt/gui/sw/BasicFuncOnWriter.splitMergeTableOnOpenedSW"
 source = "test/testgui/source/svt/gui/sw/BasicFuncOnWriter.java:296"
-status = "todo"
+status = "green"
+rust = "rso-gtk/tests/ui.rs::split_merge_table_on_opened_sw"
+note = "Shift+Down stops at the table's last row; AOO's selection would leave the table"
 
 [[test]]
 id = "testgui:svt/gui/sw/FileTypeAboutWriter.saveNewSWWithLineToDoc"

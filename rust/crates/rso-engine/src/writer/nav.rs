@@ -416,6 +416,11 @@ pub(crate) fn commands() -> Vec<CommandSpec<Session>> {
             .param("Offset", "number", "The character offset in the paragraph.")
             .param("ToParagraph", "number", "Select up to this paragraph.")
             .param("ToOffset", "number", "Select up to this offset.")
+            .param(
+                "ToCell",
+                "string",
+                "With Table and Cell: select the cells from Cell (or the cell selection's anchor) to this one.",
+            )
             .done(),
         def("writer.nav.selection", "Selection", "", L, |s, _| {
             Ok(s.describe_selection())
@@ -442,6 +447,21 @@ fn goto(s: &mut Session, p: &Value) -> Result<Value, CommandError> {
         }
         None => TextId::Body,
     };
+    if let (TextId::Cell { table, cell }, Some(to)) = (&text, p["ToCell"].as_str()) {
+        let point = parse_cell_name(to)
+            .filter(|_| s.doc.text.cell_names(*table).iter().any(|c| c == to))
+            .ok_or_else(|| invalid(ID, format!("no cell {to}")))?;
+        let anchor = match &s.sel.cells {
+            Some(r) if r.table == *table => r.anchor,
+            _ => parse_cell_name(cell).unwrap_or(point),
+        };
+        let (table, to) = (*table, to.to_string());
+        s.set_cursor(Cursor::new(TextId::Cell { table, cell: to }));
+        if anchor != point {
+            s.sel.cells = Some(CellRange { table, anchor, point });
+        }
+        return Ok(s.describe_selection());
+    }
     let n = s.para_count(&text);
     let clamp = |para: usize, off: usize| {
         let para = para.min(n.saturating_sub(1));
