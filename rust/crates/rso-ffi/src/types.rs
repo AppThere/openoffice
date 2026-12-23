@@ -6,14 +6,14 @@
 #[derive(Debug, thiserror::Error, uniffi::Error)]
 pub enum RsoError {
     /// A document couldn't be opened or saved.
-    #[error("{message}")]
-    File { message: String },
+    #[error("{detail}")]
+    File { detail: String },
     /// A command refused or failed.
-    #[error("{message}")]
-    Command { message: String },
+    #[error("{detail}")]
+    Command { detail: String },
     /// The call itself was wrong: bad JSON, an unknown form.
-    #[error("{message}")]
-    Invalid { message: String },
+    #[error("{detail}")]
+    Invalid { detail: String },
 }
 
 /// A key as the shell names it: one character (`a`, `]`) or a key name (`Left`, `Enter`,

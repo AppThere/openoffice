@@ -31,9 +31,9 @@ public sealed class WriterSession : IDisposable
     /// The text of a failed call, without the binding's `@message=` prefix.
     public static string Describe(Exception e) => e switch
     {
-        RsoException.File f => f.@message,
-        RsoException.Command c => c.@message,
-        RsoException.Invalid i => i.@message,
+        RsoException.File f => f.@detail,
+        RsoException.Command c => c.@detail,
+        RsoException.Invalid i => i.@detail,
         _ => e.Message,
     };
 

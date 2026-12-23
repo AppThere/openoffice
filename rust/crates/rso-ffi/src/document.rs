@@ -75,7 +75,7 @@ fn rect(r: view::Rect) -> CanvasRect {
 
 fn command_error(e: impl std::fmt::Display) -> RsoError {
     RsoError::Command {
-        message: e.to_string(),
+        detail: e.to_string(),
     }
 }
 
@@ -236,11 +236,11 @@ impl Inner {
 
     fn submit_form(&mut self, id: &str, values: &[FieldValue]) -> Result<ShellAction, RsoError> {
         let f = form(id).ok_or_else(|| RsoError::Invalid {
-            message: format!("no dialog called {id}"),
+            detail: format!("no dialog called {id}"),
         })?;
         if values.len() != f.fields.len() {
             return Err(RsoError::Invalid {
-                message: format!("{id} has {} fields, got {} values", f.fields.len(), values.len()),
+                detail: format!("{id} has {} fields, got {} values", f.fields.len(), values.len()),
             });
         }
         let values: Vec<Value> = f
@@ -252,7 +252,7 @@ impl Inner {
         let missing = f.missing(&values);
         if !missing.is_empty() {
             return Err(RsoError::Invalid {
-                message: format!("Fill in {}", missing.join(", ").replace('~', "")),
+                detail: format!("Fill in {}", missing.join(", ").replace('~', "")),
             });
         }
         let params = f.params(&values);
@@ -324,7 +324,7 @@ impl Document {
         Session::open(Path::new(&path), None)
             .map(Self::with)
             .map_err(|e| RsoError::File {
-                message: format!("Couldn't open {path}: {e}"),
+                detail: format!("Couldn't open {path}: {e}"),
             })
     }
 
@@ -368,7 +368,7 @@ impl Document {
     /// Runs any command with JSON parameters and returns its JSON result.
     pub fn run(&self, command: String, params_json: String) -> Result<String, RsoError> {
         let params: Value = serde_json::from_str(&params_json).map_err(|e| RsoError::Invalid {
-            message: format!("parameters aren't JSON: {e}"),
+            detail: format!("parameters aren't JSON: {e}"),
         })?;
         self.then_notify(|i| i.run(&command, &params).map(|v| v.to_string()))
     }
@@ -383,7 +383,7 @@ impl Document {
             ),
             BoxKind::FontSize => {
                 let points: f64 = value.trim().parse().map_err(|_| RsoError::Invalid {
-                    message: format!("“{value}” isn't a size in points"),
+                    detail: format!("“{value}” isn't a size in points"),
                 })?;
                 ("writer.format.font_size", json!({ "FontHeight.Height": points }))
             }
