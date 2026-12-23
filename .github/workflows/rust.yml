@@ -20,7 +20,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # GitHub's Apple-silicon macOS runners have been short of capacity since Dec 18, 2026:
+        # jobs queued until they were cancelled unrun. The Intel runner gets picked up.
+        # Switch back to macos-latest once that clears.
+        os: [ubuntu-latest, windows-latest, macos-15-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
