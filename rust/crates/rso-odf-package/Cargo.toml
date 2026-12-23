@@ -12,6 +12,8 @@ layer = 2
 ported-from = ["main/package"]
 
 [dependencies]
+quick-xml.workspace = true
+thiserror.workspace = true
 zip.workspace = true
 flate2.workspace = true
 aes.workspace = true
@@ -19,6 +21,9 @@ blowfish.workspace = true
 sha1.workspace = true
 sha2.workspace = true
 pbkdf2.workspace = true
+
+[dev-dependencies]
+toml.workspace = true
 
 [lints]
 workspace = true

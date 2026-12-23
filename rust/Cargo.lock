@@ -3508,8 +3508,11 @@ dependencies = [
  "blowfish",
  "flate2",
  "pbkdf2",
+ "quick-xml",
  "sha1",
  "sha2",
+ "thiserror",
+ "toml 0.9.12+spec-1.1.0",
  "zip",
 ]
 
