@@ -1,0 +1,690 @@
+﻿Description of Test Documents and Test Cases
+
+
+Table of Contents
+ 1 Document Signature Tests	3
+ 1.1 Invalid doc signature in OOo 2 doc, additional file in Pictures	3
+ 1.2 Invalid doc signature in OOo 2 doc, modified contents.xml	3
+ 1.3 Invalid doc signature in OOo 3.2 doc, additional file in META-INF	4
+ 1.4 Invalid doc signature in OOo 3.2 doc, additional file in root	4
+ 1.5 Invalid doc signature in OOo 3.2 doc, mimetype removed	5
+ 1.6 Invalid doc signature in OOo 3.2 doc, content.xml modified	6
+ 1.7 Valid doc signature in OOo 2 doc	6
+ 1.8 Valid doc signature in OOo 3.0 doc	7
+ 1.9 Valid doc signature in OOo 3.2 doc	8
+ 2 Macro Signature Tests	9
+ 2.1 Invalid macros signature in OOo 2 doc, additional file in Basic	9
+ 2.2 Invalid macro signature in OOo 2 doc, additional file in Basic/Standard	9
+ 2.3 Invalid macro signature in OOo 2 doc, additional folder in Basic	9
+ 2.4 Invalid macro signature in OOo 2 doc, additional folder in Basic/Standard	10
+ 2.5 Invalid macro signature in OOo 2 doc, additional folder, long path	10
+ 3 Add and remove macro signatures	11
+ 3.1 Adding a macro signature in OOo 2.x document	11
+ 3.2 Adding a macro signature in OOo 3.0 document	11
+ 3.3 Adding a macro signature in OOo 3.2 document	11
+ 3.4 Removing a macrosignature in a signed OOo 2 document	12
+ 3.5 Removing a macrosignature in a signed OOo 3.0 document	12
+ 3.6 Removing a macrosignature in a signed OOo 3.2 document	12
+ 4 Display of Subject and Issuer Names	14
+ 4.1 Quoting	14
+ 4.2 Latin Extended-A and Greek BMPString	16
+ 4.3 Cyrillic BMPString	16
+ 4.4 Multi value RDN	17
+ 4.5 Mixed single value and multi value RDN	17
+ 4.6 Mixed single value and multi value RDN with quoted values 	18
+ 5 Certification Path Discovery	19
+ 5.1 General information and setup	19
+ 5.2 AIA, CA Issuers	19
+ 6 Certification Path Validation	21
+ 6.1 General information and setup	21
+ 6.2 Incomplete Path	21
+ 7 Certification Path Validation: Revocation	22
+ 7.1 General information and setup	22
+ 7.1.1 Installing root and intermediate certificates	22
+ 7.1.2 Installing CRLs	22
+ 7.1.3 OCSP responder and http server	23
+ 7.1.4 Caching of revocation information	24
+ 7.1.5 OCSP and Windows	24
+ 7.2  No revocation information	24
+ 7.3 CRL, no revocation information of  root CA	25
+ 7.4 CRL, no revocation information of intermediate CA	25
+ 7.5 CRL	26
+ 7.6 CRL, revoked leaf	26
+ 7.7 CRL, revoked chain	26
+ 7.8 CRL, revoked leaf and chain	27
+ 7.9 CRL Distribution Point, no root revocation info	27
+ 7.10 CRL Distribution Point, no intermediate CA revocation info	28
+ 7.11 CRL Distribution Point	28
+ 7.12 CRL Distribution Point, revoked leaf	29
+ 7.13 CRL Distribution Point, revoked chain	29
+ 7.14 CRL Distribution Point, revoked leaf and chain	30
+ 7.15 AIA OCSP, no root  CA revocation info	30
+ 7.16 AIA OCSP, no intermediate CA revocation info	31
+ 7.17 AIA OCSP	31
+ 7.18 AIA OCSP, revoked leaf	32
+ 7.19 AIA OCSP, revoked chain	33
+ 7.20 AIA OCSP, revoked leaf and chain	33
+ 8 Other	35
+ 8.1 stateOrProvinceName, 'S' → 'ST' replacement 	35
+ 8.2 ReadOnly document test	35
+ 8.3 Binary and XML signature	35
+
+The signature validation results are produced by using the latest version of OOo. If a different version is to be used then it is noted in the descriptions.
+Some certificates and keys are from the 'Public Key Interoperability Test Suite (PKITS), Certification Path Validation' from the National Institute of Standards and Technology.  The web site can be found here
+http://csrc.nist.gov/groups/ST/crypto_apps_infra/pki/pkitesting.html
+The test suite can be downloaded from that place.
+All p12 files in certs/p12 have the password 
+asdf
+
+
+1 Document Signature Tests
+1.1 Invalid doc signature in OOo 2 doc, additional file in Pictures
+File: invalid_ooo2_x_doc1.oxt
+Validation Result: Invalid
+The document signature was created by OOo 2.x. It must be displayed as invalid in all versions of OOo, because a file was added to the Pictures folder in the ZIP archive after the signature had been created.
+The certificate path is valid. However, the result of the signature validation is not influenced if the certificate validation fails, because, for example, the root certificate is not installed. In any case the signature must be displayed as invalid.
+It is not possible to add or remove the signature in the signatures dialog in OOo 3.0 and later versions. This is because the document corresponds to ODF 1.1 and writing signatures for ODF 1.1 is not supported anymore. Pressing the add or remove buttons will bring up a dialog saying exactly that.
+
+Certification Path:
+Trust Anchor Root Certificate, Trust Anchor Root CRL
+Good CA Cert, Good CA CRL
+Valid Certificate Path Test1 EE
+1.2 Invalid doc signature in OOo 2 doc, modified contents.xml
+File: invalid_ooo2_x_doc2.oxt
+Validation Result: Invalid
+The document signature was created by OOo 2.x. It must be displayed as invalid in all versions of OOo, because the contents.xml was modified after the signature had beend created.
+The certificate path is valid. However, the result of the signature validation is not influenced if the certificate validation fails, because, for example, the root certificate is not installed. In any case the signature must be displayed as invalid.
+It is not possible to add or remove the signature in the signatures dialog in OOo 3.0 and later versions. This is because the document corresponds to ODF 1.1 and writing signatures for ODF 1.1 is not supported anymore. Pressing the add or remove buttons will bring up a dialog saying exactly that.
+
+Certification Path:
+Trust Anchor Root Certificate, Trust Anchor Root CRL
+Good CA Cert, Good CA CRL
+Valid Certificate Path Test1 EE
+1.3 Invalid doc signature in OOo 3.2 doc, additional file in META-INF
+File: invalid_ooo3_2_doc1.oxt
+Validation Result: Invalid
+The document signature was created by OOo 3.2. It will be displayed as invalid in OOo 3.2, because a file was added to META-INF after the signature was created. It will also be displayed as invalid in earlier versions of OOo, because the document signature contains all streams, except META-INF/documentsignatures.xml. OOo compares the number of signed files and the number of the files, which should be signed. Therefore in earlier versions of OOo, the number of signed files is bigger as the number of "should be signed" files, and OOo will show an invalid signature.
+The certificate path is valid. However, the result of the signature validation is not influenced if the certificate validation fails, because, for example, the root certificate is not installed. In any case the signature must be displayed as invalid.
+
+Certification Path:
+Trust Anchor Root Certificate, Trust Anchor Root CRL
+Good CA Cert, Good CA CRL
+Valid Certificate Path Test1 EE
+1.4 Invalid doc signature in OOo 3.2 doc, additional file in root
+File: invalid_ooo3_2_doc2.oxt
+Validation Result: Invalid
+The document signature was created by OOo 3.2. It will be displayed as invalid in OOo 3.2, because a file was added to the root of document after the signature was created. It will also be displayed as invalid in earlier versions of OOo, because the document signature contains all streams, except META-INF/documentsignatures.xml. OOo compares the number of signed files and the number of the files, which should be signed. Therefore in earlier versions of OOo, the number of signed files is bigger as the number of "should be signed" files, and OOo will show an invalid signature.
+The certificate path is valid. However, the result of the signature validation is not influenced if the certificate validation fails, because, for example, the root certificate is not installed. In any case the signature must be displayed as invalid.
+
+Certification Path:
+Trust Anchor Root Certificate, Trust Anchor Root CRL
+Good CA Cert, Good CA CRL
+Valid Certificate Path Test1 EE
+1.5 Invalid doc signature in OOo 3.2 doc, mimetype removed
+File: invalid_ooo3_2_doc3.oxt
+Validation Result: Invalid
+The document signature was created by OOo 3.2. It will be displayed as invalid in OOo 3.2, because the file 'mimetype'was removed after the signature was created. It will also be displayed as invalid in earlier versions of OOo, because the document signature contains all streams, except META-INF/documentsignatures.xml. OOo compares the number of signed files and the number of the files, which should be signed. Therefore in earlier versions of OOo, the number of signed files is bigger as the number of "should be signed" files, and OOo will show an invalid signature.
+The certificate path is valid. However, the result of the signature validation is not influenced if the certificate validation fails, because, for example, the root certificate is not installed. In any case the signature must be displayed as invalid.
+
+Certification Path:
+Trust Anchor Root Certificate, Trust Anchor Root CRL
+Good CA Cert, Good CA CRL
+Valid Certificate Path Test1 EE
+1.6 Invalid doc signature in OOo 3.2 doc, content.xml modified
+File: invalid_ooo3_2_doc4.oxt
+Validation Result: Invalid
+The document signature was created by OOo 3.2. It will be displayed as invalid in OOo 3.2 and earlier versions, because the file 'content.xml'was modified after the signature was created. It will also be displayed as invalid in earlier versions of OOo, because the document signature contains all streams, except META-INF/documentsignatures.xml. OOo compares the number of signed files and the number of the files, which should be signed. Therefore in earlier versions of OOo, the number of signed files is bigger as the number of "should be signed" files, and OOo will show an invalid signature. Also the modified content.xml will be detected by earlier versions of OOo.
+The certificate path is valid. However, the result of the signature validation is not influenced if the certificate validation fails, because, for example, the root certificate is not installed. In any case the signature must be displayed as invalid.
+
+Certification Path:
+Trust Anchor Root Certificate, Trust Anchor Root CRL
+Good CA Cert, Good CA CRL
+Valid Certificate Path Test1 EE
+1.7 Valid doc signature in OOo 2 doc
+File: valid_ooo2_x_doc1.odt
+Validation Result: Partially signed 
+The document signature was created by OOo 2.x. That is, not all files in the ZIP archive are signed. The signature of the files which are signed and the certificate are OK. The signature is displayed as valid in earlier versions of OOo. 
+The certificate chain is valid and must be installed. If the certificate cannot be validated, because, for example, the root certificate is not installed, then the validation result must show that the certificate cannot be validated. 
+It is not possible to add or remove the signature in the signatures dialog in OOo 3.0 and later versions. This is because the document corresponds to ODF 1.1 and writing signatures for ODF 1.1 is not supported anymore. Pressing the add or remove buttons will bring up a dialog saying exactly that.
+
+Certification Path:
+Trust Anchor Root Certificate, Trust Anchor Root CRL
+Good CA Cert, Good CA CRL
+Valid Certificate Path Test1 EE
+1.8 Valid doc signature in OOo 3.0 doc
+File: valid_ooo3_0_doc1.odt
+Validation Result: Partially signed 
+The document signature was created by OOo 3.0. That is, not all files in the ZIP archive are signed. mimetype and the contents of META-INF are not signed. The signature of the files which are signed and the certificate are OK. The signature is displayed as invalid in versions of OOo previous to 3.0, an valid in Ooo3.0. 
+The certificate chain is valid and must be installed. If the certificate cannot be validated, because, for example, the root certificate is not installed, then the validation result must show that the certificate cannot be validated. 
+
+Certification Path:
+Trust Anchor Root Certificate, Trust Anchor Root CRL
+Good CA Cert, Good CA CRL
+Valid Certificate Path Test1 EE
+1.9 Valid doc signature in OOo 3.2 doc
+File: valid_ooo3_2_doc1.odt
+Validation Result: Valid
+The document signature was created by OOo 3.2. It will be displayed as invalid in earlier versions of OOo, because the document signature contains all streams, except META-INF/documentsignatures.xml. OOo compares the number of signed files and the number of the files, which should be signed. Therefore in earlier versions of OOo, the number of signed files is bigger as the number of "should be signed" files, and OOo will show an invalid signature.
+The certificate chain is valid and must be installed. If the certificate cannot be validated, because, for example, the root certificate is not installed, then OOo 3.2 must show the result 'certificate cannot be validated'. In earlier versions of OOo the result is still invalid.
+
+Certification Path:
+Trust Anchor Root Certificate, Trust Anchor Root CRL
+Good CA Cert, Good CA CRL
+Valid Certificate Path Test1 EE
+2 Macro Signature Tests
+2.1 Invalid macros signature in OOo 2 doc, additional file in Basic
+File: invalid_ooo2_x_macro1.oxt
+Validation Result: Invalid
+The document and the macros signatures were created by OOo 2.x. An empty file was added to the Basic folder after the macro signature had been created.
+The document and macro signature use the same certificate and the certificate path is valid.    The status of the document signature must be 'partially signed' and the status of the macro signature must be invalid. If the certificate cannot be validated, because, for example, the root certificate is not installed, then the status of the macro signature must still be 'invalid'.  However, the document signature status changes to 'certificate not validated'.
+It is not possible to add or remove the macro signature in OOo 3.0 and later versions. This is because the document corresponds to ODF 1.1 and writing signatures for ODF 1.1 is not supported anymore. Pressing the add or remove buttons will bring up a dialog saying exactly that. 
+
+Certification Path:
+Trust Anchor Root Certificate, Trust Anchor Root CRL
+Good CA Cert, Good CA CRL
+Valid Certificate Path Test1 EE
+2.2 Invalid macro signature in OOo 2 doc, additional file in Basic/Standard
+File: invalid_ooo2_x_macro2.oxt
+Validation Result: Invalid
+Same as 2.1, except that a file was added to Basic/Standard after the macro signature had been created.
+2.3 Invalid macro signature in OOo 2 doc, additional folder in Basic
+File: invalid_ooo2_x_macro3.oxt
+Validation Result: Invalid
+Same as 2.1, except that a folder, which contains a file,  was added to Basic after the macro signature had been created.
+2.4 Invalid macro signature in OOo 2 doc, additional folder in Basic/Standard
+File: invalid_ooo2_x_macro4.oxt
+Validation Result: Invalid
+Same as 2.1, except that a folder, which contains a file,  was added to Basic/Standard after the macro signature had been created.
+2.5 Invalid macro signature in OOo 2 doc, additional folder, long path
+File: invalid_ooo2_x_macro5.oxt
+Validation Result: Invalid
+Same as 2.1, except that a folder containing several folders in a succesion was added to Basic/Standard after the macro signature had been created. The last folder contains a file. The path to that file exceeds 256 characters.
+The loading of the document will fail, and OOo will offer to repair the document.
+
+
+
+3 Add and remove macro signatures
+3.1 Adding a macro signature in OOo 2.x document
+File: valid_ooo2_x_doc_unsigned_macro.odt
+When pressing the 'Add' button in the 'Digital Signature' dialog, then an error box must be displayed, which says that the document must be saved  using ODF 1.2. There is only an 'OK' button, which closes the messagebox. No other message will be displayed.
+3.2 Adding a macro signature in OOo 3.0 document
+File: valid_ooo3_0_doc_unsigned_macro.odt
+When pressing the 'Add' button in the 'Digital Signature' dialog, then a query box must be displayed, which says that the document signatures will be removed if the user continues. If the one presses 'OK' then the certificate selection dialog is opened and one can chose the certificate. After the signatures dialog is closed, the status bar must be updated, because the document signatures have been removed.
+Certification Path (document signature):
+Trust Anchor Root Certificate, Trust Anchor Root CRL
+Good CA Cert, Good CA CRL
+Valid Certificate Path Test1 EE
+3.3 Adding a macro signature in OOo 3.2 document
+File: valid_ooo3_2_doc_unsigned_macro.odt
+When pressing the 'Add' button in the 'Digital Signature' dialog, then a query box must be displayed, which says that the document signatures will be removed if the user continues. If the one presses 'OK' then the certificate selection dialog is opened and one can chose the certificate. After the signatures dialog is closed, the status bar must be updated, because the document signatures have been removed.
+
+Certification Path (document signature):
+Trust Anchor Root Certificate, Trust Anchor Root CRL
+Good CA Cert, Good CA CRL
+Valid Certificate Path Test1 EE
+3.4 Removing a macrosignature in a signed OOo 2 document
+File: valid_ooo2_x_doc_macro.odt
+When pressing the 'Add' button in the 'Digital Signature' dialog, then an error box must be displayed, which says that the document must be saved  using ODF 1.2. There is only an 'OK' button, which closes the messagebox. No other message will be displayed.
+
+Certification Path (document and macro signature):
+Trust Anchor Root Certificate, Trust Anchor Root CRL
+Good CA Cert, Good CA CRL
+Valid Certificate Path Test1 EE
+3.5 Removing a macrosignature in a signed OOo 3.0 document
+File: valid_ooo3_0_doc_macro.odt
+When pressing the 'Remove' button in the 'Digital Signature' dialog, then a query box must be displayed, which says that the document signatures will be removed if the user continues. If the one presses 'OK' then the certificate selection dialog is opened and one can chose the certificate. After the signatures dialog is closed, the status bar must be updated, because the document signatures have been removed.
+Certification Path (document and macro signature):
+Trust Anchor Root Certificate, Trust Anchor Root CRL
+Good CA Cert, Good CA CRL
+Valid Certificate Path Test1 EE
+3.6 Removing a macrosignature in a signed OOo 3.2 document
+File: valid_ooo3_2_doc_macro.odt
+Certification Path (document and macro signature):
+Trust Anchor Root Certificate, Trust Anchor Root CRL
+Good CA Cert, Good CA CRL
+Valid Certificate Path Test1 EE
+4 Display of Subject and Issuer Names
+The documents in this chapter are used to check if the subject and issuer names are displayed correctly. Those names are displayed in the Digital Signature dialog, when it contains signatures.  After selecting one signature, one can press the 'View Certificate' button. Look for the 'Issued to' and 'Issued by' fields in the dialog. On the details page one can directly look at the subject and issuer names (select them).
+The subject name is also displayed when one presses the 'Add' button.
+It is not necessary to have the complete certificate chain installed, because the validation result is of no interest and does not affect how the strings are displayed.
+The details view of the issuer and subject name contains attribute/value pairs which are displayed on separate lines. Also pairs from multi-value relative distinguished names (RDN) are displayed this way. 
+4.1 Quoting
+File: dn_quoting.odt
+Validation result: valid 
+This document tests the correct display of the subject name which contains quotation and special characters.
+On platforms where we use the NSS libraries, the distinguished names look slightly different, because special characters are escaped with '\', wheras on Windows " is used.
+
+User 3 Root 11:   "enclosing quotes"
+User 4 Root 11:  ""double enclosing quotes""
+User 5 Root 11: ""two starting one ending quote"
+User 6 Root 11: "starting quote
+User 7 Root 11: ending quote"
+User 8 Root 11: middle "quote
+User 9 Root 11: double ""middle quote
+User 10 Root 11: partially "enclosing quote“
+User 11 Root 11: "User 11, starting quote
+User 12 Root 11: User 12, ending quote"
+User 13 Root 11: "User 13, enclosing quotes"
+User 14 Root 11:  User 14 ",middle quote
+User 15 Root 11:   \enclosing quotes\
+User 16 Root 11:  \\double enclosing quotes\\
+User 17 Root 11: \\two starting one ending quote\
+User 18 Root 11: \starting quote
+User 19 Root 11: ending quote\
+User 20 Root 11: middle \quote
+User 21 Root 11: double \\middle quote
+User 22 Root 11: partially \enclosing quote\
+User 23 Root 11: \User 23, starting quote
+User 24 Root 11: User 24, ending quote\
+User 25 Root 11: \User 25, enclosing quote\
+User 26 Root 11:User 26\, middle quote
+User 27 Root 11: comma, comma, comma ,
+User 28 Root 11: equal CN=User 23
+User 29 Root 11: User 29+OU=ooo
+User 30 Root 11: User 30< >#; "+"
+User 31 Root 11: User 31 \"a,b"+CN=US, > \\de <
+
+Certification Path:
+Root 11, Root 11 CRL
+User x Root 11  (one of  the above certificates)
+
+4.2 Latin Extended-A and Greek BMPString
+File:  dn_latin_ext_greek_bmpstring.odf
+Validation result: valid 
+Make sure that the common name of the subject is displayed properly.
+The Common Name (CN) of the subject field uses letters from latin extended and greek character set and is contained in a BMPString.
+The name is:
+ŹźŻ ΦΧΨΩ
+Unicode values:
+U+0179 U+017A U+017B U+0020 U+03A6 U+03A7 U+03A8  U+03A9
+
+Certification Path:
+Root 11, Root 11 CRL
+User 1 Root 11
+
+4.3 Cyrillic BMPString
+File: dn_cyrillic_bmpstring.odf
+Validation result: valid 
+The Common Name (CN) of the subject field uses cyrillic letters and is contained in a BMPString.
+The name is:
+ЏАБВГД  
+Unicode values:
+U+040F U+0410 U+0411 U+0412 U+413 U+0414
+
+Certification Path:
+Root 11, Root 11 CRL
+User 2 Root 11
+4.4 Multi value RDN
+File: dn_multivalue_rdn.odf
+Validation result: valid 
+The distinguished name (DN) of the subject consists of only one relatvie distinguished name (RDN). The RDN consists of multiple attribute/value pairs. The value of the RDN is:
+C=DE + CN=User32 + ST=Hamburg + UID=3456 + O=OpenOffice.org + E=test@test.org
+The '+' sign separates the attribute/value pairs and are not part of the DN. UID may not be known to the system and therefore they may show the OID for it, which has the value 0.9.2342.19200300.100.1.1
+The certificiate User_32_Root_11.crt cannot be found in CAs/Root_11/demoCA/index.txt and CAs/Root_11/demoCA/newcerts, because the certificate request was processed by certutil.exe (nss) and not “openssl ca“. Although it was possible to create with “openssl req“ the subject name using a multi-value RDN (only by supplying the subject on the command line using swithes -subj /C=DE+O=OpenOffice.org .... -multivalue-rdn) openssl ca (version 0.9.8n and 1.0.0a) produced single-valued RDNs in the certificate.
+
+Certification Path:
+Root 11, Root 11 CRL
+User 32 Root 11
+
+4.5 Mixed single value and multi value RDN
+File: dn_single_multivalue_rdn.odf
+Validation result: valid 
+The distinguished name of the subject consists of single and multi-value RDNs:
+C=DE
+ST=Hamburg
+O=OpenOffice.org
+OU=Development
+CN=User33 +  UID=3456 + E=test@test.org
+The '+' sign separates the attribute/value pairs and are not part of the DN. UID may not be known to the system and therefore they may show the OID for it, which has the value 0.9.2342.19200300.100.1.1
+The certificate User_33_Root_11.crt was created by certutil.exe (see4.4 Multi value RDN).
+Certification Path:
+Root 11, Root 11 CRL
+User 33 Root 11
+4.6 Mixed single value and multi value RDN with quoted values 
+File: dn_single_multivalue_rdn_with_quoting.odf
+Validation result: valid 
+The distinguished name of the subject consists of single and multi-value RDNs, which contain special characters ('+', '=') which require quoting:
+C=DE
+ST=Hamburg
+O=OpenOffice.org
+E=test@test.org + CN=“User34 with a + in the name“ +  OU=“Development = team 1 + team 2“
+The '+' sign separates the attribute/value pairs and are not part of the DN. The quotes enclosing the values of CN an OU shall not be displayed.
+The certificate User_33_Root_11.crt was created by certutil.exe (see4.4 Multi value RDN).
+Certification Path:
+Root 11, Root 11 CRL
+User 34 Root 11
+5 Certification Path Discovery
+5.1 General information and setup
+Using the certificates from PKI test suite from NIST ( http://csrc.nist.gov/groups/ST/crypto_apps_infra/pki/pkitesting.html) one could create the respective OOo documents. However, we can generally assume that the validation function work. With these test we want only rule out a wrong usage of the API. 
+On Windows it may be necessary to delete
+c:\Document and Settings\{user name}\Application Data\Microsoft\CryptnetUrlCache
+before the tests. It caches, for example, the certificates obtained via the AIA extension.
+5.2 AIA, CA Issuers
+File: aia_ca_issuers.odt
+Validation result: valid
+The intermediate certificate is not installed, but the end certificate references it in the AIA extensions. It is then automaticalle obtained by the respective validation functions.
+The end certificate uses a CRL distribution point to reference revocation information.
+Setup:
+Start the http server from CAs/Sub_CA_1_Root_10:
+java -jar ../../tools/httpserv/dist/httpserv.jar -a 8902
+and to provide the intermediate certificate:
+java -jar ../../tools/httpserv/dist/httpserv.jar -a 8910
+
+Certification Path:
+Root 10, Root 10 CRL
+Sub CA 1 Root 10 ( not installed)
+User 1 Sub CA 1 Root 10
+
+6 Certification Path Validation
+6.1 General information and setup
+Using the certificates from PKI test suite from NIST ( http://csrc.nist.gov/groups/ST/crypto_apps_infra/pki/pkitesting.html) one could create the respective OOo documents. However, we can generally assume that the validation function work. With these test we want only rule out a wrong usage of the API. 
+6.2 Incomplete Path
+File: incomplete_path.odt
+Validation result: invalid (certificate could not be validated)
+The root certificate (“Root 9“)is not installed and therefore the end certificate cannot be validated.
+
+Certification Path:
+Root 9, Root 9 CRL (“Root 9“ is not installed)
+Sub CA 1 Root 9, Sub CA 1 Root 9 CRL
+User 1 Sub CA 1 Root 9
+
+7 Certification Path Validation: Revocation
+7.1 General information and setup
+The test cases here shall verify the correct use of the respective certificate validation function and not revocation checking in general. The assumption is that the functions work, provided they are used properly. On Windows one cannot explicitly use OCSP or CRL checking as one can do with NSS. That is, there are no particular function parameters for it. Therefore it is sufficient to run the CRL tests. If those work then one can assume that everything else works as well.
+The revocation status of a certificate can be obtained by information embedded in a certificate. The Authority Information Access extension of a certificate can obtain an URI of an OCSP responder and the CRL Distribution Point (CRLDP) extension contains a URI to a CRL. When the certificate is verified then an OCSP response or the CRL can be automatically retrieved. 
+CRLs can also be installed directly into the system (nss, Windows). This is useful if the certificates do not use OCSP or CRLDP.
+Windows uses a different validation routine then Linux, Solaris, etc.. Therefore test must be run at least on Windows and Linux. Also OCSP tests require a Vista or better.
+OOo does not require revocation status information currently. That is, missing revocation information will not cause the validation to fail. We will offer later a check box in the options dialog where the user can switch on that revocation information are required.
+7.1.1 Installing root and intermediate certificates
+If not otherwise noted then the CA certificates, that is all mentioned in the “Certification Path” in the test descriptions, except the end certificate (the one that “signed” the document) must be installed. The certificates can be found in certs/ca_certs. 
+7.1.2 Installing CRLs
+The 'Certificate Revocation Lists' (CRLs) can be found in certs/crl 
+Installing CRLs in FireFox (Tested 3.5)
+Open the preferences or options dialog, then select the “Advanced” icon, select the “Encryption” tab and click on the “Revocation Lists” button. After clicking the import button one can enter a URL to the CRL. 
+Tip: To get the file URL one can first drag the CRL into the address bar and then copy the URL which is later inserted into the import dialog.
+
+Installing CRLs in Windows (certificate store)
+Right-click the CRL in the explorer and choose “Install CRL”
+7.1.3 OCSP responder and http server
+The tests which use “CRL Distribution Points” need a http server which provides the CRLs. There is a minimalistic http server in tools/httpserv/dist/httpserv.jar. The folder httpserv contains a Netbeans 6.7.1 project of this http server. httpserv.jar requires Java 6. If a test requires, that the CA Test_CA_2009.2_intermediate_1 provides a CRL via http on port 8901, then on has to:
+-change directory to CAs/Test_CA_2009.2_intermediate_1
+-run java -jar ../../tools/httpserv/dist/httpserv.jar --accept 8901
+The URL of the CRL DP of the certificate issued by this CA will then look like this:
+http://localhost:8901/demoCA/crl1.crl
+httpserv will then try to find demoCA/crl1.crl relative to the current directory.
+OCSP responder
+The tests which use ocsp need a running ocsp. For this we use “openssl ocsp” (OpenSSL 0.9.8k (2009)).  On Windows it may be easiest to install cygwin which contains the latest openssl version. 
+If a test says that the ocsp responder is provided by the CA  Test_CA_2009.2_intermediate_1 using port 8889, then on has to:
+-change directory to CAs/Test_CA_2009.2_intermediate_1
+-run 
+openssl ocsp -index demoCA/index.txt -port 8889 -rsigner demoCA/cacert.pem -rkey demoCA/cakey.pem -CA demoCA/cacert.pem -text 
+- enter the password: asdf
+The file demoCA/index.txt contains all issued certificates of this CA and contains also the information which of these were revoked.
+Important: Make sure that the CRLs are not installed in the certificate stores when you are running the OCSP, CRL Distribution Point tests.
+7.1.4 Caching of revocation information
+Nss does only cache OCSP responses and CRLs obtained via CRLDP for the current process. That is after restarting OOo and using the test documents one should be able to see that the OCSP responder or the http server are contacted to retrieve the information.
+On Windows those information are permanently cached. On can used
+certutil -URLcache
+certutil -URLcache CRL
+to see what information are cached.
+To delete the cached CRLs:
+certutil -URLcache CRL delete
+Or one can delete
+c:\Document and Settings\{user name}\Application Data\Microsoft\CryptnetUrlCache
+7.1.5 OCSP and Windows
+OCSP is only available on Vista and later unless one installs some third party software. However, the OCSP tests do not work. The Windows CAPI2 uses  HTTP Get for the OCSP request, which is not understood by openssl ocsp.  See
+http://technet.microsoft.com/en-us/library/cc749296%28WS.10%29.aspx
+Paragraph: Methods not allowed by the server.
+
+7.2  No revocation information
+File: valid_no_revocation.odt
+Validation result: valid
+In this tests there are no revocation information at all available. 
+
+Certification Path:
+Root 1
+Sub CA 1 Root 1
+User 1 Sub CA 1 Root 1
+7.3 CRL, no revocation information of  root CA
+File: valid_no_root_revocation_info.odt
+Validation result: valid
+In this tests there are no revocation information for the root ca. 
+
+Certification Path:
+Root 2
+Sub CA 1 Root 2, Sub CA 1 Root 2 CRL
+User 1 Sub CA 1 Root 2
+
+7.4 CRL, no revocation information of intermediate CA
+File: valid_no_sub_ca_revocation_info.odt
+Validation result: valid
+In this tests there are no revocation information for the intermediate ca. 
+
+Certification Path:
+Root 3, Root 3 CRL
+Sub CA 1 Root 3
+User 1 Sub CA 1 Root 3
+7.5 CRL
+File: crl.odt
+Validation result: valid
+
+Certification Path:
+Root 4, Root 4 CRL
+Sub CA 1 Root 4, Sub CA 1 Root 4 CRL
+User 1 Sub CA 1 Root 4
+7.6 CRL, revoked leaf
+File: crl_revoked_leaf.odt
+Validation result: invalid (only end certificate)
+The end certificate is revoked.
+
+Certification Path:
+Root 4, Root 4 CRL
+Sub CA 1 Root 4, Sub CA 1 Root 4 CRL
+User 2 Sub CA 1 Root 4
+7.7 CRL, revoked chain
+File: crl_revoked_chain.odt
+Validation result: invalid (end certificate, intermediate certificate)
+The intermediate certificate is revoked.
+
+Certification Path:
+Root 4, Root 4 CRL
+Sub CA 2 Root 4, Sub CA 2 Root 4 CRL
+User 1 Sub CA 2 Root 4
+
+7.8 CRL, revoked leaf and chain
+File: crl_revoked_leaf_chain.odt
+Validation result: invalid (end certificate, intermediate certificate)
+The intermediate and the end certificate are revoked.
+
+Certification Path:
+Root 4, Root 4 CRL
+Sub CA 2 Root 4, Sub CA 2 Root 4 CRL
+User 2 Sub CA 2 Root 4
+7.9 CRL Distribution Point, no root revocation info
+File: crldp_no_root_revocation_info.odt
+Validation result: valid
+The end and intermediate certificates use the crl distribution point extension to refer to CRLs. But only the intermediate CA provides one and the root CA does not.
+Setup:
+Start the http server from CAs/Sub_CA_1_Root_5:
+java -jar ../../tools/httpserv/dist/httpserv.jar -a 8902
+
+Certification Path:
+Root 5
+Sub CA 1 Root 5
+User 1 Sub CA 1 Root 5
+7.10 CRL Distribution Point, no intermediate CA revocation info
+File: crldp_no_intermediate_ca_revocation_info.odt
+Validation result: valid
+The end and intermediate certificates use the crl distribution point extension to refer to CRLs. But only the root CA provides one and the intermediate CA does not.
+Setup:
+Start the http server from CAs/Root_6:
+java -jar ../../tools/httpserv/dist/httpserv.jar -a 8901
+
+Certification Path:
+Root 6
+Sub CA 1 Root 6
+User 1 Sub CA 1 Root 6
+7.11 CRL Distribution Point
+File: crldp.odt
+The root and intermediate CA provide CRLs via http.
+Validation result: valid
+Setup:
+Start the http server from CAs/Root_7:
+java -jar ../../tools/httpserv/dist/httpserv.jar -a 8901
+Start the http server from CAs/Sub_CA_1_Root_7:
+java -jar ../../tools/httpserv/dist/httpserv.jar -a 8902
+
+Certification Path:
+Root 7
+Sub CA 1 Root 7
+User 1 Sub CA 1 Root 7
+7.12 CRL Distribution Point, revoked leaf
+File: crldp_revoked_leaf.odt
+Validation result: invalid (only end certificate)
+The end certificate is revoked.
+Setup:
+Start the http server from CAs/Root_7:
+java -jar ../../tools/httpserv/dist/httpserv.jar -a 8901
+Start the http server from CAs/Sub_CA_1_Root_7:
+java -jar ../../tools/httpserv/dist/httpserv.jar -a 8902
+
+Certification Path:
+Root 7
+Sub CA 1 Root 7
+User 2 Sub CA 1 Root 7
+7.13 CRL Distribution Point, revoked chain
+File: crldp_revoked_chain.odt
+Validation result: invalid (end certificate, intermediate certificate)
+The intermediate certificate is revoked.
+Setup:
+Start the http server from CAs/Root_7:
+java -jar ../../tools/httpserv/dist/httpserv.jar -a 8901
+Start the http server from CAs/Sub_CA_2_Root_7:
+java -jar ../../tools/httpserv/dist/httpserv.jar -a 8902
+
+Certification Path:
+Root 7
+Sub CA 2 Root 7
+User 1 Sub CA 2 Root 7
+7.14 CRL Distribution Point, revoked leaf and chain
+File: crldp_revoked_leaf_chain.odt
+Validation result: invalid (end certificate, intermediate certificate)
+The intermediate and the end certificate are revoked.
+Setup:
+Start the http server from CAs/Root_7:
+java -jar ../../tools/httpserv/dist/httpserv.jar -a 8901
+Start the http server from CAs/Sub_CA_2_Root_7:
+java -jar ../../tools/httpserv/dist/httpserv.jar -a 8902
+
+Certification Path:
+Root 7
+Sub CA 2 Root 7
+User 2 Sub CA 2 Root 7
+7.15 AIA OCSP, no root  CA revocation info
+File: aia_oscp.odt
+Validation result: valid
+The end and intermediate certificates use the AIA extension to refer to a OCSP responder. But only the intermediate CA provides one and the root CA does not.
+Setup:
+Start the oscp responder server from CAs/Sub_CA_1_Root_8:
+openssl ocsp -index demoCA/index.txt -port 8889 -rsigner demoCA/cacert.pem -rkey demoCA/cakey.pem -CA demoCA/cacert.pem -text
+
+Certification Path:
+Root 8
+Sub CA 1 Root 8
+User 1 Sub CA 1 Root 8
+7.16 AIA OCSP, no intermediate CA revocation info
+File: aia_oscp.odt
+Validation result: valid
+The end and intermediate certificates use the AIA extension to refer to a OCSP responder. But only the root CA provides one and the intermediate CA does not.
+Setup:
+Start the oscp responder server from CAs/Root_8:
+openssl ocsp -index demoCA/index.txt -port 8888 -rsigner demoCA/cacert.pem -rkey demoCA/cakey.pem -CA demoCA/cacert.pem -text
+
+Certification Path:
+Root 8
+Sub CA 1 Root 8
+User 1 Sub CA 1 Root 8
+7.17 AIA OCSP
+File: aia_oscp.odt
+Validation result: valid
+The end and intermediate certificates use the AIA extension to refer to a OCSP responder. Both responder are running.
+Setup:
+Start the oscp responder server from CAs/Root_8:
+openssl ocsp -index demoCA/index.txt -port 8888 -rsigner demoCA/cacert.pem -rkey demoCA/cakey.pem -CA demoCA/cacert.pem -text
+Start the oscp responder server from CAs/Sub_CA_1_Root_8:
+openssl ocsp -index demoCA/index.txt -port 8889 -rsigner demoCA/cacert.pem -rkey demoCA/cakey.pem -CA demoCA/cacert.pem -text
+
+Certification Path:
+Root 8
+Sub CA 1 Root 8
+User 1 Sub CA 1 Root 8
+7.18 AIA OCSP, revoked leaf
+File: aia_ocsp_revoked_leaf.odt
+Validation result: invalid (end certificate only) 
+The end certificate is revoked.
+Setup:
+Start the oscp responder server from CAs/Root_8:
+openssl ocsp -index demoCA/index.txt -port 8888 -rsigner demoCA/cacert.pem -rkey demoCA/cakey.pem -CA demoCA/cacert.pem -text
+Start the oscp responder server from CAs/Sub_CA_1_Root_8:
+openssl ocsp -index demoCA/index.txt -port 8889 -rsigner demoCA/cacert.pem -rkey demoCA/cakey.pem -CA demoCA/cacert.pem -text
+
+Certification Path:
+Root 8
+Sub CA 1 Root 8
+User 2 Sub CA 1 Root 8
+7.19 AIA OCSP, revoked chain
+File: aia_ocsp_revoked_chain.odt
+Validation result: invalid (end certificate, intermediate cert) 
+The intermediate CA  certificate is revoked.
+Setup:
+Start the oscp responder server from CAs/Root_8:
+openssl ocsp -index demoCA/index.txt -port 8888 -rsigner demoCA/cacert.pem -rkey demoCA/cakey.pem -CA demoCA/cacert.pem -text
+Start the oscp responder server from CAs/Sub_CA_2_Root_8:
+openssl ocsp -index demoCA/index.txt -port 8889 -rsigner demoCA/cacert.pem -rkey demoCA/cakey.pem -CA demoCA/cacert.pem -text
+
+Certification Path:
+Root 8
+Sub CA 2 Root 8
+User 1 Sub CA 2 Root 8
+7.20 AIA OCSP, revoked leaf and chain
+File: aia_ocsp_revoked_leaf_chain.odt
+Validation result: invalid (end certificate, intermediate cert) 
+The intermediate CA  certificate and the end certificate are revoked.
+Setup:
+Start the oscp responder server from CAs/Root_8:
+openssl ocsp -index demoCA/index.txt -port 8888 -rsigner demoCA/cacert.pem -rkey demoCA/cakey.pem -CA demoCA/cacert.pem -text
+Start the oscp responder server from CAs/Sub_CA_2_Root_8:
+openssl ocsp -index demoCA/index.txt -port 8889 -rsigner demoCA/cacert.pem -rkey demoCA/cakey.pem -CA demoCA/cacert.pem -text
+
+Certification Path:
+Root 8
+Sub CA 2 Root 8
+User 2 Sub CA 2 Root 8
+
+8 Other
+8.1 stateOrProvinceName, 'S' → 'ST' replacement 
+File: stateOrProvinceName.odt
+The document tests the correct replacement of type 'S' (stateOrProvinceName) in the subject/issuer names of a certificate by 'ST'. Many RFCs refer to 'ST' instead of 'S'. To see the subject name one needs to open the 'View  Certificate' dialog from the 'Digital Signatue' dialog. Then select the subject in the details page. The distinguished name will then be displayed in the details field below.  
+The replacement is only done on Windows. On other platforms, where we use the NSS libraries, a replacement is not ncessary, because there is already 'ST'.
+It is doubtful if this replacement still makes sense.  It should probably be removed.
+It is not necessary to have the complete certificate chain installed, because the validation result is of no interest and does not affect how the strings are displayed.
+8.2 ReadOnly document test
+File: use any of the available documents and set the read-only file attribute
+In case the document is read-only, then it is not possible to modify signatures. The 'Digital Signature' dialog is invoked as usual, but the 'Add' and 'Remove' buttons are disabled.
+8.3 Binary and XML signature
+Look into META-INF/documentsignatures.xml and verify that XML files have the c14n transformation applied to them. For example:
+<Reference URI="content.xml">
+  <Transforms>
+     <Transform Algorithm="http://www.w3.org/TR/2001/REC-xml-c14n-20010315"/>
+  </Transforms>
+  <DigestMethod Algorithm="http://www.w3.org/2000/09/xmldsig#sha1"/>
+  <DigestValue>Oltm/hJMmBlkKBiDjAWMfzY0vV8=</DigestValue>
+</Reference>
+If an xml is encrypted or it has the length null then there is no c14n transformation:
+
+<Reference URI="content.xml">
+  <DigestMethod Algorithm="http://www.w3.org/2000/09/xmldsig#sha1"/>
+  <DigestValue>g5LqlAD8D8AbaNYYE+pZHJNjzIc=</DigestValue>
+</Reference>
+
+

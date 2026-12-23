@@ -1,0 +1,407 @@
+{
+ "sheets": [
+  {
+   "cells": [
+    {
+     "cell": "A1",
+     "text": "한",
+     "type": "text"
+    },
+    {
+     "cell": "B1",
+     "text": "寒 ",
+     "type": "text"
+    },
+    {
+     "cell": "A2",
+     "text": "외",
+     "type": "text"
+    },
+    {
+     "cell": "B2",
+     "text": "外",
+     "type": "text"
+    },
+    {
+     "cell": "A3",
+     "text": "형",
+     "type": "text"
+    },
+    {
+     "cell": "B3",
+     "text": "形",
+     "type": "text"
+    },
+    {
+     "cell": "A4",
+     "text": "아",
+     "type": "text"
+    },
+    {
+     "cell": "B4",
+     "text": "亞 ",
+     "type": "text"
+    },
+    {
+     "cell": "A5",
+     "text": "름",
+     "type": "text"
+    },
+    {
+     "cell": "B5",
+     "text": "凜 ",
+     "type": "text"
+    },
+    {
+     "cell": "A6",
+     "text": "답",
+     "type": "text"
+    },
+    {
+     "cell": "B6",
+     "text": "沓",
+     "type": "text"
+    },
+    {
+     "cell": "A7",
+     "text": "게",
+     "type": "text"
+    },
+    {
+     "cell": "B7",
+     "text": "偈 ",
+     "type": "text"
+    },
+    {
+     "cell": "A8",
+     "text": "자",
+     "type": "text"
+    },
+    {
+     "cell": "B8",
+     "text": "自 ",
+     "type": "text"
+    },
+    {
+     "cell": "A9",
+     "text": "인",
+     "type": "text"
+    },
+    {
+     "cell": "B9",
+     "text": "認",
+     "type": "text"
+    },
+    {
+     "cell": "A10",
+     "text": "각",
+     "type": "text"
+    },
+    {
+     "cell": "B10",
+     "text": "刻 ",
+     "type": "text"
+    },
+    {
+     "cell": "A11",
+     "text": "부분",
+     "type": "text"
+    },
+    {
+     "cell": "B11",
+     "text": "部分",
+     "type": "text"
+    },
+    {
+     "cell": "A12",
+     "text": "과",
+     "type": "text"
+    },
+    {
+     "cell": "B12",
+     "text": "寡 ",
+     "type": "text"
+    },
+    {
+     "cell": "A13",
+     "text": "기능",
+     "type": "text"
+    },
+    {
+     "cell": "B13",
+     "text": "技能 ",
+     "type": "text"
+    },
+    {
+     "cell": "A14",
+     "text": "의",
+     "type": "text"
+    },
+    {
+     "cell": "B14",
+     "text": "依 ",
+     "type": "text"
+    },
+    {
+     "cell": "A15",
+     "text": "집약",
+     "type": "text"
+    },
+    {
+     "cell": "B15",
+     "text": "集約",
+     "type": "text"
+    },
+    {
+     "cell": "A16",
+     "text": "성",
+     "type": "text"
+    },
+    {
+     "cell": "B16",
+     "text": "城 ",
+     "type": "text"
+    },
+    {
+     "cell": "A17",
+     "text": "로",
+     "type": "text"
+    },
+    {
+     "cell": "B17",
+     "text": "勞  ",
+     "type": "text"
+    },
+    {
+     "cell": "A18",
+     "text": "지",
+     "type": "text"
+    },
+    {
+     "cell": "B18",
+     "text": "之 ",
+     "type": "text"
+    },
+    {
+     "cell": "A19",
+     "text": "라",
+     "type": "text"
+    },
+    {
+     "cell": "B19",
+     "text": "懶 ",
+     "type": "text"
+    },
+    {
+     "cell": "A20",
+     "text": "은",
+     "type": "text"
+    },
+    {
+     "cell": "B20",
+     "text": "垠 ",
+     "type": "text"
+    },
+    {
+     "cell": "A21",
+     "text": "게",
+     "type": "text"
+    },
+    {
+     "cell": "B21",
+     "text": "偈 ",
+     "type": "text"
+    },
+    {
+     "cell": "A22",
+     "text": "명함",
+     "type": "text"
+    },
+    {
+     "cell": "B22",
+     "text": "名啣 ",
+     "type": "text"
+    },
+    {
+     "cell": "A23",
+     "text": "의",
+     "type": "text"
+    },
+    {
+     "cell": "B23",
+     "text": "依 ",
+     "type": "text"
+    },
+    {
+     "cell": "A24",
+     "text": "이",
+     "type": "text"
+    },
+    {
+     "cell": "B24",
+     "text": "二",
+     "type": "text"
+    },
+    {
+     "cell": "A25",
+     "text": "미지",
+     "type": "text"
+    },
+    {
+     "cell": "B25",
+     "text": "未知 ",
+     "type": "text"
+    },
+    {
+     "cell": "A26",
+     "text": "촬영",
+     "type": "text"
+    },
+    {
+     "cell": "B26",
+     "text": "撮影 ",
+     "type": "text"
+    },
+    {
+     "cell": "A27",
+     "text": "하",
+     "type": "text"
+    },
+    {
+     "cell": "B27",
+     "text": "下 ",
+     "type": "text"
+    },
+    {
+     "cell": "A28",
+     "text": "여",
+     "type": "text"
+    },
+    {
+     "cell": "B28",
+     "text": "予 ",
+     "type": "text"
+    },
+    {
+     "cell": "A29",
+     "text": "나",
+     "type": "text"
+    },
+    {
+     "cell": "B29",
+     "text": "儺 ",
+     "type": "text"
+    },
+    {
+     "cell": "A30",
+     "text": "터",
+     "type": "text"
+    },
+    {
+     "cell": "B30",
+     "text": "攄 ",
+     "type": "text"
+    },
+    {
+     "cell": "A31",
+     "text": "의",
+     "type": "text"
+    },
+    {
+     "cell": "B31",
+     "text": "依 ",
+     "type": "text"
+    },
+    {
+     "cell": "A32",
+     "text": "주소록",
+     "type": "text"
+    },
+    {
+     "cell": "B32",
+     "text": "住所錄",
+     "type": "text"
+    },
+    {
+     "cell": "A33",
+     "text": "로",
+     "type": "text"
+    },
+    {
+     "cell": "B33",
+     "text": "勞 ",
+     "type": "text"
+    },
+    {
+     "cell": "A34",
+     "text": "이",
+     "type": "text"
+    },
+    {
+     "cell": "B34",
+     "text": "二 ",
+     "type": "text"
+    },
+    {
+     "cell": "A35",
+     "text": "터",
+     "type": "text"
+    },
+    {
+     "cell": "B35",
+     "text": "攄 ",
+     "type": "text"
+    },
+    {
+     "cell": "A36",
+     "text": "변환",
+     "type": "text"
+    },
+    {
+     "cell": "B36",
+     "text": "變換 ",
+     "type": "text"
+    },
+    {
+     "cell": "A37",
+     "text": "할",
+     "type": "text"
+    },
+    {
+     "cell": "B37",
+     "text": "割",
+     "type": "text"
+    },
+    {
+     "cell": "A38",
+     "text": "수",
+     "type": "text"
+    },
+    {
+     "cell": "B38",
+     "text": "修 ",
+     "type": "text"
+    },
+    {
+     "cell": "A39",
+     "text": "다",
+     "type": "text"
+    },
+    {
+     "cell": "B39",
+     "text": "多",
+     "type": "text"
+    }
+   ],
+   "name": "Sheet1"
+  },
+  {
+   "cells": [],
+   "name": "Sheet2"
+  },
+  {
+   "cells": [],
+   "name": "Sheet3"
+  }
+ ]
+}

@@ -1,0 +1,8 @@
+﻿MergedTable
+Top left with more text to see the difference in the alignments
+
+Top center with centered vertical alignment
+Top right with bottom vertical alignment, distance to border set
+Merged cell
+Bottom right
+

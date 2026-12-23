@@ -1,0 +1,90 @@
+[workspace]
+resolver = "3"
+members = ["crates/*", "xtask"]
+
+[workspace.package]
+version = "0.0.1"
+edition = "2024"
+license = "Apache-2.0"
+rust-version = "1.96"
+repository = "https://github.com/AppThere/openoffice"
+
+[workspace.dependencies]
+# internal crates
+rso-base = { path = "crates/rso-base" }
+rso-geom = { path = "crates/rso-geom" }
+rso-engine = { path = "crates/rso-engine" }
+rso-model-core = { path = "crates/rso-model-core" }
+rso-model-text = { path = "crates/rso-model-text" }
+rso-odf = { path = "crates/rso-odf" }
+rso-odf-package = { path = "crates/rso-odf-package" }
+rso-formats = { path = "crates/rso-formats" }
+rso-mcp = { path = "crates/rso-mcp" }
+
+# test tooling
+proptest = "1.12"
+
+# crates.io: reuse before writing (plan section 7). Versions checked against crates.io on
+# 2026-12-16; `cargo deny check` vets their licences and advisories.
+# L0
+kurbo = "0.13.1"
+thiserror = "2.0.21"
+url = "2.5.9"
+icu = "2.4"
+jiff = "1.1"
+encoding_rs = "0.8.44"
+skrifa = "0.50"
+fontique = { version = "0.14", features = ["fontconfig-dlopen"] }
+harfrust = "0.16.2"
+# L1
+serde = { version = "1.0.230", features = ["derive"] }
+slotmap = "1.1"
+smallvec = "1.16"
+rust_decimal = "1.43"
+regex = "1.13"
+fancy-regex = "0.21"
+i_overlay = "9.3"
+# L2
+quick-xml = "0.42"
+roxmltree = "0.21"
+zip = { version = "9.9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+flate2 = { version = "1.1.11", default-features = false, features = ["zlib-rs"] }
+aes = "0.9"
+blowfish = "0.10"
+sha1 = "0.11"
+sha2 = "0.11"
+pbkdf2 = "0.13"
+cfb = "0.17"
+csv = "1.4"
+pulldown-cmark = "0.13"
+# L3
+icu_segmenter = "2.4"
+unicode-bidi = "0.3.18"
+hyphenation = "0.8.4"
+vello = "0.12.1"
+tiny-skia = "0.12"
+lyon = "1.0.19"
+image = "0.25.10"
+zune-jpeg = "0.5"
+png = "0.18"
+resvg = "0.51"
+krilla = "0.8.2"
+# L4, L5
+serde_json = "1.0.157"
+schemars = "1.2"
+rmcp = { version = "3.15", default-features = false, features = ["base64", "macros", "server", "transport-io"] }
+tokio = { version = "1.54", features = ["rt-multi-thread", "macros", "io-std", "io-util"] }
+clap = { version = "4.6", features = ["derive"] }
+# L6
+uniffi = "0.33"
+wgpu = "30" # the version vello uses, so only one wgpu is built
+raw-window-handle = "0.6.2"
+accesskit = "0.25"
+# xtask
+toml = "0.9"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+float_cmp = "allow"

@@ -1,0 +1,2184 @@
+{
+ "sheets": [
+  {
+   "cells": [
+    {
+     "cell": "B1",
+     "text": "The test is a basic regression test for complex functions. It does not cover edge cases. It does not cover accuracy.",
+     "type": "text"
+    },
+    {
+     "cell": "B2",
+     "text": "The test passes, if expected result in column C and calculated result in column D are equal up to 14 digits.",
+     "type": "text"
+    },
+    {
+     "cell": "B4",
+     "text": "The test passes, if cell C4 is true.",
+     "type": "text"
+    },
+    {
+     "cell": "C4",
+     "error": 0,
+     "formula": "=SUM(E8:E33)=COUNT(E8:E33)",
+     "text": "TRUE",
+     "type": "formula",
+     "value": "1.0"
+    },
+    {
+     "cell": "B5",
+     "text": "If the automatic test in cell C4 fails, look in column E which case fails and compare for that row the first 14 digits of the values in column C and column D manually. If they are equal, the test passes too.",
+     "type": "text"
+    },
+    {
+     "cell": "G6",
+     "text": "Helper calculation for the automatic test.",
+     "type": "text"
+    },
+    {
+     "cell": "A7",
+     "text": "TestID",
+     "type": "text"
+    },
+    {
+     "cell": "B7",
+     "text": "Formula in Column D",
+     "type": "text"
+    },
+    {
+     "cell": "C7",
+     "text": "Expected Result\ncalculted with MuPad 3.1 and rounded to 15 digits",
+     "type": "text"
+    },
+    {
+     "cell": "D7",
+     "text": "Result in the Version You are Currently Testing",
+     "type": "text"
+    },
+    {
+     "cell": "E7",
+     "text": "TestOK",
+     "type": "text"
+    },
+    {
+     "cell": "G7",
+     "text": "re(B)",
+     "type": "text"
+    },
+    {
+     "cell": "H7",
+     "text": "re(C)",
+     "type": "text"
+    },
+    {
+     "cell": "I7",
+     "text": "im(B)",
+     "type": "text"
+    },
+    {
+     "cell": "J7",
+     "text": "im(C)",
+     "type": "text"
+    },
+    {
+     "cell": "K7",
+     "text": "abs(re(B)-re(C))",
+     "type": "text"
+    },
+    {
+     "cell": "L7",
+     "text": "abs(im(B)-im(c))",
+     "type": "text"
+    },
+    {
+     "cell": "A8",
+     "text": "IM_0",
+     "type": "text"
+    },
+    {
+     "cell": "B8",
+     "error": 0,
+     "formula": "=FORMULA(D8)",
+     "text": "=COMPLEX(-5;12;\"i\")",
+     "type": "formula"
+    },
+    {
+     "cell": "C8",
+     "text": "-5+12i",
+     "type": "text"
+    },
+    {
+     "cell": "D8",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getComplex(-5;12;\"i\")",
+     "text": "-5+12i",
+     "type": "formula"
+    },
+    {
+     "cell": "E8",
+     "error": 0,
+     "formula": "=AND(K8=0;L8=0)",
+     "text": "TRUE",
+     "type": "formula",
+     "value": "1.0"
+    },
+    {
+     "cell": "G8",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImreal(C8)",
+     "text": "-5",
+     "type": "formula",
+     "value": "-5.0"
+    },
+    {
+     "cell": "H8",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImreal(D8)",
+     "text": "-5",
+     "type": "formula",
+     "value": "-5.0"
+    },
+    {
+     "cell": "I8",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImaginary(C8)",
+     "text": "12",
+     "type": "formula",
+     "value": "12.0"
+    },
+    {
+     "cell": "J8",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImaginary(D8)",
+     "text": "12",
+     "type": "formula",
+     "value": "12.0"
+    },
+    {
+     "cell": "K8",
+     "error": 0,
+     "formula": "=ABS(G8-H8)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "L8",
+     "error": 0,
+     "formula": "=ABS(I8-J8)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "A9",
+     "text": "IM_1",
+     "type": "text"
+    },
+    {
+     "cell": "B9",
+     "error": 0,
+     "formula": "=FORMULA(D9)",
+     "text": "=IMABS(\"-5+12i\")",
+     "type": "formula"
+    },
+    {
+     "cell": "C9",
+     "text": "13",
+     "type": "value",
+     "value": "13.0"
+    },
+    {
+     "cell": "D9",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImabs(\"-5+12i\")",
+     "text": "13",
+     "type": "formula",
+     "value": "13.0"
+    },
+    {
+     "cell": "E9",
+     "error": 0,
+     "formula": "=AND(K9=0;L9=0)",
+     "text": "TRUE",
+     "type": "formula",
+     "value": "1.0"
+    },
+    {
+     "cell": "G9",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImreal(C9)",
+     "text": "13",
+     "type": "formula",
+     "value": "13.0"
+    },
+    {
+     "cell": "H9",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImreal(D9)",
+     "text": "13",
+     "type": "formula",
+     "value": "13.0"
+    },
+    {
+     "cell": "I9",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImaginary(C9)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "J9",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImaginary(D9)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "K9",
+     "error": 0,
+     "formula": "=ABS(G9-H9)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "L9",
+     "error": 0,
+     "formula": "=ABS(I9-J9)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "A10",
+     "text": "IM_2",
+     "type": "text"
+    },
+    {
+     "cell": "B10",
+     "error": 0,
+     "formula": "=FORMULA(D10)",
+     "text": "=IMAGINARY(\"-5+12i\")",
+     "type": "formula"
+    },
+    {
+     "cell": "C10",
+     "text": "12",
+     "type": "value",
+     "value": "12.0"
+    },
+    {
+     "cell": "D10",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImaginary(\"-5+12i\")",
+     "text": "12",
+     "type": "formula",
+     "value": "12.0"
+    },
+    {
+     "cell": "E10",
+     "error": 0,
+     "formula": "=AND(K10=0;L10=0)",
+     "text": "TRUE",
+     "type": "formula",
+     "value": "1.0"
+    },
+    {
+     "cell": "G10",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImreal(C10)",
+     "text": "12",
+     "type": "formula",
+     "value": "12.0"
+    },
+    {
+     "cell": "H10",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImreal(D10)",
+     "text": "12",
+     "type": "formula",
+     "value": "12.0"
+    },
+    {
+     "cell": "I10",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImaginary(C10)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "J10",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImaginary(D10)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "K10",
+     "error": 0,
+     "formula": "=ABS(G10-H10)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "L10",
+     "error": 0,
+     "formula": "=ABS(I10-J10)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "A11",
+     "text": "IM_3",
+     "type": "text"
+    },
+    {
+     "cell": "B11",
+     "error": 0,
+     "formula": "=FORMULA(D11)",
+     "text": "=IMARGUMENT(\"-5+12i\")",
+     "type": "formula"
+    },
+    {
+     "cell": "C11",
+     "text": "1.96558744649466",
+     "type": "text"
+    },
+    {
+     "cell": "D11",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImargument(\"-5+12i\")",
+     "text": "1.96558744649466",
+     "type": "formula",
+     "value": "1.965587446494658"
+    },
+    {
+     "cell": "E11",
+     "error": 0,
+     "formula": "=AND(K11=0;L11=0)",
+     "text": "TRUE",
+     "type": "formula",
+     "value": "1.0"
+    },
+    {
+     "cell": "G11",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImreal(C11)",
+     "text": "1.9655874465",
+     "type": "formula",
+     "value": "1.96558744649466"
+    },
+    {
+     "cell": "H11",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImreal(D11)",
+     "text": "1.9655874465",
+     "type": "formula",
+     "value": "1.96558744649466"
+    },
+    {
+     "cell": "I11",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImaginary(C11)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "J11",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImaginary(D11)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "K11",
+     "error": 0,
+     "formula": "=ABS(G11-H11)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "L11",
+     "error": 0,
+     "formula": "=ABS(I11-J11)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "A12",
+     "text": "IM_4",
+     "type": "text"
+    },
+    {
+     "cell": "B12",
+     "error": 0,
+     "formula": "=FORMULA(D12)",
+     "text": "=IMCONJUGATE(\"-5+12i\")",
+     "type": "formula"
+    },
+    {
+     "cell": "C12",
+     "text": "-5-12i",
+     "type": "text"
+    },
+    {
+     "cell": "D12",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImconjugate(\"-5+12i\")",
+     "text": "-5-12i",
+     "type": "formula"
+    },
+    {
+     "cell": "E12",
+     "error": 0,
+     "formula": "=AND(K12=0;L12=0)",
+     "text": "TRUE",
+     "type": "formula",
+     "value": "1.0"
+    },
+    {
+     "cell": "G12",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImreal(C12)",
+     "text": "-5",
+     "type": "formula",
+     "value": "-5.0"
+    },
+    {
+     "cell": "H12",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImreal(D12)",
+     "text": "-5",
+     "type": "formula",
+     "value": "-5.0"
+    },
+    {
+     "cell": "I12",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImaginary(C12)",
+     "text": "-12",
+     "type": "formula",
+     "value": "-12.0"
+    },
+    {
+     "cell": "J12",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImaginary(D12)",
+     "text": "-12",
+     "type": "formula",
+     "value": "-12.0"
+    },
+    {
+     "cell": "K12",
+     "error": 0,
+     "formula": "=ABS(G12-H12)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "L12",
+     "error": 0,
+     "formula": "=ABS(I12-J12)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "A13",
+     "text": "IM_5",
+     "type": "text"
+    },
+    {
+     "cell": "B13",
+     "error": 0,
+     "formula": "=FORMULA(D13)",
+     "text": "=IMCOS(\"-5+12i\")",
+     "type": "formula"
+    },
+    {
+     "cell": "C13",
+     "text": "23083.6899151345-78034.7601517634i",
+     "type": "text"
+    },
+    {
+     "cell": "D13",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImcos(\"-5+12i\")",
+     "text": "23083.6899151345-78034.7601517634i",
+     "type": "formula"
+    },
+    {
+     "cell": "E13",
+     "error": 0,
+     "formula": "=AND(K13=0;L13=0)",
+     "text": "TRUE",
+     "type": "formula",
+     "value": "1.0"
+    },
+    {
+     "cell": "G13",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImreal(C13)",
+     "text": "23083.6899151345",
+     "type": "formula",
+     "value": "23083.6899151345"
+    },
+    {
+     "cell": "H13",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImreal(D13)",
+     "text": "23083.6899151345",
+     "type": "formula",
+     "value": "23083.6899151345"
+    },
+    {
+     "cell": "I13",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImaginary(C13)",
+     "text": "-78034.7601517634",
+     "type": "formula",
+     "value": "-78034.7601517634"
+    },
+    {
+     "cell": "J13",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImaginary(D13)",
+     "text": "-78034.7601517634",
+     "type": "formula",
+     "value": "-78034.7601517634"
+    },
+    {
+     "cell": "K13",
+     "error": 0,
+     "formula": "=ABS(G13-H13)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "L13",
+     "error": 0,
+     "formula": "=ABS(I13-J13)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "A14",
+     "text": "IM_6",
+     "type": "text"
+    },
+    {
+     "cell": "B14",
+     "error": 0,
+     "formula": "=FORMULA(D14)",
+     "text": "=IMCOSH(\"-5+12i\")",
+     "type": "formula"
+    },
+    {
+     "cell": "C14",
+     "text": "62.6223588399767+39.8154332247249i",
+     "type": "text"
+    },
+    {
+     "cell": "D14",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImcosh(\"-5+12i\")",
+     "text": "62.6223588399767+39.8154332247248i",
+     "type": "formula"
+    },
+    {
+     "cell": "E14",
+     "error": 0,
+     "formula": "=AND(K14=0;L14=0)",
+     "text": "TRUE",
+     "type": "formula",
+     "value": "1.0"
+    },
+    {
+     "cell": "G14",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImreal(C14)",
+     "text": "62.62235884",
+     "type": "formula",
+     "value": "62.6223588399767"
+    },
+    {
+     "cell": "H14",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImreal(D14)",
+     "text": "62.62235884",
+     "type": "formula",
+     "value": "62.6223588399767"
+    },
+    {
+     "cell": "I14",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImaginary(C14)",
+     "text": "39.8154332247",
+     "type": "formula",
+     "value": "39.8154332247249"
+    },
+    {
+     "cell": "J14",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImaginary(D14)",
+     "text": "39.8154332247",
+     "type": "formula",
+     "value": "39.8154332247248"
+    },
+    {
+     "cell": "K14",
+     "error": 0,
+     "formula": "=ABS(G14-H14)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "L14",
+     "error": 0,
+     "formula": "=ABS(I14-J14)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "A15",
+     "text": "IM_7",
+     "type": "text"
+    },
+    {
+     "cell": "B15",
+     "error": 0,
+     "formula": "=FORMULA(D15)",
+     "text": "=IMCOT(\"-5+12i\")",
+     "type": "formula"
+    },
+    {
+     "cell": "C15",
+     "text": "4.10750577681088e-011-0.999999999936648i",
+     "type": "text"
+    },
+    {
+     "cell": "D15",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImcot(\"-5+12i\")",
+     "text": "4.10750577681088e-11-0.999999999936648i",
+     "type": "formula"
+    },
+    {
+     "cell": "E15",
+     "error": 0,
+     "formula": "=AND(K15=0;L15=0)",
+     "text": "TRUE",
+     "type": "formula",
+     "value": "1.0"
+    },
+    {
+     "cell": "G15",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImreal(C15)",
+     "text": "4.10750577681088E-011",
+     "type": "formula",
+     "value": "4.10750577681088e-11"
+    },
+    {
+     "cell": "H15",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImreal(D15)",
+     "text": "4.10750577681088E-011",
+     "type": "formula",
+     "value": "4.10750577681088e-11"
+    },
+    {
+     "cell": "I15",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImaginary(C15)",
+     "text": "-0.9999999999",
+     "type": "formula",
+     "value": "-0.9999999999366479"
+    },
+    {
+     "cell": "J15",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImaginary(D15)",
+     "text": "-0.9999999999",
+     "type": "formula",
+     "value": "-0.9999999999366479"
+    },
+    {
+     "cell": "K15",
+     "error": 0,
+     "formula": "=ABS(G15-H15)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "L15",
+     "error": 0,
+     "formula": "=ABS(I15-J15)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "A16",
+     "text": "IM_8",
+     "type": "text"
+    },
+    {
+     "cell": "B16",
+     "error": 0,
+     "formula": "=FORMULA(D16)",
+     "text": "=IMCSC(\"-5+12i\")",
+     "type": "formula"
+    },
+    {
+     "cell": "C16",
+     "text": "1.17836687482814e-005-3.48576140783804e-006i",
+     "type": "text"
+    },
+    {
+     "cell": "D16",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImcsc(\"-5+12i\")",
+     "text": "1.17836687482814e-05-3.48576140783804e-06i",
+     "type": "formula"
+    },
+    {
+     "cell": "E16",
+     "error": 0,
+     "formula": "=AND(K16=0;L16=0)",
+     "text": "TRUE",
+     "type": "formula",
+     "value": "1.0"
+    },
+    {
+     "cell": "G16",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImreal(C16)",
+     "text": "1.17836687482814E-005",
+     "type": "formula",
+     "value": "1.17836687482814e-05"
+    },
+    {
+     "cell": "H16",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImreal(D16)",
+     "text": "1.17836687482814E-005",
+     "type": "formula",
+     "value": "1.17836687482814e-05"
+    },
+    {
+     "cell": "I16",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImaginary(C16)",
+     "text": "-3.48576140783804E-006",
+     "type": "formula",
+     "value": "-3.4857614078380396e-06"
+    },
+    {
+     "cell": "J16",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImaginary(D16)",
+     "text": "-3.48576140783804E-006",
+     "type": "formula",
+     "value": "-3.4857614078380396e-06"
+    },
+    {
+     "cell": "K16",
+     "error": 0,
+     "formula": "=ABS(G16-H16)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "L16",
+     "error": 0,
+     "formula": "=ABS(I16-J16)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "A17",
+     "text": "IM_9",
+     "type": "text"
+    },
+    {
+     "cell": "B17",
+     "error": 0,
+     "formula": "=FORMULA(D17)",
+     "text": "=IMCSCH(\"-5+12i\")",
+     "type": "formula"
+    },
+    {
+     "cell": "C17",
+     "text": "-0.0113716081825818+0.00723140654863397i",
+     "type": "text"
+    },
+    {
+     "cell": "D17",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImcsch(\"-5+12i\")",
+     "text": "-0.0113716081825818+0.00723140654863397i",
+     "type": "formula"
+    },
+    {
+     "cell": "E17",
+     "error": 0,
+     "formula": "=AND(K17=0;L17=0)",
+     "text": "TRUE",
+     "type": "formula",
+     "value": "1.0"
+    },
+    {
+     "cell": "G17",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImreal(C17)",
+     "text": "-0.0113716082",
+     "type": "formula",
+     "value": "-0.0113716081825818"
+    },
+    {
+     "cell": "H17",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImreal(D17)",
+     "text": "-0.0113716082",
+     "type": "formula",
+     "value": "-0.0113716081825818"
+    },
+    {
+     "cell": "I17",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImaginary(C17)",
+     "text": "0.0072314065",
+     "type": "formula",
+     "value": "0.007231406548633973"
+    },
+    {
+     "cell": "J17",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImaginary(D17)",
+     "text": "0.0072314065",
+     "type": "formula",
+     "value": "0.007231406548633973"
+    },
+    {
+     "cell": "K17",
+     "error": 0,
+     "formula": "=ABS(G17-H17)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "L17",
+     "error": 0,
+     "formula": "=ABS(I17-J17)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "A18",
+     "text": "IM_10",
+     "type": "text"
+    },
+    {
+     "cell": "B18",
+     "error": 0,
+     "formula": "=FORMULA(D18)",
+     "text": "=IMDIV(\"-5+12i\";\"3+4i\")",
+     "type": "formula"
+    },
+    {
+     "cell": "C18",
+     "text": "1.32+2.24i",
+     "type": "text"
+    },
+    {
+     "cell": "D18",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImdiv(\"-5+12i\";\"3+4i\")",
+     "text": "1.32+2.24i",
+     "type": "formula"
+    },
+    {
+     "cell": "E18",
+     "error": 0,
+     "formula": "=AND(K18=0;L18=0)",
+     "text": "TRUE",
+     "type": "formula",
+     "value": "1.0"
+    },
+    {
+     "cell": "G18",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImreal(C18)",
+     "text": "1.32",
+     "type": "formula",
+     "value": "1.32"
+    },
+    {
+     "cell": "H18",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImreal(D18)",
+     "text": "1.32",
+     "type": "formula",
+     "value": "1.32"
+    },
+    {
+     "cell": "I18",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImaginary(C18)",
+     "text": "2.24",
+     "type": "formula",
+     "value": "2.24"
+    },
+    {
+     "cell": "J18",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImaginary(D18)",
+     "text": "2.24",
+     "type": "formula",
+     "value": "2.24"
+    },
+    {
+     "cell": "K18",
+     "error": 0,
+     "formula": "=ABS(G18-H18)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "L18",
+     "error": 0,
+     "formula": "=ABS(I18-J18)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "A19",
+     "text": "IM_11",
+     "type": "text"
+    },
+    {
+     "cell": "B19",
+     "error": 0,
+     "formula": "=FORMULA(D19)",
+     "text": "=IMEXP(\"-5+12i\")",
+     "type": "formula"
+    },
+    {
+     "cell": "C19",
+     "text": "0.00568584324890799-0.00361539988263156i",
+     "type": "text"
+    },
+    {
+     "cell": "D19",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImexp(\"-5+12i\")",
+     "text": "0.00568584324890799-0.00361539988263156i",
+     "type": "formula"
+    },
+    {
+     "cell": "E19",
+     "error": 0,
+     "formula": "=AND(K19=0;L19=0)",
+     "text": "TRUE",
+     "type": "formula",
+     "value": "1.0"
+    },
+    {
+     "cell": "G19",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImreal(C19)",
+     "text": "0.0056858432",
+     "type": "formula",
+     "value": "0.00568584324890799"
+    },
+    {
+     "cell": "H19",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImreal(D19)",
+     "text": "0.0056858432",
+     "type": "formula",
+     "value": "0.00568584324890799"
+    },
+    {
+     "cell": "I19",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImaginary(C19)",
+     "text": "-0.0036153999",
+     "type": "formula",
+     "value": "-0.0036153998826315608"
+    },
+    {
+     "cell": "J19",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImaginary(D19)",
+     "text": "-0.0036153999",
+     "type": "formula",
+     "value": "-0.0036153998826315608"
+    },
+    {
+     "cell": "K19",
+     "error": 0,
+     "formula": "=ABS(G19-H19)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "L19",
+     "error": 0,
+     "formula": "=ABS(I19-J19)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "A20",
+     "text": "IM_12",
+     "type": "text"
+    },
+    {
+     "cell": "B20",
+     "error": 0,
+     "formula": "=FORMULA(D20)",
+     "text": "=IMLN(\"-5+12i\")",
+     "type": "formula"
+    },
+    {
+     "cell": "C20",
+     "text": "2.56494935746154+1.96558744649466i",
+     "type": "text"
+    },
+    {
+     "cell": "D20",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImln(\"-5+12i\")",
+     "text": "2.56494935746154+1.96558744649466i",
+     "type": "formula"
+    },
+    {
+     "cell": "E20",
+     "error": 0,
+     "formula": "=AND(K20=0;L20=0)",
+     "text": "TRUE",
+     "type": "formula",
+     "value": "1.0"
+    },
+    {
+     "cell": "G20",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImreal(C20)",
+     "text": "2.5649493575",
+     "type": "formula",
+     "value": "2.5649493574615403"
+    },
+    {
+     "cell": "H20",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImreal(D20)",
+     "text": "2.5649493575",
+     "type": "formula",
+     "value": "2.5649493574615403"
+    },
+    {
+     "cell": "I20",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImaginary(C20)",
+     "text": "1.9655874465",
+     "type": "formula",
+     "value": "1.96558744649466"
+    },
+    {
+     "cell": "J20",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImaginary(D20)",
+     "text": "1.9655874465",
+     "type": "formula",
+     "value": "1.96558744649466"
+    },
+    {
+     "cell": "K20",
+     "error": 0,
+     "formula": "=ABS(G20-H20)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "L20",
+     "error": 0,
+     "formula": "=ABS(I20-J20)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "A21",
+     "text": "IM_13",
+     "type": "text"
+    },
+    {
+     "cell": "B21",
+     "error": 0,
+     "formula": "=FORMULA(D21)",
+     "text": "=IMLOG10(\"-5+12i\")",
+     "type": "formula"
+    },
+    {
+     "cell": "C21",
+     "text": "1.11394335230684+0.853643781710933i",
+     "type": "text"
+    },
+    {
+     "cell": "D21",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImlog10(\"-5+12i\")",
+     "text": "1.11394335230684+0.853643781710933i",
+     "type": "formula"
+    },
+    {
+     "cell": "E21",
+     "error": 0,
+     "formula": "=AND(K21=0;L21=0)",
+     "text": "TRUE",
+     "type": "formula",
+     "value": "1.0"
+    },
+    {
+     "cell": "G21",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImreal(C21)",
+     "text": "1.1139433523",
+     "type": "formula",
+     "value": "1.11394335230684"
+    },
+    {
+     "cell": "H21",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImreal(D21)",
+     "text": "1.1139433523",
+     "type": "formula",
+     "value": "1.11394335230684"
+    },
+    {
+     "cell": "I21",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImaginary(C21)",
+     "text": "0.8536437817",
+     "type": "formula",
+     "value": "0.8536437817109329"
+    },
+    {
+     "cell": "J21",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImaginary(D21)",
+     "text": "0.8536437817",
+     "type": "formula",
+     "value": "0.8536437817109329"
+    },
+    {
+     "cell": "K21",
+     "error": 0,
+     "formula": "=ABS(G21-H21)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "L21",
+     "error": 0,
+     "formula": "=ABS(I21-J21)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "A22",
+     "text": "IM_14",
+     "type": "text"
+    },
+    {
+     "cell": "B22",
+     "error": 0,
+     "formula": "=FORMULA(D22)",
+     "text": "=IMLOG2(\"-5+12i\")",
+     "type": "formula"
+    },
+    {
+     "cell": "C22",
+     "text": "3.70043971814109+2.83574326149144i",
+     "type": "text"
+    },
+    {
+     "cell": "D22",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImlog2(\"-5+12i\")",
+     "text": "3.70043971814109+2.83574326149144i",
+     "type": "formula"
+    },
+    {
+     "cell": "E22",
+     "error": 0,
+     "formula": "=AND(K22=0;L22=0)",
+     "text": "TRUE",
+     "type": "formula",
+     "value": "1.0"
+    },
+    {
+     "cell": "G22",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImreal(C22)",
+     "text": "3.7004397181",
+     "type": "formula",
+     "value": "3.70043971814109"
+    },
+    {
+     "cell": "H22",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImreal(D22)",
+     "text": "3.7004397181",
+     "type": "formula",
+     "value": "3.70043971814109"
+    },
+    {
+     "cell": "I22",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImaginary(C22)",
+     "text": "2.8357432615",
+     "type": "formula",
+     "value": "2.83574326149144"
+    },
+    {
+     "cell": "J22",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImaginary(D22)",
+     "text": "2.8357432615",
+     "type": "formula",
+     "value": "2.83574326149144"
+    },
+    {
+     "cell": "K22",
+     "error": 0,
+     "formula": "=ABS(G22-H22)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "L22",
+     "error": 0,
+     "formula": "=ABS(I22-J22)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "A23",
+     "text": "IM_15",
+     "type": "text"
+    },
+    {
+     "cell": "B23",
+     "error": 0,
+     "formula": "=FORMULA(D23)",
+     "text": "=IMPOWER(\"-5+12i\";3)",
+     "type": "formula"
+    },
+    {
+     "cell": "C23",
+     "text": "2035-828i",
+     "type": "text"
+    },
+    {
+     "cell": "D23",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImpower(\"-5+12i\";3)",
+     "text": "2035-828.000000000001i",
+     "type": "formula"
+    },
+    {
+     "cell": "E23",
+     "error": 0,
+     "formula": "=AND(K23=0;L23=0)",
+     "text": "TRUE",
+     "type": "formula",
+     "value": "1.0"
+    },
+    {
+     "cell": "G23",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImreal(C23)",
+     "text": "2035",
+     "type": "formula",
+     "value": "2035.0"
+    },
+    {
+     "cell": "H23",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImreal(D23)",
+     "text": "2035",
+     "type": "formula",
+     "value": "2035.0"
+    },
+    {
+     "cell": "I23",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImaginary(C23)",
+     "text": "-828",
+     "type": "formula",
+     "value": "-828.0"
+    },
+    {
+     "cell": "J23",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImaginary(D23)",
+     "text": "-828",
+     "type": "formula",
+     "value": "-828.000000000001"
+    },
+    {
+     "cell": "K23",
+     "error": 0,
+     "formula": "=ABS(G23-H23)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "L23",
+     "error": 0,
+     "formula": "=ABS(I23-J23)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "A24",
+     "text": "IM_16",
+     "type": "text"
+    },
+    {
+     "cell": "B24",
+     "error": 0,
+     "formula": "=FORMULA(D24)",
+     "text": "=IMPRODUCT(\"-5+12i\";\"3+4i\")",
+     "type": "formula"
+    },
+    {
+     "cell": "C24",
+     "text": "-63+16i",
+     "type": "text"
+    },
+    {
+     "cell": "D24",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImproduct(\"-5+12i\";\"3+4i\")",
+     "text": "-63+16i",
+     "type": "formula"
+    },
+    {
+     "cell": "E24",
+     "error": 0,
+     "formula": "=AND(K24=0;L24=0)",
+     "text": "TRUE",
+     "type": "formula",
+     "value": "1.0"
+    },
+    {
+     "cell": "G24",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImreal(C24)",
+     "text": "-63",
+     "type": "formula",
+     "value": "-63.0"
+    },
+    {
+     "cell": "H24",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImreal(D24)",
+     "text": "-63",
+     "type": "formula",
+     "value": "-63.0"
+    },
+    {
+     "cell": "I24",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImaginary(C24)",
+     "text": "16",
+     "type": "formula",
+     "value": "16.0"
+    },
+    {
+     "cell": "J24",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImaginary(D24)",
+     "text": "16",
+     "type": "formula",
+     "value": "16.0"
+    },
+    {
+     "cell": "K24",
+     "error": 0,
+     "formula": "=ABS(G24-H24)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "L24",
+     "error": 0,
+     "formula": "=ABS(I24-J24)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "A25",
+     "text": "IM_17",
+     "type": "text"
+    },
+    {
+     "cell": "B25",
+     "error": 0,
+     "formula": "=FORMULA(D25)",
+     "text": "=IMREAL(\"-5+12i\")",
+     "type": "formula"
+    },
+    {
+     "cell": "C25",
+     "text": "-5",
+     "type": "value",
+     "value": "-5.0"
+    },
+    {
+     "cell": "D25",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImreal(\"-5+12i\")",
+     "text": "-5",
+     "type": "formula",
+     "value": "-5.0"
+    },
+    {
+     "cell": "E25",
+     "error": 0,
+     "formula": "=AND(K25=0;L25=0)",
+     "text": "TRUE",
+     "type": "formula",
+     "value": "1.0"
+    },
+    {
+     "cell": "G25",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImreal(C25)",
+     "text": "-5",
+     "type": "formula",
+     "value": "-5.0"
+    },
+    {
+     "cell": "H25",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImreal(D25)",
+     "text": "-5",
+     "type": "formula",
+     "value": "-5.0"
+    },
+    {
+     "cell": "I25",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImaginary(C25)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "J25",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImaginary(D25)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "K25",
+     "error": 0,
+     "formula": "=ABS(G25-H25)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "L25",
+     "error": 0,
+     "formula": "=ABS(I25-J25)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "A26",
+     "text": "IM_18",
+     "type": "text"
+    },
+    {
+     "cell": "B26",
+     "error": 0,
+     "formula": "=FORMULA(D26)",
+     "text": "=IMSEC(\"-5+12i\")",
+     "type": "formula"
+    },
+    {
+     "cell": "C26",
+     "text": "3.48576140854289e-006+1.17836687488848e-005i",
+     "type": "text"
+    },
+    {
+     "cell": "D26",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImsec(\"-5+12i\")",
+     "text": "3.48576140854289e-06+1.17836687488848e-05i",
+     "type": "formula"
+    },
+    {
+     "cell": "E26",
+     "error": 0,
+     "formula": "=AND(K26=0;L26=0)",
+     "text": "TRUE",
+     "type": "formula",
+     "value": "1.0"
+    },
+    {
+     "cell": "G26",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImreal(C26)",
+     "text": "3.48576140854289E-006",
+     "type": "formula",
+     "value": "3.4857614085428896e-06"
+    },
+    {
+     "cell": "H26",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImreal(D26)",
+     "text": "3.48576140854289E-006",
+     "type": "formula",
+     "value": "3.4857614085428896e-06"
+    },
+    {
+     "cell": "I26",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImaginary(C26)",
+     "text": "1.17836687488848E-005",
+     "type": "formula",
+     "value": "1.17836687488848e-05"
+    },
+    {
+     "cell": "J26",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImaginary(D26)",
+     "text": "1.17836687488848E-005",
+     "type": "formula",
+     "value": "1.17836687488848e-05"
+    },
+    {
+     "cell": "K26",
+     "error": 0,
+     "formula": "=ABS(G26-H26)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "L26",
+     "error": 0,
+     "formula": "=ABS(I26-J26)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "A27",
+     "text": "IM_19",
+     "type": "text"
+    },
+    {
+     "cell": "B27",
+     "error": 0,
+     "formula": "=FORMULA(D27)",
+     "text": "=IMSECH(\"-5+12i\")",
+     "type": "formula"
+    },
+    {
+     "cell": "C27",
+     "text": "0.0113717647601419-0.00723019299882505i",
+     "type": "text"
+    },
+    {
+     "cell": "D27",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImsech(\"-5+12i\")",
+     "text": "0.0113717647601419-0.00723019299882505i",
+     "type": "formula"
+    },
+    {
+     "cell": "E27",
+     "error": 0,
+     "formula": "=AND(K27=0;L27=0)",
+     "text": "TRUE",
+     "type": "formula",
+     "value": "1.0"
+    },
+    {
+     "cell": "G27",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImreal(C27)",
+     "text": "0.0113717648",
+     "type": "formula",
+     "value": "0.0113717647601419"
+    },
+    {
+     "cell": "H27",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImreal(D27)",
+     "text": "0.0113717648",
+     "type": "formula",
+     "value": "0.0113717647601419"
+    },
+    {
+     "cell": "I27",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImaginary(C27)",
+     "text": "-0.007230193",
+     "type": "formula",
+     "value": "-0.007230192998825051"
+    },
+    {
+     "cell": "J27",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImaginary(D27)",
+     "text": "-0.007230193",
+     "type": "formula",
+     "value": "-0.007230192998825051"
+    },
+    {
+     "cell": "K27",
+     "error": 0,
+     "formula": "=ABS(G27-H27)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "L27",
+     "error": 0,
+     "formula": "=ABS(I27-J27)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "A28",
+     "text": "IM_20",
+     "type": "text"
+    },
+    {
+     "cell": "B28",
+     "error": 0,
+     "formula": "=FORMULA(D28)",
+     "text": "=IMSIN(\"-5+12i\")",
+     "type": "formula"
+    },
+    {
+     "cell": "C28",
+     "text": "78034.7601576553+23083.6899133917i",
+     "type": "text"
+    },
+    {
+     "cell": "D28",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImsin(\"-5+12i\")",
+     "text": "78034.7601576553+23083.6899133917i",
+     "type": "formula"
+    },
+    {
+     "cell": "E28",
+     "error": 0,
+     "formula": "=AND(K28=0;L28=0)",
+     "text": "TRUE",
+     "type": "formula",
+     "value": "1.0"
+    },
+    {
+     "cell": "G28",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImreal(C28)",
+     "text": "78034.7601576553",
+     "type": "formula",
+     "value": "78034.7601576553"
+    },
+    {
+     "cell": "H28",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImreal(D28)",
+     "text": "78034.7601576553",
+     "type": "formula",
+     "value": "78034.7601576553"
+    },
+    {
+     "cell": "I28",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImaginary(C28)",
+     "text": "23083.6899133917",
+     "type": "formula",
+     "value": "23083.6899133917"
+    },
+    {
+     "cell": "J28",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImaginary(D28)",
+     "text": "23083.6899133917",
+     "type": "formula",
+     "value": "23083.6899133917"
+    },
+    {
+     "cell": "K28",
+     "error": 0,
+     "formula": "=ABS(G28-H28)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "L28",
+     "error": 0,
+     "formula": "=ABS(I28-J28)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "A29",
+     "text": "IM_21",
+     "type": "text"
+    },
+    {
+     "cell": "B29",
+     "error": 0,
+     "formula": "=FORMULA(D29)",
+     "text": "=IMSINH(\"-5+12i\")",
+     "type": "formula"
+    },
+    {
+     "cell": "C29",
+     "text": "-62.6166729967278-39.8190486246075i",
+     "type": "text"
+    },
+    {
+     "cell": "D29",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImsinh(\"-5+12i\")",
+     "text": "-62.6166729967278-39.8190486246075i",
+     "type": "formula"
+    },
+    {
+     "cell": "E29",
+     "error": 0,
+     "formula": "=AND(K29=0;L29=0)",
+     "text": "TRUE",
+     "type": "formula",
+     "value": "1.0"
+    },
+    {
+     "cell": "G29",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImreal(C29)",
+     "text": "-62.6166729967",
+     "type": "formula",
+     "value": "-62.6166729967278"
+    },
+    {
+     "cell": "H29",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImreal(D29)",
+     "text": "-62.6166729967",
+     "type": "formula",
+     "value": "-62.6166729967278"
+    },
+    {
+     "cell": "I29",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImaginary(C29)",
+     "text": "-39.8190486246",
+     "type": "formula",
+     "value": "-39.8190486246075"
+    },
+    {
+     "cell": "J29",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImaginary(D29)",
+     "text": "-39.8190486246",
+     "type": "formula",
+     "value": "-39.8190486246075"
+    },
+    {
+     "cell": "K29",
+     "error": 0,
+     "formula": "=ABS(G29-H29)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "L29",
+     "error": 0,
+     "formula": "=ABS(I29-J29)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "A30",
+     "text": "IM_22",
+     "type": "text"
+    },
+    {
+     "cell": "B30",
+     "error": 0,
+     "formula": "=FORMULA(D30)",
+     "text": "=IMSQRT(\"-5+12i\")",
+     "type": "formula"
+    },
+    {
+     "cell": "C30",
+     "text": "2+3i",
+     "type": "text"
+    },
+    {
+     "cell": "D30",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImsqrt(\"-5+12i\")",
+     "text": "2+3i",
+     "type": "formula"
+    },
+    {
+     "cell": "E30",
+     "error": 0,
+     "formula": "=AND(K30=0;L30=0)",
+     "text": "TRUE",
+     "type": "formula",
+     "value": "1.0"
+    },
+    {
+     "cell": "G30",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImreal(C30)",
+     "text": "2",
+     "type": "formula",
+     "value": "2.0"
+    },
+    {
+     "cell": "H30",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImreal(D30)",
+     "text": "2",
+     "type": "formula",
+     "value": "2.0"
+    },
+    {
+     "cell": "I30",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImaginary(C30)",
+     "text": "3",
+     "type": "formula",
+     "value": "3.0"
+    },
+    {
+     "cell": "J30",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImaginary(D30)",
+     "text": "3",
+     "type": "formula",
+     "value": "3.0"
+    },
+    {
+     "cell": "K30",
+     "error": 0,
+     "formula": "=ABS(G30-H30)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "L30",
+     "error": 0,
+     "formula": "=ABS(I30-J30)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "A31",
+     "text": "IM_23",
+     "type": "text"
+    },
+    {
+     "cell": "B31",
+     "error": 0,
+     "formula": "=FORMULA(D31)",
+     "text": "=IMSUB(\"-5+12i\";\"3+4i\")",
+     "type": "formula"
+    },
+    {
+     "cell": "C31",
+     "text": "-8+8i",
+     "type": "text"
+    },
+    {
+     "cell": "D31",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImsub(\"-5+12i\";\"3+4i\")",
+     "text": "-8+8i",
+     "type": "formula"
+    },
+    {
+     "cell": "E31",
+     "error": 0,
+     "formula": "=AND(K31=0;L31=0)",
+     "text": "TRUE",
+     "type": "formula",
+     "value": "1.0"
+    },
+    {
+     "cell": "G31",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImreal(C31)",
+     "text": "-8",
+     "type": "formula",
+     "value": "-8.0"
+    },
+    {
+     "cell": "H31",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImreal(D31)",
+     "text": "-8",
+     "type": "formula",
+     "value": "-8.0"
+    },
+    {
+     "cell": "I31",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImaginary(C31)",
+     "text": "8",
+     "type": "formula",
+     "value": "8.0"
+    },
+    {
+     "cell": "J31",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImaginary(D31)",
+     "text": "8",
+     "type": "formula",
+     "value": "8.0"
+    },
+    {
+     "cell": "K31",
+     "error": 0,
+     "formula": "=ABS(G31-H31)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "L31",
+     "error": 0,
+     "formula": "=ABS(I31-J31)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "A32",
+     "text": "IM_24",
+     "type": "text"
+    },
+    {
+     "cell": "B32",
+     "error": 0,
+     "formula": "=FORMULA(D32)",
+     "text": "=IMSUM(\"-5+12i\";\"3+4i\")",
+     "type": "formula"
+    },
+    {
+     "cell": "C32",
+     "text": "-2+16i",
+     "type": "text"
+    },
+    {
+     "cell": "D32",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImsum(\"-5+12i\";\"3+4i\")",
+     "text": "-2+16i",
+     "type": "formula"
+    },
+    {
+     "cell": "E32",
+     "error": 0,
+     "formula": "=AND(K32=0;L32=0)",
+     "text": "TRUE",
+     "type": "formula",
+     "value": "1.0"
+    },
+    {
+     "cell": "G32",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImreal(C32)",
+     "text": "-2",
+     "type": "formula",
+     "value": "-2.0"
+    },
+    {
+     "cell": "H32",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImreal(D32)",
+     "text": "-2",
+     "type": "formula",
+     "value": "-2.0"
+    },
+    {
+     "cell": "I32",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImaginary(C32)",
+     "text": "16",
+     "type": "formula",
+     "value": "16.0"
+    },
+    {
+     "cell": "J32",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImaginary(D32)",
+     "text": "16",
+     "type": "formula",
+     "value": "16.0"
+    },
+    {
+     "cell": "K32",
+     "error": 0,
+     "formula": "=ABS(G32-H32)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "L32",
+     "error": 0,
+     "formula": "=ABS(I32-J32)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "A33",
+     "text": "IM_25",
+     "type": "text"
+    },
+    {
+     "cell": "B33",
+     "error": 0,
+     "formula": "=FORMULA(D33)",
+     "text": "=IMTAN(\"-5+12i\")",
+     "type": "formula"
+    },
+    {
+     "cell": "C33",
+     "text": "4.10750577733132e-011+1.00000000006335i",
+     "type": "text"
+    },
+    {
+     "cell": "D33",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImtan(\"-5+12i\")",
+     "text": "4.10750577733132e-11+1.00000000006335i",
+     "type": "formula"
+    },
+    {
+     "cell": "E33",
+     "error": 0,
+     "formula": "=AND(K33=0;L33=0)",
+     "text": "TRUE",
+     "type": "formula",
+     "value": "1.0"
+    },
+    {
+     "cell": "G33",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImreal(C33)",
+     "text": "4.10750577733132E-011",
+     "type": "formula",
+     "value": "4.1075057773313194e-11"
+    },
+    {
+     "cell": "H33",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImreal(D33)",
+     "text": "4.10750577733132E-011",
+     "type": "formula",
+     "value": "4.1075057773313194e-11"
+    },
+    {
+     "cell": "I33",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImaginary(C33)",
+     "text": "1.0000000001",
+     "type": "formula",
+     "value": "1.00000000006335"
+    },
+    {
+     "cell": "J33",
+     "error": 0,
+     "formula": "=com.sun.star.sheet.addin.Analysis.getImaginary(D33)",
+     "text": "1.0000000001",
+     "type": "formula",
+     "value": "1.00000000006335"
+    },
+    {
+     "cell": "K33",
+     "error": 0,
+     "formula": "=ABS(G33-H33)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "L33",
+     "error": 0,
+     "formula": "=ABS(I33-J33)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    }
+   ],
+   "name": "ComplexFunctions"
+  }
+ ]
+}

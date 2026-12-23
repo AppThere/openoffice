@@ -1,0 +1,150 @@
+//! New tests for the `rso` binary: commands, conversion and `info`.
+
+use std::process::Command;
+
+fn rso(args: &[&str]) -> (bool, String, String) {
+    let out = Command::new(env!("CARGO_BIN_EXE_rso"))
+        .args(args)
+        .output()
+        .expect("run rso");
+    (
+        out.status.success(),
+        String::from_utf8(out.stdout).unwrap(),
+        String::from_utf8(out.stderr).unwrap(),
+    )
+}
+
+#[test]
+fn prints_version() {
+    let (ok, out, _) = rso(&["--version"]);
+    assert!(ok);
+    assert_eq!(out.trim(), format!("rso {}", env!("CARGO_PKG_VERSION")));
+}
+
+#[test]
+fn lists_commands_as_json() {
+    let (ok, out, _) = rso(&["commands"]);
+    assert!(ok);
+    let v: serde_json::Value = serde_json::from_str(&out).expect("JSON");
+    assert!(v.as_array().unwrap().iter().any(|c| c["id"] == "app.version"));
+}
+
+#[test]
+fn runs_a_command() {
+    let (ok, out, _) = rso(&["run", "--cmd", "app.version"]);
+    assert!(ok);
+    let v: serde_json::Value = serde_json::from_str(&out).expect("JSON");
+    assert_eq!(v["version"], env!("CARGO_PKG_VERSION"));
+}
+
+#[test]
+fn unknown_command_fails_with_a_message() {
+    let (ok, _, err) = rso(&["run", "--cmd", "no.such"]);
+    assert!(!ok);
+    assert!(err.contains("unknown command `no.such`"), "{err}");
+}
+
+#[test]
+fn bad_params_json_fails() {
+    let (ok, _, err) = rso(&["run", "--cmd", "app.version", "--params", "{"]);
+    assert!(!ok);
+    assert!(err.contains("--params"), "{err}");
+}
+
+fn repo_file(rel: &str) -> String {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../..")
+        .join(rel)
+        .to_string_lossy()
+        .into_owned()
+}
+
+fn scratch(name: &str) -> std::path::PathBuf {
+    let d = std::env::temp_dir().join(format!("rso-cli-{}-{name}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+
+const XREF: &str = "test/testuno/data/uno/sw/CheckCrossReferences.odt";
+
+#[test]
+fn info_describes_a_document() {
+    let (ok, out, err) = rso(&["info", &repo_file(XREF)]);
+    assert!(ok, "{err}");
+    let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(v["counts"]["paragraphs"], 27);
+    assert_eq!(v["meta"]["initial-creator"], "Oliver-Rainer Wittmann");
+    assert!(v.get("text").is_none());
+    let (_, out, _) = rso(&["info", "--text", &repo_file(XREF)]);
+    let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert!(v["text"].as_str().unwrap().contains("XXX\n"));
+}
+
+#[test]
+fn converts_through_every_format_and_back() {
+    let d = scratch("formats");
+    let odt = d.join("a.odt");
+    let (ok, _, err) = rso(&["convert", &repo_file(XREF), odt.to_str().unwrap()]);
+    assert!(ok, "{err}");
+    for fmt in ["txt", "html", "md"] {
+        let out = d.join(format!("a.{fmt}"));
+        let (ok, _, err) = rso(&["convert", odt.to_str().unwrap(), out.to_str().unwrap()]);
+        assert!(ok, "{fmt}: {err}");
+        let back = d.join(format!("back-{fmt}.odt"));
+        let (ok, _, err) = rso(&["convert", out.to_str().unwrap(), back.to_str().unwrap()]);
+        assert!(ok, "{fmt} back: {err}");
+        let (ok, out, err) = rso(&["info", "--text", back.to_str().unwrap()]);
+        assert!(ok, "{err}");
+        let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+        let text = v["text"].as_str().unwrap();
+        assert!(
+            text.contains("Testdokument for direct cross-references:"),
+            "{fmt}: {text}"
+        );
+        assert!(text.contains("CCC cross-reference bookmark"), "{fmt}: {text}");
+    }
+    let txt = std::fs::read_to_string(d.join("a.txt")).unwrap();
+    assert!(
+        txt.starts_with("Testdokument for direct cross-references:\nXXX\n"),
+        "{txt}"
+    );
+}
+
+#[test]
+fn convert_to_with_outdir_names_the_file() {
+    let d = scratch("outdir");
+    let out = d.join("nested");
+    let (ok, _, err) = rso(&[
+        "convert",
+        &repo_file(XREF),
+        "--convert-to",
+        "markdown",
+        "--outdir",
+        out.to_str().unwrap(),
+    ]);
+    assert!(ok, "{err}");
+    assert!(out.join("CheckCrossReferences.md").is_file());
+}
+
+#[test]
+fn convert_refuses_unknown_formats_and_missing_files() {
+    let d = scratch("errors");
+    let (ok, _, err) = rso(&["convert", &repo_file(XREF), d.join("x.pdf").to_str().unwrap()]);
+    assert!(!ok);
+    assert!(err.contains("can't tell the format"), "{err}");
+    let (ok, _, err) = rso(&[
+        "convert",
+        d.join("missing.odt").to_str().unwrap(),
+        d.join("x.md").to_str().unwrap(),
+    ]);
+    assert!(!ok);
+    assert!(err.contains("missing.odt"), "{err}");
+}
+
+#[test]
+fn mcp_needs_headless_in_phase_1() {
+    let (ok, _, err) = rso(&["mcp"]);
+    assert!(!ok);
+    assert!(err.contains("--headless"), "{err}");
+}

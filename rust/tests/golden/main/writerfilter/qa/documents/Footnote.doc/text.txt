@@ -1,0 +1,3 @@
+﻿Footnote: 1 After footnote
+Custom footnote: 
+Additional custom footnote: *

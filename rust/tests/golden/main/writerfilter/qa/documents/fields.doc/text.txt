@@ -1,0 +1,48 @@
+﻿Date and Time
+Create date 11.07.2007 13:43:00
+Date: Mittwoch, 16. Dezember 2026
+Print date: 
+Save date: 11.07.2007 01:43:00 nachm.
+Time: 16.12.2026
+Document Automation
+Compare: 1
+DocVariable: 
+Gotobutton: 
+If: true
+Macrobutton: Accept
+Print: 
+Document Information
+Author: Subject
+Comments: comment
+DocProperty: 11.07.2007 14:48
+Filename: fields.doc
+Filesize: 23552
+Info: key
+keyKeywords: key
+Last Saved By: Administrator
+NumChars: 790Administrator
+NumPages: 2
+NumWords: 114
+Subject: Subject
+Template: 
+Title: Title
+Links and References
+Link: .OpenOffice.org
+PageRef: 1
+Quote: Error: Reference source not found
+Ref: ??
+StyleRef: Links and References
+Autonum: 1
+AutonumLg: 2III
+AutonumOut 4
+90210 
+ListNum: 
+Page: 2
+RevNum: 2
+Section: 1
+Section Pages: 2
+Seq: 1
+User Information
+User Adress: Somewhere
+User Initials: me
+User Name: Mike Baker

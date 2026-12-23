@@ -1,0 +1,18 @@
+[package]
+name = "rso-scene"
+description = "The display list every renderer and exporter consumes."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[package.metadata.rso]
+layer = 3
+ported-from = ["main/drawinglayer/source/primitive2d"]
+
+[dependencies]
+kurbo.workspace = true
+
+[lints]
+workspace = true

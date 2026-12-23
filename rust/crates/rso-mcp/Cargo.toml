@@ -1,0 +1,26 @@
+[package]
+name = "rso-mcp"
+description = "The MCP server: tool definitions over engine commands, confined to read and write roots."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[package.metadata.rso]
+layer = 5
+ported-from = []
+
+[dependencies]
+rso-engine.workspace = true
+rmcp.workspace = true
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+schemars.workspace = true
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "io-util"] }

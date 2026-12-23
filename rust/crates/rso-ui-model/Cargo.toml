@@ -1,0 +1,18 @@
+[package]
+name = "rso-ui-model"
+description = "Menus, toolbars, sidebar panels and dialogs as data, command state subscriptions and view models."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[package.metadata.rso]
+layer = 6
+ported-from = ["main/framework", "main/sfx2/source/sidebar", "officecfg UI .xcu files"]
+
+[dependencies]
+serde.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,89 @@
+{
+ "sheets": [
+  {
+   "cells": [
+    {
+     "cell": "A5",
+     "text": "TEXT",
+     "type": "text"
+    },
+    {
+     "cell": "B5",
+     "text": "text",
+     "type": "text"
+    },
+    {
+     "cell": "A6",
+     "text": "NUM",
+     "type": "text"
+    },
+    {
+     "cell": "B6",
+     "text": "3.14",
+     "type": "value",
+     "value": "3.14"
+    },
+    {
+     "cell": "A7",
+     "text": "DATE",
+     "type": "text"
+    },
+    {
+     "cell": "B7",
+     "text": "09/04/12",
+     "type": "value",
+     "value": "41156.0"
+    },
+    {
+     "cell": "A8",
+     "text": "FORMULA",
+     "type": "text"
+    },
+    {
+     "cell": "B8",
+     "error": 0,
+     "formula": "=SUM(1+2)",
+     "text": "3",
+     "type": "formula",
+     "value": "3.0"
+    },
+    {
+     "cell": "A9",
+     "text": "COMMENT",
+     "type": "text"
+    },
+    {
+     "cell": "A10",
+     "text": "FORMAT",
+     "type": "text"
+    },
+    {
+     "cell": "B10",
+     "text": "TRUE",
+     "type": "value",
+     "value": "1.0"
+    },
+    {
+     "cell": "C10",
+     "text": "123",
+     "type": "value",
+     "value": "123.0"
+    },
+    {
+     "cell": "A11",
+     "text": "OBJECT",
+     "type": "text"
+    }
+   ],
+   "name": "Sheet1"
+  },
+  {
+   "cells": [],
+   "name": "Sheet2"
+  },
+  {
+   "cells": [],
+   "name": "Sheet3"
+  }
+ ]
+}

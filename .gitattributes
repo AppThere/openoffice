@@ -1,0 +1,31 @@
+# Test documents are compared byte for byte (rust/tests/corpus.toml keeps their SHA-256), so Git
+# must never convert their line endings, whatever core.autocrlf says on Windows.
+*.odt binary
+*.ott binary
+*.sxw binary
+*.stw binary
+*.doc binary
+*.dot binary
+*.docx binary
+*.rtf binary
+*.ods binary
+*.ots binary
+*.sxc binary
+*.stc binary
+*.xls binary
+*.xlt binary
+*.xlsx binary
+*.odp binary
+*.otp binary
+*.sxi binary
+*.sti binary
+*.ppt binary
+*.pot binary
+*.pptx binary
+*.odg binary
+*.otg binary
+*.sxd binary
+*.std binary
+
+# AOO's golden output is compared byte for byte too.
+rust/tests/golden/** -text

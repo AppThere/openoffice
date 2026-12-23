@@ -1,0 +1,204 @@
+{
+ "sheets": [
+  {
+   "cells": [
+    {
+     "cell": "A1",
+     "text": "Level",
+     "type": "text"
+    },
+    {
+     "cell": "B1",
+     "text": "Code",
+     "type": "text"
+    },
+    {
+     "cell": "C1",
+     "text": "No.",
+     "type": "text"
+    },
+    {
+     "cell": "D1",
+     "text": "Team",
+     "type": "text"
+    },
+    {
+     "cell": "E1",
+     "text": "Name",
+     "type": "text"
+    },
+    {
+     "cell": "A2",
+     "text": "BS",
+     "type": "text"
+    },
+    {
+     "cell": "B2",
+     "text": "20",
+     "type": "value",
+     "value": "20.0"
+    },
+    {
+     "cell": "C2",
+     "text": "4",
+     "type": "value",
+     "value": "4.0"
+    },
+    {
+     "cell": "D2",
+     "text": "B",
+     "type": "text"
+    },
+    {
+     "cell": "E2",
+     "text": "Elle",
+     "type": "text"
+    },
+    {
+     "cell": "A3",
+     "text": "BS",
+     "type": "text"
+    },
+    {
+     "cell": "B3",
+     "text": "20",
+     "type": "value",
+     "value": "20.0"
+    },
+    {
+     "cell": "C3",
+     "text": "6",
+     "type": "value",
+     "value": "6.0"
+    },
+    {
+     "cell": "D3",
+     "text": "C",
+     "type": "text"
+    },
+    {
+     "cell": "E3",
+     "text": "Sweet",
+     "type": "text"
+    },
+    {
+     "cell": "A4",
+     "text": "BS",
+     "type": "text"
+    },
+    {
+     "cell": "B4",
+     "text": "20",
+     "type": "value",
+     "value": "20.0"
+    },
+    {
+     "cell": "C4",
+     "text": "2",
+     "type": "value",
+     "value": "2.0"
+    },
+    {
+     "cell": "D4",
+     "text": "A",
+     "type": "text"
+    },
+    {
+     "cell": "E4",
+     "text": "Chcomic",
+     "type": "text"
+    },
+    {
+     "cell": "A5",
+     "text": "CS",
+     "type": "text"
+    },
+    {
+     "cell": "B5",
+     "text": "30",
+     "type": "value",
+     "value": "30.0"
+    },
+    {
+     "cell": "C5",
+     "text": "5",
+     "type": "value",
+     "value": "5.0"
+    },
+    {
+     "cell": "D5",
+     "text": "A",
+     "type": "text"
+    },
+    {
+     "cell": "E5",
+     "text": "Ally",
+     "type": "text"
+    },
+    {
+     "cell": "A6",
+     "text": "MS",
+     "type": "text"
+    },
+    {
+     "cell": "B6",
+     "text": "10",
+     "type": "value",
+     "value": "10.0"
+    },
+    {
+     "cell": "C6",
+     "text": "1",
+     "type": "value",
+     "value": "1.0"
+    },
+    {
+     "cell": "D6",
+     "text": "A",
+     "type": "text"
+    },
+    {
+     "cell": "E6",
+     "text": "Joker",
+     "type": "text"
+    },
+    {
+     "cell": "A7",
+     "text": "MS",
+     "type": "text"
+    },
+    {
+     "cell": "B7",
+     "text": "10",
+     "type": "value",
+     "value": "10.0"
+    },
+    {
+     "cell": "C7",
+     "text": "3",
+     "type": "value",
+     "value": "3.0"
+    },
+    {
+     "cell": "D7",
+     "text": "B",
+     "type": "text"
+    },
+    {
+     "cell": "E7",
+     "text": "Kevin",
+     "type": "text"
+    }
+   ],
+   "name": "Sheet1"
+  },
+  {
+   "cells": [],
+   "name": "Sheet2"
+  },
+  {
+   "cells": [],
+   "name": "Sheet3"
+  }
+ ]
+}

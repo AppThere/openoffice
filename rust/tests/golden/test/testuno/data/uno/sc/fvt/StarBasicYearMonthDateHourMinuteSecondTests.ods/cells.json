@@ -1,0 +1,509 @@
+{
+ "sheets": [
+  {
+   "cells": [
+    {
+     "cell": "B1",
+     "text": "Calc formula",
+     "type": "text"
+    },
+    {
+     "cell": "H1",
+     "text": "Basic runtime",
+     "type": "text"
+    },
+    {
+     "cell": "A2",
+     "text": "TestID",
+     "type": "text"
+    },
+    {
+     "cell": "B2",
+     "text": "Year",
+     "type": "text"
+    },
+    {
+     "cell": "C2",
+     "text": "Month",
+     "type": "text"
+    },
+    {
+     "cell": "D2",
+     "text": "Day",
+     "type": "text"
+    },
+    {
+     "cell": "E2",
+     "text": "Hour",
+     "type": "text"
+    },
+    {
+     "cell": "F2",
+     "text": "Minute",
+     "type": "text"
+    },
+    {
+     "cell": "G2",
+     "text": "Second",
+     "type": "text"
+    },
+    {
+     "cell": "H2",
+     "text": "Year",
+     "type": "text"
+    },
+    {
+     "cell": "I2",
+     "text": "Month",
+     "type": "text"
+    },
+    {
+     "cell": "J2",
+     "text": "Day",
+     "type": "text"
+    },
+    {
+     "cell": "K2",
+     "text": "Hour",
+     "type": "text"
+    },
+    {
+     "cell": "L2",
+     "text": "Minute",
+     "type": "text"
+    },
+    {
+     "cell": "M2",
+     "text": "Second",
+     "type": "text"
+    },
+    {
+     "cell": "N2",
+     "text": "TestOK",
+     "type": "text"
+    },
+    {
+     "cell": "A3",
+     "text": "08/15/999 00:01:02",
+     "type": "value",
+     "value": "-328849.9992824074"
+    },
+    {
+     "cell": "B3",
+     "error": 0,
+     "formula": "=YEAR(A3)",
+     "text": "999",
+     "type": "formula",
+     "value": "999.0"
+    },
+    {
+     "cell": "C3",
+     "error": 0,
+     "formula": "=MONTH(A3)",
+     "text": "8",
+     "type": "formula",
+     "value": "8.0"
+    },
+    {
+     "cell": "D3",
+     "error": 0,
+     "formula": "=DAY(A3)",
+     "text": "20",
+     "type": "formula",
+     "value": "20.0"
+    },
+    {
+     "cell": "E3",
+     "error": 0,
+     "formula": "=HOUR(A3)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "F3",
+     "error": 0,
+     "formula": "=MINUTE(A3)",
+     "text": "1",
+     "type": "formula",
+     "value": "1.0"
+    },
+    {
+     "cell": "G3",
+     "error": 0,
+     "formula": "=SECOND(A3)",
+     "text": "2",
+     "type": "formula",
+     "value": "2.0"
+    },
+    {
+     "cell": "H3",
+     "error": 519,
+     "formula": "=STARBASICYEAR(A3)",
+     "text": "#VALUE!",
+     "type": "formula"
+    },
+    {
+     "cell": "I3",
+     "error": 519,
+     "formula": "=STARBASICMONTH(A3)",
+     "text": "#VALUE!",
+     "type": "formula"
+    },
+    {
+     "cell": "J3",
+     "error": 519,
+     "formula": "=STARBASICDAY(A3)",
+     "text": "#VALUE!",
+     "type": "formula"
+    },
+    {
+     "cell": "K3",
+     "error": 519,
+     "formula": "=STARBASICHOUR(A3)",
+     "text": "#VALUE!",
+     "type": "formula"
+    },
+    {
+     "cell": "L3",
+     "error": 519,
+     "formula": "=STARBASICMINUTE(A3)",
+     "text": "#VALUE!",
+     "type": "formula"
+    },
+    {
+     "cell": "M3",
+     "error": 519,
+     "formula": "=STARBASICSECOND(A3)",
+     "text": "#VALUE!",
+     "type": "formula"
+    },
+    {
+     "cell": "N3",
+     "error": 519,
+     "formula": "=AND(B3=H3;C3=I3;D3=J3;E3=K3;F3=L3;G3=M3)",
+     "text": "#VALUE!",
+     "type": "formula"
+    },
+    {
+     "cell": "A4",
+     "text": "12/26/1899 20:36:07",
+     "type": "value",
+     "value": "-3.1415900462962965"
+    },
+    {
+     "cell": "B4",
+     "error": 0,
+     "formula": "=YEAR(A4)",
+     "text": "1899",
+     "type": "formula",
+     "value": "1899.0"
+    },
+    {
+     "cell": "C4",
+     "error": 0,
+     "formula": "=MONTH(A4)",
+     "text": "12",
+     "type": "formula",
+     "value": "12.0"
+    },
+    {
+     "cell": "D4",
+     "error": 0,
+     "formula": "=DAY(A4)",
+     "text": "26",
+     "type": "formula",
+     "value": "26.0"
+    },
+    {
+     "cell": "E4",
+     "error": 0,
+     "formula": "=HOUR(A4)",
+     "text": "20",
+     "type": "formula",
+     "value": "20.0"
+    },
+    {
+     "cell": "F4",
+     "error": 0,
+     "formula": "=MINUTE(A4)",
+     "text": "36",
+     "type": "formula",
+     "value": "36.0"
+    },
+    {
+     "cell": "G4",
+     "error": 0,
+     "formula": "=SECOND(A4)",
+     "text": "7",
+     "type": "formula",
+     "value": "7.0"
+    },
+    {
+     "cell": "H4",
+     "error": 519,
+     "formula": "=STARBASICYEAR(A4)",
+     "text": "#VALUE!",
+     "type": "formula"
+    },
+    {
+     "cell": "I4",
+     "error": 519,
+     "formula": "=STARBASICMONTH(A4)",
+     "text": "#VALUE!",
+     "type": "formula"
+    },
+    {
+     "cell": "J4",
+     "error": 519,
+     "formula": "=STARBASICDAY(A4)",
+     "text": "#VALUE!",
+     "type": "formula"
+    },
+    {
+     "cell": "K4",
+     "error": 519,
+     "formula": "=STARBASICHOUR(A4)",
+     "text": "#VALUE!",
+     "type": "formula"
+    },
+    {
+     "cell": "L4",
+     "error": 519,
+     "formula": "=STARBASICMINUTE(A4)",
+     "text": "#VALUE!",
+     "type": "formula"
+    },
+    {
+     "cell": "M4",
+     "error": 519,
+     "formula": "=STARBASICSECOND(A4)",
+     "text": "#VALUE!",
+     "type": "formula"
+    },
+    {
+     "cell": "N4",
+     "error": 519,
+     "formula": "=AND(B4=H4;C4=I4;D4=J4;E4=K4;F4=L4;G4=M4)",
+     "text": "#VALUE!",
+     "type": "formula"
+    },
+    {
+     "cell": "A5",
+     "text": "01/02/1900 03:23:53",
+     "type": "value",
+     "value": "3.1415899305555555"
+    },
+    {
+     "cell": "B5",
+     "error": 0,
+     "formula": "=YEAR(A5)",
+     "text": "1900",
+     "type": "formula",
+     "value": "1900.0"
+    },
+    {
+     "cell": "C5",
+     "error": 0,
+     "formula": "=MONTH(A5)",
+     "text": "1",
+     "type": "formula",
+     "value": "1.0"
+    },
+    {
+     "cell": "D5",
+     "error": 0,
+     "formula": "=DAY(A5)",
+     "text": "2",
+     "type": "formula",
+     "value": "2.0"
+    },
+    {
+     "cell": "E5",
+     "error": 0,
+     "formula": "=HOUR(A5)",
+     "text": "3",
+     "type": "formula",
+     "value": "3.0"
+    },
+    {
+     "cell": "F5",
+     "error": 0,
+     "formula": "=MINUTE(A5)",
+     "text": "23",
+     "type": "formula",
+     "value": "23.0"
+    },
+    {
+     "cell": "G5",
+     "error": 0,
+     "formula": "=SECOND(A5)",
+     "text": "53",
+     "type": "formula",
+     "value": "53.0"
+    },
+    {
+     "cell": "H5",
+     "error": 519,
+     "formula": "=STARBASICYEAR(A5)",
+     "text": "#VALUE!",
+     "type": "formula"
+    },
+    {
+     "cell": "I5",
+     "error": 519,
+     "formula": "=STARBASICMONTH(A5)",
+     "text": "#VALUE!",
+     "type": "formula"
+    },
+    {
+     "cell": "J5",
+     "error": 519,
+     "formula": "=STARBASICDAY(A5)",
+     "text": "#VALUE!",
+     "type": "formula"
+    },
+    {
+     "cell": "K5",
+     "error": 519,
+     "formula": "=STARBASICHOUR(A5)",
+     "text": "#VALUE!",
+     "type": "formula"
+    },
+    {
+     "cell": "L5",
+     "error": 519,
+     "formula": "=STARBASICMINUTE(A5)",
+     "text": "#VALUE!",
+     "type": "formula"
+    },
+    {
+     "cell": "M5",
+     "error": 519,
+     "formula": "=STARBASICSECOND(A5)",
+     "text": "#VALUE!",
+     "type": "formula"
+    },
+    {
+     "cell": "N5",
+     "error": 519,
+     "formula": "=AND(B5=H5;C5=I5;D5=J5;E5=K5;F5=L5;G5=M5)",
+     "text": "#VALUE!",
+     "type": "formula"
+    },
+    {
+     "cell": "A6",
+     "text": "03/22/2001 15:02:51",
+     "type": "value",
+     "value": "36972.626979166664"
+    },
+    {
+     "cell": "B6",
+     "error": 0,
+     "formula": "=YEAR(A6)",
+     "text": "2001",
+     "type": "formula",
+     "value": "2001.0"
+    },
+    {
+     "cell": "C6",
+     "error": 0,
+     "formula": "=MONTH(A6)",
+     "text": "3",
+     "type": "formula",
+     "value": "3.0"
+    },
+    {
+     "cell": "D6",
+     "error": 0,
+     "formula": "=DAY(A6)",
+     "text": "22",
+     "type": "formula",
+     "value": "22.0"
+    },
+    {
+     "cell": "E6",
+     "error": 0,
+     "formula": "=HOUR(A6)",
+     "text": "15",
+     "type": "formula",
+     "value": "15.0"
+    },
+    {
+     "cell": "F6",
+     "error": 0,
+     "formula": "=MINUTE(A6)",
+     "text": "2",
+     "type": "formula",
+     "value": "2.0"
+    },
+    {
+     "cell": "G6",
+     "error": 0,
+     "formula": "=SECOND(A6)",
+     "text": "51",
+     "type": "formula",
+     "value": "51.0"
+    },
+    {
+     "cell": "H6",
+     "error": 519,
+     "formula": "=STARBASICYEAR(A6)",
+     "text": "#VALUE!",
+     "type": "formula"
+    },
+    {
+     "cell": "I6",
+     "error": 519,
+     "formula": "=STARBASICMONTH(A6)",
+     "text": "#VALUE!",
+     "type": "formula"
+    },
+    {
+     "cell": "J6",
+     "error": 519,
+     "formula": "=STARBASICDAY(A6)",
+     "text": "#VALUE!",
+     "type": "formula"
+    },
+    {
+     "cell": "K6",
+     "error": 519,
+     "formula": "=STARBASICHOUR(A6)",
+     "text": "#VALUE!",
+     "type": "formula"
+    },
+    {
+     "cell": "L6",
+     "error": 519,
+     "formula": "=STARBASICMINUTE(A6)",
+     "text": "#VALUE!",
+     "type": "formula"
+    },
+    {
+     "cell": "M6",
+     "error": 519,
+     "formula": "=STARBASICSECOND(A6)",
+     "text": "#VALUE!",
+     "type": "formula"
+    },
+    {
+     "cell": "N6",
+     "error": 519,
+     "formula": "=AND(B6=H6;C6=I6;D6=J6;E6=K6;F6=L6;G6=M6)",
+     "text": "#VALUE!",
+     "type": "formula"
+    }
+   ],
+   "name": "Sheet1"
+  },
+  {
+   "cells": [],
+   "name": "Sheet2"
+  },
+  {
+   "cells": [],
+   "name": "Sheet3"
+  }
+ ]
+}

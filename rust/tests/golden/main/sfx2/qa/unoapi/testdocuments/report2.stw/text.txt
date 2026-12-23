@@ -1,0 +1,8 @@
+﻿Report Title2
+Report Subheading
+Table of Contents
+<This is the heading of the first section>	1
+Illustration Index
+Index of Tables
+<This is the heading of the first section>
+<Start your text here>

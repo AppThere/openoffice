@@ -1,0 +1,5 @@
+﻿Table with different columns and preferred width
+small
+large
+Small again
+

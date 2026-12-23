@@ -1,0 +1,8 @@
+﻿Merged table 3*3
+Merged top left two cells
+Top right cell
+Bottom left
+Bottom center
+Bottom right
+
+

@@ -1,0 +1,16 @@
+﻿T 1
+T 2
+T 3
+ST1
+ST2
+ST3
+ST4
+ST5
+ST6
+ST7
+ST8
+ST9
+T4
+T 5
+T 6
+

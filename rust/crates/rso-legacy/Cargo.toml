@@ -1,0 +1,18 @@
+[package]
+name = "rso-legacy"
+description = "Legacy binary formats (doc, xls, ppt), later."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[package.metadata.rso]
+layer = 2
+ported-from = ["main/sw/source/filter/ww8", "main/sc/source/filter/excel", "main/sd/source/filter/ppt"]
+
+[dependencies]
+cfb.workspace = true
+
+[lints]
+workspace = true

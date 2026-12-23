@@ -1,0 +1,1539 @@
+# Documents from Apache OpenOffice's own test folders. The oracle (AOO run headless, see
+# rust/oracle/) converts each into golden files under tests/golden/.
+# Regenerate with `cargo xtask corpus`.
+
+[[doc]]
+path = "main/desktop/test/deployment/locationtest/LocationTest.odt"
+kind = "text"
+bytes = 7681
+sha256 = "4c6e27df51255b67aec474809ef677bd95f7d62e308998df88629849a03cfef6"
+
+[[doc]]
+path = "main/desktop/test/deployment/simple_license/tests_simple_license.odt"
+kind = "text"
+bytes = 16629
+sha256 = "498cbd730c80f930478c7068bb120158ae523c3eaf842b67750c7107586c7c63"
+
+[[doc]]
+path = "main/filter/qa/complex/filter/detection/typeDetection/documents/Writer/RTF.rtf"
+kind = "text"
+bytes = 1680
+sha256 = "86dea9142e7ca5318f5fef245efe6d9b4bd00d113b72d0eb35ad759d1cfa8b5b"
+
+[[doc]]
+path = "main/framework/qa/complex/loadAllDocuments/testdocuments/Calc_6.sxc"
+kind = "sheet"
+bytes = 9547
+sha256 = "1fe4ccef52a7ca95892e810821840dcb6e188a73c3ea419550e380b1a42b7fca"
+
+[[doc]]
+path = "main/framework/qa/complex/loadAllDocuments/testdocuments/Writer6.sxw"
+kind = "text"
+bytes = 5754
+sha256 = "a08dc712b53420f77534718601b8e0572b46668222b66cfe3d04f7ba0b388c62"
+
+[[doc]]
+path = "main/framework/qa/complex/loadAllDocuments/testdocuments/draw1.sxd"
+kind = "drawing"
+bytes = 11821
+sha256 = "2a0331219ae7819cbbff514a852e98e85218474413b7578eb461fdbb0e69c29e"
+
+[[doc]]
+path = "main/framework/qa/complex/loadAllDocuments/testdocuments/imp1.sxi"
+kind = "presentation"
+bytes = 35135
+sha256 = "cfb021f8888f85af8c8b7cdb7e16fc67a8fcf0566ef06379b07e8d02f99b3110"
+
+[[doc]]
+path = "main/framework/qa/complex/loadAllDocuments/testdocuments/password_check.sxw"
+kind = "text"
+bytes = 5128
+sha256 = "33a174bb2633c708aaf6858668001d6c7f7b2f74acfd59fd0f42b0a70f3bd845"
+
+[[doc]]
+path = "main/framework/qa/unoapi/testdocuments/Calc_Link.sxc"
+kind = "sheet"
+bytes = 5410
+sha256 = "fb72eb954accef21ba32e3350ca44b6d27126fe4f37e7b4645a6a34e53075122"
+
+[[doc]]
+path = "main/framework/qa/unoapi/testdocuments/Writer_link.sxw"
+kind = "text"
+bytes = 5188
+sha256 = "c870ed03321f2234a5169de3d901cb8120af39123e253177a617c8f7db7fb49f"
+
+[[doc]]
+path = "main/framework/qa/unoapi/testdocuments/XTypeDetection.sxw"
+kind = "text"
+bytes = 4995
+sha256 = "f3982df4e8fe6bf57621d4adb919c5a5d767ed5ba0930b42f28b81b44da48534"
+
+[[doc]]
+path = "main/linguistic/qa/complex/linguistic/testdocuments/hangulhanja.sxc"
+kind = "sheet"
+bytes = 6366
+sha256 = "50b86f9e02608c4ae5b0480de99e4c04f16b3bf97d3ca39184d506497e5b55c5"
+
+[[doc]]
+path = "main/odk/examples/java/DocumentHandling/test/test1.odt"
+kind = "text"
+bytes = 7999
+sha256 = "f8fd9f671f7d2d06aeaf1a4232bc376e39ded5c0f5d08ace0f246e2580309c13"
+
+[[doc]]
+path = "main/qadevOOo/testdocs/BasicBridge.sxw"
+kind = "text"
+bytes = 27011
+sha256 = "6744c04da35746bd5f9115301e81745ae23e6ae348f41fed514082c040bf0047"
+
+[[doc]]
+path = "main/qadevOOo/testdocs/Calc_Link.sxc"
+kind = "sheet"
+bytes = 5410
+sha256 = "fb72eb954accef21ba32e3350ca44b6d27126fe4f37e7b4645a6a34e53075122"
+
+[[doc]]
+path = "main/qadevOOo/testdocs/FiexdTextDialog.sxw"
+kind = "text"
+bytes = 8259
+sha256 = "8a269da72e0b315da98ac6755c1350e152e8e6d832c2f76b26bca455aa2048e6"
+
+[[doc]]
+path = "main/qadevOOo/testdocs/FixedTextDialog.sxw"
+kind = "text"
+bytes = 8259
+sha256 = "8a269da72e0b315da98ac6755c1350e152e8e6d832c2f76b26bca455aa2048e6"
+
+[[doc]]
+path = "main/qadevOOo/testdocs/Iterator.sxw"
+kind = "text"
+bytes = 5627
+sha256 = "8f1f09a9393e4038ef3736ef2ae0cbb1cecf02621cd2ee206520aad3ec514e21"
+
+[[doc]]
+path = "main/qadevOOo/testdocs/JAJPIterator.sxw"
+kind = "text"
+bytes = 5853
+sha256 = "4c4f66ce330b9ac24034064db45169ddcb83042217abbed2e427902dc4c6fc80"
+
+[[doc]]
+path = "main/qadevOOo/testdocs/MailMerge.sxw"
+kind = "text"
+bytes = 5391
+sha256 = "4b9368c02476d59fb488e7ba69a92be9e2c7404100ec487725efad1376dd78e5"
+
+[[doc]]
+path = "main/qadevOOo/testdocs/RunnerStart.sxw"
+kind = "text"
+bytes = 8224
+sha256 = "5592268232aaf15b569134d459ac55ec4408d4a3db4e39516420fbe7ff08aab9"
+
+[[doc]]
+path = "main/qadevOOo/testdocs/ScAnnotationShapeObj.sxc"
+kind = "sheet"
+bytes = 6542
+sha256 = "a870b9e69c275635953c0bd23aabd5ced399259a6762a03fc1e8a21879fbb327"
+
+[[doc]]
+path = "main/qadevOOo/testdocs/SvxShape.sxd"
+kind = "drawing"
+bytes = 6344
+sha256 = "932ca3ac01acdab8d1a48f11e45482dc2473897948d9ea1a48c7bad525e0eb08"
+
+[[doc]]
+path = "main/qadevOOo/testdocs/SwOLE.sxw"
+kind = "text"
+bytes = 8603
+sha256 = "aabba9558b3292326c7386025326f27d71f922da583e5ec6a260ff56298fb307"
+
+[[doc]]
+path = "main/qadevOOo/testdocs/SwXTextEmbeddedObject.sxw"
+kind = "text"
+bytes = 24763
+sha256 = "10783cd989e33872b94af4e4f61b562dd7d57923a087e6337f8217211a3cc2e3"
+
+[[doc]]
+path = "main/qadevOOo/testdocs/TransparencyCalcChart.sxc"
+kind = "sheet"
+bytes = 8755
+sha256 = "a91d34100d072e91f2122415366b849529fc0b9c25f58baaac5482450446cf21"
+
+[[doc]]
+path = "main/qadevOOo/testdocs/TwoShapes.sxi"
+kind = "presentation"
+bytes = 7283
+sha256 = "33898262a86e7095c49b9da1589fd76f6bc2a1b25abcb6897650265025d7f43f"
+
+[[doc]]
+path = "main/qadevOOo/testdocs/Writer_link.sxw"
+kind = "text"
+bytes = 5188
+sha256 = "c870ed03321f2234a5169de3d901cb8120af39123e253177a617c8f7db7fb49f"
+
+[[doc]]
+path = "main/qadevOOo/testdocs/XDocumentInsertable.sxw"
+kind = "text"
+bytes = 4914
+sha256 = "c2f40ce72e3a52bdb46a80236469d3b05ddffc862020ad26d33c6144268383a5"
+
+[[doc]]
+path = "main/qadevOOo/testdocs/XTypeDetection.sxw"
+kind = "text"
+bytes = 4995
+sha256 = "f3982df4e8fe6bf57621d4adb919c5a5d767ed5ba0930b42f28b81b44da48534"
+
+[[doc]]
+path = "main/qadevOOo/testdocs/ZHCNIterator.sxw"
+kind = "text"
+bytes = 5883
+sha256 = "7206cdc0c26f2453d55a05119cdde02324889a7815256255d8f2cadf45d87495"
+
+[[doc]]
+path = "main/qadevOOo/testdocs/ZHTWIterator.sxw"
+kind = "text"
+bytes = 6247
+sha256 = "f4cab9b29f946f897aa155853751cbeb6375153bfd06e5bc6ef19c67e8bad969"
+
+[[doc]]
+path = "main/qadevOOo/testdocs/_BasicBridge.sxw"
+kind = "text"
+bytes = 25191
+sha256 = "cad5667db493025ec9e05c0a4a4a465d6404959e150ac10f8cade1e9e42b311d"
+
+[[doc]]
+path = "main/qadevOOo/testdocs/basDialog.odt"
+kind = "text"
+bytes = 9950
+sha256 = "6413b70f0ea08c4f5520726bbc9c81c136c715f72da7000153a2502c91f6b948"
+
+[[doc]]
+path = "main/qadevOOo/testdocs/calcshapes.sxc"
+kind = "sheet"
+bytes = 13030
+sha256 = "9a367d8e849001453b7d5684401f769abd63a621165ea3878da9d64b6fe2de2d"
+
+[[doc]]
+path = "main/qadevOOo/testdocs/chinese.sxw"
+kind = "text"
+bytes = 5757
+sha256 = "6269405938cd192891df16648442a591ece7a00e441e6cf8523f987d15090064"
+
+[[doc]]
+path = "main/qadevOOo/testdocs/filter.sxw"
+kind = "text"
+bytes = 14359
+sha256 = "6541148d77cc090a7b373f400fe57fd1b76eb9e9064906ca83581f6c1b412e0c"
+
+[[doc]]
+path = "main/qadevOOo/testdocs/report.stw"
+kind = "text"
+bytes = 11186
+sha256 = "5a5b633ee371836a48c7496fc35ae261f35025d7edb3ec74439c5f58b369f1e2"
+
+[[doc]]
+path = "main/qadevOOo/testdocs/report2.stw"
+kind = "text"
+bytes = 11000
+sha256 = "388bec5af54b3c2b7f93d6b0bf283d9bbf6046e9b169521d9b4db7215a819c87"
+
+[[doc]]
+path = "main/qadevOOo/testdocs/sForm.sxw"
+kind = "text"
+bytes = 5568
+sha256 = "9951cf76c184a0ee737497a47bc619e8aa7866529cad896c36500b069175e9c1"
+
+[[doc]]
+path = "main/qadevOOo/testdocs/setexpression.sxw"
+kind = "text"
+bytes = 6364
+sha256 = "689144e2c7e4cf195b07479c5a041bf9f4d65256153bbbcc5c3ea6673c0c5039"
+
+[[doc]]
+path = "main/sc/qa/complex/calcPreview/test_documents/calcshapes.sxc"
+kind = "sheet"
+bytes = 13030
+sha256 = "9a367d8e849001453b7d5684401f769abd63a621165ea3878da9d64b6fe2de2d"
+
+[[doc]]
+path = "main/sc/qa/unoapi/testdocuments/ScAnnotationShapeObj.sxc"
+kind = "sheet"
+bytes = 6542
+sha256 = "a870b9e69c275635953c0bd23aabd5ced399259a6762a03fc1e8a21879fbb327"
+
+[[doc]]
+path = "main/sc/qa/unoapi/testdocuments/calcshapes.sxc"
+kind = "sheet"
+bytes = 13030
+sha256 = "9a367d8e849001453b7d5684401f769abd63a621165ea3878da9d64b6fe2de2d"
+
+[[doc]]
+path = "main/sdext/source/pdfimport/test/testinput.odp"
+kind = "presentation"
+bytes = 40660
+sha256 = "acccd2f8069343e310c647e38ea051edbb6da3157abd3124782eb585f538e361"
+
+[[doc]]
+path = "main/sfx2/qa/complex/sfx2/testdocuments/CUSTOM.odt"
+kind = "text"
+bytes = 1021
+sha256 = "009fc5a958c3fad50ba8435e4cd5077650a1f27f0f06c9131fd6a1e458d109c9"
+
+[[doc]]
+path = "main/sfx2/qa/complex/sfx2/testdocuments/TEST.odt"
+kind = "text"
+bytes = 13803
+sha256 = "2d0423bad4c1ea6076e17901efff721e27db7019fe89ab8ca2ff263d52bb0b96"
+
+[[doc]]
+path = "main/sfx2/qa/complex/sfx2/testdocuments/TESTRDFA.odt"
+kind = "text"
+bytes = 7540
+sha256 = "d783abe70236bc3acb183eb082f9523bf8172c375f379c5c936db4cdb5703f5b"
+
+[[doc]]
+path = "main/sfx2/qa/unoapi/testdocuments/report.stw"
+kind = "text"
+bytes = 11186
+sha256 = "5a5b633ee371836a48c7496fc35ae261f35025d7edb3ec74439c5f58b369f1e2"
+
+[[doc]]
+path = "main/sfx2/qa/unoapi/testdocuments/report2.stw"
+kind = "text"
+bytes = 11000
+sha256 = "388bec5af54b3c2b7f93d6b0bf283d9bbf6046e9b169521d9b4db7215a819c87"
+
+[[doc]]
+path = "main/shell/qa/zip/simpledocument.odt"
+kind = "text"
+bytes = 16259
+sha256 = "e367a97026615ba1e10c4491c5a290aa1c0cdf6b0f14bffdbc863ea814bef645"
+
+[[doc]]
+path = "main/svx/qa/unoapi/testdocuments/SvxShape.sxd"
+kind = "drawing"
+bytes = 6344
+sha256 = "932ca3ac01acdab8d1a48f11e45482dc2473897948d9ea1a48c7bad525e0eb08"
+
+[[doc]]
+path = "main/sw/qa/complex/writer/testdocuments/CheckCrossReferences.odt"
+kind = "text"
+bytes = 11628
+sha256 = "ca37bc3e9a7d5ae340bca41d1c403af4aef7566c0e939338122034cec866aa93"
+
+[[doc]]
+path = "main/sw/qa/complex/writer/testdocuments/CheckFlies.odt"
+kind = "text"
+bytes = 65022
+sha256 = "ba39483b3be948075920c84137500b8755e8cedef6d1c271b254643e26d12eea"
+
+[[doc]]
+path = "main/sw/qa/complex/writer/testdocuments/TESTMETA.odt"
+kind = "text"
+bytes = 8678
+sha256 = "698ad80b4d69f1afdd1e61ca0f0072f51ec2e0f2430c1c72100623b69292900b"
+
+[[doc]]
+path = "main/sw/qa/complex/writer/testdocuments/TESTXMLID.odt"
+kind = "text"
+bytes = 10879
+sha256 = "36e492e0ce76baa37f992624db6283f9f0f69534f97658e5d8bc1268606ed1fb"
+
+[[doc]]
+path = "main/sw/qa/unoapi/testdocuments/MailMerge.sxw"
+kind = "text"
+bytes = 5391
+sha256 = "4b9368c02476d59fb488e7ba69a92be9e2c7404100ec487725efad1376dd78e5"
+
+[[doc]]
+path = "main/sw/qa/unoapi/testdocuments/SwXTextEmbeddedObject.sxw"
+kind = "text"
+bytes = 24763
+sha256 = "10783cd989e33872b94af4e4f61b562dd7d57923a087e6337f8217211a3cc2e3"
+
+[[doc]]
+path = "main/sw/qa/unoapi/testdocuments/XDocumentInsertable.sxw"
+kind = "text"
+bytes = 4914
+sha256 = "c2f40ce72e3a52bdb46a80236469d3b05ddffc862020ad26d33c6144268383a5"
+
+[[doc]]
+path = "main/sw/qa/unoapi/testdocuments/sForm.sxw"
+kind = "text"
+bytes = 5568
+sha256 = "9951cf76c184a0ee737497a47bc619e8aa7866529cad896c36500b069175e9c1"
+
+[[doc]]
+path = "main/testgraphical/document-pool/demo/CurrentTime.ods"
+kind = "sheet"
+bytes = 8299
+sha256 = "978677cd4cf4f306a1e44dbe7d0d7d2d7f7458d9d6faa6f3195181872e729123"
+
+[[doc]]
+path = "main/testgraphical/document-pool/singletest/eis-test.odt"
+kind = "text"
+bytes = 9623
+sha256 = "4c14c2753a6f73acb019d7abf2d61fad12a8315e5829db306b2fdb6f63de8351"
+
+[[doc]]
+path = "main/toolkit/test/accessibility/AWB.sxw"
+kind = "text"
+bytes = 9257
+sha256 = "ef63de32c59c59fa955497417ab812ede0c31740a1fdc66ca4e1f58d1e94e63b"
+
+[[doc]]
+path = "main/ucb/qa/complex/tdoc/test_documents/Iterator.sxw"
+kind = "text"
+bytes = 5627
+sha256 = "8f1f09a9393e4038ef3736ef2ae0cbb1cecf02621cd2ee206520aad3ec514e21"
+
+[[doc]]
+path = "main/ucb/qa/complex/tdoc/test_documents/chinese.sxw"
+kind = "text"
+bytes = 5757
+sha256 = "6269405938cd192891df16648442a591ece7a00e441e6cf8523f987d15090064"
+
+[[doc]]
+path = "main/ucb/qa/complex/tdoc/test_documents/filter.sxw"
+kind = "text"
+bytes = 14359
+sha256 = "6541148d77cc090a7b373f400fe57fd1b76eb9e9064906ca83581f6c1b412e0c"
+
+[[doc]]
+path = "main/vcl/qa/complex/memCheck/testdocuments/CalcDoc.sxc"
+kind = "sheet"
+bytes = 9547
+sha256 = "1fe4ccef52a7ca95892e810821840dcb6e188a73c3ea419550e380b1a42b7fca"
+
+[[doc]]
+path = "main/vcl/qa/complex/memCheck/testdocuments/ImpressDoc.sxi"
+kind = "presentation"
+bytes = 35135
+sha256 = "cfb021f8888f85af8c8b7cdb7e16fc67a8fcf0566ef06379b07e8d02f99b3110"
+
+[[doc]]
+path = "main/vcl/qa/complex/memCheck/testdocuments/WriterDoc.sxw"
+kind = "text"
+bytes = 5754
+sha256 = "a08dc712b53420f77534718601b8e0572b46668222b66cfe3d04f7ba0b388c62"
+
+[[doc]]
+path = "main/writerfilter/qa/complex/ooxml/testdocuments/Table5CellBorders.docx"
+kind = "text"
+bytes = 10420
+sha256 = "ba9da3c7c35d73c0450f7c65a16ec335cbf01332165cf1d4e61a4613139bd355"
+
+[[doc]]
+path = "main/writerfilter/qa/complex/ooxml/testdocuments/TableDifferentColumns.docx"
+kind = "text"
+bytes = 10440
+sha256 = "ef7b902e103d27865df64cb3fb206bc3d734a039ccd4c88039755935cb74a2a6"
+
+[[doc]]
+path = "main/writerfilter/qa/complex/ooxml/testdocuments/TablePreferredWidth.docx"
+kind = "text"
+bytes = 10393
+sha256 = "ca4c3dc0a25a6d49b63f3a901679887ae927fcec53de4e036904f06aa6cc8a29"
+
+[[doc]]
+path = "main/writerfilter/qa/complex/ooxml/testdocuments/TableRowProperties.docx"
+kind = "text"
+bytes = 10622
+sha256 = "15a94ce2993e217c9ed4118c6118834684ca626b6570202500120f1095338983"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/Bookmark1.doc"
+kind = "text"
+bytes = 24576
+sha256 = "70f2aae95d4adabf15f930ef516d0d688a4d9261af1d1d6b85d84bdf63963d87"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/Bookmark1.docx"
+kind = "text"
+bytes = 10729
+sha256 = "e1b0a4b497ac26bfbaf215556d80a8c58b8d3519260a6cddc4f487856a2e0654"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/CellAlignment.doc"
+kind = "text"
+bytes = 26624
+sha256 = "26c57a4de41a97d1b1cbe67ad9bfcab94cd8526a59a4aeb4eb054e2fc6998b2b"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/Footnote.doc"
+kind = "text"
+bytes = 24064
+sha256 = "2f80261adec371554d8f051513c31ee701ffd6b5540c997d3f7e4d9ad09744ae"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/Footnote.docx"
+kind = "text"
+bytes = 11742
+sha256 = "09c14210a9a9a80586a380dac047e48322edea7a61361022c1bfbafcf6ef7a61"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/HeaderFooter.doc"
+kind = "text"
+bytes = 23040
+sha256 = "52afb042779b1dbb1d3dc21d7f8c6a7a13d4059f620f07f82d57d2f53cc81bba"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/HeaderFooter.docx"
+kind = "text"
+bytes = 12913
+sha256 = "d5968f4d10cf25a5f633a8f16d77b419aa1cf88dd6ce6982f89c2df7837ca420"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/IndentedTable.doc"
+kind = "text"
+bytes = 27136
+sha256 = "2bda96fe0f5f9946315cd42e61f2205c6da80dc8c17f7b50e2f9fdc22be34b4f"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/IndentedTable1.docx"
+kind = "text"
+bytes = 10667
+sha256 = "13304b7871386a0b0d161b506c0f571da552bece9e43ef855b02cfe0b35b4238"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/MergedTable.doc"
+kind = "text"
+bytes = 24576
+sha256 = "8080e0e0fbc73e2c36c90792ca30c19f6b982908204e36c6950a6444ee62780b"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/MergedTable.docx"
+kind = "text"
+bytes = 10530
+sha256 = "4c0985d8332adeb8ec2dfe2b5b4557baafae6bb578eeca73e7790fc0bef35faa"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/MergedTable_3_3.doc"
+kind = "text"
+bytes = 24576
+sha256 = "cf1a29d0985abe3987664e0db8ca3796aaed075ef80e60072e67b71888b47e70"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/MergedTable_3_3.docx"
+kind = "text"
+bytes = 10431
+sha256 = "7f9bde7ef3297175f24d57404e07905f125c88b8ddf54db7ccc6467a0afac894"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/MultiMergedTable.docx"
+kind = "text"
+bytes = 10641
+sha256 = "e2241de1ff2d8a7c46fdf5390c8a874158023497a76e2814e15956d2b07269b6"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/MultiWrapping1.docx"
+kind = "text"
+bytes = 21123
+sha256 = "e73c8463c8a4d5956090e25f8c4952e8fd8eae97ac55abc8179ba6a70f90b3cc"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/Paragraph with footnote.doc"
+kind = "text"
+bytes = 24064
+sha256 = "afcf0f54447d205364ea91118e296df7dfa23622aa88d97cfa198fa4531eed46"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/Paragraph with footnote.docx"
+kind = "text"
+bytes = 13217
+sha256 = "0b1156e3ed8ef41845dc88099c3662a1a31f8e38db2d59f5076d7e1acdca1cce"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/Picture1.docx"
+kind = "text"
+bytes = 82050
+sha256 = "9f89b9ed8fc9d0b7bd884b00f876ef59043965d6097ae6f9bc59c723a0e89418"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/RedlineTest.docx"
+kind = "text"
+bytes = 10322
+sha256 = "11379b3baf8114b7128f02bdae71536c5ce958f2cdd89b0149727b60f50782c9"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/RowHeight.doc"
+kind = "text"
+bytes = 27648
+sha256 = "630d05eb01dfbbbcf39d818714bdad94a354eef31bc6112d5c6e776ee98d8b1c"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/RowHeight.docx"
+kind = "text"
+bytes = 10504
+sha256 = "d115301964da76fca943255f0a608dc1f1fbd1220c22fc7a339aaa8d4b1ce0c2"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/StandardFontAlbertus.doc"
+kind = "text"
+bytes = 24064
+sha256 = "c9ede59c189c54572ece5123f9d1bb3c21a3cfd04c618b3f7b8e3a95d61886d4"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/Table5CellBorders.doc"
+kind = "text"
+bytes = 24064
+sha256 = "5c0c2f68d0c29749120b6f4e6b9b18a9e33af92490e78e43972c4d26b06d9f23"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/Table5CellBorders.docx"
+kind = "text"
+bytes = 10420
+sha256 = "ba9da3c7c35d73c0450f7c65a16ec335cbf01332165cf1d4e61a4613139bd355"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/TableDifferentColumns.doc"
+kind = "text"
+bytes = 24064
+sha256 = "8fafad1c44aa61f71302c384d619e96b3bf066c41f40b63c5166b47cfeea3c67"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/TableDifferentColumns.docx"
+kind = "text"
+bytes = 10440
+sha256 = "ef7b902e103d27865df64cb3fb206bc3d734a039ccd4c88039755935cb74a2a6"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/TablePreferredWidth.doc"
+kind = "text"
+bytes = 24576
+sha256 = "adbb25c784086ccf13730fe6c83e8612d95a0ee1686d88b0406b8484af119cd6"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/TablePreferredWidth.docx"
+kind = "text"
+bytes = 10393
+sha256 = "ca4c3dc0a25a6d49b63f3a901679887ae927fcec53de4e036904f06aa6cc8a29"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/TableRowProperties.doc"
+kind = "text"
+bytes = 25600
+sha256 = "fceef33e93dfdbb8a26acde332c38a7ec2c5f227ddb96c924bc4b60fecb9eff5"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/TableRowProperties.docx"
+kind = "text"
+bytes = 10622
+sha256 = "15a94ce2993e217c9ed4118c6118834684ca626b6570202500120f1095338983"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/VertAlign1.doc"
+kind = "text"
+bytes = 24576
+sha256 = "e9a6f596ec3d2e2b103a276279e0fe34d0d15a23e9e5be3bd58330ae11eec744"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/WordOLE.docx"
+kind = "text"
+bytes = 17324
+sha256 = "3194ab1c88244c3d3505bb740a3b6ddaca69270e7beb3256c0c262f3b9b0d93b"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/align1.doc"
+kind = "text"
+bytes = 24576
+sha256 = "fc15918c2f5d7c8c16a69c9cc677def6677d78f93dbbf6e3739c1eb9db126845"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/bookmark2.doc"
+kind = "text"
+bytes = 24576
+sha256 = "0124ef3fddc6c7aa24ad79593d33f571e6e354a2dc759aee3e85c56a2a400938"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/docx/numbering/num-1.docx"
+kind = "text"
+bytes = 11288
+sha256 = "650384765692237b6c318c1caa09663f8c01936a131fc98cfe81c2d12bd003cd"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/docx/pictures/Word DocumentOffice 2007 Format Sample6.docx"
+kind = "text"
+bytes = 302738
+sha256 = "2475d92a6fc336c5b95cc520b008554d0de8515a453dea3d85dba12862a776bd"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/docx/pictures/i97645 New example.docx"
+kind = "text"
+bytes = 102969
+sha256 = "1c5cd0a2a8d937c0e81d7d8577f7907f9cc28cbc0118075deaefe54080ad52b1"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/docx/pictures/test-image.docx"
+kind = "text"
+bytes = 24026
+sha256 = "74621022bc29fd84b386e690f81ddc48512db3ac008407e06575bc377e456cb6"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/docx/pictures/test-image1.docx"
+kind = "text"
+bytes = 61174
+sha256 = "457bde38dfc3c9017809eed7cb56af7d3ee4de39ef20d99a55c212476db6c920"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/docx/pictures/test.docx"
+kind = "text"
+bytes = 22007
+sha256 = "75ca6b9bbf9961940636652dd476ad0daf250130ebcbded9ccc421e77418e960"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/docx/redlines/test-review-brk.docx"
+kind = "text"
+bytes = 10621
+sha256 = "1015ea29985847d81110aaccfcd911db63177c38078bfe139c5970fe22d69a59"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/docx/redlines/test-review-para.docx"
+kind = "text"
+bytes = 10682
+sha256 = "696f780b02338107749b9ddede6f65e1d34fb8c15d86bbb89f0c6003f75b8b48"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/docx/redlines/test-review-stack.docx"
+kind = "text"
+bytes = 10598
+sha256 = "a84993265a6f93020066503571a891170e4969b457710d8f1f982cf77e79e153"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/docx/tables/Table in B2.docx"
+kind = "text"
+bytes = 10353
+sha256 = "bfa062e3397ea591dc5e569eda6d55a49ca60bb2289caa3b6d14ced61fe514f5"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/docx/tables/nested-tables.docx"
+kind = "text"
+bytes = 11079
+sha256 = "dee87318e4956a6ad9c3f230b3b787a5bdc3d97e94e6e14dab0d8d62f39aa1cc"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/docx/tables/nested-tables2.docx"
+kind = "text"
+bytes = 10521
+sha256 = "f1486429f8470257b5888598033610ec505aaecfba2f75c974782faf304bea25"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/docx/tables/nested-tables3.docx"
+kind = "text"
+bytes = 11482
+sha256 = "e5b5282591ee783ac5d99c859b2213a26a5a535262456a0bc4fa770b4cdd3fd8"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/docx/tables/nested-tables4.docx"
+kind = "text"
+bytes = 13956
+sha256 = "30f0f5dfa6b5bd07b7f95bd18b1ea12d6fe64227e4ec39cc6e8d9f6bf08fd4c1"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/docx/tables/nested-tables5.docx"
+kind = "text"
+bytes = 10761
+sha256 = "47293df519498debd2f7a428f8ababaa628d18ded72463edc5c44f07c7eeaa6b"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/docx/tables/parentinvguid.docx"
+kind = "text"
+bytes = 139481
+sha256 = "6b195a5b19856853a4c0eb427879f65c480e48220c8e24527b49d99f58b775e5"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/docx/tables/table in A1.docx"
+kind = "text"
+bytes = 10340
+sha256 = "1bd0f2f80e741cb9b782d61832a0079a3dab86f47bff403bbb0c806596bf38da"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/docx/tables/table-styles.docx"
+kind = "text"
+bytes = 13859
+sha256 = "c0f1ed2c45240fa7ec003d9b0b9e54700c0142cd95d22600b15bd0d886ee05a2"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/docx/tables/test-grid.docx"
+kind = "text"
+bytes = 10978
+sha256 = "15ae7170f6e82d0fbe475e8dc5d00caa40604edd195b07bf5e5fb6d2ae2eeea0"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/docx/tables/test-paras.docx"
+kind = "text"
+bytes = 13586
+sha256 = "138245fab231d07ea423b041297872414cd87961b7c82001899aa0404587dfa1"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/docx/tables/test-simple.docx"
+kind = "text"
+bytes = 10527
+sha256 = "c6100aec8363046f5ea852606a4879867a858b88e9df907240758cfdea8c746e"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/docx/tables/two-tables.docx"
+kind = "text"
+bytes = 10619
+sha256 = "9baba9aeab5e9b67074c69ee770344f3fd8fb43eeaa74dedcaffb815cdc475f1"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/docx/tables/updatejpegprocessing.docx"
+kind = "text"
+bytes = 24439
+sha256 = "dee87b594f8e6f58baece19f630c47d1a94a3aa177346ca41882d12658bb3e39"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/docx/test-page-format.docx"
+kind = "text"
+bytes = 20846
+sha256 = "98e1e361d74faeca0b1717acb1a19d62baa87cea5a501624b457ef171aad1876"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/fields.doc"
+kind = "text"
+bytes = 34816
+sha256 = "b6e6c72ff8fa497e2d359a847a8eeeb4b42a91795545ec47150bd7e4ef864da2"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/fields.docx"
+kind = "text"
+bytes = 53
+sha256 = "45e744258e36ce2077a32bb56e3a6b6d2f15c394661e6a4e52f62beb8cf7a6fd"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/multimerge2.docx"
+kind = "text"
+bytes = 204
+sha256 = "2016f45dd0329982641c76dca1919479eddf91d27f4bad86a02231155c02681a"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/runProperties.doc"
+kind = "text"
+bytes = 25600
+sha256 = "ae40a5d18bbdeb00e7ed206fa2c881c7cf78567a44d0ad411f257b8b8f2d1a3a"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/runProperties.docx"
+kind = "text"
+bytes = 11239
+sha256 = "32ceb179dfd017d60a28784510714dbe0e7aa9231956e331c5f79dd2ebd0e21a"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/table_4_4.doc"
+kind = "text"
+bytes = 25600
+sha256 = "2b831fddf4016df9eec6a15a7a82328cbb59738cf160e4f01f23c7dfdaf23323"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/table_4_4.docx"
+kind = "text"
+bytes = 11131
+sha256 = "9255b4a2a18be1eda4da6ab5030aa458ad95a60f1a61e4e30a2545f66efe7b71"
+
+[[doc]]
+path = "main/writerfilter/qa/documents/table_style.docx"
+kind = "text"
+bytes = 12649
+sha256 = "f6f17589c817072585c5d5d0e72e0c5b302953222e2e157e4109834286aa440a"
+
+[[doc]]
+path = "main/xmerge/source/palmtests/qa/docs/Doc_descriptions.sxc"
+kind = "sheet"
+bytes = 8347
+sha256 = "4e95cc1164264918456b5a503bea76d5836ca0f5dc9023da758c19e98840e33c"
+
+[[doc]]
+path = "main/xmerge/source/palmtests/qa/docs/Spreadsheet_descriptions.sxc"
+kind = "sheet"
+bytes = 5752
+sha256 = "e21df6a5973ef5ad76944d568fe828b10569f8ea0131ed4c5faac03bff94f79f"
+
+[[doc]]
+path = "main/xmlsecurity/test_docs/documents/aia_ca_issuers.odt"
+kind = "text"
+bytes = 9511
+sha256 = "ed23ead0c1778e3eb7405262f965dc636e14dedfd4906899165cc4d11942adbf"
+
+[[doc]]
+path = "main/xmlsecurity/test_docs/documents/aia_ocsp.odt"
+kind = "text"
+bytes = 9376
+sha256 = "20ac39ee92e591303355c5f46c60ffbbde7b9f910806a96af2ebf91878cc04e8"
+
+[[doc]]
+path = "main/xmlsecurity/test_docs/documents/aia_ocsp_revoked_chain.odt"
+kind = "text"
+bytes = 9370
+sha256 = "af11b07abbfa7aa4e33bdceabe0fa56747ebfcd9969a16121b0a7e020055bec2"
+
+[[doc]]
+path = "main/xmlsecurity/test_docs/documents/aia_ocsp_revoked_leaf.odt"
+kind = "text"
+bytes = 9379
+sha256 = "b153543c72c4743052cba4e996a05246db5c6881afa7f5859b7f112df2c1d543"
+
+[[doc]]
+path = "main/xmlsecurity/test_docs/documents/aia_ocsp_revoked_leaf_chain.odt"
+kind = "text"
+bytes = 9378
+sha256 = "aa9d197cd69824cfe6e008efff86d3c7de7f6fdaee1ab57b89dd278bcbebf6ce"
+
+[[doc]]
+path = "main/xmlsecurity/test_docs/documents/crl.odt"
+kind = "text"
+bytes = 9354
+sha256 = "e234bdfc364468eda096f2a5743a948bf98e580f6146ed55660985c823fae84f"
+
+[[doc]]
+path = "main/xmlsecurity/test_docs/documents/crl_revoked_chain.odt"
+kind = "text"
+bytes = 9352
+sha256 = "c9aa8d0bbee9bf0db1130295f94b2edb8372e9d1a9a259bc24c4e0a5a6dc774c"
+
+[[doc]]
+path = "main/xmlsecurity/test_docs/documents/crl_revoked_leaf.odt"
+kind = "text"
+bytes = 9363
+sha256 = "0b2fd1c98c851af5af54583690fa597a9d6c7597759eb0817685b448393bfcab"
+
+[[doc]]
+path = "main/xmlsecurity/test_docs/documents/crl_revoked_leaf_chain.odt"
+kind = "text"
+bytes = 9351
+sha256 = "182a4ef3d9fc177482255aea8c99f64601258e89e4c4adc4c2dd0d704f8e9fe9"
+
+[[doc]]
+path = "main/xmlsecurity/test_docs/documents/crldp.odt"
+kind = "text"
+bytes = 9379
+sha256 = "1a984b8d43b2b401ade0287d5ace4ecbc71b137bb3471a14981cc14305edd00b"
+
+[[doc]]
+path = "main/xmlsecurity/test_docs/documents/crldp_no_intermediate_ca_revocation_info.odt"
+kind = "text"
+bytes = 9382
+sha256 = "029b718ea1ee30f404be5f2aadf945ff22008c7714b94d04df35587dd4c7ee3b"
+
+[[doc]]
+path = "main/xmlsecurity/test_docs/documents/crldp_no_root_revocation_info.odt"
+kind = "text"
+bytes = 9379
+sha256 = "50ec0ab44d164b8ac227f359a1014e1f6a9644b698f9358b82fb33fd1a121e06"
+
+[[doc]]
+path = "main/xmlsecurity/test_docs/documents/crldp_revoked_chain.odt"
+kind = "text"
+bytes = 9381
+sha256 = "ef4c3ff81e350da6ce2ef76317bc6512fc7521dbdcb51d31e649d78e75d748ba"
+
+[[doc]]
+path = "main/xmlsecurity/test_docs/documents/crldp_revoked_leaf.odt"
+kind = "text"
+bytes = 9380
+sha256 = "832fb78cb464f37bad83771b4510755df8c114ead6a1680e2ccbb0f2298f6440"
+
+[[doc]]
+path = "main/xmlsecurity/test_docs/documents/crldp_revoked_leaf_chain.odt"
+kind = "text"
+bytes = 9383
+sha256 = "7ba06717bf5cfefa902a8190b845c971f1081aa7a3cf1007190d5e1845d5961d"
+
+[[doc]]
+path = "main/xmlsecurity/test_docs/documents/dn_cyrillic_bmpstring.odt"
+kind = "text"
+bytes = 9392
+sha256 = "f252e3f0efff82b3de1670a3964e12ece43a56af597440202542b2b25c094902"
+
+[[doc]]
+path = "main/xmlsecurity/test_docs/documents/dn_latin_ext_greak_bmpstring.odt"
+kind = "text"
+bytes = 9388
+sha256 = "0d733fc03da12557b7072a003fdc4f0c4ace65f5713220290a45412fb3534113"
+
+[[doc]]
+path = "main/xmlsecurity/test_docs/documents/dn_multivalue_rdn.odt"
+kind = "text"
+bytes = 9272
+sha256 = "c73d1e52693ac2ec61b9f28eb68e9827afc44fbcbf66073efee5c21ff0f5048a"
+
+[[doc]]
+path = "main/xmlsecurity/test_docs/documents/dn_quoting.odt"
+kind = "text"
+bytes = 28429
+sha256 = "09da0dd6b53a3f9898205c159e29ca35faeb03eb6aebf027b86566ed2eac97cf"
+
+[[doc]]
+path = "main/xmlsecurity/test_docs/documents/dn_single_multivalue_rdn.odt"
+kind = "text"
+bytes = 9299
+sha256 = "ac475edd61c2a53b15d93490e32b2402c520e57f65cd0892ae02d2cb217827df"
+
+[[doc]]
+path = "main/xmlsecurity/test_docs/documents/dn_single_multivalue_rdn_with_quoting.odt"
+kind = "text"
+bytes = 9313
+sha256 = "c696c667e8def2dd1ed054e13020f01f338f00ec90c8d861f6b7f9e68d6ab672"
+
+[[doc]]
+path = "main/xmlsecurity/test_docs/documents/incomplete_path.odt"
+kind = "text"
+bytes = 9308
+sha256 = "8fdda0e1e8a5213fbffad32fe56841cec97e078cfc61e936d411fdcf3386d2fd"
+
+[[doc]]
+path = "main/xmlsecurity/test_docs/documents/invalid_ooo2_x_doc1.odt"
+kind = "text"
+bytes = 9550
+sha256 = "423033a18a8ccfb6be9e930fdfa3900e6f0a8dac5e8f8c3eac6ba0e868d6bafc"
+
+[[doc]]
+path = "main/xmlsecurity/test_docs/documents/invalid_ooo2_x_doc2.odt"
+kind = "text"
+bytes = 6989
+sha256 = "a49a34fb3a0356d604a55bd17566bab791e191e5c64674881e97cc9e007615ce"
+
+[[doc]]
+path = "main/xmlsecurity/test_docs/documents/invalid_ooo2_x_macro1.odt"
+kind = "text"
+bytes = 12911
+sha256 = "b8f337d6f782ac5cf50d558a73e85ca1c6ec39bc2358e992f78ada4e93273b37"
+
+[[doc]]
+path = "main/xmlsecurity/test_docs/documents/invalid_ooo2_x_macro2.odt"
+kind = "text"
+bytes = 12929
+sha256 = "4270df9dd4596ebd9b37f99fd9a1df2e615c02e9fb182242094208c987ccc503"
+
+[[doc]]
+path = "main/xmlsecurity/test_docs/documents/invalid_ooo2_x_macro3.odt"
+kind = "text"
+bytes = 13043
+sha256 = "e732da42e6c51a6465eaca7c272724c6e2822080d8dd9633425d8af0833847b1"
+
+[[doc]]
+path = "main/xmlsecurity/test_docs/documents/invalid_ooo2_x_macro4.odt"
+kind = "text"
+bytes = 13079
+sha256 = "d94ffed053d28fe86d71a8ebd5031b23cc98e44e670270d9cc3c1f13cd811b99"
+
+[[doc]]
+path = "main/xmlsecurity/test_docs/documents/invalid_ooo2_x_macro5.odt"
+kind = "text"
+bytes = 20336
+sha256 = "80d61b01a29c0da00307416754fa7cde9ffac37bd30777fe48327151a210a499"
+
+[[doc]]
+path = "main/xmlsecurity/test_docs/documents/invalid_ooo3_2_doc1.odt"
+kind = "text"
+bytes = 9200
+sha256 = "99c943509692ae0fffa604c78de2ea81551f84e0334bb12d31d1f3c57e8f3342"
+
+[[doc]]
+path = "main/xmlsecurity/test_docs/documents/invalid_ooo3_2_doc3.odt"
+kind = "text"
+bytes = 8908
+sha256 = "1c78c8a77d19926a1ea9b9d84fc4a0313c193060ea8b937dbbf2145091d6d4ae"
+
+[[doc]]
+path = "main/xmlsecurity/test_docs/documents/invalid_ooo3_2_doc4.odt"
+kind = "text"
+bytes = 8997
+sha256 = "c775185f5c67e59a03571d79aa15c92f14f5f02599a9485ef5cd22cbdd8eba1b"
+
+[[doc]]
+path = "main/xmlsecurity/test_docs/documents/invalid_ooo_3_2_doc2.odt"
+kind = "text"
+bytes = 9199
+sha256 = "c1c83012560a2acd1df3b99106729e52afe2718f713e92c8f87806b01a7030eb"
+
+[[doc]]
+path = "main/xmlsecurity/test_docs/documents/ocsp_crl.odt"
+kind = "text"
+bytes = 9444
+sha256 = "25927827a41af98e88302a1e0b528761c2194796e6fee818739583231d4bf26b"
+
+[[doc]]
+path = "main/xmlsecurity/test_docs/documents/ocsp_crl_revoked_leaf.odt"
+kind = "text"
+bytes = 9447
+sha256 = "2984a37dfa6fa1358be143573226a1bd65bafad1a4fe219ae3335f7e3d66404f"
+
+[[doc]]
+path = "main/xmlsecurity/test_docs/documents/stateOrProvinceName.odt"
+kind = "text"
+bytes = 10534
+sha256 = "e1549a4f7212fa643246302cc71d3303e3f945ea321eb984fc615be85a593fa0"
+
+[[doc]]
+path = "main/xmlsecurity/test_docs/documents/valid_no_revocation.odt"
+kind = "text"
+bytes = 9341
+sha256 = "0f1c8ec62460cd43ff734b91692a714e610879d8077ceaacb62d0c5f47888683"
+
+[[doc]]
+path = "main/xmlsecurity/test_docs/documents/valid_no_root_revocation_info.odt"
+kind = "text"
+bytes = 9349
+sha256 = "761e1da5b0bf2f23c781f7d2b1afef89e619ac2ce2b51b7256d86764b2c57d86"
+
+[[doc]]
+path = "main/xmlsecurity/test_docs/documents/valid_no_sub_ca_revocation_info.odt"
+kind = "text"
+bytes = 9352
+sha256 = "75f439726c2402657e75ab0dd3aa250585e5c949ede6bdffc76888fdd5014651"
+
+[[doc]]
+path = "main/xmlsecurity/test_docs/documents/valid_ooo2_x_doc1.odt"
+kind = "text"
+bytes = 9880
+sha256 = "158f1ecf77091c66d06d4db4ae8e80a4589f40f35428f24fd5a2bec02eaa1350"
+
+[[doc]]
+path = "main/xmlsecurity/test_docs/documents/valid_ooo2_x_doc_macro.odt"
+kind = "text"
+bytes = 12425
+sha256 = "2f98c04e753fe6c2f80b7ddb7b081b97268204d1e950501421afc2e603deac8e"
+
+[[doc]]
+path = "main/xmlsecurity/test_docs/documents/valid_ooo2_x_doc_unsigned_macro.odt"
+kind = "text"
+bytes = 10821
+sha256 = "3f1e840c001a77075c98f3f7be92e75c9d5e5c43c44c573093df70c874bb845b"
+
+[[doc]]
+path = "main/xmlsecurity/test_docs/documents/valid_ooo3_0_doc1.odt"
+kind = "text"
+bytes = 12565
+sha256 = "b7025c6bed5ebdaee6812fe4bfc7169f7ab8b4e5003fd9b89bbf2df92b208d1b"
+
+[[doc]]
+path = "main/xmlsecurity/test_docs/documents/valid_ooo3_0_doc_macro.odt"
+kind = "text"
+bytes = 15656
+sha256 = "a365653f09502f35875ba18970d35bc12d83d5fd0397f6d9673a39bf66642bb8"
+
+[[doc]]
+path = "main/xmlsecurity/test_docs/documents/valid_ooo3_0_doc_unsigned_macro.odt"
+kind = "text"
+bytes = 13975
+sha256 = "5fdf5ab87d97361edf2847b71ef39512e21aaf5040c98827476dcb3670f7b166"
+
+[[doc]]
+path = "main/xmlsecurity/test_docs/documents/valid_ooo3_2_doc1.odt"
+kind = "text"
+bytes = 12514
+sha256 = "70bd49c5bfcff02fbe69aab1a75ac5833c299c768f9f4ead0dafd469221a7044"
+
+[[doc]]
+path = "main/xmlsecurity/test_docs/documents/valid_ooo3_2_doc_macro.odt"
+kind = "text"
+bytes = 15579
+sha256 = "7777db42b58aa98d7ad80ed3a9e5b280220444f5cab7e5d94bb993edad3ea8c8"
+
+[[doc]]
+path = "main/xmlsecurity/test_docs/documents/valid_ooo3_2_doc_unsigned_macro.odt"
+kind = "text"
+bytes = 13929
+sha256 = "4c065c0794f8b135055f85de7a3655eeb9ef3cf582da5adfcb9174a4550bb190"
+
+[[doc]]
+path = "main/xmlsecurity/test_docs/test_description.odt"
+kind = "text"
+bytes = 25782
+sha256 = "d75b5867b6fa206ec0f74c75aa77fd6c2d3d817c7c17f4b0a4e8cff83ab7f7e5"
+
+[[doc]]
+path = "test/testgui/data/bvt/find.odt"
+kind = "text"
+bytes = 9905
+sha256 = "458bfba0318cff10cdaad871a3a6c7cec2075ab6bab07b70ad81837ac2cf1649"
+
+[[doc]]
+path = "test/testgui/data/bvt/macro.ods"
+kind = "sheet"
+bytes = 8648
+sha256 = "b6ece86851c53fa196ea99000ae11deec77d45028659791132392dd9b90ff3a4"
+
+[[doc]]
+path = "test/testgui/data/bvt/pdf.odt"
+kind = "text"
+bytes = 7800
+sha256 = "6eb6c7d3c2349d18af1b5432cd59217319c7d4e8d8e8bafd4a94d032fcbcac00"
+
+[[doc]]
+path = "test/testgui/data/bvt/searchFormulasValues.ods"
+kind = "sheet"
+bytes = 7934
+sha256 = "f8aa59ccee41d5dac8b0d85277996ea27c50a9d9d29428399c38ecd500f4596e"
+
+[[doc]]
+path = "test/testgui/data/bvt/slideshow.odp"
+kind = "presentation"
+bytes = 11981
+sha256 = "958510715d1b415d08e9683519539ebc7ab53a386833be74d95e747f2c1526f5"
+
+[[doc]]
+path = "test/testgui/data/bvt/sort.ods"
+kind = "sheet"
+bytes = 15746
+sha256 = "0158d90f5aa893e2a42e80c1d7f914a8b6b928c2e4979625875c4db8d357b9c5"
+
+[[doc]]
+path = "test/testgui/data/pvt/complex_100p.ppt"
+kind = "presentation"
+bytes = 1464320
+sha256 = "c388217c6748c46659282c62c72983bbaf0ce540221a46cff2ad759ff586b341"
+
+[[doc]]
+path = "test/testgui/data/pvt/complex_100p.pptx"
+kind = "presentation"
+bytes = 1341288
+sha256 = "9bfd3ff7fa21aefb815be0a5ba3fc4579e6457e7444d3971d00dc44d2f1bc73b"
+
+[[doc]]
+path = "test/testgui/data/pvt/complex_150p.odp"
+kind = "presentation"
+bytes = 1410307
+sha256 = "9703b3ba03cf15ecb42a7eb3e373d99b4737561ef1f5b89af9cd52e9fbbc537b"
+
+[[doc]]
+path = "test/testgui/data/pvt/complex_19s.ods"
+kind = "sheet"
+bytes = 2849509
+sha256 = "43a61989e6dcf4c0623de96290847a5a70d8c2cce77171270987488a0830ff2f"
+
+[[doc]]
+path = "test/testgui/data/pvt/complex_29s.xls"
+kind = "sheet"
+bytes = 2893824
+sha256 = "8c126d5aa7ecbaad69eddef3c40296a718f9eb2e9eeb2747976b4cb5242da6b5"
+
+[[doc]]
+path = "test/testgui/data/pvt/complex_29s.xlsx"
+kind = "sheet"
+bytes = 3098737
+sha256 = "2fd89c031cd5fa2049f03606f9b74b2520f25fa5438cbfd5837891a1eeac1680"
+
+[[doc]]
+path = "test/testgui/data/pvt/complex_300p.doc"
+kind = "text"
+bytes = 16906240
+sha256 = "e4b30e54219f29b1e26e667ca96941f0db8f0ed39981f3ee0ebd86e7f2285786"
+
+[[doc]]
+path = "test/testgui/data/pvt/complex_400p.docx"
+kind = "text"
+bytes = 3586228
+sha256 = "b3a19f4ad85a7b6e4e73070f0509937138debd66a49994bfad581d5e56673f79"
+
+[[doc]]
+path = "test/testgui/data/pvt/complex_800p.odt"
+kind = "text"
+bytes = 758963
+sha256 = "07c76a5ac11828005399dd4787244892ef6241211e467a61d5b409d0218488d1"
+
+[[doc]]
+path = "test/testgui/data/pvt/plain_11s.ods"
+kind = "sheet"
+bytes = 186226
+sha256 = "e5fb833597669333e1244f16990a93e475f0aabf220e11d14b4e8a719f1d1c41"
+
+[[doc]]
+path = "test/testgui/data/pvt/plain_11s.xls"
+kind = "sheet"
+bytes = 520192
+sha256 = "564d1cd413a58a7637769850e289ae99d38f033a3e544fa97a5c8ffcf5e60a58"
+
+[[doc]]
+path = "test/testgui/data/pvt/plain_11s.xlsx"
+kind = "sheet"
+bytes = 285711
+sha256 = "2a1b84b2c5c423511a4fdad7fa31d75b801787b40baada091a9b54191ee907cb"
+
+[[doc]]
+path = "test/testgui/data/pvt/plain_200p.docx"
+kind = "text"
+bytes = 242136
+sha256 = "23058488a7129ed231f2bee1eb5b2effbbbc208572dee1f465ea672588ecf0c9"
+
+[[doc]]
+path = "test/testgui/data/pvt/plain_200p.odp"
+kind = "presentation"
+bytes = 27050
+sha256 = "848be552e150e8d7b32177389b580741a32c67060bf26e01044529ea4e30a849"
+
+[[doc]]
+path = "test/testgui/data/pvt/plain_200p.odt"
+kind = "text"
+bytes = 1014198
+sha256 = "25fe2e45e776dce1443eae483dc631aa622cd8a8718e95ff8882eda7df834ef9"
+
+[[doc]]
+path = "test/testgui/data/pvt/plain_200p.ppt"
+kind = "presentation"
+bytes = 596992
+sha256 = "2b8a2f21f270fe00bf07d3c64d0602bad8044c6eebe9d1e7532e505bb4f0dce2"
+
+[[doc]]
+path = "test/testgui/data/pvt/plain_200p.pptx"
+kind = "presentation"
+bytes = 710105
+sha256 = "8d90ee9a7f5c32320e464370523a8e3ff1ff4af6c89f80e2af1d39d6fad4c733"
+
+[[doc]]
+path = "test/testgui/data/pvt/plain_50p.doc"
+kind = "text"
+bytes = 1425408
+sha256 = "8ca0c5fa83f1895f6335b0d932e3cb433fd70dd5aa277f21d1f5788af4fd0367"
+
+[[doc]]
+path = "test/testgui/data/pvt/slideshow.odp"
+kind = "presentation"
+bytes = 141592
+sha256 = "ff7b94d47167da4570577882285eb95921b3b88128cc9c3f2d13c06519cd109e"
+
+[[doc]]
+path = "test/testgui/data/sc/FFC252FFCSC_XML_Datarange0205.xls"
+kind = "sheet"
+bytes = 13824
+sha256 = "7618a61cc293e33801a4017ba8cb7638f1d9c2e4c49975a53542bd93bfce971c"
+
+[[doc]]
+path = "test/testgui/data/sc/FFC252FFCSC_XML_Datarange0235.xls"
+kind = "sheet"
+bytes = 13824
+sha256 = "1865fc79b12170d939cc36c75b3381f58a84565a815ca3acdbec7e8d19f7e1e2"
+
+[[doc]]
+path = "test/testgui/data/sc/SortOptionsIncludeFormats.ods"
+kind = "sheet"
+bytes = 10353
+sha256 = "d807dd90495cf77f3192c66e6c2b92e4b87a77fad811d5d7249ea060a6c0d51f"
+
+[[doc]]
+path = "test/testgui/data/sc/SubtotalsSampleFile.ods"
+kind = "sheet"
+bytes = 8752
+sha256 = "05b7a755973d2894661838215404264c9809eb4c77c2ba532a426d2742c2b53e"
+
+[[doc]]
+path = "test/testgui/data/sc/sample_topN3.ods"
+kind = "sheet"
+bytes = 17885
+sha256 = "b1006f80fed58683b9bb4b8cd0b31d288836b65956091509adde32a695ceafd4"
+
+[[doc]]
+path = "test/testgui/data/sc/sampledata.ods"
+kind = "sheet"
+bytes = 6678
+sha256 = "35b5d15e649c6c498210e6eb25db7f2ae5bf3d23fce811dfbd528414470dcaaf"
+
+[[doc]]
+path = "test/testgui/data/sd/AOO3.4HeaderFooter.odp"
+kind = "presentation"
+bytes = 10708
+sha256 = "9eec78afb5e83abda0fc73148e1b67d8fa81fa734e51ef37a7af19b617777cfc"
+
+[[doc]]
+path = "test/testgui/data/sd/gfdd.ppt"
+kind = "presentation"
+bytes = 13824
+sha256 = "d3ae9476f030e1149861899fa93cedfa307bdd09d0e235fa40867666b96531d9"
+
+[[doc]]
+path = "test/testgui/data/source_data01.ods"
+kind = "sheet"
+bytes = 17165
+sha256 = "3708ab1a4bcc72ca40064c1d47ab681e8a10ce82f186940b74b276b59ae0118d"
+
+[[doc]]
+path = "test/testgui/data/svt/64K_Chart1.ods"
+kind = "sheet"
+bytes = 1002171
+sha256 = "0b1fbd3e8c3d41ab7f7a635d5d5d6847d8b1ba93f1bbb612902a9c31acad87bc"
+
+[[doc]]
+path = "test/testgui/data/svt/64K_Chart2.ods"
+kind = "sheet"
+bytes = 1002171
+sha256 = "0b1fbd3e8c3d41ab7f7a635d5d5d6847d8b1ba93f1bbb612902a9c31acad87bc"
+
+[[doc]]
+path = "test/testgui/data/svt/64K_Chart3.ods"
+kind = "sheet"
+bytes = 1002171
+sha256 = "0b1fbd3e8c3d41ab7f7a635d5d5d6847d8b1ba93f1bbb612902a9c31acad87bc"
+
+[[doc]]
+path = "test/testgui/data/svt/64K_Chart4.ods"
+kind = "sheet"
+bytes = 1002171
+sha256 = "0b1fbd3e8c3d41ab7f7a635d5d5d6847d8b1ba93f1bbb612902a9c31acad87bc"
+
+[[doc]]
+path = "test/testgui/data/svt/64K_Chart5.ods"
+kind = "sheet"
+bytes = 1002171
+sha256 = "0b1fbd3e8c3d41ab7f7a635d5d5d6847d8b1ba93f1bbb612902a9c31acad87bc"
+
+[[doc]]
+path = "test/testgui/data/svt/64K_Chart6.ods"
+kind = "sheet"
+bytes = 1002171
+sha256 = "0b1fbd3e8c3d41ab7f7a635d5d5d6847d8b1ba93f1bbb612902a9c31acad87bc"
+
+[[doc]]
+path = "test/testgui/data/svt/DarkBlue.otp"
+kind = "presentation"
+bytes = 352393
+sha256 = "e5ab28ea2152d1de64505d3181ae205957ee31b8dd3210e76e6c150056a15768"
+
+[[doc]]
+path = "test/testgui/data/svt/OlEinODP.odp"
+kind = "presentation"
+bytes = 29068
+sha256 = "6ced1c400f7954c624e3cc9309936639eddf42175511c9ac7d1b244de335527b"
+
+[[doc]]
+path = "test/testgui/data/svt/howtouse.odt"
+kind = "text"
+bytes = 33848
+sha256 = "731a4cb5f57e45652ed0bbe1318ef6d2d85a902d9217a105321be9b8f5a49181"
+
+[[doc]]
+path = "test/testgui/data/svt/sickness_self-certification_meory issue.odt"
+kind = "text"
+bytes = 14845
+sha256 = "e8829e5dffbede4e42bd114c2a12ae8607e0451bdcd3df727fc98124a952bb23"
+
+[[doc]]
+path = "test/testgui/data/svt/swdesign.odt"
+kind = "text"
+bytes = 8276
+sha256 = "c710a7f100cf1d78bb713692b307b493d2139b62784feccd4e796600082ccaed"
+
+[[doc]]
+path = "test/testuno/data/FilterTest.xls"
+kind = "sheet"
+bytes = 19968
+sha256 = "9220d11cbd1234390c9ca7057f2ba6c6e98ed0341e7ea479b96ae47bb3a50735"
+
+[[doc]]
+path = "test/testuno/data/api/i18n/Iterator.sxw"
+kind = "text"
+bytes = 5627
+sha256 = "8f1f09a9393e4038ef3736ef2ae0cbb1cecf02621cd2ee206520aad3ec514e21"
+
+[[doc]]
+path = "test/testuno/data/uno/sc/cell/TestDeleteContents.ods"
+kind = "sheet"
+bytes = 10526
+sha256 = "3a22397fc2e2cc68236d6078f717a75ca17c7c5a9cb4bd99d03cdba7c5179ec0"
+
+[[doc]]
+path = "test/testuno/data/uno/sc/fvt/Basic Line as variable and Line Input.ods"
+kind = "sheet"
+bytes = 9547
+sha256 = "67429cd280d11fef5e7d03d8d6cf4f7c3c25e774aa418383cacc83d72c1120c7"
+
+[[doc]]
+path = "test/testuno/data/uno/sc/fvt/DGET on formulas.ods"
+kind = "sheet"
+bytes = 8915
+sha256 = "ac5c4074bfa00baedf26787e09e46a10c2ef9402a3c0cad0f419ae68db3f3409"
+
+[[doc]]
+path = "test/testuno/data/uno/sc/fvt/FormulaTest1.ods"
+kind = "sheet"
+bytes = 16544
+sha256 = "6566c8269ba381126688a907143f0820b8377509539126fbf8bad8cec2edd1b8"
+
+[[doc]]
+path = "test/testuno/data/uno/sc/fvt/StarBasicCLng.ods"
+kind = "sheet"
+bytes = 9463
+sha256 = "32610650c005c4b61ca938c34951d147733bf43d5ef7ced0477606078c04edd3"
+
+[[doc]]
+path = "test/testuno/data/uno/sc/fvt/StarBasicTab.ods"
+kind = "sheet"
+bytes = 9851
+sha256 = "5f7ee944f4a8582d044a1b896f50535549e022ebb2b42fce16dae4fee901f198"
+
+[[doc]]
+path = "test/testuno/data/uno/sc/fvt/StarBasicYearMonthDateHourMinuteSecondTests.ods"
+kind = "sheet"
+bytes = 10906
+sha256 = "67ec5ffb75814091910b40a53740e0a8a7ab6ed5de9fd651e11228f09b128082"
+
+[[doc]]
+path = "test/testuno/data/uno/sc/fvt/comment-in-single-line-if-then-else.ods"
+kind = "sheet"
+bytes = 9580
+sha256 = "bc249c694e36ab9ff75b19e0aaeb22153e9d69e638f0112fe60843ae637d19ba"
+
+[[doc]]
+path = "test/testuno/data/uno/sw/CheckCrossReferences.odt"
+kind = "text"
+bytes = 11628
+sha256 = "ca37bc3e9a7d5ae340bca41d1c403af4aef7566c0e939338122034cec866aa93"
+
+[[doc]]
+path = "test/testuno/data/uno/sw/CheckFlies.odt"
+kind = "text"
+bytes = 65022
+sha256 = "ba39483b3be948075920c84137500b8755e8cedef6d1c271b254643e26d12eea"
+
+[[doc]]
+path = "test/testuno/data/uno/sw/DocumentTest.odt"
+kind = "text"
+bytes = 7826
+sha256 = "1ca9305a99c5e02aec199b05398bc172b20fe50254de896f8d3f468c4b581a7f"
+
+[[doc]]
+path = "test/testuno/data/uno/sw/DocumentTest.ott"
+kind = "text"
+bytes = 8680
+sha256 = "e9d216a6c675fa7fc2d9c4a2ca3a800efa0ea7eea8f71cce344858d3371f0a79"
+
+[[doc]]
+path = "test/testuno/data/uno/sw/field/PageCountField.doc"
+kind = "text"
+bytes = 25088
+sha256 = "ce46be732ad4ec90fb38a9f1fa8f676d7211f8ee52b1c4ba2eae9d28cf35cd75"
+
+[[doc]]
+path = "test/testuno/data/uno/sw/field/PageCountField.odt"
+kind = "text"
+bytes = 8068
+sha256 = "12a3769f24a55998acef2b34e0aa2f331805695260325b793c14cc301396f544"
+
+[[doc]]
+path = "test/testuno/data/uno/sw/field/PageNumberFieldTest.doc"
+kind = "text"
+bytes = 26624
+sha256 = "cd05326a69fc1ff5b88ff3916e7c4c3cc61e62bbc8305755442b4b925e586b5a"
+
+[[doc]]
+path = "test/testuno/data/uno/sw/field/PageNumberFieldTest.odt"
+kind = "text"
+bytes = 8074
+sha256 = "0a11ae026ed1eb6a785fb3d51cd7f3e2bdb1c7067610d939795b3f067085f6ad"
+
+[[doc]]
+path = "test/testuno/data/uno/sw/field/SubjectField.odt"
+kind = "text"
+bytes = 8114
+sha256 = "0ae0e309867f559a4b767a9a466d292bf3df93b22bec274af8b15095872fd41f"
+
+[[doc]]
+path = "test/testuno/data/uno/sw/field/Test_Sample.doc"
+kind = "text"
+bytes = 24064
+sha256 = "7e52f851c73cc6c49be792a201d2a3deb01b41703015f3899f37287b64a68290"
+
+[[doc]]
+path = "test/testuno/data/uno/sw/field/Test_Sample.odt"
+kind = "text"
+bytes = 8792
+sha256 = "33ab8df7aac074e4c3fb4a15261454174bea8882fd35ee1ea34ef1af5ef095fd"

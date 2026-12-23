@@ -1,0 +1,43 @@
+{
+ "sheets": [
+  {
+   "cells": [
+    {
+     "cell": "A1",
+     "text": "TestID",
+     "type": "text"
+    },
+    {
+     "cell": "B1",
+     "text": "TestOK",
+     "type": "text"
+    },
+    {
+     "cell": "A2",
+     "text": "Test single quote comment",
+     "type": "text"
+    },
+    {
+     "cell": "B2",
+     "error": 519,
+     "formula": "=TESTSINGLEQUOTECOMMENT() = 1",
+     "text": "#VALUE!",
+     "type": "formula"
+    },
+    {
+     "cell": "A3",
+     "text": "Test REM comment",
+     "type": "text"
+    },
+    {
+     "cell": "B3",
+     "error": 519,
+     "formula": "=TESTREMCOMMENT() = 1",
+     "text": "#VALUE!",
+     "type": "formula"
+    }
+   ],
+   "name": "Sheet1"
+  }
+ ]
+}

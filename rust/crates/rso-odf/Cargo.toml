@@ -1,0 +1,26 @@
+[package]
+name = "rso-odf"
+description = "ODF XML read and write, keeping unknown elements and attributes."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[package.metadata.rso]
+layer = 2
+ported-from = ["main/xmloff", "main/sw/source/filter/xml", "main/sc/source/filter/xml"]
+same-layer = ["rso-odf-package"]
+
+[dependencies]
+rso-model-core.workspace = true
+rso-model-text.workspace = true
+rso-odf-package.workspace = true
+quick-xml.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+toml.workspace = true
+
+[lints]
+workspace = true

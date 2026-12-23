@@ -1,0 +1,37 @@
+﻿AccessibilityWorkBench
+A test tool for the UNO Accessibility API
+Andre Fischer, last changed on March 1st 2002
+Additional changes: dvo, March 8th, 2002
+Introduction
+The AccessibilityWorkBench or AWB is evolving from a small hack just for testing the Draw/Impress UAA implementation into, well, a larger hack for all applications.  Its main intention has  been to monitor a single document and display a static view both of the UAA tree structure of its content and a graphical representation of the objects in the tree.  The latter allows the verification of correct bounding boxes and colors.  I have started only recently to include dynamic behavior to reflect changes in the monitored document.
+The test tool is written completely in JAVA and uses the UNO Accessibility API, not the Java Accessibility API.  At startup it connects to a running StarOffice and shows in the tree view on the left side of the GUI one entry for every currently open document. It is additionally possible to load a document and display its contents. Once the test tool monitors the Office for new documents that will not be necessary anymore.
+Invocation
+Call the Java runtime application and pass the class name AccessibilityWorkBench, so that Java knows where it finds the main function.  You have to specify where to find the Java runtime library and the StarOffice Java libraries.  Use the -classpath option or set the enivronment variable CLASSPATH accordingly.  See the Makefile for an example.  AWB uses the port number 5678 as a default.  It can be changed by using the -p option.  The URL of the document that is loaded by clicking on the Load button has to be specified with the -f option.  Again, see the Makefile for an example.  The office has to be started like soffice "-accept=socket,host=localhost,port=5678;urp;" where 5678 has to be replaced with the actual port number.  If all goes well, AWB prints something like “connected successfully” in its text area.
+Displaying the UAA tree
+After a successful connection with a running StarOffice, the tree view shows a list of currently open documents.  Opening the tree structure allows you to view the lower levels of the UAA tree.  You can collapse and expand the tree view at will.  When pressing the 'Shapes' button, the AWB will expand all nodes that have one of the new StarOffice roles (ids >= 100).  Each node that represents one accessible object has a set of leafs as children that display selected information retrieved from the supported accessibility interfaces.  This has to be expanded to cover all interfaces.
+Implementation
+The AWB consists of the following files/classes:
+AccessibilityWorkBench keeps it all together.  Implementation of the GUI.
+AccessibleObject is used to store the information that is painted on the Canvas.  Objects are instantiated by an AccessibilityTree.
+AccessibleTreeCellRenderer is the first try in replacing the default cell renderer.  There is a first and incomplete implementation to draw recently changed nodes highlighted.
+AccessibilityTree displays the tree structure.
+Canvas displays the graphical representation of accessibility objects.
+InformationWriter is a collection of mostly unused methods for collecting and printing information about various UNO classes.
+MessageInterface is an interface that gives access to the message area of the GUI.  The instance of AccessibilityWorkBench is passed as implementor of MessageInterface to those objects that want to output short messages.
+OfficeConnection encapsulates the connection with StarOffice.
+Print is an interface that gives access to the text area of the GUI.  The instance of AccessibilityWorkBench is passed as implementor of Print to those objects that want to output text into that area.
+SimpleOffice contains a collection of convenience functions to derive certain objects from the connected Office.
+AccessibleTreeModel implements the tree data model, which is displayed by the AccessibleTree. It uses NodeHandler implementations to map between the UNO Accessibility objects and the user-visible tree structure. As the AccessibleTreeModel manages the data objects, it also keeps the Canvas up-to-date.
+Overview
+AccessibilityWorkBench.Layout creates the widgets of the GUI and arranges them. The most important are the tree view that is implemented by AccessibilityTree and the graphical representation implemented by Canvas.
+The AccessibleTreeModel bridges between the AccessibilityTree and the UNO Accessibility API by use of so-called NodeHandlers. In order to change this representation, or to add features or supported interfaces, the NodeHandlers should be changes, or additional NodeHandlers should be created.
+Modifications of the graphical representation have to be made in Canvas and AccessibleObject.  To cope with the fact, that at the moment not all objects use the same coordinate system for specifying bounding boxes, the canvas scales itself so that all objects fit onto it.  The AWB uses foreground and background colors exported by the XAccessibleExtendedComponent interface to draw the objects.  Objects with children are drawn only as a border.  Leafs of the tree are filled with the background color.  Name and description are also drawn onto the canvas.
+Graphical Representation of accessible objects
+The graphical representation of accessible objects is handled in class AccessibleObject.
+Tree Representation of Accessible Objects
+The tree representation of accessible objects is handles by the AccessibleTreeModel. Each node in the tree model is either an instance of AccTreeNode, or is a leaf node of any other type. In the former case, the tree model queries AccTreeNode about its children, thus forming the tree structure. In the latter case, arbitrary objects as tree nodes, the tree model does not process this node in any way, but only passes it on to the inquirer, usually the AccessibleTree. 
+The AccTreeNode determines its children through instances of the NodeHandler class, which can be registered with AccTreeNode.addNodeHandler(). Several NodeHandler implementations for most UNO accessibility have been provided already. E.g., AccessibleContextHandler and AccessibleTreeHandler provide the basic tree implementation, and can be used as references for own implementations.
+While NodeHandlers can be explicitly assigned to certain AccTreeNodes, they are almost always assigned based on the type or supported UNO interfaces of the AccTreeNode's data object. To facilitate this, the AccessibilityTreeModel.addDefaultHandlers() method adds a number of default handlers to a node. Additional default handlers can be registered in the static initializer following the AccessibilityTreeModel.aDefaultHandlers variable.
+The AccessibleTreeModel has been written explicitly to stored as little information as possible. Queries to AccessibleTreeModel should always query the underlying UNO Accessibility objects in order to provide up-to-date information.
+Notifications and Events
+The AccessibleTreeModel registers with all objects supporting XAccessibleEventBroadcaster. Currently only child events are properly handled; all others receive a default treatment. Additional event handling may be added in the AccessibleTreeModel.notifyEvent() method.

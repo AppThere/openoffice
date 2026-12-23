@@ -1,0 +1,8784 @@
+{
+ "sheets": [
+  {
+   "cells": [
+    {
+     "cell": "A1",
+     "text": "A",
+     "type": "text"
+    },
+    {
+     "cell": "B1",
+     "text": "B",
+     "type": "text"
+    },
+    {
+     "cell": "C1",
+     "text": "C",
+     "type": "text"
+    },
+    {
+     "cell": "D1",
+     "text": "D",
+     "type": "text"
+    },
+    {
+     "cell": "E1",
+     "text": "E",
+     "type": "text"
+    },
+    {
+     "cell": "A2",
+     "text": "Item1",
+     "type": "text"
+    },
+    {
+     "cell": "B2",
+     "text": "5",
+     "type": "value",
+     "value": "5.0"
+    },
+    {
+     "cell": "C2",
+     "error": 0,
+     "formula": "=251-B2",
+     "text": "246",
+     "type": "formula",
+     "value": "246.0"
+    },
+    {
+     "cell": "D2",
+     "error": 0,
+     "formula": "=FLOOR(B2/10;1;1)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "E2",
+     "error": 0,
+     "formula": "=FLOOR(C2/10;1;1)",
+     "text": "24",
+     "type": "formula",
+     "value": "24.0"
+    },
+    {
+     "cell": "A3",
+     "text": "Item10",
+     "type": "text"
+    },
+    {
+     "cell": "B3",
+     "text": "5",
+     "type": "value",
+     "value": "5.0"
+    },
+    {
+     "cell": "C3",
+     "error": 0,
+     "formula": "=251-B3",
+     "text": "246",
+     "type": "formula",
+     "value": "246.0"
+    },
+    {
+     "cell": "D3",
+     "error": 0,
+     "formula": "=FLOOR(B3/10;1;1)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "E3",
+     "error": 0,
+     "formula": "=FLOOR(C3/10;1;1)",
+     "text": "24",
+     "type": "formula",
+     "value": "24.0"
+    },
+    {
+     "cell": "A4",
+     "text": "Item11",
+     "type": "text"
+    },
+    {
+     "cell": "B4",
+     "text": "5",
+     "type": "value",
+     "value": "5.0"
+    },
+    {
+     "cell": "C4",
+     "error": 0,
+     "formula": "=251-B4",
+     "text": "246",
+     "type": "formula",
+     "value": "246.0"
+    },
+    {
+     "cell": "D4",
+     "error": 0,
+     "formula": "=FLOOR(B4/10;1;1)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "E4",
+     "error": 0,
+     "formula": "=FLOOR(C4/10;1;1)",
+     "text": "24",
+     "type": "formula",
+     "value": "24.0"
+    },
+    {
+     "cell": "A5",
+     "text": "Item12",
+     "type": "text"
+    },
+    {
+     "cell": "B5",
+     "text": "5",
+     "type": "value",
+     "value": "5.0"
+    },
+    {
+     "cell": "C5",
+     "error": 0,
+     "formula": "=251-B5",
+     "text": "246",
+     "type": "formula",
+     "value": "246.0"
+    },
+    {
+     "cell": "D5",
+     "error": 0,
+     "formula": "=FLOOR(B5/10;1;1)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "E5",
+     "error": 0,
+     "formula": "=FLOOR(C5/10;1;1)",
+     "text": "24",
+     "type": "formula",
+     "value": "24.0"
+    },
+    {
+     "cell": "A6",
+     "text": "Item13",
+     "type": "text"
+    },
+    {
+     "cell": "B6",
+     "text": "5",
+     "type": "value",
+     "value": "5.0"
+    },
+    {
+     "cell": "C6",
+     "error": 0,
+     "formula": "=251-B6",
+     "text": "246",
+     "type": "formula",
+     "value": "246.0"
+    },
+    {
+     "cell": "D6",
+     "error": 0,
+     "formula": "=FLOOR(B6/10;1;1)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "E6",
+     "error": 0,
+     "formula": "=FLOOR(C6/10;1;1)",
+     "text": "24",
+     "type": "formula",
+     "value": "24.0"
+    },
+    {
+     "cell": "A7",
+     "text": "Item14",
+     "type": "text"
+    },
+    {
+     "cell": "B7",
+     "text": "5",
+     "type": "value",
+     "value": "5.0"
+    },
+    {
+     "cell": "C7",
+     "error": 0,
+     "formula": "=251-B7",
+     "text": "246",
+     "type": "formula",
+     "value": "246.0"
+    },
+    {
+     "cell": "D7",
+     "error": 0,
+     "formula": "=FLOOR(B7/10;1;1)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "E7",
+     "error": 0,
+     "formula": "=FLOOR(C7/10;1;1)",
+     "text": "24",
+     "type": "formula",
+     "value": "24.0"
+    },
+    {
+     "cell": "A8",
+     "text": "Item15",
+     "type": "text"
+    },
+    {
+     "cell": "B8",
+     "text": "5",
+     "type": "value",
+     "value": "5.0"
+    },
+    {
+     "cell": "C8",
+     "error": 0,
+     "formula": "=251-B8",
+     "text": "246",
+     "type": "formula",
+     "value": "246.0"
+    },
+    {
+     "cell": "D8",
+     "error": 0,
+     "formula": "=FLOOR(B8/10;1;1)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "E8",
+     "error": 0,
+     "formula": "=FLOOR(C8/10;1;1)",
+     "text": "24",
+     "type": "formula",
+     "value": "24.0"
+    },
+    {
+     "cell": "A9",
+     "text": "Item2",
+     "type": "text"
+    },
+    {
+     "cell": "B9",
+     "text": "5",
+     "type": "value",
+     "value": "5.0"
+    },
+    {
+     "cell": "C9",
+     "error": 0,
+     "formula": "=251-B9",
+     "text": "246",
+     "type": "formula",
+     "value": "246.0"
+    },
+    {
+     "cell": "D9",
+     "error": 0,
+     "formula": "=FLOOR(B9/10;1;1)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "E9",
+     "error": 0,
+     "formula": "=FLOOR(C9/10;1;1)",
+     "text": "24",
+     "type": "formula",
+     "value": "24.0"
+    },
+    {
+     "cell": "A10",
+     "text": "Item3",
+     "type": "text"
+    },
+    {
+     "cell": "B10",
+     "text": "5",
+     "type": "value",
+     "value": "5.0"
+    },
+    {
+     "cell": "C10",
+     "error": 0,
+     "formula": "=251-B10",
+     "text": "246",
+     "type": "formula",
+     "value": "246.0"
+    },
+    {
+     "cell": "D10",
+     "error": 0,
+     "formula": "=FLOOR(B10/10;1;1)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "E10",
+     "error": 0,
+     "formula": "=FLOOR(C10/10;1;1)",
+     "text": "24",
+     "type": "formula",
+     "value": "24.0"
+    },
+    {
+     "cell": "A11",
+     "text": "Item4",
+     "type": "text"
+    },
+    {
+     "cell": "B11",
+     "text": "5",
+     "type": "value",
+     "value": "5.0"
+    },
+    {
+     "cell": "C11",
+     "error": 0,
+     "formula": "=251-B11",
+     "text": "246",
+     "type": "formula",
+     "value": "246.0"
+    },
+    {
+     "cell": "D11",
+     "error": 0,
+     "formula": "=FLOOR(B11/10;1;1)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "E11",
+     "error": 0,
+     "formula": "=FLOOR(C11/10;1;1)",
+     "text": "24",
+     "type": "formula",
+     "value": "24.0"
+    },
+    {
+     "cell": "A12",
+     "text": "Item5",
+     "type": "text"
+    },
+    {
+     "cell": "B12",
+     "text": "5",
+     "type": "value",
+     "value": "5.0"
+    },
+    {
+     "cell": "C12",
+     "error": 0,
+     "formula": "=251-B12",
+     "text": "246",
+     "type": "formula",
+     "value": "246.0"
+    },
+    {
+     "cell": "D12",
+     "error": 0,
+     "formula": "=FLOOR(B12/10;1;1)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "E12",
+     "error": 0,
+     "formula": "=FLOOR(C12/10;1;1)",
+     "text": "24",
+     "type": "formula",
+     "value": "24.0"
+    },
+    {
+     "cell": "A13",
+     "text": "Item6",
+     "type": "text"
+    },
+    {
+     "cell": "B13",
+     "text": "5",
+     "type": "value",
+     "value": "5.0"
+    },
+    {
+     "cell": "C13",
+     "error": 0,
+     "formula": "=251-B13",
+     "text": "246",
+     "type": "formula",
+     "value": "246.0"
+    },
+    {
+     "cell": "D13",
+     "error": 0,
+     "formula": "=FLOOR(B13/10;1;1)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "E13",
+     "error": 0,
+     "formula": "=FLOOR(C13/10;1;1)",
+     "text": "24",
+     "type": "formula",
+     "value": "24.0"
+    },
+    {
+     "cell": "A14",
+     "text": "Item7",
+     "type": "text"
+    },
+    {
+     "cell": "B14",
+     "text": "5",
+     "type": "value",
+     "value": "5.0"
+    },
+    {
+     "cell": "C14",
+     "error": 0,
+     "formula": "=251-B14",
+     "text": "246",
+     "type": "formula",
+     "value": "246.0"
+    },
+    {
+     "cell": "D14",
+     "error": 0,
+     "formula": "=FLOOR(B14/10;1;1)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "E14",
+     "error": 0,
+     "formula": "=FLOOR(C14/10;1;1)",
+     "text": "24",
+     "type": "formula",
+     "value": "24.0"
+    },
+    {
+     "cell": "A15",
+     "text": "Item8",
+     "type": "text"
+    },
+    {
+     "cell": "B15",
+     "text": "5",
+     "type": "value",
+     "value": "5.0"
+    },
+    {
+     "cell": "C15",
+     "error": 0,
+     "formula": "=251-B15",
+     "text": "246",
+     "type": "formula",
+     "value": "246.0"
+    },
+    {
+     "cell": "D15",
+     "error": 0,
+     "formula": "=FLOOR(B15/10;1;1)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "E15",
+     "error": 0,
+     "formula": "=FLOOR(C15/10;1;1)",
+     "text": "24",
+     "type": "formula",
+     "value": "24.0"
+    },
+    {
+     "cell": "A16",
+     "text": "Item9",
+     "type": "text"
+    },
+    {
+     "cell": "B16",
+     "text": "5",
+     "type": "value",
+     "value": "5.0"
+    },
+    {
+     "cell": "C16",
+     "error": 0,
+     "formula": "=251-B16",
+     "text": "246",
+     "type": "formula",
+     "value": "246.0"
+    },
+    {
+     "cell": "D16",
+     "error": 0,
+     "formula": "=FLOOR(B16/10;1;1)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "E16",
+     "error": 0,
+     "formula": "=FLOOR(C16/10;1;1)",
+     "text": "24",
+     "type": "formula",
+     "value": "24.0"
+    },
+    {
+     "cell": "A17",
+     "text": "Item16",
+     "type": "text"
+    },
+    {
+     "cell": "B17",
+     "text": "16",
+     "type": "value",
+     "value": "16.0"
+    },
+    {
+     "cell": "C17",
+     "error": 0,
+     "formula": "=251-B17",
+     "text": "235",
+     "type": "formula",
+     "value": "235.0"
+    },
+    {
+     "cell": "D17",
+     "error": 0,
+     "formula": "=FLOOR(B17/10;1;1)",
+     "text": "1",
+     "type": "formula",
+     "value": "1.0"
+    },
+    {
+     "cell": "E17",
+     "error": 0,
+     "formula": "=FLOOR(C17/10;1;1)",
+     "text": "23",
+     "type": "formula",
+     "value": "23.0"
+    },
+    {
+     "cell": "A18",
+     "text": "Item17",
+     "type": "text"
+    },
+    {
+     "cell": "B18",
+     "text": "17",
+     "type": "value",
+     "value": "17.0"
+    },
+    {
+     "cell": "C18",
+     "error": 0,
+     "formula": "=251-B18",
+     "text": "234",
+     "type": "formula",
+     "value": "234.0"
+    },
+    {
+     "cell": "D18",
+     "error": 0,
+     "formula": "=FLOOR(B18/10;1;1)",
+     "text": "1",
+     "type": "formula",
+     "value": "1.0"
+    },
+    {
+     "cell": "E18",
+     "error": 0,
+     "formula": "=FLOOR(C18/10;1;1)",
+     "text": "23",
+     "type": "formula",
+     "value": "23.0"
+    },
+    {
+     "cell": "A19",
+     "text": "Item18",
+     "type": "text"
+    },
+    {
+     "cell": "B19",
+     "text": "18",
+     "type": "value",
+     "value": "18.0"
+    },
+    {
+     "cell": "C19",
+     "error": 0,
+     "formula": "=251-B19",
+     "text": "233",
+     "type": "formula",
+     "value": "233.0"
+    },
+    {
+     "cell": "D19",
+     "error": 0,
+     "formula": "=FLOOR(B19/10;1;1)",
+     "text": "1",
+     "type": "formula",
+     "value": "1.0"
+    },
+    {
+     "cell": "E19",
+     "error": 0,
+     "formula": "=FLOOR(C19/10;1;1)",
+     "text": "23",
+     "type": "formula",
+     "value": "23.0"
+    },
+    {
+     "cell": "A20",
+     "text": "Item19",
+     "type": "text"
+    },
+    {
+     "cell": "B20",
+     "text": "19",
+     "type": "value",
+     "value": "19.0"
+    },
+    {
+     "cell": "C20",
+     "error": 0,
+     "formula": "=251-B20",
+     "text": "232",
+     "type": "formula",
+     "value": "232.0"
+    },
+    {
+     "cell": "D20",
+     "error": 0,
+     "formula": "=FLOOR(B20/10;1;1)",
+     "text": "1",
+     "type": "formula",
+     "value": "1.0"
+    },
+    {
+     "cell": "E20",
+     "error": 0,
+     "formula": "=FLOOR(C20/10;1;1)",
+     "text": "23",
+     "type": "formula",
+     "value": "23.0"
+    },
+    {
+     "cell": "A21",
+     "text": "Item20",
+     "type": "text"
+    },
+    {
+     "cell": "B21",
+     "text": "20",
+     "type": "value",
+     "value": "20.0"
+    },
+    {
+     "cell": "C21",
+     "error": 0,
+     "formula": "=251-B21",
+     "text": "231",
+     "type": "formula",
+     "value": "231.0"
+    },
+    {
+     "cell": "D21",
+     "error": 0,
+     "formula": "=FLOOR(B21/10;1;1)",
+     "text": "2",
+     "type": "formula",
+     "value": "2.0"
+    },
+    {
+     "cell": "E21",
+     "error": 0,
+     "formula": "=FLOOR(C21/10;1;1)",
+     "text": "23",
+     "type": "formula",
+     "value": "23.0"
+    },
+    {
+     "cell": "A22",
+     "text": "Item21",
+     "type": "text"
+    },
+    {
+     "cell": "B22",
+     "text": "21",
+     "type": "value",
+     "value": "21.0"
+    },
+    {
+     "cell": "C22",
+     "error": 0,
+     "formula": "=251-B22",
+     "text": "230",
+     "type": "formula",
+     "value": "230.0"
+    },
+    {
+     "cell": "D22",
+     "error": 0,
+     "formula": "=FLOOR(B22/10;1;1)",
+     "text": "2",
+     "type": "formula",
+     "value": "2.0"
+    },
+    {
+     "cell": "E22",
+     "error": 0,
+     "formula": "=FLOOR(C22/10;1;1)",
+     "text": "23",
+     "type": "formula",
+     "value": "23.0"
+    },
+    {
+     "cell": "A23",
+     "text": "Item22",
+     "type": "text"
+    },
+    {
+     "cell": "B23",
+     "text": "22",
+     "type": "value",
+     "value": "22.0"
+    },
+    {
+     "cell": "C23",
+     "error": 0,
+     "formula": "=251-B23",
+     "text": "229",
+     "type": "formula",
+     "value": "229.0"
+    },
+    {
+     "cell": "D23",
+     "error": 0,
+     "formula": "=FLOOR(B23/10;1;1)",
+     "text": "2",
+     "type": "formula",
+     "value": "2.0"
+    },
+    {
+     "cell": "E23",
+     "error": 0,
+     "formula": "=FLOOR(C23/10;1;1)",
+     "text": "22",
+     "type": "formula",
+     "value": "22.0"
+    },
+    {
+     "cell": "A24",
+     "text": "Item23",
+     "type": "text"
+    },
+    {
+     "cell": "B24",
+     "text": "23",
+     "type": "value",
+     "value": "23.0"
+    },
+    {
+     "cell": "C24",
+     "error": 0,
+     "formula": "=251-B24",
+     "text": "228",
+     "type": "formula",
+     "value": "228.0"
+    },
+    {
+     "cell": "D24",
+     "error": 0,
+     "formula": "=FLOOR(B24/10;1;1)",
+     "text": "2",
+     "type": "formula",
+     "value": "2.0"
+    },
+    {
+     "cell": "E24",
+     "error": 0,
+     "formula": "=FLOOR(C24/10;1;1)",
+     "text": "22",
+     "type": "formula",
+     "value": "22.0"
+    },
+    {
+     "cell": "A25",
+     "text": "Item24",
+     "type": "text"
+    },
+    {
+     "cell": "B25",
+     "text": "24",
+     "type": "value",
+     "value": "24.0"
+    },
+    {
+     "cell": "C25",
+     "error": 0,
+     "formula": "=251-B25",
+     "text": "227",
+     "type": "formula",
+     "value": "227.0"
+    },
+    {
+     "cell": "D25",
+     "error": 0,
+     "formula": "=FLOOR(B25/10;1;1)",
+     "text": "2",
+     "type": "formula",
+     "value": "2.0"
+    },
+    {
+     "cell": "E25",
+     "error": 0,
+     "formula": "=FLOOR(C25/10;1;1)",
+     "text": "22",
+     "type": "formula",
+     "value": "22.0"
+    },
+    {
+     "cell": "A26",
+     "text": "Item25",
+     "type": "text"
+    },
+    {
+     "cell": "B26",
+     "text": "25",
+     "type": "value",
+     "value": "25.0"
+    },
+    {
+     "cell": "C26",
+     "error": 0,
+     "formula": "=251-B26",
+     "text": "226",
+     "type": "formula",
+     "value": "226.0"
+    },
+    {
+     "cell": "D26",
+     "error": 0,
+     "formula": "=FLOOR(B26/10;1;1)",
+     "text": "2",
+     "type": "formula",
+     "value": "2.0"
+    },
+    {
+     "cell": "E26",
+     "error": 0,
+     "formula": "=FLOOR(C26/10;1;1)",
+     "text": "22",
+     "type": "formula",
+     "value": "22.0"
+    },
+    {
+     "cell": "A27",
+     "text": "Item26",
+     "type": "text"
+    },
+    {
+     "cell": "B27",
+     "text": "26",
+     "type": "value",
+     "value": "26.0"
+    },
+    {
+     "cell": "C27",
+     "error": 0,
+     "formula": "=251-B27",
+     "text": "225",
+     "type": "formula",
+     "value": "225.0"
+    },
+    {
+     "cell": "D27",
+     "error": 0,
+     "formula": "=FLOOR(B27/10;1;1)",
+     "text": "2",
+     "type": "formula",
+     "value": "2.0"
+    },
+    {
+     "cell": "E27",
+     "error": 0,
+     "formula": "=FLOOR(C27/10;1;1)",
+     "text": "22",
+     "type": "formula",
+     "value": "22.0"
+    },
+    {
+     "cell": "A28",
+     "text": "Item27",
+     "type": "text"
+    },
+    {
+     "cell": "B28",
+     "text": "27",
+     "type": "value",
+     "value": "27.0"
+    },
+    {
+     "cell": "C28",
+     "error": 0,
+     "formula": "=251-B28",
+     "text": "224",
+     "type": "formula",
+     "value": "224.0"
+    },
+    {
+     "cell": "D28",
+     "error": 0,
+     "formula": "=FLOOR(B28/10;1;1)",
+     "text": "2",
+     "type": "formula",
+     "value": "2.0"
+    },
+    {
+     "cell": "E28",
+     "error": 0,
+     "formula": "=FLOOR(C28/10;1;1)",
+     "text": "22",
+     "type": "formula",
+     "value": "22.0"
+    },
+    {
+     "cell": "A29",
+     "text": "Item28",
+     "type": "text"
+    },
+    {
+     "cell": "B29",
+     "text": "28",
+     "type": "value",
+     "value": "28.0"
+    },
+    {
+     "cell": "C29",
+     "error": 0,
+     "formula": "=251-B29",
+     "text": "223",
+     "type": "formula",
+     "value": "223.0"
+    },
+    {
+     "cell": "D29",
+     "error": 0,
+     "formula": "=FLOOR(B29/10;1;1)",
+     "text": "2",
+     "type": "formula",
+     "value": "2.0"
+    },
+    {
+     "cell": "E29",
+     "error": 0,
+     "formula": "=FLOOR(C29/10;1;1)",
+     "text": "22",
+     "type": "formula",
+     "value": "22.0"
+    },
+    {
+     "cell": "A30",
+     "text": "Item29",
+     "type": "text"
+    },
+    {
+     "cell": "B30",
+     "text": "29",
+     "type": "value",
+     "value": "29.0"
+    },
+    {
+     "cell": "C30",
+     "error": 0,
+     "formula": "=251-B30",
+     "text": "222",
+     "type": "formula",
+     "value": "222.0"
+    },
+    {
+     "cell": "D30",
+     "error": 0,
+     "formula": "=FLOOR(B30/10;1;1)",
+     "text": "2",
+     "type": "formula",
+     "value": "2.0"
+    },
+    {
+     "cell": "E30",
+     "error": 0,
+     "formula": "=FLOOR(C30/10;1;1)",
+     "text": "22",
+     "type": "formula",
+     "value": "22.0"
+    },
+    {
+     "cell": "A31",
+     "text": "Item30",
+     "type": "text"
+    },
+    {
+     "cell": "B31",
+     "text": "30",
+     "type": "value",
+     "value": "30.0"
+    },
+    {
+     "cell": "C31",
+     "error": 0,
+     "formula": "=251-B31",
+     "text": "221",
+     "type": "formula",
+     "value": "221.0"
+    },
+    {
+     "cell": "D31",
+     "error": 0,
+     "formula": "=FLOOR(B31/10;1;1)",
+     "text": "3",
+     "type": "formula",
+     "value": "3.0"
+    },
+    {
+     "cell": "E31",
+     "error": 0,
+     "formula": "=FLOOR(C31/10;1;1)",
+     "text": "22",
+     "type": "formula",
+     "value": "22.0"
+    },
+    {
+     "cell": "A32",
+     "text": "Item31",
+     "type": "text"
+    },
+    {
+     "cell": "B32",
+     "text": "31",
+     "type": "value",
+     "value": "31.0"
+    },
+    {
+     "cell": "C32",
+     "error": 0,
+     "formula": "=251-B32",
+     "text": "220",
+     "type": "formula",
+     "value": "220.0"
+    },
+    {
+     "cell": "D32",
+     "error": 0,
+     "formula": "=FLOOR(B32/10;1;1)",
+     "text": "3",
+     "type": "formula",
+     "value": "3.0"
+    },
+    {
+     "cell": "E32",
+     "error": 0,
+     "formula": "=FLOOR(C32/10;1;1)",
+     "text": "22",
+     "type": "formula",
+     "value": "22.0"
+    },
+    {
+     "cell": "A33",
+     "text": "Item32",
+     "type": "text"
+    },
+    {
+     "cell": "B33",
+     "text": "32",
+     "type": "value",
+     "value": "32.0"
+    },
+    {
+     "cell": "C33",
+     "error": 0,
+     "formula": "=251-B33",
+     "text": "219",
+     "type": "formula",
+     "value": "219.0"
+    },
+    {
+     "cell": "D33",
+     "error": 0,
+     "formula": "=FLOOR(B33/10;1;1)",
+     "text": "3",
+     "type": "formula",
+     "value": "3.0"
+    },
+    {
+     "cell": "E33",
+     "error": 0,
+     "formula": "=FLOOR(C33/10;1;1)",
+     "text": "21",
+     "type": "formula",
+     "value": "21.0"
+    },
+    {
+     "cell": "A34",
+     "text": "Item33",
+     "type": "text"
+    },
+    {
+     "cell": "B34",
+     "text": "33",
+     "type": "value",
+     "value": "33.0"
+    },
+    {
+     "cell": "C34",
+     "error": 0,
+     "formula": "=251-B34",
+     "text": "218",
+     "type": "formula",
+     "value": "218.0"
+    },
+    {
+     "cell": "D34",
+     "error": 0,
+     "formula": "=FLOOR(B34/10;1;1)",
+     "text": "3",
+     "type": "formula",
+     "value": "3.0"
+    },
+    {
+     "cell": "E34",
+     "error": 0,
+     "formula": "=FLOOR(C34/10;1;1)",
+     "text": "21",
+     "type": "formula",
+     "value": "21.0"
+    },
+    {
+     "cell": "A35",
+     "text": "Item34",
+     "type": "text"
+    },
+    {
+     "cell": "B35",
+     "text": "34",
+     "type": "value",
+     "value": "34.0"
+    },
+    {
+     "cell": "C35",
+     "error": 0,
+     "formula": "=251-B35",
+     "text": "217",
+     "type": "formula",
+     "value": "217.0"
+    },
+    {
+     "cell": "D35",
+     "error": 0,
+     "formula": "=FLOOR(B35/10;1;1)",
+     "text": "3",
+     "type": "formula",
+     "value": "3.0"
+    },
+    {
+     "cell": "E35",
+     "error": 0,
+     "formula": "=FLOOR(C35/10;1;1)",
+     "text": "21",
+     "type": "formula",
+     "value": "21.0"
+    },
+    {
+     "cell": "A36",
+     "text": "Item35",
+     "type": "text"
+    },
+    {
+     "cell": "B36",
+     "text": "35",
+     "type": "value",
+     "value": "35.0"
+    },
+    {
+     "cell": "C36",
+     "error": 0,
+     "formula": "=251-B36",
+     "text": "216",
+     "type": "formula",
+     "value": "216.0"
+    },
+    {
+     "cell": "D36",
+     "error": 0,
+     "formula": "=FLOOR(B36/10;1;1)",
+     "text": "3",
+     "type": "formula",
+     "value": "3.0"
+    },
+    {
+     "cell": "E36",
+     "error": 0,
+     "formula": "=FLOOR(C36/10;1;1)",
+     "text": "21",
+     "type": "formula",
+     "value": "21.0"
+    },
+    {
+     "cell": "A37",
+     "text": "Item36",
+     "type": "text"
+    },
+    {
+     "cell": "B37",
+     "text": "36",
+     "type": "value",
+     "value": "36.0"
+    },
+    {
+     "cell": "C37",
+     "error": 0,
+     "formula": "=251-B37",
+     "text": "215",
+     "type": "formula",
+     "value": "215.0"
+    },
+    {
+     "cell": "D37",
+     "error": 0,
+     "formula": "=FLOOR(B37/10;1;1)",
+     "text": "3",
+     "type": "formula",
+     "value": "3.0"
+    },
+    {
+     "cell": "E37",
+     "error": 0,
+     "formula": "=FLOOR(C37/10;1;1)",
+     "text": "21",
+     "type": "formula",
+     "value": "21.0"
+    },
+    {
+     "cell": "A38",
+     "text": "Item37",
+     "type": "text"
+    },
+    {
+     "cell": "B38",
+     "text": "37",
+     "type": "value",
+     "value": "37.0"
+    },
+    {
+     "cell": "C38",
+     "error": 0,
+     "formula": "=251-B38",
+     "text": "214",
+     "type": "formula",
+     "value": "214.0"
+    },
+    {
+     "cell": "D38",
+     "error": 0,
+     "formula": "=FLOOR(B38/10;1;1)",
+     "text": "3",
+     "type": "formula",
+     "value": "3.0"
+    },
+    {
+     "cell": "E38",
+     "error": 0,
+     "formula": "=FLOOR(C38/10;1;1)",
+     "text": "21",
+     "type": "formula",
+     "value": "21.0"
+    },
+    {
+     "cell": "A39",
+     "text": "Item38",
+     "type": "text"
+    },
+    {
+     "cell": "B39",
+     "text": "38",
+     "type": "value",
+     "value": "38.0"
+    },
+    {
+     "cell": "C39",
+     "error": 0,
+     "formula": "=251-B39",
+     "text": "213",
+     "type": "formula",
+     "value": "213.0"
+    },
+    {
+     "cell": "D39",
+     "error": 0,
+     "formula": "=FLOOR(B39/10;1;1)",
+     "text": "3",
+     "type": "formula",
+     "value": "3.0"
+    },
+    {
+     "cell": "E39",
+     "error": 0,
+     "formula": "=FLOOR(C39/10;1;1)",
+     "text": "21",
+     "type": "formula",
+     "value": "21.0"
+    },
+    {
+     "cell": "A40",
+     "text": "Item39",
+     "type": "text"
+    },
+    {
+     "cell": "B40",
+     "text": "39",
+     "type": "value",
+     "value": "39.0"
+    },
+    {
+     "cell": "C40",
+     "error": 0,
+     "formula": "=251-B40",
+     "text": "212",
+     "type": "formula",
+     "value": "212.0"
+    },
+    {
+     "cell": "D40",
+     "error": 0,
+     "formula": "=FLOOR(B40/10;1;1)",
+     "text": "3",
+     "type": "formula",
+     "value": "3.0"
+    },
+    {
+     "cell": "E40",
+     "error": 0,
+     "formula": "=FLOOR(C40/10;1;1)",
+     "text": "21",
+     "type": "formula",
+     "value": "21.0"
+    },
+    {
+     "cell": "A41",
+     "text": "Item40",
+     "type": "text"
+    },
+    {
+     "cell": "B41",
+     "text": "40",
+     "type": "value",
+     "value": "40.0"
+    },
+    {
+     "cell": "C41",
+     "error": 0,
+     "formula": "=251-B41",
+     "text": "211",
+     "type": "formula",
+     "value": "211.0"
+    },
+    {
+     "cell": "D41",
+     "error": 0,
+     "formula": "=FLOOR(B41/10;1;1)",
+     "text": "4",
+     "type": "formula",
+     "value": "4.0"
+    },
+    {
+     "cell": "E41",
+     "error": 0,
+     "formula": "=FLOOR(C41/10;1;1)",
+     "text": "21",
+     "type": "formula",
+     "value": "21.0"
+    },
+    {
+     "cell": "A42",
+     "text": "Item41",
+     "type": "text"
+    },
+    {
+     "cell": "B42",
+     "text": "41",
+     "type": "value",
+     "value": "41.0"
+    },
+    {
+     "cell": "C42",
+     "error": 0,
+     "formula": "=251-B42",
+     "text": "210",
+     "type": "formula",
+     "value": "210.0"
+    },
+    {
+     "cell": "D42",
+     "error": 0,
+     "formula": "=FLOOR(B42/10;1;1)",
+     "text": "4",
+     "type": "formula",
+     "value": "4.0"
+    },
+    {
+     "cell": "E42",
+     "error": 0,
+     "formula": "=FLOOR(C42/10;1;1)",
+     "text": "21",
+     "type": "formula",
+     "value": "21.0"
+    },
+    {
+     "cell": "A43",
+     "text": "Item42",
+     "type": "text"
+    },
+    {
+     "cell": "B43",
+     "text": "42",
+     "type": "value",
+     "value": "42.0"
+    },
+    {
+     "cell": "C43",
+     "error": 0,
+     "formula": "=251-B43",
+     "text": "209",
+     "type": "formula",
+     "value": "209.0"
+    },
+    {
+     "cell": "D43",
+     "error": 0,
+     "formula": "=FLOOR(B43/10;1;1)",
+     "text": "4",
+     "type": "formula",
+     "value": "4.0"
+    },
+    {
+     "cell": "E43",
+     "error": 0,
+     "formula": "=FLOOR(C43/10;1;1)",
+     "text": "20",
+     "type": "formula",
+     "value": "20.0"
+    },
+    {
+     "cell": "A44",
+     "text": "Item43",
+     "type": "text"
+    },
+    {
+     "cell": "B44",
+     "text": "43",
+     "type": "value",
+     "value": "43.0"
+    },
+    {
+     "cell": "C44",
+     "error": 0,
+     "formula": "=251-B44",
+     "text": "208",
+     "type": "formula",
+     "value": "208.0"
+    },
+    {
+     "cell": "D44",
+     "error": 0,
+     "formula": "=FLOOR(B44/10;1;1)",
+     "text": "4",
+     "type": "formula",
+     "value": "4.0"
+    },
+    {
+     "cell": "E44",
+     "error": 0,
+     "formula": "=FLOOR(C44/10;1;1)",
+     "text": "20",
+     "type": "formula",
+     "value": "20.0"
+    },
+    {
+     "cell": "A45",
+     "text": "Item44",
+     "type": "text"
+    },
+    {
+     "cell": "B45",
+     "text": "44",
+     "type": "value",
+     "value": "44.0"
+    },
+    {
+     "cell": "C45",
+     "error": 0,
+     "formula": "=251-B45",
+     "text": "207",
+     "type": "formula",
+     "value": "207.0"
+    },
+    {
+     "cell": "D45",
+     "error": 0,
+     "formula": "=FLOOR(B45/10;1;1)",
+     "text": "4",
+     "type": "formula",
+     "value": "4.0"
+    },
+    {
+     "cell": "E45",
+     "error": 0,
+     "formula": "=FLOOR(C45/10;1;1)",
+     "text": "20",
+     "type": "formula",
+     "value": "20.0"
+    },
+    {
+     "cell": "A46",
+     "text": "Item45",
+     "type": "text"
+    },
+    {
+     "cell": "B46",
+     "text": "45",
+     "type": "value",
+     "value": "45.0"
+    },
+    {
+     "cell": "C46",
+     "error": 0,
+     "formula": "=251-B46",
+     "text": "206",
+     "type": "formula",
+     "value": "206.0"
+    },
+    {
+     "cell": "D46",
+     "error": 0,
+     "formula": "=FLOOR(B46/10;1;1)",
+     "text": "4",
+     "type": "formula",
+     "value": "4.0"
+    },
+    {
+     "cell": "E46",
+     "error": 0,
+     "formula": "=FLOOR(C46/10;1;1)",
+     "text": "20",
+     "type": "formula",
+     "value": "20.0"
+    },
+    {
+     "cell": "A47",
+     "text": "Item46",
+     "type": "text"
+    },
+    {
+     "cell": "B47",
+     "text": "46",
+     "type": "value",
+     "value": "46.0"
+    },
+    {
+     "cell": "C47",
+     "error": 0,
+     "formula": "=251-B47",
+     "text": "205",
+     "type": "formula",
+     "value": "205.0"
+    },
+    {
+     "cell": "D47",
+     "error": 0,
+     "formula": "=FLOOR(B47/10;1;1)",
+     "text": "4",
+     "type": "formula",
+     "value": "4.0"
+    },
+    {
+     "cell": "E47",
+     "error": 0,
+     "formula": "=FLOOR(C47/10;1;1)",
+     "text": "20",
+     "type": "formula",
+     "value": "20.0"
+    },
+    {
+     "cell": "A48",
+     "text": "Item47",
+     "type": "text"
+    },
+    {
+     "cell": "B48",
+     "text": "47",
+     "type": "value",
+     "value": "47.0"
+    },
+    {
+     "cell": "C48",
+     "error": 0,
+     "formula": "=251-B48",
+     "text": "204",
+     "type": "formula",
+     "value": "204.0"
+    },
+    {
+     "cell": "D48",
+     "error": 0,
+     "formula": "=FLOOR(B48/10;1;1)",
+     "text": "4",
+     "type": "formula",
+     "value": "4.0"
+    },
+    {
+     "cell": "E48",
+     "error": 0,
+     "formula": "=FLOOR(C48/10;1;1)",
+     "text": "20",
+     "type": "formula",
+     "value": "20.0"
+    },
+    {
+     "cell": "A49",
+     "text": "Item48",
+     "type": "text"
+    },
+    {
+     "cell": "B49",
+     "text": "48",
+     "type": "value",
+     "value": "48.0"
+    },
+    {
+     "cell": "C49",
+     "error": 0,
+     "formula": "=251-B49",
+     "text": "203",
+     "type": "formula",
+     "value": "203.0"
+    },
+    {
+     "cell": "D49",
+     "error": 0,
+     "formula": "=FLOOR(B49/10;1;1)",
+     "text": "4",
+     "type": "formula",
+     "value": "4.0"
+    },
+    {
+     "cell": "E49",
+     "error": 0,
+     "formula": "=FLOOR(C49/10;1;1)",
+     "text": "20",
+     "type": "formula",
+     "value": "20.0"
+    },
+    {
+     "cell": "A50",
+     "text": "Item49",
+     "type": "text"
+    },
+    {
+     "cell": "B50",
+     "text": "49",
+     "type": "value",
+     "value": "49.0"
+    },
+    {
+     "cell": "C50",
+     "error": 0,
+     "formula": "=251-B50",
+     "text": "202",
+     "type": "formula",
+     "value": "202.0"
+    },
+    {
+     "cell": "D50",
+     "error": 0,
+     "formula": "=FLOOR(B50/10;1;1)",
+     "text": "4",
+     "type": "formula",
+     "value": "4.0"
+    },
+    {
+     "cell": "E50",
+     "error": 0,
+     "formula": "=FLOOR(C50/10;1;1)",
+     "text": "20",
+     "type": "formula",
+     "value": "20.0"
+    },
+    {
+     "cell": "A51",
+     "text": "Item50",
+     "type": "text"
+    },
+    {
+     "cell": "B51",
+     "text": "50",
+     "type": "value",
+     "value": "50.0"
+    },
+    {
+     "cell": "C51",
+     "error": 0,
+     "formula": "=251-B51",
+     "text": "201",
+     "type": "formula",
+     "value": "201.0"
+    },
+    {
+     "cell": "D51",
+     "error": 0,
+     "formula": "=FLOOR(B51/10;1;1)",
+     "text": "5",
+     "type": "formula",
+     "value": "5.0"
+    },
+    {
+     "cell": "E51",
+     "error": 0,
+     "formula": "=FLOOR(C51/10;1;1)",
+     "text": "20",
+     "type": "formula",
+     "value": "20.0"
+    },
+    {
+     "cell": "A52",
+     "text": "Item51",
+     "type": "text"
+    },
+    {
+     "cell": "B52",
+     "text": "51",
+     "type": "value",
+     "value": "51.0"
+    },
+    {
+     "cell": "C52",
+     "error": 0,
+     "formula": "=251-B52",
+     "text": "200",
+     "type": "formula",
+     "value": "200.0"
+    },
+    {
+     "cell": "D52",
+     "error": 0,
+     "formula": "=FLOOR(B52/10;1;1)",
+     "text": "5",
+     "type": "formula",
+     "value": "5.0"
+    },
+    {
+     "cell": "E52",
+     "error": 0,
+     "formula": "=FLOOR(C52/10;1;1)",
+     "text": "20",
+     "type": "formula",
+     "value": "20.0"
+    },
+    {
+     "cell": "A53",
+     "text": "Item52",
+     "type": "text"
+    },
+    {
+     "cell": "B53",
+     "text": "52",
+     "type": "value",
+     "value": "52.0"
+    },
+    {
+     "cell": "C53",
+     "error": 0,
+     "formula": "=251-B53",
+     "text": "199",
+     "type": "formula",
+     "value": "199.0"
+    },
+    {
+     "cell": "D53",
+     "error": 0,
+     "formula": "=FLOOR(B53/10;1;1)",
+     "text": "5",
+     "type": "formula",
+     "value": "5.0"
+    },
+    {
+     "cell": "E53",
+     "error": 0,
+     "formula": "=FLOOR(C53/10;1;1)",
+     "text": "19",
+     "type": "formula",
+     "value": "19.0"
+    },
+    {
+     "cell": "A54",
+     "text": "Item53",
+     "type": "text"
+    },
+    {
+     "cell": "B54",
+     "text": "53",
+     "type": "value",
+     "value": "53.0"
+    },
+    {
+     "cell": "C54",
+     "error": 0,
+     "formula": "=251-B54",
+     "text": "198",
+     "type": "formula",
+     "value": "198.0"
+    },
+    {
+     "cell": "D54",
+     "error": 0,
+     "formula": "=FLOOR(B54/10;1;1)",
+     "text": "5",
+     "type": "formula",
+     "value": "5.0"
+    },
+    {
+     "cell": "E54",
+     "error": 0,
+     "formula": "=FLOOR(C54/10;1;1)",
+     "text": "19",
+     "type": "formula",
+     "value": "19.0"
+    },
+    {
+     "cell": "A55",
+     "text": "Item54",
+     "type": "text"
+    },
+    {
+     "cell": "B55",
+     "text": "54",
+     "type": "value",
+     "value": "54.0"
+    },
+    {
+     "cell": "C55",
+     "error": 0,
+     "formula": "=251-B55",
+     "text": "197",
+     "type": "formula",
+     "value": "197.0"
+    },
+    {
+     "cell": "D55",
+     "error": 0,
+     "formula": "=FLOOR(B55/10;1;1)",
+     "text": "5",
+     "type": "formula",
+     "value": "5.0"
+    },
+    {
+     "cell": "E55",
+     "error": 0,
+     "formula": "=FLOOR(C55/10;1;1)",
+     "text": "19",
+     "type": "formula",
+     "value": "19.0"
+    },
+    {
+     "cell": "A56",
+     "text": "Item55",
+     "type": "text"
+    },
+    {
+     "cell": "B56",
+     "text": "55",
+     "type": "value",
+     "value": "55.0"
+    },
+    {
+     "cell": "C56",
+     "error": 0,
+     "formula": "=251-B56",
+     "text": "196",
+     "type": "formula",
+     "value": "196.0"
+    },
+    {
+     "cell": "D56",
+     "error": 0,
+     "formula": "=FLOOR(B56/10;1;1)",
+     "text": "5",
+     "type": "formula",
+     "value": "5.0"
+    },
+    {
+     "cell": "E56",
+     "error": 0,
+     "formula": "=FLOOR(C56/10;1;1)",
+     "text": "19",
+     "type": "formula",
+     "value": "19.0"
+    },
+    {
+     "cell": "A57",
+     "text": "Item56",
+     "type": "text"
+    },
+    {
+     "cell": "B57",
+     "text": "56",
+     "type": "value",
+     "value": "56.0"
+    },
+    {
+     "cell": "C57",
+     "error": 0,
+     "formula": "=251-B57",
+     "text": "195",
+     "type": "formula",
+     "value": "195.0"
+    },
+    {
+     "cell": "D57",
+     "error": 0,
+     "formula": "=FLOOR(B57/10;1;1)",
+     "text": "5",
+     "type": "formula",
+     "value": "5.0"
+    },
+    {
+     "cell": "E57",
+     "error": 0,
+     "formula": "=FLOOR(C57/10;1;1)",
+     "text": "19",
+     "type": "formula",
+     "value": "19.0"
+    },
+    {
+     "cell": "A58",
+     "text": "Item57",
+     "type": "text"
+    },
+    {
+     "cell": "B58",
+     "text": "57",
+     "type": "value",
+     "value": "57.0"
+    },
+    {
+     "cell": "C58",
+     "error": 0,
+     "formula": "=251-B58",
+     "text": "194",
+     "type": "formula",
+     "value": "194.0"
+    },
+    {
+     "cell": "D58",
+     "error": 0,
+     "formula": "=FLOOR(B58/10;1;1)",
+     "text": "5",
+     "type": "formula",
+     "value": "5.0"
+    },
+    {
+     "cell": "E58",
+     "error": 0,
+     "formula": "=FLOOR(C58/10;1;1)",
+     "text": "19",
+     "type": "formula",
+     "value": "19.0"
+    },
+    {
+     "cell": "A59",
+     "text": "Item58",
+     "type": "text"
+    },
+    {
+     "cell": "B59",
+     "text": "58",
+     "type": "value",
+     "value": "58.0"
+    },
+    {
+     "cell": "C59",
+     "error": 0,
+     "formula": "=251-B59",
+     "text": "193",
+     "type": "formula",
+     "value": "193.0"
+    },
+    {
+     "cell": "D59",
+     "error": 0,
+     "formula": "=FLOOR(B59/10;1;1)",
+     "text": "5",
+     "type": "formula",
+     "value": "5.0"
+    },
+    {
+     "cell": "E59",
+     "error": 0,
+     "formula": "=FLOOR(C59/10;1;1)",
+     "text": "19",
+     "type": "formula",
+     "value": "19.0"
+    },
+    {
+     "cell": "A60",
+     "text": "Item59",
+     "type": "text"
+    },
+    {
+     "cell": "B60",
+     "text": "59",
+     "type": "value",
+     "value": "59.0"
+    },
+    {
+     "cell": "C60",
+     "error": 0,
+     "formula": "=251-B60",
+     "text": "192",
+     "type": "formula",
+     "value": "192.0"
+    },
+    {
+     "cell": "D60",
+     "error": 0,
+     "formula": "=FLOOR(B60/10;1;1)",
+     "text": "5",
+     "type": "formula",
+     "value": "5.0"
+    },
+    {
+     "cell": "E60",
+     "error": 0,
+     "formula": "=FLOOR(C60/10;1;1)",
+     "text": "19",
+     "type": "formula",
+     "value": "19.0"
+    },
+    {
+     "cell": "A61",
+     "text": "Item60",
+     "type": "text"
+    },
+    {
+     "cell": "B61",
+     "text": "60",
+     "type": "value",
+     "value": "60.0"
+    },
+    {
+     "cell": "C61",
+     "error": 0,
+     "formula": "=251-B61",
+     "text": "191",
+     "type": "formula",
+     "value": "191.0"
+    },
+    {
+     "cell": "D61",
+     "error": 0,
+     "formula": "=FLOOR(B61/10;1;1)",
+     "text": "6",
+     "type": "formula",
+     "value": "6.0"
+    },
+    {
+     "cell": "E61",
+     "error": 0,
+     "formula": "=FLOOR(C61/10;1;1)",
+     "text": "19",
+     "type": "formula",
+     "value": "19.0"
+    },
+    {
+     "cell": "A62",
+     "text": "Item61",
+     "type": "text"
+    },
+    {
+     "cell": "B62",
+     "text": "61",
+     "type": "value",
+     "value": "61.0"
+    },
+    {
+     "cell": "C62",
+     "error": 0,
+     "formula": "=251-B62",
+     "text": "190",
+     "type": "formula",
+     "value": "190.0"
+    },
+    {
+     "cell": "D62",
+     "error": 0,
+     "formula": "=FLOOR(B62/10;1;1)",
+     "text": "6",
+     "type": "formula",
+     "value": "6.0"
+    },
+    {
+     "cell": "E62",
+     "error": 0,
+     "formula": "=FLOOR(C62/10;1;1)",
+     "text": "19",
+     "type": "formula",
+     "value": "19.0"
+    },
+    {
+     "cell": "A63",
+     "text": "Item62",
+     "type": "text"
+    },
+    {
+     "cell": "B63",
+     "text": "62",
+     "type": "value",
+     "value": "62.0"
+    },
+    {
+     "cell": "C63",
+     "error": 0,
+     "formula": "=251-B63",
+     "text": "189",
+     "type": "formula",
+     "value": "189.0"
+    },
+    {
+     "cell": "D63",
+     "error": 0,
+     "formula": "=FLOOR(B63/10;1;1)",
+     "text": "6",
+     "type": "formula",
+     "value": "6.0"
+    },
+    {
+     "cell": "E63",
+     "error": 0,
+     "formula": "=FLOOR(C63/10;1;1)",
+     "text": "18",
+     "type": "formula",
+     "value": "18.0"
+    },
+    {
+     "cell": "A64",
+     "text": "Item63",
+     "type": "text"
+    },
+    {
+     "cell": "B64",
+     "text": "63",
+     "type": "value",
+     "value": "63.0"
+    },
+    {
+     "cell": "C64",
+     "error": 0,
+     "formula": "=251-B64",
+     "text": "188",
+     "type": "formula",
+     "value": "188.0"
+    },
+    {
+     "cell": "D64",
+     "error": 0,
+     "formula": "=FLOOR(B64/10;1;1)",
+     "text": "6",
+     "type": "formula",
+     "value": "6.0"
+    },
+    {
+     "cell": "E64",
+     "error": 0,
+     "formula": "=FLOOR(C64/10;1;1)",
+     "text": "18",
+     "type": "formula",
+     "value": "18.0"
+    },
+    {
+     "cell": "A65",
+     "text": "Item64",
+     "type": "text"
+    },
+    {
+     "cell": "B65",
+     "text": "64",
+     "type": "value",
+     "value": "64.0"
+    },
+    {
+     "cell": "C65",
+     "error": 0,
+     "formula": "=251-B65",
+     "text": "187",
+     "type": "formula",
+     "value": "187.0"
+    },
+    {
+     "cell": "D65",
+     "error": 0,
+     "formula": "=FLOOR(B65/10;1;1)",
+     "text": "6",
+     "type": "formula",
+     "value": "6.0"
+    },
+    {
+     "cell": "E65",
+     "error": 0,
+     "formula": "=FLOOR(C65/10;1;1)",
+     "text": "18",
+     "type": "formula",
+     "value": "18.0"
+    },
+    {
+     "cell": "A66",
+     "text": "Item65",
+     "type": "text"
+    },
+    {
+     "cell": "B66",
+     "text": "65",
+     "type": "value",
+     "value": "65.0"
+    },
+    {
+     "cell": "C66",
+     "error": 0,
+     "formula": "=251-B66",
+     "text": "186",
+     "type": "formula",
+     "value": "186.0"
+    },
+    {
+     "cell": "D66",
+     "error": 0,
+     "formula": "=FLOOR(B66/10;1;1)",
+     "text": "6",
+     "type": "formula",
+     "value": "6.0"
+    },
+    {
+     "cell": "E66",
+     "error": 0,
+     "formula": "=FLOOR(C66/10;1;1)",
+     "text": "18",
+     "type": "formula",
+     "value": "18.0"
+    },
+    {
+     "cell": "A67",
+     "text": "Item66",
+     "type": "text"
+    },
+    {
+     "cell": "B67",
+     "text": "66",
+     "type": "value",
+     "value": "66.0"
+    },
+    {
+     "cell": "C67",
+     "error": 0,
+     "formula": "=251-B67",
+     "text": "185",
+     "type": "formula",
+     "value": "185.0"
+    },
+    {
+     "cell": "D67",
+     "error": 0,
+     "formula": "=FLOOR(B67/10;1;1)",
+     "text": "6",
+     "type": "formula",
+     "value": "6.0"
+    },
+    {
+     "cell": "E67",
+     "error": 0,
+     "formula": "=FLOOR(C67/10;1;1)",
+     "text": "18",
+     "type": "formula",
+     "value": "18.0"
+    },
+    {
+     "cell": "A68",
+     "text": "Item67",
+     "type": "text"
+    },
+    {
+     "cell": "B68",
+     "text": "67",
+     "type": "value",
+     "value": "67.0"
+    },
+    {
+     "cell": "C68",
+     "error": 0,
+     "formula": "=251-B68",
+     "text": "184",
+     "type": "formula",
+     "value": "184.0"
+    },
+    {
+     "cell": "D68",
+     "error": 0,
+     "formula": "=FLOOR(B68/10;1;1)",
+     "text": "6",
+     "type": "formula",
+     "value": "6.0"
+    },
+    {
+     "cell": "E68",
+     "error": 0,
+     "formula": "=FLOOR(C68/10;1;1)",
+     "text": "18",
+     "type": "formula",
+     "value": "18.0"
+    },
+    {
+     "cell": "A69",
+     "text": "Item68",
+     "type": "text"
+    },
+    {
+     "cell": "B69",
+     "text": "68",
+     "type": "value",
+     "value": "68.0"
+    },
+    {
+     "cell": "C69",
+     "error": 0,
+     "formula": "=251-B69",
+     "text": "183",
+     "type": "formula",
+     "value": "183.0"
+    },
+    {
+     "cell": "D69",
+     "error": 0,
+     "formula": "=FLOOR(B69/10;1;1)",
+     "text": "6",
+     "type": "formula",
+     "value": "6.0"
+    },
+    {
+     "cell": "E69",
+     "error": 0,
+     "formula": "=FLOOR(C69/10;1;1)",
+     "text": "18",
+     "type": "formula",
+     "value": "18.0"
+    },
+    {
+     "cell": "A70",
+     "text": "Item69",
+     "type": "text"
+    },
+    {
+     "cell": "B70",
+     "text": "69",
+     "type": "value",
+     "value": "69.0"
+    },
+    {
+     "cell": "C70",
+     "error": 0,
+     "formula": "=251-B70",
+     "text": "182",
+     "type": "formula",
+     "value": "182.0"
+    },
+    {
+     "cell": "D70",
+     "error": 0,
+     "formula": "=FLOOR(B70/10;1;1)",
+     "text": "6",
+     "type": "formula",
+     "value": "6.0"
+    },
+    {
+     "cell": "E70",
+     "error": 0,
+     "formula": "=FLOOR(C70/10;1;1)",
+     "text": "18",
+     "type": "formula",
+     "value": "18.0"
+    },
+    {
+     "cell": "A71",
+     "text": "Item70",
+     "type": "text"
+    },
+    {
+     "cell": "B71",
+     "text": "70",
+     "type": "value",
+     "value": "70.0"
+    },
+    {
+     "cell": "C71",
+     "error": 0,
+     "formula": "=251-B71",
+     "text": "181",
+     "type": "formula",
+     "value": "181.0"
+    },
+    {
+     "cell": "D71",
+     "error": 0,
+     "formula": "=FLOOR(B71/10;1;1)",
+     "text": "7",
+     "type": "formula",
+     "value": "7.0"
+    },
+    {
+     "cell": "E71",
+     "error": 0,
+     "formula": "=FLOOR(C71/10;1;1)",
+     "text": "18",
+     "type": "formula",
+     "value": "18.0"
+    },
+    {
+     "cell": "A72",
+     "text": "Item71",
+     "type": "text"
+    },
+    {
+     "cell": "B72",
+     "text": "71",
+     "type": "value",
+     "value": "71.0"
+    },
+    {
+     "cell": "C72",
+     "error": 0,
+     "formula": "=251-B72",
+     "text": "180",
+     "type": "formula",
+     "value": "180.0"
+    },
+    {
+     "cell": "D72",
+     "error": 0,
+     "formula": "=FLOOR(B72/10;1;1)",
+     "text": "7",
+     "type": "formula",
+     "value": "7.0"
+    },
+    {
+     "cell": "E72",
+     "error": 0,
+     "formula": "=FLOOR(C72/10;1;1)",
+     "text": "18",
+     "type": "formula",
+     "value": "18.0"
+    },
+    {
+     "cell": "A73",
+     "text": "Item72",
+     "type": "text"
+    },
+    {
+     "cell": "B73",
+     "text": "72",
+     "type": "value",
+     "value": "72.0"
+    },
+    {
+     "cell": "C73",
+     "error": 0,
+     "formula": "=251-B73",
+     "text": "179",
+     "type": "formula",
+     "value": "179.0"
+    },
+    {
+     "cell": "D73",
+     "error": 0,
+     "formula": "=FLOOR(B73/10;1;1)",
+     "text": "7",
+     "type": "formula",
+     "value": "7.0"
+    },
+    {
+     "cell": "E73",
+     "error": 0,
+     "formula": "=FLOOR(C73/10;1;1)",
+     "text": "17",
+     "type": "formula",
+     "value": "17.0"
+    },
+    {
+     "cell": "A74",
+     "text": "Item73",
+     "type": "text"
+    },
+    {
+     "cell": "B74",
+     "text": "73",
+     "type": "value",
+     "value": "73.0"
+    },
+    {
+     "cell": "C74",
+     "error": 0,
+     "formula": "=251-B74",
+     "text": "178",
+     "type": "formula",
+     "value": "178.0"
+    },
+    {
+     "cell": "D74",
+     "error": 0,
+     "formula": "=FLOOR(B74/10;1;1)",
+     "text": "7",
+     "type": "formula",
+     "value": "7.0"
+    },
+    {
+     "cell": "E74",
+     "error": 0,
+     "formula": "=FLOOR(C74/10;1;1)",
+     "text": "17",
+     "type": "formula",
+     "value": "17.0"
+    },
+    {
+     "cell": "A75",
+     "text": "Item74",
+     "type": "text"
+    },
+    {
+     "cell": "B75",
+     "text": "74",
+     "type": "value",
+     "value": "74.0"
+    },
+    {
+     "cell": "C75",
+     "error": 0,
+     "formula": "=251-B75",
+     "text": "177",
+     "type": "formula",
+     "value": "177.0"
+    },
+    {
+     "cell": "D75",
+     "error": 0,
+     "formula": "=FLOOR(B75/10;1;1)",
+     "text": "7",
+     "type": "formula",
+     "value": "7.0"
+    },
+    {
+     "cell": "E75",
+     "error": 0,
+     "formula": "=FLOOR(C75/10;1;1)",
+     "text": "17",
+     "type": "formula",
+     "value": "17.0"
+    },
+    {
+     "cell": "A76",
+     "text": "Item75",
+     "type": "text"
+    },
+    {
+     "cell": "B76",
+     "text": "75",
+     "type": "value",
+     "value": "75.0"
+    },
+    {
+     "cell": "C76",
+     "error": 0,
+     "formula": "=251-B76",
+     "text": "176",
+     "type": "formula",
+     "value": "176.0"
+    },
+    {
+     "cell": "D76",
+     "error": 0,
+     "formula": "=FLOOR(B76/10;1;1)",
+     "text": "7",
+     "type": "formula",
+     "value": "7.0"
+    },
+    {
+     "cell": "E76",
+     "error": 0,
+     "formula": "=FLOOR(C76/10;1;1)",
+     "text": "17",
+     "type": "formula",
+     "value": "17.0"
+    },
+    {
+     "cell": "A77",
+     "text": "Item76",
+     "type": "text"
+    },
+    {
+     "cell": "B77",
+     "text": "76",
+     "type": "value",
+     "value": "76.0"
+    },
+    {
+     "cell": "C77",
+     "error": 0,
+     "formula": "=251-B77",
+     "text": "175",
+     "type": "formula",
+     "value": "175.0"
+    },
+    {
+     "cell": "D77",
+     "error": 0,
+     "formula": "=FLOOR(B77/10;1;1)",
+     "text": "7",
+     "type": "formula",
+     "value": "7.0"
+    },
+    {
+     "cell": "E77",
+     "error": 0,
+     "formula": "=FLOOR(C77/10;1;1)",
+     "text": "17",
+     "type": "formula",
+     "value": "17.0"
+    },
+    {
+     "cell": "A78",
+     "text": "Item77",
+     "type": "text"
+    },
+    {
+     "cell": "B78",
+     "text": "77",
+     "type": "value",
+     "value": "77.0"
+    },
+    {
+     "cell": "C78",
+     "error": 0,
+     "formula": "=251-B78",
+     "text": "174",
+     "type": "formula",
+     "value": "174.0"
+    },
+    {
+     "cell": "D78",
+     "error": 0,
+     "formula": "=FLOOR(B78/10;1;1)",
+     "text": "7",
+     "type": "formula",
+     "value": "7.0"
+    },
+    {
+     "cell": "E78",
+     "error": 0,
+     "formula": "=FLOOR(C78/10;1;1)",
+     "text": "17",
+     "type": "formula",
+     "value": "17.0"
+    },
+    {
+     "cell": "A79",
+     "text": "Item78",
+     "type": "text"
+    },
+    {
+     "cell": "B79",
+     "text": "78",
+     "type": "value",
+     "value": "78.0"
+    },
+    {
+     "cell": "C79",
+     "error": 0,
+     "formula": "=251-B79",
+     "text": "173",
+     "type": "formula",
+     "value": "173.0"
+    },
+    {
+     "cell": "D79",
+     "error": 0,
+     "formula": "=FLOOR(B79/10;1;1)",
+     "text": "7",
+     "type": "formula",
+     "value": "7.0"
+    },
+    {
+     "cell": "E79",
+     "error": 0,
+     "formula": "=FLOOR(C79/10;1;1)",
+     "text": "17",
+     "type": "formula",
+     "value": "17.0"
+    },
+    {
+     "cell": "A80",
+     "text": "Item79",
+     "type": "text"
+    },
+    {
+     "cell": "B80",
+     "text": "79",
+     "type": "value",
+     "value": "79.0"
+    },
+    {
+     "cell": "C80",
+     "error": 0,
+     "formula": "=251-B80",
+     "text": "172",
+     "type": "formula",
+     "value": "172.0"
+    },
+    {
+     "cell": "D80",
+     "error": 0,
+     "formula": "=FLOOR(B80/10;1;1)",
+     "text": "7",
+     "type": "formula",
+     "value": "7.0"
+    },
+    {
+     "cell": "E80",
+     "error": 0,
+     "formula": "=FLOOR(C80/10;1;1)",
+     "text": "17",
+     "type": "formula",
+     "value": "17.0"
+    },
+    {
+     "cell": "A81",
+     "text": "Item80",
+     "type": "text"
+    },
+    {
+     "cell": "B81",
+     "text": "80",
+     "type": "value",
+     "value": "80.0"
+    },
+    {
+     "cell": "C81",
+     "error": 0,
+     "formula": "=251-B81",
+     "text": "171",
+     "type": "formula",
+     "value": "171.0"
+    },
+    {
+     "cell": "D81",
+     "error": 0,
+     "formula": "=FLOOR(B81/10;1;1)",
+     "text": "8",
+     "type": "formula",
+     "value": "8.0"
+    },
+    {
+     "cell": "E81",
+     "error": 0,
+     "formula": "=FLOOR(C81/10;1;1)",
+     "text": "17",
+     "type": "formula",
+     "value": "17.0"
+    },
+    {
+     "cell": "A82",
+     "text": "Item81",
+     "type": "text"
+    },
+    {
+     "cell": "B82",
+     "text": "81",
+     "type": "value",
+     "value": "81.0"
+    },
+    {
+     "cell": "C82",
+     "error": 0,
+     "formula": "=251-B82",
+     "text": "170",
+     "type": "formula",
+     "value": "170.0"
+    },
+    {
+     "cell": "D82",
+     "error": 0,
+     "formula": "=FLOOR(B82/10;1;1)",
+     "text": "8",
+     "type": "formula",
+     "value": "8.0"
+    },
+    {
+     "cell": "E82",
+     "error": 0,
+     "formula": "=FLOOR(C82/10;1;1)",
+     "text": "17",
+     "type": "formula",
+     "value": "17.0"
+    },
+    {
+     "cell": "A83",
+     "text": "Item82",
+     "type": "text"
+    },
+    {
+     "cell": "B83",
+     "text": "82",
+     "type": "value",
+     "value": "82.0"
+    },
+    {
+     "cell": "C83",
+     "error": 0,
+     "formula": "=251-B83",
+     "text": "169",
+     "type": "formula",
+     "value": "169.0"
+    },
+    {
+     "cell": "D83",
+     "error": 0,
+     "formula": "=FLOOR(B83/10;1;1)",
+     "text": "8",
+     "type": "formula",
+     "value": "8.0"
+    },
+    {
+     "cell": "E83",
+     "error": 0,
+     "formula": "=FLOOR(C83/10;1;1)",
+     "text": "16",
+     "type": "formula",
+     "value": "16.0"
+    },
+    {
+     "cell": "A84",
+     "text": "Item83",
+     "type": "text"
+    },
+    {
+     "cell": "B84",
+     "text": "83",
+     "type": "value",
+     "value": "83.0"
+    },
+    {
+     "cell": "C84",
+     "error": 0,
+     "formula": "=251-B84",
+     "text": "168",
+     "type": "formula",
+     "value": "168.0"
+    },
+    {
+     "cell": "D84",
+     "error": 0,
+     "formula": "=FLOOR(B84/10;1;1)",
+     "text": "8",
+     "type": "formula",
+     "value": "8.0"
+    },
+    {
+     "cell": "E84",
+     "error": 0,
+     "formula": "=FLOOR(C84/10;1;1)",
+     "text": "16",
+     "type": "formula",
+     "value": "16.0"
+    },
+    {
+     "cell": "A85",
+     "text": "Item84",
+     "type": "text"
+    },
+    {
+     "cell": "B85",
+     "text": "84",
+     "type": "value",
+     "value": "84.0"
+    },
+    {
+     "cell": "C85",
+     "error": 0,
+     "formula": "=251-B85",
+     "text": "167",
+     "type": "formula",
+     "value": "167.0"
+    },
+    {
+     "cell": "D85",
+     "error": 0,
+     "formula": "=FLOOR(B85/10;1;1)",
+     "text": "8",
+     "type": "formula",
+     "value": "8.0"
+    },
+    {
+     "cell": "E85",
+     "error": 0,
+     "formula": "=FLOOR(C85/10;1;1)",
+     "text": "16",
+     "type": "formula",
+     "value": "16.0"
+    },
+    {
+     "cell": "A86",
+     "text": "Item85",
+     "type": "text"
+    },
+    {
+     "cell": "B86",
+     "text": "85",
+     "type": "value",
+     "value": "85.0"
+    },
+    {
+     "cell": "C86",
+     "error": 0,
+     "formula": "=251-B86",
+     "text": "166",
+     "type": "formula",
+     "value": "166.0"
+    },
+    {
+     "cell": "D86",
+     "error": 0,
+     "formula": "=FLOOR(B86/10;1;1)",
+     "text": "8",
+     "type": "formula",
+     "value": "8.0"
+    },
+    {
+     "cell": "E86",
+     "error": 0,
+     "formula": "=FLOOR(C86/10;1;1)",
+     "text": "16",
+     "type": "formula",
+     "value": "16.0"
+    },
+    {
+     "cell": "A87",
+     "text": "Item86",
+     "type": "text"
+    },
+    {
+     "cell": "B87",
+     "text": "86",
+     "type": "value",
+     "value": "86.0"
+    },
+    {
+     "cell": "C87",
+     "error": 0,
+     "formula": "=251-B87",
+     "text": "165",
+     "type": "formula",
+     "value": "165.0"
+    },
+    {
+     "cell": "D87",
+     "error": 0,
+     "formula": "=FLOOR(B87/10;1;1)",
+     "text": "8",
+     "type": "formula",
+     "value": "8.0"
+    },
+    {
+     "cell": "E87",
+     "error": 0,
+     "formula": "=FLOOR(C87/10;1;1)",
+     "text": "16",
+     "type": "formula",
+     "value": "16.0"
+    },
+    {
+     "cell": "A88",
+     "text": "Item87",
+     "type": "text"
+    },
+    {
+     "cell": "B88",
+     "text": "87",
+     "type": "value",
+     "value": "87.0"
+    },
+    {
+     "cell": "C88",
+     "error": 0,
+     "formula": "=251-B88",
+     "text": "164",
+     "type": "formula",
+     "value": "164.0"
+    },
+    {
+     "cell": "D88",
+     "error": 0,
+     "formula": "=FLOOR(B88/10;1;1)",
+     "text": "8",
+     "type": "formula",
+     "value": "8.0"
+    },
+    {
+     "cell": "E88",
+     "error": 0,
+     "formula": "=FLOOR(C88/10;1;1)",
+     "text": "16",
+     "type": "formula",
+     "value": "16.0"
+    },
+    {
+     "cell": "A89",
+     "text": "Item88",
+     "type": "text"
+    },
+    {
+     "cell": "B89",
+     "text": "88",
+     "type": "value",
+     "value": "88.0"
+    },
+    {
+     "cell": "C89",
+     "error": 0,
+     "formula": "=251-B89",
+     "text": "163",
+     "type": "formula",
+     "value": "163.0"
+    },
+    {
+     "cell": "D89",
+     "error": 0,
+     "formula": "=FLOOR(B89/10;1;1)",
+     "text": "8",
+     "type": "formula",
+     "value": "8.0"
+    },
+    {
+     "cell": "E89",
+     "error": 0,
+     "formula": "=FLOOR(C89/10;1;1)",
+     "text": "16",
+     "type": "formula",
+     "value": "16.0"
+    },
+    {
+     "cell": "A90",
+     "text": "Item89",
+     "type": "text"
+    },
+    {
+     "cell": "B90",
+     "text": "89",
+     "type": "value",
+     "value": "89.0"
+    },
+    {
+     "cell": "C90",
+     "error": 0,
+     "formula": "=251-B90",
+     "text": "162",
+     "type": "formula",
+     "value": "162.0"
+    },
+    {
+     "cell": "D90",
+     "error": 0,
+     "formula": "=FLOOR(B90/10;1;1)",
+     "text": "8",
+     "type": "formula",
+     "value": "8.0"
+    },
+    {
+     "cell": "E90",
+     "error": 0,
+     "formula": "=FLOOR(C90/10;1;1)",
+     "text": "16",
+     "type": "formula",
+     "value": "16.0"
+    },
+    {
+     "cell": "A91",
+     "text": "Item90",
+     "type": "text"
+    },
+    {
+     "cell": "B91",
+     "text": "90",
+     "type": "value",
+     "value": "90.0"
+    },
+    {
+     "cell": "C91",
+     "error": 0,
+     "formula": "=251-B91",
+     "text": "161",
+     "type": "formula",
+     "value": "161.0"
+    },
+    {
+     "cell": "D91",
+     "error": 0,
+     "formula": "=FLOOR(B91/10;1;1)",
+     "text": "9",
+     "type": "formula",
+     "value": "9.0"
+    },
+    {
+     "cell": "E91",
+     "error": 0,
+     "formula": "=FLOOR(C91/10;1;1)",
+     "text": "16",
+     "type": "formula",
+     "value": "16.0"
+    },
+    {
+     "cell": "A92",
+     "text": "Item91",
+     "type": "text"
+    },
+    {
+     "cell": "B92",
+     "text": "91",
+     "type": "value",
+     "value": "91.0"
+    },
+    {
+     "cell": "C92",
+     "error": 0,
+     "formula": "=251-B92",
+     "text": "160",
+     "type": "formula",
+     "value": "160.0"
+    },
+    {
+     "cell": "D92",
+     "error": 0,
+     "formula": "=FLOOR(B92/10;1;1)",
+     "text": "9",
+     "type": "formula",
+     "value": "9.0"
+    },
+    {
+     "cell": "E92",
+     "error": 0,
+     "formula": "=FLOOR(C92/10;1;1)",
+     "text": "16",
+     "type": "formula",
+     "value": "16.0"
+    },
+    {
+     "cell": "A93",
+     "text": "Item100",
+     "type": "text"
+    },
+    {
+     "cell": "B93",
+     "text": "100",
+     "type": "value",
+     "value": "100.0"
+    },
+    {
+     "cell": "C93",
+     "error": 0,
+     "formula": "=251-B93",
+     "text": "151",
+     "type": "formula",
+     "value": "151.0"
+    },
+    {
+     "cell": "D93",
+     "error": 0,
+     "formula": "=FLOOR(B93/10;1;1)",
+     "text": "10",
+     "type": "formula",
+     "value": "10.0"
+    },
+    {
+     "cell": "E93",
+     "error": 0,
+     "formula": "=FLOOR(C93/10;1;1)",
+     "text": "15",
+     "type": "formula",
+     "value": "15.0"
+    },
+    {
+     "cell": "A94",
+     "text": "Item101",
+     "type": "text"
+    },
+    {
+     "cell": "B94",
+     "text": "101",
+     "type": "value",
+     "value": "101.0"
+    },
+    {
+     "cell": "C94",
+     "error": 0,
+     "formula": "=251-B94",
+     "text": "150",
+     "type": "formula",
+     "value": "150.0"
+    },
+    {
+     "cell": "D94",
+     "error": 0,
+     "formula": "=FLOOR(B94/10;1;1)",
+     "text": "10",
+     "type": "formula",
+     "value": "10.0"
+    },
+    {
+     "cell": "E94",
+     "error": 0,
+     "formula": "=FLOOR(C94/10;1;1)",
+     "text": "15",
+     "type": "formula",
+     "value": "15.0"
+    },
+    {
+     "cell": "A95",
+     "text": "Item92",
+     "type": "text"
+    },
+    {
+     "cell": "B95",
+     "text": "92",
+     "type": "value",
+     "value": "92.0"
+    },
+    {
+     "cell": "C95",
+     "error": 0,
+     "formula": "=251-B95",
+     "text": "159",
+     "type": "formula",
+     "value": "159.0"
+    },
+    {
+     "cell": "D95",
+     "error": 0,
+     "formula": "=FLOOR(B95/10;1;1)",
+     "text": "9",
+     "type": "formula",
+     "value": "9.0"
+    },
+    {
+     "cell": "E95",
+     "error": 0,
+     "formula": "=FLOOR(C95/10;1;1)",
+     "text": "15",
+     "type": "formula",
+     "value": "15.0"
+    },
+    {
+     "cell": "A96",
+     "text": "Item93",
+     "type": "text"
+    },
+    {
+     "cell": "B96",
+     "text": "93",
+     "type": "value",
+     "value": "93.0"
+    },
+    {
+     "cell": "C96",
+     "error": 0,
+     "formula": "=251-B96",
+     "text": "158",
+     "type": "formula",
+     "value": "158.0"
+    },
+    {
+     "cell": "D96",
+     "error": 0,
+     "formula": "=FLOOR(B96/10;1;1)",
+     "text": "9",
+     "type": "formula",
+     "value": "9.0"
+    },
+    {
+     "cell": "E96",
+     "error": 0,
+     "formula": "=FLOOR(C96/10;1;1)",
+     "text": "15",
+     "type": "formula",
+     "value": "15.0"
+    },
+    {
+     "cell": "A97",
+     "text": "Item94",
+     "type": "text"
+    },
+    {
+     "cell": "B97",
+     "text": "94",
+     "type": "value",
+     "value": "94.0"
+    },
+    {
+     "cell": "C97",
+     "error": 0,
+     "formula": "=251-B97",
+     "text": "157",
+     "type": "formula",
+     "value": "157.0"
+    },
+    {
+     "cell": "D97",
+     "error": 0,
+     "formula": "=FLOOR(B97/10;1;1)",
+     "text": "9",
+     "type": "formula",
+     "value": "9.0"
+    },
+    {
+     "cell": "E97",
+     "error": 0,
+     "formula": "=FLOOR(C97/10;1;1)",
+     "text": "15",
+     "type": "formula",
+     "value": "15.0"
+    },
+    {
+     "cell": "A98",
+     "text": "Item95",
+     "type": "text"
+    },
+    {
+     "cell": "B98",
+     "text": "95",
+     "type": "value",
+     "value": "95.0"
+    },
+    {
+     "cell": "C98",
+     "error": 0,
+     "formula": "=251-B98",
+     "text": "156",
+     "type": "formula",
+     "value": "156.0"
+    },
+    {
+     "cell": "D98",
+     "error": 0,
+     "formula": "=FLOOR(B98/10;1;1)",
+     "text": "9",
+     "type": "formula",
+     "value": "9.0"
+    },
+    {
+     "cell": "E98",
+     "error": 0,
+     "formula": "=FLOOR(C98/10;1;1)",
+     "text": "15",
+     "type": "formula",
+     "value": "15.0"
+    },
+    {
+     "cell": "A99",
+     "text": "Item96",
+     "type": "text"
+    },
+    {
+     "cell": "B99",
+     "text": "96",
+     "type": "value",
+     "value": "96.0"
+    },
+    {
+     "cell": "C99",
+     "error": 0,
+     "formula": "=251-B99",
+     "text": "155",
+     "type": "formula",
+     "value": "155.0"
+    },
+    {
+     "cell": "D99",
+     "error": 0,
+     "formula": "=FLOOR(B99/10;1;1)",
+     "text": "9",
+     "type": "formula",
+     "value": "9.0"
+    },
+    {
+     "cell": "E99",
+     "error": 0,
+     "formula": "=FLOOR(C99/10;1;1)",
+     "text": "15",
+     "type": "formula",
+     "value": "15.0"
+    },
+    {
+     "cell": "A100",
+     "text": "Item97",
+     "type": "text"
+    },
+    {
+     "cell": "B100",
+     "text": "97",
+     "type": "value",
+     "value": "97.0"
+    },
+    {
+     "cell": "C100",
+     "error": 0,
+     "formula": "=251-B100",
+     "text": "154",
+     "type": "formula",
+     "value": "154.0"
+    },
+    {
+     "cell": "D100",
+     "error": 0,
+     "formula": "=FLOOR(B100/10;1;1)",
+     "text": "9",
+     "type": "formula",
+     "value": "9.0"
+    },
+    {
+     "cell": "E100",
+     "error": 0,
+     "formula": "=FLOOR(C100/10;1;1)",
+     "text": "15",
+     "type": "formula",
+     "value": "15.0"
+    },
+    {
+     "cell": "A101",
+     "text": "Item98",
+     "type": "text"
+    },
+    {
+     "cell": "B101",
+     "text": "98",
+     "type": "value",
+     "value": "98.0"
+    },
+    {
+     "cell": "C101",
+     "error": 0,
+     "formula": "=251-B101",
+     "text": "153",
+     "type": "formula",
+     "value": "153.0"
+    },
+    {
+     "cell": "D101",
+     "error": 0,
+     "formula": "=FLOOR(B101/10;1;1)",
+     "text": "9",
+     "type": "formula",
+     "value": "9.0"
+    },
+    {
+     "cell": "E101",
+     "error": 0,
+     "formula": "=FLOOR(C101/10;1;1)",
+     "text": "15",
+     "type": "formula",
+     "value": "15.0"
+    },
+    {
+     "cell": "A102",
+     "text": "Item99",
+     "type": "text"
+    },
+    {
+     "cell": "B102",
+     "text": "99",
+     "type": "value",
+     "value": "99.0"
+    },
+    {
+     "cell": "C102",
+     "error": 0,
+     "formula": "=251-B102",
+     "text": "152",
+     "type": "formula",
+     "value": "152.0"
+    },
+    {
+     "cell": "D102",
+     "error": 0,
+     "formula": "=FLOOR(B102/10;1;1)",
+     "text": "9",
+     "type": "formula",
+     "value": "9.0"
+    },
+    {
+     "cell": "E102",
+     "error": 0,
+     "formula": "=FLOOR(C102/10;1;1)",
+     "text": "15",
+     "type": "formula",
+     "value": "15.0"
+    },
+    {
+     "cell": "A103",
+     "text": "Item102",
+     "type": "text"
+    },
+    {
+     "cell": "B103",
+     "text": "102",
+     "type": "value",
+     "value": "102.0"
+    },
+    {
+     "cell": "C103",
+     "error": 0,
+     "formula": "=251-B103",
+     "text": "149",
+     "type": "formula",
+     "value": "149.0"
+    },
+    {
+     "cell": "D103",
+     "error": 0,
+     "formula": "=FLOOR(B103/10;1;1)",
+     "text": "10",
+     "type": "formula",
+     "value": "10.0"
+    },
+    {
+     "cell": "E103",
+     "error": 0,
+     "formula": "=FLOOR(C103/10;1;1)",
+     "text": "14",
+     "type": "formula",
+     "value": "14.0"
+    },
+    {
+     "cell": "A104",
+     "text": "Item103",
+     "type": "text"
+    },
+    {
+     "cell": "B104",
+     "text": "103",
+     "type": "value",
+     "value": "103.0"
+    },
+    {
+     "cell": "C104",
+     "error": 0,
+     "formula": "=251-B104",
+     "text": "148",
+     "type": "formula",
+     "value": "148.0"
+    },
+    {
+     "cell": "D104",
+     "error": 0,
+     "formula": "=FLOOR(B104/10;1;1)",
+     "text": "10",
+     "type": "formula",
+     "value": "10.0"
+    },
+    {
+     "cell": "E104",
+     "error": 0,
+     "formula": "=FLOOR(C104/10;1;1)",
+     "text": "14",
+     "type": "formula",
+     "value": "14.0"
+    },
+    {
+     "cell": "A105",
+     "text": "Item104",
+     "type": "text"
+    },
+    {
+     "cell": "B105",
+     "text": "104",
+     "type": "value",
+     "value": "104.0"
+    },
+    {
+     "cell": "C105",
+     "error": 0,
+     "formula": "=251-B105",
+     "text": "147",
+     "type": "formula",
+     "value": "147.0"
+    },
+    {
+     "cell": "D105",
+     "error": 0,
+     "formula": "=FLOOR(B105/10;1;1)",
+     "text": "10",
+     "type": "formula",
+     "value": "10.0"
+    },
+    {
+     "cell": "E105",
+     "error": 0,
+     "formula": "=FLOOR(C105/10;1;1)",
+     "text": "14",
+     "type": "formula",
+     "value": "14.0"
+    },
+    {
+     "cell": "A106",
+     "text": "Item105",
+     "type": "text"
+    },
+    {
+     "cell": "B106",
+     "text": "105",
+     "type": "value",
+     "value": "105.0"
+    },
+    {
+     "cell": "C106",
+     "error": 0,
+     "formula": "=251-B106",
+     "text": "146",
+     "type": "formula",
+     "value": "146.0"
+    },
+    {
+     "cell": "D106",
+     "error": 0,
+     "formula": "=FLOOR(B106/10;1;1)",
+     "text": "10",
+     "type": "formula",
+     "value": "10.0"
+    },
+    {
+     "cell": "E106",
+     "error": 0,
+     "formula": "=FLOOR(C106/10;1;1)",
+     "text": "14",
+     "type": "formula",
+     "value": "14.0"
+    },
+    {
+     "cell": "A107",
+     "text": "Item106",
+     "type": "text"
+    },
+    {
+     "cell": "B107",
+     "text": "106",
+     "type": "value",
+     "value": "106.0"
+    },
+    {
+     "cell": "C107",
+     "error": 0,
+     "formula": "=251-B107",
+     "text": "145",
+     "type": "formula",
+     "value": "145.0"
+    },
+    {
+     "cell": "D107",
+     "error": 0,
+     "formula": "=FLOOR(B107/10;1;1)",
+     "text": "10",
+     "type": "formula",
+     "value": "10.0"
+    },
+    {
+     "cell": "E107",
+     "error": 0,
+     "formula": "=FLOOR(C107/10;1;1)",
+     "text": "14",
+     "type": "formula",
+     "value": "14.0"
+    },
+    {
+     "cell": "A108",
+     "text": "Item107",
+     "type": "text"
+    },
+    {
+     "cell": "B108",
+     "text": "107",
+     "type": "value",
+     "value": "107.0"
+    },
+    {
+     "cell": "C108",
+     "error": 0,
+     "formula": "=251-B108",
+     "text": "144",
+     "type": "formula",
+     "value": "144.0"
+    },
+    {
+     "cell": "D108",
+     "error": 0,
+     "formula": "=FLOOR(B108/10;1;1)",
+     "text": "10",
+     "type": "formula",
+     "value": "10.0"
+    },
+    {
+     "cell": "E108",
+     "error": 0,
+     "formula": "=FLOOR(C108/10;1;1)",
+     "text": "14",
+     "type": "formula",
+     "value": "14.0"
+    },
+    {
+     "cell": "A109",
+     "text": "Item108",
+     "type": "text"
+    },
+    {
+     "cell": "B109",
+     "text": "108",
+     "type": "value",
+     "value": "108.0"
+    },
+    {
+     "cell": "C109",
+     "error": 0,
+     "formula": "=251-B109",
+     "text": "143",
+     "type": "formula",
+     "value": "143.0"
+    },
+    {
+     "cell": "D109",
+     "error": 0,
+     "formula": "=FLOOR(B109/10;1;1)",
+     "text": "10",
+     "type": "formula",
+     "value": "10.0"
+    },
+    {
+     "cell": "E109",
+     "error": 0,
+     "formula": "=FLOOR(C109/10;1;1)",
+     "text": "14",
+     "type": "formula",
+     "value": "14.0"
+    },
+    {
+     "cell": "A110",
+     "text": "Item109",
+     "type": "text"
+    },
+    {
+     "cell": "B110",
+     "text": "109",
+     "type": "value",
+     "value": "109.0"
+    },
+    {
+     "cell": "C110",
+     "error": 0,
+     "formula": "=251-B110",
+     "text": "142",
+     "type": "formula",
+     "value": "142.0"
+    },
+    {
+     "cell": "D110",
+     "error": 0,
+     "formula": "=FLOOR(B110/10;1;1)",
+     "text": "10",
+     "type": "formula",
+     "value": "10.0"
+    },
+    {
+     "cell": "E110",
+     "error": 0,
+     "formula": "=FLOOR(C110/10;1;1)",
+     "text": "14",
+     "type": "formula",
+     "value": "14.0"
+    },
+    {
+     "cell": "A111",
+     "text": "Item110",
+     "type": "text"
+    },
+    {
+     "cell": "B111",
+     "text": "110",
+     "type": "value",
+     "value": "110.0"
+    },
+    {
+     "cell": "C111",
+     "error": 0,
+     "formula": "=251-B111",
+     "text": "141",
+     "type": "formula",
+     "value": "141.0"
+    },
+    {
+     "cell": "D111",
+     "error": 0,
+     "formula": "=FLOOR(B111/10;1;1)",
+     "text": "11",
+     "type": "formula",
+     "value": "11.0"
+    },
+    {
+     "cell": "E111",
+     "error": 0,
+     "formula": "=FLOOR(C111/10;1;1)",
+     "text": "14",
+     "type": "formula",
+     "value": "14.0"
+    },
+    {
+     "cell": "A112",
+     "text": "Item111",
+     "type": "text"
+    },
+    {
+     "cell": "B112",
+     "text": "111",
+     "type": "value",
+     "value": "111.0"
+    },
+    {
+     "cell": "C112",
+     "error": 0,
+     "formula": "=251-B112",
+     "text": "140",
+     "type": "formula",
+     "value": "140.0"
+    },
+    {
+     "cell": "D112",
+     "error": 0,
+     "formula": "=FLOOR(B112/10;1;1)",
+     "text": "11",
+     "type": "formula",
+     "value": "11.0"
+    },
+    {
+     "cell": "E112",
+     "error": 0,
+     "formula": "=FLOOR(C112/10;1;1)",
+     "text": "14",
+     "type": "formula",
+     "value": "14.0"
+    },
+    {
+     "cell": "A113",
+     "text": "Item112",
+     "type": "text"
+    },
+    {
+     "cell": "B113",
+     "text": "112",
+     "type": "value",
+     "value": "112.0"
+    },
+    {
+     "cell": "C113",
+     "error": 0,
+     "formula": "=251-B113",
+     "text": "139",
+     "type": "formula",
+     "value": "139.0"
+    },
+    {
+     "cell": "D113",
+     "error": 0,
+     "formula": "=FLOOR(B113/10;1;1)",
+     "text": "11",
+     "type": "formula",
+     "value": "11.0"
+    },
+    {
+     "cell": "E113",
+     "error": 0,
+     "formula": "=FLOOR(C113/10;1;1)",
+     "text": "13",
+     "type": "formula",
+     "value": "13.0"
+    },
+    {
+     "cell": "A114",
+     "text": "Item113",
+     "type": "text"
+    },
+    {
+     "cell": "B114",
+     "text": "113",
+     "type": "value",
+     "value": "113.0"
+    },
+    {
+     "cell": "C114",
+     "error": 0,
+     "formula": "=251-B114",
+     "text": "138",
+     "type": "formula",
+     "value": "138.0"
+    },
+    {
+     "cell": "D114",
+     "error": 0,
+     "formula": "=FLOOR(B114/10;1;1)",
+     "text": "11",
+     "type": "formula",
+     "value": "11.0"
+    },
+    {
+     "cell": "E114",
+     "error": 0,
+     "formula": "=FLOOR(C114/10;1;1)",
+     "text": "13",
+     "type": "formula",
+     "value": "13.0"
+    },
+    {
+     "cell": "A115",
+     "text": "Item114",
+     "type": "text"
+    },
+    {
+     "cell": "B115",
+     "text": "114",
+     "type": "value",
+     "value": "114.0"
+    },
+    {
+     "cell": "C115",
+     "error": 0,
+     "formula": "=251-B115",
+     "text": "137",
+     "type": "formula",
+     "value": "137.0"
+    },
+    {
+     "cell": "D115",
+     "error": 0,
+     "formula": "=FLOOR(B115/10;1;1)",
+     "text": "11",
+     "type": "formula",
+     "value": "11.0"
+    },
+    {
+     "cell": "E115",
+     "error": 0,
+     "formula": "=FLOOR(C115/10;1;1)",
+     "text": "13",
+     "type": "formula",
+     "value": "13.0"
+    },
+    {
+     "cell": "A116",
+     "text": "Item115",
+     "type": "text"
+    },
+    {
+     "cell": "B116",
+     "text": "115",
+     "type": "value",
+     "value": "115.0"
+    },
+    {
+     "cell": "C116",
+     "error": 0,
+     "formula": "=251-B116",
+     "text": "136",
+     "type": "formula",
+     "value": "136.0"
+    },
+    {
+     "cell": "D116",
+     "error": 0,
+     "formula": "=FLOOR(B116/10;1;1)",
+     "text": "11",
+     "type": "formula",
+     "value": "11.0"
+    },
+    {
+     "cell": "E116",
+     "error": 0,
+     "formula": "=FLOOR(C116/10;1;1)",
+     "text": "13",
+     "type": "formula",
+     "value": "13.0"
+    },
+    {
+     "cell": "A117",
+     "text": "Item116",
+     "type": "text"
+    },
+    {
+     "cell": "B117",
+     "text": "116",
+     "type": "value",
+     "value": "116.0"
+    },
+    {
+     "cell": "C117",
+     "error": 0,
+     "formula": "=251-B117",
+     "text": "135",
+     "type": "formula",
+     "value": "135.0"
+    },
+    {
+     "cell": "D117",
+     "error": 0,
+     "formula": "=FLOOR(B117/10;1;1)",
+     "text": "11",
+     "type": "formula",
+     "value": "11.0"
+    },
+    {
+     "cell": "E117",
+     "error": 0,
+     "formula": "=FLOOR(C117/10;1;1)",
+     "text": "13",
+     "type": "formula",
+     "value": "13.0"
+    },
+    {
+     "cell": "A118",
+     "text": "Item117",
+     "type": "text"
+    },
+    {
+     "cell": "B118",
+     "text": "117",
+     "type": "value",
+     "value": "117.0"
+    },
+    {
+     "cell": "C118",
+     "error": 0,
+     "formula": "=251-B118",
+     "text": "134",
+     "type": "formula",
+     "value": "134.0"
+    },
+    {
+     "cell": "D118",
+     "error": 0,
+     "formula": "=FLOOR(B118/10;1;1)",
+     "text": "11",
+     "type": "formula",
+     "value": "11.0"
+    },
+    {
+     "cell": "E118",
+     "error": 0,
+     "formula": "=FLOOR(C118/10;1;1)",
+     "text": "13",
+     "type": "formula",
+     "value": "13.0"
+    },
+    {
+     "cell": "A119",
+     "text": "Item118",
+     "type": "text"
+    },
+    {
+     "cell": "B119",
+     "text": "118",
+     "type": "value",
+     "value": "118.0"
+    },
+    {
+     "cell": "C119",
+     "error": 0,
+     "formula": "=251-B119",
+     "text": "133",
+     "type": "formula",
+     "value": "133.0"
+    },
+    {
+     "cell": "D119",
+     "error": 0,
+     "formula": "=FLOOR(B119/10;1;1)",
+     "text": "11",
+     "type": "formula",
+     "value": "11.0"
+    },
+    {
+     "cell": "E119",
+     "error": 0,
+     "formula": "=FLOOR(C119/10;1;1)",
+     "text": "13",
+     "type": "formula",
+     "value": "13.0"
+    },
+    {
+     "cell": "A120",
+     "text": "Item119",
+     "type": "text"
+    },
+    {
+     "cell": "B120",
+     "text": "119",
+     "type": "value",
+     "value": "119.0"
+    },
+    {
+     "cell": "C120",
+     "error": 0,
+     "formula": "=251-B120",
+     "text": "132",
+     "type": "formula",
+     "value": "132.0"
+    },
+    {
+     "cell": "D120",
+     "error": 0,
+     "formula": "=FLOOR(B120/10;1;1)",
+     "text": "11",
+     "type": "formula",
+     "value": "11.0"
+    },
+    {
+     "cell": "E120",
+     "error": 0,
+     "formula": "=FLOOR(C120/10;1;1)",
+     "text": "13",
+     "type": "formula",
+     "value": "13.0"
+    },
+    {
+     "cell": "A121",
+     "text": "Item120",
+     "type": "text"
+    },
+    {
+     "cell": "B121",
+     "text": "120",
+     "type": "value",
+     "value": "120.0"
+    },
+    {
+     "cell": "C121",
+     "error": 0,
+     "formula": "=251-B121",
+     "text": "131",
+     "type": "formula",
+     "value": "131.0"
+    },
+    {
+     "cell": "D121",
+     "error": 0,
+     "formula": "=FLOOR(B121/10;1;1)",
+     "text": "12",
+     "type": "formula",
+     "value": "12.0"
+    },
+    {
+     "cell": "E121",
+     "error": 0,
+     "formula": "=FLOOR(C121/10;1;1)",
+     "text": "13",
+     "type": "formula",
+     "value": "13.0"
+    },
+    {
+     "cell": "A122",
+     "text": "Item121",
+     "type": "text"
+    },
+    {
+     "cell": "B122",
+     "text": "121",
+     "type": "value",
+     "value": "121.0"
+    },
+    {
+     "cell": "C122",
+     "error": 0,
+     "formula": "=251-B122",
+     "text": "130",
+     "type": "formula",
+     "value": "130.0"
+    },
+    {
+     "cell": "D122",
+     "error": 0,
+     "formula": "=FLOOR(B122/10;1;1)",
+     "text": "12",
+     "type": "formula",
+     "value": "12.0"
+    },
+    {
+     "cell": "E122",
+     "error": 0,
+     "formula": "=FLOOR(C122/10;1;1)",
+     "text": "13",
+     "type": "formula",
+     "value": "13.0"
+    },
+    {
+     "cell": "A123",
+     "text": "Item122",
+     "type": "text"
+    },
+    {
+     "cell": "B123",
+     "text": "122",
+     "type": "value",
+     "value": "122.0"
+    },
+    {
+     "cell": "C123",
+     "error": 0,
+     "formula": "=251-B123",
+     "text": "129",
+     "type": "formula",
+     "value": "129.0"
+    },
+    {
+     "cell": "D123",
+     "error": 0,
+     "formula": "=FLOOR(B123/10;1;1)",
+     "text": "12",
+     "type": "formula",
+     "value": "12.0"
+    },
+    {
+     "cell": "E123",
+     "error": 0,
+     "formula": "=FLOOR(C123/10;1;1)",
+     "text": "12",
+     "type": "formula",
+     "value": "12.0"
+    },
+    {
+     "cell": "A124",
+     "text": "Item123",
+     "type": "text"
+    },
+    {
+     "cell": "B124",
+     "text": "123",
+     "type": "value",
+     "value": "123.0"
+    },
+    {
+     "cell": "C124",
+     "error": 0,
+     "formula": "=251-B124",
+     "text": "128",
+     "type": "formula",
+     "value": "128.0"
+    },
+    {
+     "cell": "D124",
+     "error": 0,
+     "formula": "=FLOOR(B124/10;1;1)",
+     "text": "12",
+     "type": "formula",
+     "value": "12.0"
+    },
+    {
+     "cell": "E124",
+     "error": 0,
+     "formula": "=FLOOR(C124/10;1;1)",
+     "text": "12",
+     "type": "formula",
+     "value": "12.0"
+    },
+    {
+     "cell": "A125",
+     "text": "Item124",
+     "type": "text"
+    },
+    {
+     "cell": "B125",
+     "text": "124",
+     "type": "value",
+     "value": "124.0"
+    },
+    {
+     "cell": "C125",
+     "error": 0,
+     "formula": "=251-B125",
+     "text": "127",
+     "type": "formula",
+     "value": "127.0"
+    },
+    {
+     "cell": "D125",
+     "error": 0,
+     "formula": "=FLOOR(B125/10;1;1)",
+     "text": "12",
+     "type": "formula",
+     "value": "12.0"
+    },
+    {
+     "cell": "E125",
+     "error": 0,
+     "formula": "=FLOOR(C125/10;1;1)",
+     "text": "12",
+     "type": "formula",
+     "value": "12.0"
+    },
+    {
+     "cell": "A126",
+     "text": "Item125",
+     "type": "text"
+    },
+    {
+     "cell": "B126",
+     "text": "125",
+     "type": "value",
+     "value": "125.0"
+    },
+    {
+     "cell": "C126",
+     "error": 0,
+     "formula": "=251-B126",
+     "text": "126",
+     "type": "formula",
+     "value": "126.0"
+    },
+    {
+     "cell": "D126",
+     "error": 0,
+     "formula": "=FLOOR(B126/10;1;1)",
+     "text": "12",
+     "type": "formula",
+     "value": "12.0"
+    },
+    {
+     "cell": "E126",
+     "error": 0,
+     "formula": "=FLOOR(C126/10;1;1)",
+     "text": "12",
+     "type": "formula",
+     "value": "12.0"
+    },
+    {
+     "cell": "A127",
+     "text": "Item126",
+     "type": "text"
+    },
+    {
+     "cell": "B127",
+     "text": "126",
+     "type": "value",
+     "value": "126.0"
+    },
+    {
+     "cell": "C127",
+     "error": 0,
+     "formula": "=251-B127",
+     "text": "125",
+     "type": "formula",
+     "value": "125.0"
+    },
+    {
+     "cell": "D127",
+     "error": 0,
+     "formula": "=FLOOR(B127/10;1;1)",
+     "text": "12",
+     "type": "formula",
+     "value": "12.0"
+    },
+    {
+     "cell": "E127",
+     "error": 0,
+     "formula": "=FLOOR(C127/10;1;1)",
+     "text": "12",
+     "type": "formula",
+     "value": "12.0"
+    },
+    {
+     "cell": "A128",
+     "text": "Item127",
+     "type": "text"
+    },
+    {
+     "cell": "B128",
+     "text": "127",
+     "type": "value",
+     "value": "127.0"
+    },
+    {
+     "cell": "C128",
+     "error": 0,
+     "formula": "=251-B128",
+     "text": "124",
+     "type": "formula",
+     "value": "124.0"
+    },
+    {
+     "cell": "D128",
+     "error": 0,
+     "formula": "=FLOOR(B128/10;1;1)",
+     "text": "12",
+     "type": "formula",
+     "value": "12.0"
+    },
+    {
+     "cell": "E128",
+     "error": 0,
+     "formula": "=FLOOR(C128/10;1;1)",
+     "text": "12",
+     "type": "formula",
+     "value": "12.0"
+    },
+    {
+     "cell": "A129",
+     "text": "Item128",
+     "type": "text"
+    },
+    {
+     "cell": "B129",
+     "text": "128",
+     "type": "value",
+     "value": "128.0"
+    },
+    {
+     "cell": "C129",
+     "error": 0,
+     "formula": "=251-B129",
+     "text": "123",
+     "type": "formula",
+     "value": "123.0"
+    },
+    {
+     "cell": "D129",
+     "error": 0,
+     "formula": "=FLOOR(B129/10;1;1)",
+     "text": "12",
+     "type": "formula",
+     "value": "12.0"
+    },
+    {
+     "cell": "E129",
+     "error": 0,
+     "formula": "=FLOOR(C129/10;1;1)",
+     "text": "12",
+     "type": "formula",
+     "value": "12.0"
+    },
+    {
+     "cell": "A130",
+     "text": "Item129",
+     "type": "text"
+    },
+    {
+     "cell": "B130",
+     "text": "129",
+     "type": "value",
+     "value": "129.0"
+    },
+    {
+     "cell": "C130",
+     "error": 0,
+     "formula": "=251-B130",
+     "text": "122",
+     "type": "formula",
+     "value": "122.0"
+    },
+    {
+     "cell": "D130",
+     "error": 0,
+     "formula": "=FLOOR(B130/10;1;1)",
+     "text": "12",
+     "type": "formula",
+     "value": "12.0"
+    },
+    {
+     "cell": "E130",
+     "error": 0,
+     "formula": "=FLOOR(C130/10;1;1)",
+     "text": "12",
+     "type": "formula",
+     "value": "12.0"
+    },
+    {
+     "cell": "A131",
+     "text": "Item130",
+     "type": "text"
+    },
+    {
+     "cell": "B131",
+     "text": "130",
+     "type": "value",
+     "value": "130.0"
+    },
+    {
+     "cell": "C131",
+     "error": 0,
+     "formula": "=251-B131",
+     "text": "121",
+     "type": "formula",
+     "value": "121.0"
+    },
+    {
+     "cell": "D131",
+     "error": 0,
+     "formula": "=FLOOR(B131/10;1;1)",
+     "text": "13",
+     "type": "formula",
+     "value": "13.0"
+    },
+    {
+     "cell": "E131",
+     "error": 0,
+     "formula": "=FLOOR(C131/10;1;1)",
+     "text": "12",
+     "type": "formula",
+     "value": "12.0"
+    },
+    {
+     "cell": "A132",
+     "text": "Item131",
+     "type": "text"
+    },
+    {
+     "cell": "B132",
+     "text": "131",
+     "type": "value",
+     "value": "131.0"
+    },
+    {
+     "cell": "C132",
+     "error": 0,
+     "formula": "=251-B132",
+     "text": "120",
+     "type": "formula",
+     "value": "120.0"
+    },
+    {
+     "cell": "D132",
+     "error": 0,
+     "formula": "=FLOOR(B132/10;1;1)",
+     "text": "13",
+     "type": "formula",
+     "value": "13.0"
+    },
+    {
+     "cell": "E132",
+     "error": 0,
+     "formula": "=FLOOR(C132/10;1;1)",
+     "text": "12",
+     "type": "formula",
+     "value": "12.0"
+    },
+    {
+     "cell": "A133",
+     "text": "Item132",
+     "type": "text"
+    },
+    {
+     "cell": "B133",
+     "text": "132",
+     "type": "value",
+     "value": "132.0"
+    },
+    {
+     "cell": "C133",
+     "error": 0,
+     "formula": "=251-B133",
+     "text": "119",
+     "type": "formula",
+     "value": "119.0"
+    },
+    {
+     "cell": "D133",
+     "error": 0,
+     "formula": "=FLOOR(B133/10;1;1)",
+     "text": "13",
+     "type": "formula",
+     "value": "13.0"
+    },
+    {
+     "cell": "E133",
+     "error": 0,
+     "formula": "=FLOOR(C133/10;1;1)",
+     "text": "11",
+     "type": "formula",
+     "value": "11.0"
+    },
+    {
+     "cell": "A134",
+     "text": "Item133",
+     "type": "text"
+    },
+    {
+     "cell": "B134",
+     "text": "133",
+     "type": "value",
+     "value": "133.0"
+    },
+    {
+     "cell": "C134",
+     "error": 0,
+     "formula": "=251-B134",
+     "text": "118",
+     "type": "formula",
+     "value": "118.0"
+    },
+    {
+     "cell": "D134",
+     "error": 0,
+     "formula": "=FLOOR(B134/10;1;1)",
+     "text": "13",
+     "type": "formula",
+     "value": "13.0"
+    },
+    {
+     "cell": "E134",
+     "error": 0,
+     "formula": "=FLOOR(C134/10;1;1)",
+     "text": "11",
+     "type": "formula",
+     "value": "11.0"
+    },
+    {
+     "cell": "A135",
+     "text": "Item134",
+     "type": "text"
+    },
+    {
+     "cell": "B135",
+     "text": "134",
+     "type": "value",
+     "value": "134.0"
+    },
+    {
+     "cell": "C135",
+     "error": 0,
+     "formula": "=251-B135",
+     "text": "117",
+     "type": "formula",
+     "value": "117.0"
+    },
+    {
+     "cell": "D135",
+     "error": 0,
+     "formula": "=FLOOR(B135/10;1;1)",
+     "text": "13",
+     "type": "formula",
+     "value": "13.0"
+    },
+    {
+     "cell": "E135",
+     "error": 0,
+     "formula": "=FLOOR(C135/10;1;1)",
+     "text": "11",
+     "type": "formula",
+     "value": "11.0"
+    },
+    {
+     "cell": "A136",
+     "text": "Item135",
+     "type": "text"
+    },
+    {
+     "cell": "B136",
+     "text": "135",
+     "type": "value",
+     "value": "135.0"
+    },
+    {
+     "cell": "C136",
+     "error": 0,
+     "formula": "=251-B136",
+     "text": "116",
+     "type": "formula",
+     "value": "116.0"
+    },
+    {
+     "cell": "D136",
+     "error": 0,
+     "formula": "=FLOOR(B136/10;1;1)",
+     "text": "13",
+     "type": "formula",
+     "value": "13.0"
+    },
+    {
+     "cell": "E136",
+     "error": 0,
+     "formula": "=FLOOR(C136/10;1;1)",
+     "text": "11",
+     "type": "formula",
+     "value": "11.0"
+    },
+    {
+     "cell": "A137",
+     "text": "Item136",
+     "type": "text"
+    },
+    {
+     "cell": "B137",
+     "text": "136",
+     "type": "value",
+     "value": "136.0"
+    },
+    {
+     "cell": "C137",
+     "error": 0,
+     "formula": "=251-B137",
+     "text": "115",
+     "type": "formula",
+     "value": "115.0"
+    },
+    {
+     "cell": "D137",
+     "error": 0,
+     "formula": "=FLOOR(B137/10;1;1)",
+     "text": "13",
+     "type": "formula",
+     "value": "13.0"
+    },
+    {
+     "cell": "E137",
+     "error": 0,
+     "formula": "=FLOOR(C137/10;1;1)",
+     "text": "11",
+     "type": "formula",
+     "value": "11.0"
+    },
+    {
+     "cell": "A138",
+     "text": "Item137",
+     "type": "text"
+    },
+    {
+     "cell": "B138",
+     "text": "137",
+     "type": "value",
+     "value": "137.0"
+    },
+    {
+     "cell": "C138",
+     "error": 0,
+     "formula": "=251-B138",
+     "text": "114",
+     "type": "formula",
+     "value": "114.0"
+    },
+    {
+     "cell": "D138",
+     "error": 0,
+     "formula": "=FLOOR(B138/10;1;1)",
+     "text": "13",
+     "type": "formula",
+     "value": "13.0"
+    },
+    {
+     "cell": "E138",
+     "error": 0,
+     "formula": "=FLOOR(C138/10;1;1)",
+     "text": "11",
+     "type": "formula",
+     "value": "11.0"
+    },
+    {
+     "cell": "A139",
+     "text": "Item138",
+     "type": "text"
+    },
+    {
+     "cell": "B139",
+     "text": "138",
+     "type": "value",
+     "value": "138.0"
+    },
+    {
+     "cell": "C139",
+     "error": 0,
+     "formula": "=251-B139",
+     "text": "113",
+     "type": "formula",
+     "value": "113.0"
+    },
+    {
+     "cell": "D139",
+     "error": 0,
+     "formula": "=FLOOR(B139/10;1;1)",
+     "text": "13",
+     "type": "formula",
+     "value": "13.0"
+    },
+    {
+     "cell": "E139",
+     "error": 0,
+     "formula": "=FLOOR(C139/10;1;1)",
+     "text": "11",
+     "type": "formula",
+     "value": "11.0"
+    },
+    {
+     "cell": "A140",
+     "text": "Item139",
+     "type": "text"
+    },
+    {
+     "cell": "B140",
+     "text": "139",
+     "type": "value",
+     "value": "139.0"
+    },
+    {
+     "cell": "C140",
+     "error": 0,
+     "formula": "=251-B140",
+     "text": "112",
+     "type": "formula",
+     "value": "112.0"
+    },
+    {
+     "cell": "D140",
+     "error": 0,
+     "formula": "=FLOOR(B140/10;1;1)",
+     "text": "13",
+     "type": "formula",
+     "value": "13.0"
+    },
+    {
+     "cell": "E140",
+     "error": 0,
+     "formula": "=FLOOR(C140/10;1;1)",
+     "text": "11",
+     "type": "formula",
+     "value": "11.0"
+    },
+    {
+     "cell": "A141",
+     "text": "Item140",
+     "type": "text"
+    },
+    {
+     "cell": "B141",
+     "text": "140",
+     "type": "value",
+     "value": "140.0"
+    },
+    {
+     "cell": "C141",
+     "error": 0,
+     "formula": "=251-B141",
+     "text": "111",
+     "type": "formula",
+     "value": "111.0"
+    },
+    {
+     "cell": "D141",
+     "error": 0,
+     "formula": "=FLOOR(B141/10;1;1)",
+     "text": "14",
+     "type": "formula",
+     "value": "14.0"
+    },
+    {
+     "cell": "E141",
+     "error": 0,
+     "formula": "=FLOOR(C141/10;1;1)",
+     "text": "11",
+     "type": "formula",
+     "value": "11.0"
+    },
+    {
+     "cell": "A142",
+     "text": "Item141",
+     "type": "text"
+    },
+    {
+     "cell": "B142",
+     "text": "141",
+     "type": "value",
+     "value": "141.0"
+    },
+    {
+     "cell": "C142",
+     "error": 0,
+     "formula": "=251-B142",
+     "text": "110",
+     "type": "formula",
+     "value": "110.0"
+    },
+    {
+     "cell": "D142",
+     "error": 0,
+     "formula": "=FLOOR(B142/10;1;1)",
+     "text": "14",
+     "type": "formula",
+     "value": "14.0"
+    },
+    {
+     "cell": "E142",
+     "error": 0,
+     "formula": "=FLOOR(C142/10;1;1)",
+     "text": "11",
+     "type": "formula",
+     "value": "11.0"
+    },
+    {
+     "cell": "A143",
+     "text": "Item142",
+     "type": "text"
+    },
+    {
+     "cell": "B143",
+     "text": "142",
+     "type": "value",
+     "value": "142.0"
+    },
+    {
+     "cell": "C143",
+     "error": 0,
+     "formula": "=251-B143",
+     "text": "109",
+     "type": "formula",
+     "value": "109.0"
+    },
+    {
+     "cell": "D143",
+     "error": 0,
+     "formula": "=FLOOR(B143/10;1;1)",
+     "text": "14",
+     "type": "formula",
+     "value": "14.0"
+    },
+    {
+     "cell": "E143",
+     "error": 0,
+     "formula": "=FLOOR(C143/10;1;1)",
+     "text": "10",
+     "type": "formula",
+     "value": "10.0"
+    },
+    {
+     "cell": "A144",
+     "text": "Item143",
+     "type": "text"
+    },
+    {
+     "cell": "B144",
+     "text": "143",
+     "type": "value",
+     "value": "143.0"
+    },
+    {
+     "cell": "C144",
+     "error": 0,
+     "formula": "=251-B144",
+     "text": "108",
+     "type": "formula",
+     "value": "108.0"
+    },
+    {
+     "cell": "D144",
+     "error": 0,
+     "formula": "=FLOOR(B144/10;1;1)",
+     "text": "14",
+     "type": "formula",
+     "value": "14.0"
+    },
+    {
+     "cell": "E144",
+     "error": 0,
+     "formula": "=FLOOR(C144/10;1;1)",
+     "text": "10",
+     "type": "formula",
+     "value": "10.0"
+    },
+    {
+     "cell": "A145",
+     "text": "Item144",
+     "type": "text"
+    },
+    {
+     "cell": "B145",
+     "text": "144",
+     "type": "value",
+     "value": "144.0"
+    },
+    {
+     "cell": "C145",
+     "error": 0,
+     "formula": "=251-B145",
+     "text": "107",
+     "type": "formula",
+     "value": "107.0"
+    },
+    {
+     "cell": "D145",
+     "error": 0,
+     "formula": "=FLOOR(B145/10;1;1)",
+     "text": "14",
+     "type": "formula",
+     "value": "14.0"
+    },
+    {
+     "cell": "E145",
+     "error": 0,
+     "formula": "=FLOOR(C145/10;1;1)",
+     "text": "10",
+     "type": "formula",
+     "value": "10.0"
+    },
+    {
+     "cell": "A146",
+     "text": "Item145",
+     "type": "text"
+    },
+    {
+     "cell": "B146",
+     "text": "145",
+     "type": "value",
+     "value": "145.0"
+    },
+    {
+     "cell": "C146",
+     "error": 0,
+     "formula": "=251-B146",
+     "text": "106",
+     "type": "formula",
+     "value": "106.0"
+    },
+    {
+     "cell": "D146",
+     "error": 0,
+     "formula": "=FLOOR(B146/10;1;1)",
+     "text": "14",
+     "type": "formula",
+     "value": "14.0"
+    },
+    {
+     "cell": "E146",
+     "error": 0,
+     "formula": "=FLOOR(C146/10;1;1)",
+     "text": "10",
+     "type": "formula",
+     "value": "10.0"
+    },
+    {
+     "cell": "A147",
+     "text": "Item146",
+     "type": "text"
+    },
+    {
+     "cell": "B147",
+     "text": "146",
+     "type": "value",
+     "value": "146.0"
+    },
+    {
+     "cell": "C147",
+     "error": 0,
+     "formula": "=251-B147",
+     "text": "105",
+     "type": "formula",
+     "value": "105.0"
+    },
+    {
+     "cell": "D147",
+     "error": 0,
+     "formula": "=FLOOR(B147/10;1;1)",
+     "text": "14",
+     "type": "formula",
+     "value": "14.0"
+    },
+    {
+     "cell": "E147",
+     "error": 0,
+     "formula": "=FLOOR(C147/10;1;1)",
+     "text": "10",
+     "type": "formula",
+     "value": "10.0"
+    },
+    {
+     "cell": "A148",
+     "text": "Item147",
+     "type": "text"
+    },
+    {
+     "cell": "B148",
+     "text": "147",
+     "type": "value",
+     "value": "147.0"
+    },
+    {
+     "cell": "C148",
+     "error": 0,
+     "formula": "=251-B148",
+     "text": "104",
+     "type": "formula",
+     "value": "104.0"
+    },
+    {
+     "cell": "D148",
+     "error": 0,
+     "formula": "=FLOOR(B148/10;1;1)",
+     "text": "14",
+     "type": "formula",
+     "value": "14.0"
+    },
+    {
+     "cell": "E148",
+     "error": 0,
+     "formula": "=FLOOR(C148/10;1;1)",
+     "text": "10",
+     "type": "formula",
+     "value": "10.0"
+    },
+    {
+     "cell": "A149",
+     "text": "Item148",
+     "type": "text"
+    },
+    {
+     "cell": "B149",
+     "text": "148",
+     "type": "value",
+     "value": "148.0"
+    },
+    {
+     "cell": "C149",
+     "error": 0,
+     "formula": "=251-B149",
+     "text": "103",
+     "type": "formula",
+     "value": "103.0"
+    },
+    {
+     "cell": "D149",
+     "error": 0,
+     "formula": "=FLOOR(B149/10;1;1)",
+     "text": "14",
+     "type": "formula",
+     "value": "14.0"
+    },
+    {
+     "cell": "E149",
+     "error": 0,
+     "formula": "=FLOOR(C149/10;1;1)",
+     "text": "10",
+     "type": "formula",
+     "value": "10.0"
+    },
+    {
+     "cell": "A150",
+     "text": "Item149",
+     "type": "text"
+    },
+    {
+     "cell": "B150",
+     "text": "149",
+     "type": "value",
+     "value": "149.0"
+    },
+    {
+     "cell": "C150",
+     "error": 0,
+     "formula": "=251-B150",
+     "text": "102",
+     "type": "formula",
+     "value": "102.0"
+    },
+    {
+     "cell": "D150",
+     "error": 0,
+     "formula": "=FLOOR(B150/10;1;1)",
+     "text": "14",
+     "type": "formula",
+     "value": "14.0"
+    },
+    {
+     "cell": "E150",
+     "error": 0,
+     "formula": "=FLOOR(C150/10;1;1)",
+     "text": "10",
+     "type": "formula",
+     "value": "10.0"
+    },
+    {
+     "cell": "A151",
+     "text": "Item150",
+     "type": "text"
+    },
+    {
+     "cell": "B151",
+     "text": "150",
+     "type": "value",
+     "value": "150.0"
+    },
+    {
+     "cell": "C151",
+     "error": 0,
+     "formula": "=251-B151",
+     "text": "101",
+     "type": "formula",
+     "value": "101.0"
+    },
+    {
+     "cell": "D151",
+     "error": 0,
+     "formula": "=FLOOR(B151/10;1;1)",
+     "text": "15",
+     "type": "formula",
+     "value": "15.0"
+    },
+    {
+     "cell": "E151",
+     "error": 0,
+     "formula": "=FLOOR(C151/10;1;1)",
+     "text": "10",
+     "type": "formula",
+     "value": "10.0"
+    },
+    {
+     "cell": "A152",
+     "text": "Item151",
+     "type": "text"
+    },
+    {
+     "cell": "B152",
+     "text": "151",
+     "type": "value",
+     "value": "151.0"
+    },
+    {
+     "cell": "C152",
+     "error": 0,
+     "formula": "=251-B152",
+     "text": "100",
+     "type": "formula",
+     "value": "100.0"
+    },
+    {
+     "cell": "D152",
+     "error": 0,
+     "formula": "=FLOOR(B152/10;1;1)",
+     "text": "15",
+     "type": "formula",
+     "value": "15.0"
+    },
+    {
+     "cell": "E152",
+     "error": 0,
+     "formula": "=FLOOR(C152/10;1;1)",
+     "text": "10",
+     "type": "formula",
+     "value": "10.0"
+    },
+    {
+     "cell": "A153",
+     "text": "Item152",
+     "type": "text"
+    },
+    {
+     "cell": "B153",
+     "text": "152",
+     "type": "value",
+     "value": "152.0"
+    },
+    {
+     "cell": "C153",
+     "error": 0,
+     "formula": "=251-B153",
+     "text": "99",
+     "type": "formula",
+     "value": "99.0"
+    },
+    {
+     "cell": "D153",
+     "error": 0,
+     "formula": "=FLOOR(B153/10;1;1)",
+     "text": "15",
+     "type": "formula",
+     "value": "15.0"
+    },
+    {
+     "cell": "E153",
+     "error": 0,
+     "formula": "=FLOOR(C153/10;1;1)",
+     "text": "9",
+     "type": "formula",
+     "value": "9.0"
+    },
+    {
+     "cell": "A154",
+     "text": "Item153",
+     "type": "text"
+    },
+    {
+     "cell": "B154",
+     "text": "153",
+     "type": "value",
+     "value": "153.0"
+    },
+    {
+     "cell": "C154",
+     "error": 0,
+     "formula": "=251-B154",
+     "text": "98",
+     "type": "formula",
+     "value": "98.0"
+    },
+    {
+     "cell": "D154",
+     "error": 0,
+     "formula": "=FLOOR(B154/10;1;1)",
+     "text": "15",
+     "type": "formula",
+     "value": "15.0"
+    },
+    {
+     "cell": "E154",
+     "error": 0,
+     "formula": "=FLOOR(C154/10;1;1)",
+     "text": "9",
+     "type": "formula",
+     "value": "9.0"
+    },
+    {
+     "cell": "A155",
+     "text": "Item154",
+     "type": "text"
+    },
+    {
+     "cell": "B155",
+     "text": "154",
+     "type": "value",
+     "value": "154.0"
+    },
+    {
+     "cell": "C155",
+     "error": 0,
+     "formula": "=251-B155",
+     "text": "97",
+     "type": "formula",
+     "value": "97.0"
+    },
+    {
+     "cell": "D155",
+     "error": 0,
+     "formula": "=FLOOR(B155/10;1;1)",
+     "text": "15",
+     "type": "formula",
+     "value": "15.0"
+    },
+    {
+     "cell": "E155",
+     "error": 0,
+     "formula": "=FLOOR(C155/10;1;1)",
+     "text": "9",
+     "type": "formula",
+     "value": "9.0"
+    },
+    {
+     "cell": "A156",
+     "text": "Item155",
+     "type": "text"
+    },
+    {
+     "cell": "B156",
+     "text": "155",
+     "type": "value",
+     "value": "155.0"
+    },
+    {
+     "cell": "C156",
+     "error": 0,
+     "formula": "=251-B156",
+     "text": "96",
+     "type": "formula",
+     "value": "96.0"
+    },
+    {
+     "cell": "D156",
+     "error": 0,
+     "formula": "=FLOOR(B156/10;1;1)",
+     "text": "15",
+     "type": "formula",
+     "value": "15.0"
+    },
+    {
+     "cell": "E156",
+     "error": 0,
+     "formula": "=FLOOR(C156/10;1;1)",
+     "text": "9",
+     "type": "formula",
+     "value": "9.0"
+    },
+    {
+     "cell": "A157",
+     "text": "Item156",
+     "type": "text"
+    },
+    {
+     "cell": "B157",
+     "text": "156",
+     "type": "value",
+     "value": "156.0"
+    },
+    {
+     "cell": "C157",
+     "error": 0,
+     "formula": "=251-B157",
+     "text": "95",
+     "type": "formula",
+     "value": "95.0"
+    },
+    {
+     "cell": "D157",
+     "error": 0,
+     "formula": "=FLOOR(B157/10;1;1)",
+     "text": "15",
+     "type": "formula",
+     "value": "15.0"
+    },
+    {
+     "cell": "E157",
+     "error": 0,
+     "formula": "=FLOOR(C157/10;1;1)",
+     "text": "9",
+     "type": "formula",
+     "value": "9.0"
+    },
+    {
+     "cell": "A158",
+     "text": "Item157",
+     "type": "text"
+    },
+    {
+     "cell": "B158",
+     "text": "157",
+     "type": "value",
+     "value": "157.0"
+    },
+    {
+     "cell": "C158",
+     "error": 0,
+     "formula": "=251-B158",
+     "text": "94",
+     "type": "formula",
+     "value": "94.0"
+    },
+    {
+     "cell": "D158",
+     "error": 0,
+     "formula": "=FLOOR(B158/10;1;1)",
+     "text": "15",
+     "type": "formula",
+     "value": "15.0"
+    },
+    {
+     "cell": "E158",
+     "error": 0,
+     "formula": "=FLOOR(C158/10;1;1)",
+     "text": "9",
+     "type": "formula",
+     "value": "9.0"
+    },
+    {
+     "cell": "A159",
+     "text": "Item158",
+     "type": "text"
+    },
+    {
+     "cell": "B159",
+     "text": "158",
+     "type": "value",
+     "value": "158.0"
+    },
+    {
+     "cell": "C159",
+     "error": 0,
+     "formula": "=251-B159",
+     "text": "93",
+     "type": "formula",
+     "value": "93.0"
+    },
+    {
+     "cell": "D159",
+     "error": 0,
+     "formula": "=FLOOR(B159/10;1;1)",
+     "text": "15",
+     "type": "formula",
+     "value": "15.0"
+    },
+    {
+     "cell": "E159",
+     "error": 0,
+     "formula": "=FLOOR(C159/10;1;1)",
+     "text": "9",
+     "type": "formula",
+     "value": "9.0"
+    },
+    {
+     "cell": "A160",
+     "text": "Item159",
+     "type": "text"
+    },
+    {
+     "cell": "B160",
+     "text": "159",
+     "type": "value",
+     "value": "159.0"
+    },
+    {
+     "cell": "C160",
+     "error": 0,
+     "formula": "=251-B160",
+     "text": "92",
+     "type": "formula",
+     "value": "92.0"
+    },
+    {
+     "cell": "D160",
+     "error": 0,
+     "formula": "=FLOOR(B160/10;1;1)",
+     "text": "15",
+     "type": "formula",
+     "value": "15.0"
+    },
+    {
+     "cell": "E160",
+     "error": 0,
+     "formula": "=FLOOR(C160/10;1;1)",
+     "text": "9",
+     "type": "formula",
+     "value": "9.0"
+    },
+    {
+     "cell": "A161",
+     "text": "Item160",
+     "type": "text"
+    },
+    {
+     "cell": "B161",
+     "text": "160",
+     "type": "value",
+     "value": "160.0"
+    },
+    {
+     "cell": "C161",
+     "error": 0,
+     "formula": "=251-B161",
+     "text": "91",
+     "type": "formula",
+     "value": "91.0"
+    },
+    {
+     "cell": "D161",
+     "error": 0,
+     "formula": "=FLOOR(B161/10;1;1)",
+     "text": "16",
+     "type": "formula",
+     "value": "16.0"
+    },
+    {
+     "cell": "E161",
+     "error": 0,
+     "formula": "=FLOOR(C161/10;1;1)",
+     "text": "9",
+     "type": "formula",
+     "value": "9.0"
+    },
+    {
+     "cell": "A162",
+     "text": "Item161",
+     "type": "text"
+    },
+    {
+     "cell": "B162",
+     "text": "161",
+     "type": "value",
+     "value": "161.0"
+    },
+    {
+     "cell": "C162",
+     "error": 0,
+     "formula": "=251-B162",
+     "text": "90",
+     "type": "formula",
+     "value": "90.0"
+    },
+    {
+     "cell": "D162",
+     "error": 0,
+     "formula": "=FLOOR(B162/10;1;1)",
+     "text": "16",
+     "type": "formula",
+     "value": "16.0"
+    },
+    {
+     "cell": "E162",
+     "error": 0,
+     "formula": "=FLOOR(C162/10;1;1)",
+     "text": "9",
+     "type": "formula",
+     "value": "9.0"
+    },
+    {
+     "cell": "A163",
+     "text": "Item162",
+     "type": "text"
+    },
+    {
+     "cell": "B163",
+     "text": "162",
+     "type": "value",
+     "value": "162.0"
+    },
+    {
+     "cell": "C163",
+     "error": 0,
+     "formula": "=251-B163",
+     "text": "89",
+     "type": "formula",
+     "value": "89.0"
+    },
+    {
+     "cell": "D163",
+     "error": 0,
+     "formula": "=FLOOR(B163/10;1;1)",
+     "text": "16",
+     "type": "formula",
+     "value": "16.0"
+    },
+    {
+     "cell": "E163",
+     "error": 0,
+     "formula": "=FLOOR(C163/10;1;1)",
+     "text": "8",
+     "type": "formula",
+     "value": "8.0"
+    },
+    {
+     "cell": "A164",
+     "text": "Item163",
+     "type": "text"
+    },
+    {
+     "cell": "B164",
+     "text": "163",
+     "type": "value",
+     "value": "163.0"
+    },
+    {
+     "cell": "C164",
+     "error": 0,
+     "formula": "=251-B164",
+     "text": "88",
+     "type": "formula",
+     "value": "88.0"
+    },
+    {
+     "cell": "D164",
+     "error": 0,
+     "formula": "=FLOOR(B164/10;1;1)",
+     "text": "16",
+     "type": "formula",
+     "value": "16.0"
+    },
+    {
+     "cell": "E164",
+     "error": 0,
+     "formula": "=FLOOR(C164/10;1;1)",
+     "text": "8",
+     "type": "formula",
+     "value": "8.0"
+    },
+    {
+     "cell": "A165",
+     "text": "Item164",
+     "type": "text"
+    },
+    {
+     "cell": "B165",
+     "text": "164",
+     "type": "value",
+     "value": "164.0"
+    },
+    {
+     "cell": "C165",
+     "error": 0,
+     "formula": "=251-B165",
+     "text": "87",
+     "type": "formula",
+     "value": "87.0"
+    },
+    {
+     "cell": "D165",
+     "error": 0,
+     "formula": "=FLOOR(B165/10;1;1)",
+     "text": "16",
+     "type": "formula",
+     "value": "16.0"
+    },
+    {
+     "cell": "E165",
+     "error": 0,
+     "formula": "=FLOOR(C165/10;1;1)",
+     "text": "8",
+     "type": "formula",
+     "value": "8.0"
+    },
+    {
+     "cell": "A166",
+     "text": "Item165",
+     "type": "text"
+    },
+    {
+     "cell": "B166",
+     "text": "165",
+     "type": "value",
+     "value": "165.0"
+    },
+    {
+     "cell": "C166",
+     "error": 0,
+     "formula": "=251-B166",
+     "text": "86",
+     "type": "formula",
+     "value": "86.0"
+    },
+    {
+     "cell": "D166",
+     "error": 0,
+     "formula": "=FLOOR(B166/10;1;1)",
+     "text": "16",
+     "type": "formula",
+     "value": "16.0"
+    },
+    {
+     "cell": "E166",
+     "error": 0,
+     "formula": "=FLOOR(C166/10;1;1)",
+     "text": "8",
+     "type": "formula",
+     "value": "8.0"
+    },
+    {
+     "cell": "A167",
+     "text": "Item166",
+     "type": "text"
+    },
+    {
+     "cell": "B167",
+     "text": "166",
+     "type": "value",
+     "value": "166.0"
+    },
+    {
+     "cell": "C167",
+     "error": 0,
+     "formula": "=251-B167",
+     "text": "85",
+     "type": "formula",
+     "value": "85.0"
+    },
+    {
+     "cell": "D167",
+     "error": 0,
+     "formula": "=FLOOR(B167/10;1;1)",
+     "text": "16",
+     "type": "formula",
+     "value": "16.0"
+    },
+    {
+     "cell": "E167",
+     "error": 0,
+     "formula": "=FLOOR(C167/10;1;1)",
+     "text": "8",
+     "type": "formula",
+     "value": "8.0"
+    },
+    {
+     "cell": "A168",
+     "text": "Item167",
+     "type": "text"
+    },
+    {
+     "cell": "B168",
+     "text": "167",
+     "type": "value",
+     "value": "167.0"
+    },
+    {
+     "cell": "C168",
+     "error": 0,
+     "formula": "=251-B168",
+     "text": "84",
+     "type": "formula",
+     "value": "84.0"
+    },
+    {
+     "cell": "D168",
+     "error": 0,
+     "formula": "=FLOOR(B168/10;1;1)",
+     "text": "16",
+     "type": "formula",
+     "value": "16.0"
+    },
+    {
+     "cell": "E168",
+     "error": 0,
+     "formula": "=FLOOR(C168/10;1;1)",
+     "text": "8",
+     "type": "formula",
+     "value": "8.0"
+    },
+    {
+     "cell": "A169",
+     "text": "Item168",
+     "type": "text"
+    },
+    {
+     "cell": "B169",
+     "text": "168",
+     "type": "value",
+     "value": "168.0"
+    },
+    {
+     "cell": "C169",
+     "error": 0,
+     "formula": "=251-B169",
+     "text": "83",
+     "type": "formula",
+     "value": "83.0"
+    },
+    {
+     "cell": "D169",
+     "error": 0,
+     "formula": "=FLOOR(B169/10;1;1)",
+     "text": "16",
+     "type": "formula",
+     "value": "16.0"
+    },
+    {
+     "cell": "E169",
+     "error": 0,
+     "formula": "=FLOOR(C169/10;1;1)",
+     "text": "8",
+     "type": "formula",
+     "value": "8.0"
+    },
+    {
+     "cell": "A170",
+     "text": "Item169",
+     "type": "text"
+    },
+    {
+     "cell": "B170",
+     "text": "169",
+     "type": "value",
+     "value": "169.0"
+    },
+    {
+     "cell": "C170",
+     "error": 0,
+     "formula": "=251-B170",
+     "text": "82",
+     "type": "formula",
+     "value": "82.0"
+    },
+    {
+     "cell": "D170",
+     "error": 0,
+     "formula": "=FLOOR(B170/10;1;1)",
+     "text": "16",
+     "type": "formula",
+     "value": "16.0"
+    },
+    {
+     "cell": "E170",
+     "error": 0,
+     "formula": "=FLOOR(C170/10;1;1)",
+     "text": "8",
+     "type": "formula",
+     "value": "8.0"
+    },
+    {
+     "cell": "A171",
+     "text": "Item170",
+     "type": "text"
+    },
+    {
+     "cell": "B171",
+     "text": "170",
+     "type": "value",
+     "value": "170.0"
+    },
+    {
+     "cell": "C171",
+     "error": 0,
+     "formula": "=251-B171",
+     "text": "81",
+     "type": "formula",
+     "value": "81.0"
+    },
+    {
+     "cell": "D171",
+     "error": 0,
+     "formula": "=FLOOR(B171/10;1;1)",
+     "text": "17",
+     "type": "formula",
+     "value": "17.0"
+    },
+    {
+     "cell": "E171",
+     "error": 0,
+     "formula": "=FLOOR(C171/10;1;1)",
+     "text": "8",
+     "type": "formula",
+     "value": "8.0"
+    },
+    {
+     "cell": "A172",
+     "text": "Item171",
+     "type": "text"
+    },
+    {
+     "cell": "B172",
+     "text": "171",
+     "type": "value",
+     "value": "171.0"
+    },
+    {
+     "cell": "C172",
+     "error": 0,
+     "formula": "=251-B172",
+     "text": "80",
+     "type": "formula",
+     "value": "80.0"
+    },
+    {
+     "cell": "D172",
+     "error": 0,
+     "formula": "=FLOOR(B172/10;1;1)",
+     "text": "17",
+     "type": "formula",
+     "value": "17.0"
+    },
+    {
+     "cell": "E172",
+     "error": 0,
+     "formula": "=FLOOR(C172/10;1;1)",
+     "text": "8",
+     "type": "formula",
+     "value": "8.0"
+    },
+    {
+     "cell": "A173",
+     "text": "Item172",
+     "type": "text"
+    },
+    {
+     "cell": "B173",
+     "text": "172",
+     "type": "value",
+     "value": "172.0"
+    },
+    {
+     "cell": "C173",
+     "error": 0,
+     "formula": "=251-B173",
+     "text": "79",
+     "type": "formula",
+     "value": "79.0"
+    },
+    {
+     "cell": "D173",
+     "error": 0,
+     "formula": "=FLOOR(B173/10;1;1)",
+     "text": "17",
+     "type": "formula",
+     "value": "17.0"
+    },
+    {
+     "cell": "E173",
+     "error": 0,
+     "formula": "=FLOOR(C173/10;1;1)",
+     "text": "7",
+     "type": "formula",
+     "value": "7.0"
+    },
+    {
+     "cell": "A174",
+     "text": "Item173",
+     "type": "text"
+    },
+    {
+     "cell": "B174",
+     "text": "173",
+     "type": "value",
+     "value": "173.0"
+    },
+    {
+     "cell": "C174",
+     "error": 0,
+     "formula": "=251-B174",
+     "text": "78",
+     "type": "formula",
+     "value": "78.0"
+    },
+    {
+     "cell": "D174",
+     "error": 0,
+     "formula": "=FLOOR(B174/10;1;1)",
+     "text": "17",
+     "type": "formula",
+     "value": "17.0"
+    },
+    {
+     "cell": "E174",
+     "error": 0,
+     "formula": "=FLOOR(C174/10;1;1)",
+     "text": "7",
+     "type": "formula",
+     "value": "7.0"
+    },
+    {
+     "cell": "A175",
+     "text": "Item174",
+     "type": "text"
+    },
+    {
+     "cell": "B175",
+     "text": "174",
+     "type": "value",
+     "value": "174.0"
+    },
+    {
+     "cell": "C175",
+     "error": 0,
+     "formula": "=251-B175",
+     "text": "77",
+     "type": "formula",
+     "value": "77.0"
+    },
+    {
+     "cell": "D175",
+     "error": 0,
+     "formula": "=FLOOR(B175/10;1;1)",
+     "text": "17",
+     "type": "formula",
+     "value": "17.0"
+    },
+    {
+     "cell": "E175",
+     "error": 0,
+     "formula": "=FLOOR(C175/10;1;1)",
+     "text": "7",
+     "type": "formula",
+     "value": "7.0"
+    },
+    {
+     "cell": "A176",
+     "text": "Item175",
+     "type": "text"
+    },
+    {
+     "cell": "B176",
+     "text": "175",
+     "type": "value",
+     "value": "175.0"
+    },
+    {
+     "cell": "C176",
+     "error": 0,
+     "formula": "=251-B176",
+     "text": "76",
+     "type": "formula",
+     "value": "76.0"
+    },
+    {
+     "cell": "D176",
+     "error": 0,
+     "formula": "=FLOOR(B176/10;1;1)",
+     "text": "17",
+     "type": "formula",
+     "value": "17.0"
+    },
+    {
+     "cell": "E176",
+     "error": 0,
+     "formula": "=FLOOR(C176/10;1;1)",
+     "text": "7",
+     "type": "formula",
+     "value": "7.0"
+    },
+    {
+     "cell": "A177",
+     "text": "Item176",
+     "type": "text"
+    },
+    {
+     "cell": "B177",
+     "text": "176",
+     "type": "value",
+     "value": "176.0"
+    },
+    {
+     "cell": "C177",
+     "error": 0,
+     "formula": "=251-B177",
+     "text": "75",
+     "type": "formula",
+     "value": "75.0"
+    },
+    {
+     "cell": "D177",
+     "error": 0,
+     "formula": "=FLOOR(B177/10;1;1)",
+     "text": "17",
+     "type": "formula",
+     "value": "17.0"
+    },
+    {
+     "cell": "E177",
+     "error": 0,
+     "formula": "=FLOOR(C177/10;1;1)",
+     "text": "7",
+     "type": "formula",
+     "value": "7.0"
+    },
+    {
+     "cell": "A178",
+     "text": "Item177",
+     "type": "text"
+    },
+    {
+     "cell": "B178",
+     "text": "177",
+     "type": "value",
+     "value": "177.0"
+    },
+    {
+     "cell": "C178",
+     "error": 0,
+     "formula": "=251-B178",
+     "text": "74",
+     "type": "formula",
+     "value": "74.0"
+    },
+    {
+     "cell": "D178",
+     "error": 0,
+     "formula": "=FLOOR(B178/10;1;1)",
+     "text": "17",
+     "type": "formula",
+     "value": "17.0"
+    },
+    {
+     "cell": "E178",
+     "error": 0,
+     "formula": "=FLOOR(C178/10;1;1)",
+     "text": "7",
+     "type": "formula",
+     "value": "7.0"
+    },
+    {
+     "cell": "A179",
+     "text": "Item178",
+     "type": "text"
+    },
+    {
+     "cell": "B179",
+     "text": "178",
+     "type": "value",
+     "value": "178.0"
+    },
+    {
+     "cell": "C179",
+     "error": 0,
+     "formula": "=251-B179",
+     "text": "73",
+     "type": "formula",
+     "value": "73.0"
+    },
+    {
+     "cell": "D179",
+     "error": 0,
+     "formula": "=FLOOR(B179/10;1;1)",
+     "text": "17",
+     "type": "formula",
+     "value": "17.0"
+    },
+    {
+     "cell": "E179",
+     "error": 0,
+     "formula": "=FLOOR(C179/10;1;1)",
+     "text": "7",
+     "type": "formula",
+     "value": "7.0"
+    },
+    {
+     "cell": "A180",
+     "text": "Item179",
+     "type": "text"
+    },
+    {
+     "cell": "B180",
+     "text": "179",
+     "type": "value",
+     "value": "179.0"
+    },
+    {
+     "cell": "C180",
+     "error": 0,
+     "formula": "=251-B180",
+     "text": "72",
+     "type": "formula",
+     "value": "72.0"
+    },
+    {
+     "cell": "D180",
+     "error": 0,
+     "formula": "=FLOOR(B180/10;1;1)",
+     "text": "17",
+     "type": "formula",
+     "value": "17.0"
+    },
+    {
+     "cell": "E180",
+     "error": 0,
+     "formula": "=FLOOR(C180/10;1;1)",
+     "text": "7",
+     "type": "formula",
+     "value": "7.0"
+    },
+    {
+     "cell": "A181",
+     "text": "Item180",
+     "type": "text"
+    },
+    {
+     "cell": "B181",
+     "text": "180",
+     "type": "value",
+     "value": "180.0"
+    },
+    {
+     "cell": "C181",
+     "error": 0,
+     "formula": "=251-B181",
+     "text": "71",
+     "type": "formula",
+     "value": "71.0"
+    },
+    {
+     "cell": "D181",
+     "error": 0,
+     "formula": "=FLOOR(B181/10;1;1)",
+     "text": "18",
+     "type": "formula",
+     "value": "18.0"
+    },
+    {
+     "cell": "E181",
+     "error": 0,
+     "formula": "=FLOOR(C181/10;1;1)",
+     "text": "7",
+     "type": "formula",
+     "value": "7.0"
+    },
+    {
+     "cell": "A182",
+     "text": "Item181",
+     "type": "text"
+    },
+    {
+     "cell": "B182",
+     "text": "181",
+     "type": "value",
+     "value": "181.0"
+    },
+    {
+     "cell": "C182",
+     "error": 0,
+     "formula": "=251-B182",
+     "text": "70",
+     "type": "formula",
+     "value": "70.0"
+    },
+    {
+     "cell": "D182",
+     "error": 0,
+     "formula": "=FLOOR(B182/10;1;1)",
+     "text": "18",
+     "type": "formula",
+     "value": "18.0"
+    },
+    {
+     "cell": "E182",
+     "error": 0,
+     "formula": "=FLOOR(C182/10;1;1)",
+     "text": "7",
+     "type": "formula",
+     "value": "7.0"
+    },
+    {
+     "cell": "A183",
+     "text": "Item182",
+     "type": "text"
+    },
+    {
+     "cell": "B183",
+     "text": "182",
+     "type": "value",
+     "value": "182.0"
+    },
+    {
+     "cell": "C183",
+     "error": 0,
+     "formula": "=251-B183",
+     "text": "69",
+     "type": "formula",
+     "value": "69.0"
+    },
+    {
+     "cell": "D183",
+     "error": 0,
+     "formula": "=FLOOR(B183/10;1;1)",
+     "text": "18",
+     "type": "formula",
+     "value": "18.0"
+    },
+    {
+     "cell": "E183",
+     "error": 0,
+     "formula": "=FLOOR(C183/10;1;1)",
+     "text": "6",
+     "type": "formula",
+     "value": "6.0"
+    },
+    {
+     "cell": "A184",
+     "text": "Item183",
+     "type": "text"
+    },
+    {
+     "cell": "B184",
+     "text": "183",
+     "type": "value",
+     "value": "183.0"
+    },
+    {
+     "cell": "C184",
+     "error": 0,
+     "formula": "=251-B184",
+     "text": "68",
+     "type": "formula",
+     "value": "68.0"
+    },
+    {
+     "cell": "D184",
+     "error": 0,
+     "formula": "=FLOOR(B184/10;1;1)",
+     "text": "18",
+     "type": "formula",
+     "value": "18.0"
+    },
+    {
+     "cell": "E184",
+     "error": 0,
+     "formula": "=FLOOR(C184/10;1;1)",
+     "text": "6",
+     "type": "formula",
+     "value": "6.0"
+    },
+    {
+     "cell": "A185",
+     "text": "Item184",
+     "type": "text"
+    },
+    {
+     "cell": "B185",
+     "text": "184",
+     "type": "value",
+     "value": "184.0"
+    },
+    {
+     "cell": "C185",
+     "error": 0,
+     "formula": "=251-B185",
+     "text": "67",
+     "type": "formula",
+     "value": "67.0"
+    },
+    {
+     "cell": "D185",
+     "error": 0,
+     "formula": "=FLOOR(B185/10;1;1)",
+     "text": "18",
+     "type": "formula",
+     "value": "18.0"
+    },
+    {
+     "cell": "E185",
+     "error": 0,
+     "formula": "=FLOOR(C185/10;1;1)",
+     "text": "6",
+     "type": "formula",
+     "value": "6.0"
+    },
+    {
+     "cell": "A186",
+     "text": "Item185",
+     "type": "text"
+    },
+    {
+     "cell": "B186",
+     "text": "185",
+     "type": "value",
+     "value": "185.0"
+    },
+    {
+     "cell": "C186",
+     "error": 0,
+     "formula": "=251-B186",
+     "text": "66",
+     "type": "formula",
+     "value": "66.0"
+    },
+    {
+     "cell": "D186",
+     "error": 0,
+     "formula": "=FLOOR(B186/10;1;1)",
+     "text": "18",
+     "type": "formula",
+     "value": "18.0"
+    },
+    {
+     "cell": "E186",
+     "error": 0,
+     "formula": "=FLOOR(C186/10;1;1)",
+     "text": "6",
+     "type": "formula",
+     "value": "6.0"
+    },
+    {
+     "cell": "A187",
+     "text": "Item186",
+     "type": "text"
+    },
+    {
+     "cell": "B187",
+     "text": "186",
+     "type": "value",
+     "value": "186.0"
+    },
+    {
+     "cell": "C187",
+     "error": 0,
+     "formula": "=251-B187",
+     "text": "65",
+     "type": "formula",
+     "value": "65.0"
+    },
+    {
+     "cell": "D187",
+     "error": 0,
+     "formula": "=FLOOR(B187/10;1;1)",
+     "text": "18",
+     "type": "formula",
+     "value": "18.0"
+    },
+    {
+     "cell": "E187",
+     "error": 0,
+     "formula": "=FLOOR(C187/10;1;1)",
+     "text": "6",
+     "type": "formula",
+     "value": "6.0"
+    },
+    {
+     "cell": "A188",
+     "text": "Item187",
+     "type": "text"
+    },
+    {
+     "cell": "B188",
+     "text": "187",
+     "type": "value",
+     "value": "187.0"
+    },
+    {
+     "cell": "C188",
+     "error": 0,
+     "formula": "=251-B188",
+     "text": "64",
+     "type": "formula",
+     "value": "64.0"
+    },
+    {
+     "cell": "D188",
+     "error": 0,
+     "formula": "=FLOOR(B188/10;1;1)",
+     "text": "18",
+     "type": "formula",
+     "value": "18.0"
+    },
+    {
+     "cell": "E188",
+     "error": 0,
+     "formula": "=FLOOR(C188/10;1;1)",
+     "text": "6",
+     "type": "formula",
+     "value": "6.0"
+    },
+    {
+     "cell": "A189",
+     "text": "Item188",
+     "type": "text"
+    },
+    {
+     "cell": "B189",
+     "text": "188",
+     "type": "value",
+     "value": "188.0"
+    },
+    {
+     "cell": "C189",
+     "error": 0,
+     "formula": "=251-B189",
+     "text": "63",
+     "type": "formula",
+     "value": "63.0"
+    },
+    {
+     "cell": "D189",
+     "error": 0,
+     "formula": "=FLOOR(B189/10;1;1)",
+     "text": "18",
+     "type": "formula",
+     "value": "18.0"
+    },
+    {
+     "cell": "E189",
+     "error": 0,
+     "formula": "=FLOOR(C189/10;1;1)",
+     "text": "6",
+     "type": "formula",
+     "value": "6.0"
+    },
+    {
+     "cell": "A190",
+     "text": "Item189",
+     "type": "text"
+    },
+    {
+     "cell": "B190",
+     "text": "189",
+     "type": "value",
+     "value": "189.0"
+    },
+    {
+     "cell": "C190",
+     "error": 0,
+     "formula": "=251-B190",
+     "text": "62",
+     "type": "formula",
+     "value": "62.0"
+    },
+    {
+     "cell": "D190",
+     "error": 0,
+     "formula": "=FLOOR(B190/10;1;1)",
+     "text": "18",
+     "type": "formula",
+     "value": "18.0"
+    },
+    {
+     "cell": "E190",
+     "error": 0,
+     "formula": "=FLOOR(C190/10;1;1)",
+     "text": "6",
+     "type": "formula",
+     "value": "6.0"
+    },
+    {
+     "cell": "A191",
+     "text": "Item190",
+     "type": "text"
+    },
+    {
+     "cell": "B191",
+     "text": "190",
+     "type": "value",
+     "value": "190.0"
+    },
+    {
+     "cell": "C191",
+     "error": 0,
+     "formula": "=251-B191",
+     "text": "61",
+     "type": "formula",
+     "value": "61.0"
+    },
+    {
+     "cell": "D191",
+     "error": 0,
+     "formula": "=FLOOR(B191/10;1;1)",
+     "text": "19",
+     "type": "formula",
+     "value": "19.0"
+    },
+    {
+     "cell": "E191",
+     "error": 0,
+     "formula": "=FLOOR(C191/10;1;1)",
+     "text": "6",
+     "type": "formula",
+     "value": "6.0"
+    },
+    {
+     "cell": "A192",
+     "text": "Item191",
+     "type": "text"
+    },
+    {
+     "cell": "B192",
+     "text": "191",
+     "type": "value",
+     "value": "191.0"
+    },
+    {
+     "cell": "C192",
+     "error": 0,
+     "formula": "=251-B192",
+     "text": "60",
+     "type": "formula",
+     "value": "60.0"
+    },
+    {
+     "cell": "D192",
+     "error": 0,
+     "formula": "=FLOOR(B192/10;1;1)",
+     "text": "19",
+     "type": "formula",
+     "value": "19.0"
+    },
+    {
+     "cell": "E192",
+     "error": 0,
+     "formula": "=FLOOR(C192/10;1;1)",
+     "text": "6",
+     "type": "formula",
+     "value": "6.0"
+    },
+    {
+     "cell": "A193",
+     "text": "Item192",
+     "type": "text"
+    },
+    {
+     "cell": "B193",
+     "text": "192",
+     "type": "value",
+     "value": "192.0"
+    },
+    {
+     "cell": "C193",
+     "error": 0,
+     "formula": "=251-B193",
+     "text": "59",
+     "type": "formula",
+     "value": "59.0"
+    },
+    {
+     "cell": "D193",
+     "error": 0,
+     "formula": "=FLOOR(B193/10;1;1)",
+     "text": "19",
+     "type": "formula",
+     "value": "19.0"
+    },
+    {
+     "cell": "E193",
+     "error": 0,
+     "formula": "=FLOOR(C193/10;1;1)",
+     "text": "5",
+     "type": "formula",
+     "value": "5.0"
+    },
+    {
+     "cell": "A194",
+     "text": "Item193",
+     "type": "text"
+    },
+    {
+     "cell": "B194",
+     "text": "193",
+     "type": "value",
+     "value": "193.0"
+    },
+    {
+     "cell": "C194",
+     "error": 0,
+     "formula": "=251-B194",
+     "text": "58",
+     "type": "formula",
+     "value": "58.0"
+    },
+    {
+     "cell": "D194",
+     "error": 0,
+     "formula": "=FLOOR(B194/10;1;1)",
+     "text": "19",
+     "type": "formula",
+     "value": "19.0"
+    },
+    {
+     "cell": "E194",
+     "error": 0,
+     "formula": "=FLOOR(C194/10;1;1)",
+     "text": "5",
+     "type": "formula",
+     "value": "5.0"
+    },
+    {
+     "cell": "A195",
+     "text": "Item194",
+     "type": "text"
+    },
+    {
+     "cell": "B195",
+     "text": "194",
+     "type": "value",
+     "value": "194.0"
+    },
+    {
+     "cell": "C195",
+     "error": 0,
+     "formula": "=251-B195",
+     "text": "57",
+     "type": "formula",
+     "value": "57.0"
+    },
+    {
+     "cell": "D195",
+     "error": 0,
+     "formula": "=FLOOR(B195/10;1;1)",
+     "text": "19",
+     "type": "formula",
+     "value": "19.0"
+    },
+    {
+     "cell": "E195",
+     "error": 0,
+     "formula": "=FLOOR(C195/10;1;1)",
+     "text": "5",
+     "type": "formula",
+     "value": "5.0"
+    },
+    {
+     "cell": "A196",
+     "text": "Item195",
+     "type": "text"
+    },
+    {
+     "cell": "B196",
+     "text": "195",
+     "type": "value",
+     "value": "195.0"
+    },
+    {
+     "cell": "C196",
+     "error": 0,
+     "formula": "=251-B196",
+     "text": "56",
+     "type": "formula",
+     "value": "56.0"
+    },
+    {
+     "cell": "D196",
+     "error": 0,
+     "formula": "=FLOOR(B196/10;1;1)",
+     "text": "19",
+     "type": "formula",
+     "value": "19.0"
+    },
+    {
+     "cell": "E196",
+     "error": 0,
+     "formula": "=FLOOR(C196/10;1;1)",
+     "text": "5",
+     "type": "formula",
+     "value": "5.0"
+    },
+    {
+     "cell": "A197",
+     "text": "Item196",
+     "type": "text"
+    },
+    {
+     "cell": "B197",
+     "text": "196",
+     "type": "value",
+     "value": "196.0"
+    },
+    {
+     "cell": "C197",
+     "error": 0,
+     "formula": "=251-B197",
+     "text": "55",
+     "type": "formula",
+     "value": "55.0"
+    },
+    {
+     "cell": "D197",
+     "error": 0,
+     "formula": "=FLOOR(B197/10;1;1)",
+     "text": "19",
+     "type": "formula",
+     "value": "19.0"
+    },
+    {
+     "cell": "E197",
+     "error": 0,
+     "formula": "=FLOOR(C197/10;1;1)",
+     "text": "5",
+     "type": "formula",
+     "value": "5.0"
+    },
+    {
+     "cell": "A198",
+     "text": "Item197",
+     "type": "text"
+    },
+    {
+     "cell": "B198",
+     "text": "197",
+     "type": "value",
+     "value": "197.0"
+    },
+    {
+     "cell": "C198",
+     "error": 0,
+     "formula": "=251-B198",
+     "text": "54",
+     "type": "formula",
+     "value": "54.0"
+    },
+    {
+     "cell": "D198",
+     "error": 0,
+     "formula": "=FLOOR(B198/10;1;1)",
+     "text": "19",
+     "type": "formula",
+     "value": "19.0"
+    },
+    {
+     "cell": "E198",
+     "error": 0,
+     "formula": "=FLOOR(C198/10;1;1)",
+     "text": "5",
+     "type": "formula",
+     "value": "5.0"
+    },
+    {
+     "cell": "A199",
+     "text": "Item198",
+     "type": "text"
+    },
+    {
+     "cell": "B199",
+     "text": "198",
+     "type": "value",
+     "value": "198.0"
+    },
+    {
+     "cell": "C199",
+     "error": 0,
+     "formula": "=251-B199",
+     "text": "53",
+     "type": "formula",
+     "value": "53.0"
+    },
+    {
+     "cell": "D199",
+     "error": 0,
+     "formula": "=FLOOR(B199/10;1;1)",
+     "text": "19",
+     "type": "formula",
+     "value": "19.0"
+    },
+    {
+     "cell": "E199",
+     "error": 0,
+     "formula": "=FLOOR(C199/10;1;1)",
+     "text": "5",
+     "type": "formula",
+     "value": "5.0"
+    },
+    {
+     "cell": "A200",
+     "text": "Item199",
+     "type": "text"
+    },
+    {
+     "cell": "B200",
+     "text": "199",
+     "type": "value",
+     "value": "199.0"
+    },
+    {
+     "cell": "C200",
+     "error": 0,
+     "formula": "=251-B200",
+     "text": "52",
+     "type": "formula",
+     "value": "52.0"
+    },
+    {
+     "cell": "D200",
+     "error": 0,
+     "formula": "=FLOOR(B200/10;1;1)",
+     "text": "19",
+     "type": "formula",
+     "value": "19.0"
+    },
+    {
+     "cell": "E200",
+     "error": 0,
+     "formula": "=FLOOR(C200/10;1;1)",
+     "text": "5",
+     "type": "formula",
+     "value": "5.0"
+    },
+    {
+     "cell": "A201",
+     "text": "Item200",
+     "type": "text"
+    },
+    {
+     "cell": "B201",
+     "text": "200",
+     "type": "value",
+     "value": "200.0"
+    },
+    {
+     "cell": "C201",
+     "error": 0,
+     "formula": "=251-B201",
+     "text": "51",
+     "type": "formula",
+     "value": "51.0"
+    },
+    {
+     "cell": "D201",
+     "error": 0,
+     "formula": "=FLOOR(B201/10;1;1)",
+     "text": "20",
+     "type": "formula",
+     "value": "20.0"
+    },
+    {
+     "cell": "E201",
+     "error": 0,
+     "formula": "=FLOOR(C201/10;1;1)",
+     "text": "5",
+     "type": "formula",
+     "value": "5.0"
+    },
+    {
+     "cell": "A202",
+     "text": "Item201",
+     "type": "text"
+    },
+    {
+     "cell": "B202",
+     "text": "201",
+     "type": "value",
+     "value": "201.0"
+    },
+    {
+     "cell": "C202",
+     "error": 0,
+     "formula": "=251-B202",
+     "text": "50",
+     "type": "formula",
+     "value": "50.0"
+    },
+    {
+     "cell": "D202",
+     "error": 0,
+     "formula": "=FLOOR(B202/10;1;1)",
+     "text": "20",
+     "type": "formula",
+     "value": "20.0"
+    },
+    {
+     "cell": "E202",
+     "error": 0,
+     "formula": "=FLOOR(C202/10;1;1)",
+     "text": "5",
+     "type": "formula",
+     "value": "5.0"
+    },
+    {
+     "cell": "A203",
+     "text": "Item202",
+     "type": "text"
+    },
+    {
+     "cell": "B203",
+     "text": "202",
+     "type": "value",
+     "value": "202.0"
+    },
+    {
+     "cell": "C203",
+     "error": 0,
+     "formula": "=251-B203",
+     "text": "49",
+     "type": "formula",
+     "value": "49.0"
+    },
+    {
+     "cell": "D203",
+     "error": 0,
+     "formula": "=FLOOR(B203/10;1;1)",
+     "text": "20",
+     "type": "formula",
+     "value": "20.0"
+    },
+    {
+     "cell": "E203",
+     "error": 0,
+     "formula": "=FLOOR(C203/10;1;1)",
+     "text": "4",
+     "type": "formula",
+     "value": "4.0"
+    },
+    {
+     "cell": "A204",
+     "text": "Item203",
+     "type": "text"
+    },
+    {
+     "cell": "B204",
+     "text": "203",
+     "type": "value",
+     "value": "203.0"
+    },
+    {
+     "cell": "C204",
+     "error": 0,
+     "formula": "=251-B204",
+     "text": "48",
+     "type": "formula",
+     "value": "48.0"
+    },
+    {
+     "cell": "D204",
+     "error": 0,
+     "formula": "=FLOOR(B204/10;1;1)",
+     "text": "20",
+     "type": "formula",
+     "value": "20.0"
+    },
+    {
+     "cell": "E204",
+     "error": 0,
+     "formula": "=FLOOR(C204/10;1;1)",
+     "text": "4",
+     "type": "formula",
+     "value": "4.0"
+    },
+    {
+     "cell": "A205",
+     "text": "Item204",
+     "type": "text"
+    },
+    {
+     "cell": "B205",
+     "text": "204",
+     "type": "value",
+     "value": "204.0"
+    },
+    {
+     "cell": "C205",
+     "error": 0,
+     "formula": "=251-B205",
+     "text": "47",
+     "type": "formula",
+     "value": "47.0"
+    },
+    {
+     "cell": "D205",
+     "error": 0,
+     "formula": "=FLOOR(B205/10;1;1)",
+     "text": "20",
+     "type": "formula",
+     "value": "20.0"
+    },
+    {
+     "cell": "E205",
+     "error": 0,
+     "formula": "=FLOOR(C205/10;1;1)",
+     "text": "4",
+     "type": "formula",
+     "value": "4.0"
+    },
+    {
+     "cell": "A206",
+     "text": "Item205",
+     "type": "text"
+    },
+    {
+     "cell": "B206",
+     "text": "205",
+     "type": "value",
+     "value": "205.0"
+    },
+    {
+     "cell": "C206",
+     "error": 0,
+     "formula": "=251-B206",
+     "text": "46",
+     "type": "formula",
+     "value": "46.0"
+    },
+    {
+     "cell": "D206",
+     "error": 0,
+     "formula": "=FLOOR(B206/10;1;1)",
+     "text": "20",
+     "type": "formula",
+     "value": "20.0"
+    },
+    {
+     "cell": "E206",
+     "error": 0,
+     "formula": "=FLOOR(C206/10;1;1)",
+     "text": "4",
+     "type": "formula",
+     "value": "4.0"
+    },
+    {
+     "cell": "A207",
+     "text": "Item206",
+     "type": "text"
+    },
+    {
+     "cell": "B207",
+     "text": "206",
+     "type": "value",
+     "value": "206.0"
+    },
+    {
+     "cell": "C207",
+     "error": 0,
+     "formula": "=251-B207",
+     "text": "45",
+     "type": "formula",
+     "value": "45.0"
+    },
+    {
+     "cell": "D207",
+     "error": 0,
+     "formula": "=FLOOR(B207/10;1;1)",
+     "text": "20",
+     "type": "formula",
+     "value": "20.0"
+    },
+    {
+     "cell": "E207",
+     "error": 0,
+     "formula": "=FLOOR(C207/10;1;1)",
+     "text": "4",
+     "type": "formula",
+     "value": "4.0"
+    },
+    {
+     "cell": "A208",
+     "text": "Item207",
+     "type": "text"
+    },
+    {
+     "cell": "B208",
+     "text": "207",
+     "type": "value",
+     "value": "207.0"
+    },
+    {
+     "cell": "C208",
+     "error": 0,
+     "formula": "=251-B208",
+     "text": "44",
+     "type": "formula",
+     "value": "44.0"
+    },
+    {
+     "cell": "D208",
+     "error": 0,
+     "formula": "=FLOOR(B208/10;1;1)",
+     "text": "20",
+     "type": "formula",
+     "value": "20.0"
+    },
+    {
+     "cell": "E208",
+     "error": 0,
+     "formula": "=FLOOR(C208/10;1;1)",
+     "text": "4",
+     "type": "formula",
+     "value": "4.0"
+    },
+    {
+     "cell": "A209",
+     "text": "Item208",
+     "type": "text"
+    },
+    {
+     "cell": "B209",
+     "text": "208",
+     "type": "value",
+     "value": "208.0"
+    },
+    {
+     "cell": "C209",
+     "error": 0,
+     "formula": "=251-B209",
+     "text": "43",
+     "type": "formula",
+     "value": "43.0"
+    },
+    {
+     "cell": "D209",
+     "error": 0,
+     "formula": "=FLOOR(B209/10;1;1)",
+     "text": "20",
+     "type": "formula",
+     "value": "20.0"
+    },
+    {
+     "cell": "E209",
+     "error": 0,
+     "formula": "=FLOOR(C209/10;1;1)",
+     "text": "4",
+     "type": "formula",
+     "value": "4.0"
+    },
+    {
+     "cell": "A210",
+     "text": "Item209",
+     "type": "text"
+    },
+    {
+     "cell": "B210",
+     "text": "209",
+     "type": "value",
+     "value": "209.0"
+    },
+    {
+     "cell": "C210",
+     "error": 0,
+     "formula": "=251-B210",
+     "text": "42",
+     "type": "formula",
+     "value": "42.0"
+    },
+    {
+     "cell": "D210",
+     "error": 0,
+     "formula": "=FLOOR(B210/10;1;1)",
+     "text": "20",
+     "type": "formula",
+     "value": "20.0"
+    },
+    {
+     "cell": "E210",
+     "error": 0,
+     "formula": "=FLOOR(C210/10;1;1)",
+     "text": "4",
+     "type": "formula",
+     "value": "4.0"
+    },
+    {
+     "cell": "A211",
+     "text": "Item210",
+     "type": "text"
+    },
+    {
+     "cell": "B211",
+     "text": "210",
+     "type": "value",
+     "value": "210.0"
+    },
+    {
+     "cell": "C211",
+     "error": 0,
+     "formula": "=251-B211",
+     "text": "41",
+     "type": "formula",
+     "value": "41.0"
+    },
+    {
+     "cell": "D211",
+     "error": 0,
+     "formula": "=FLOOR(B211/10;1;1)",
+     "text": "21",
+     "type": "formula",
+     "value": "21.0"
+    },
+    {
+     "cell": "E211",
+     "error": 0,
+     "formula": "=FLOOR(C211/10;1;1)",
+     "text": "4",
+     "type": "formula",
+     "value": "4.0"
+    },
+    {
+     "cell": "A212",
+     "text": "Item211",
+     "type": "text"
+    },
+    {
+     "cell": "B212",
+     "text": "211",
+     "type": "value",
+     "value": "211.0"
+    },
+    {
+     "cell": "C212",
+     "error": 0,
+     "formula": "=251-B212",
+     "text": "40",
+     "type": "formula",
+     "value": "40.0"
+    },
+    {
+     "cell": "D212",
+     "error": 0,
+     "formula": "=FLOOR(B212/10;1;1)",
+     "text": "21",
+     "type": "formula",
+     "value": "21.0"
+    },
+    {
+     "cell": "E212",
+     "error": 0,
+     "formula": "=FLOOR(C212/10;1;1)",
+     "text": "4",
+     "type": "formula",
+     "value": "4.0"
+    },
+    {
+     "cell": "A213",
+     "text": "Item212",
+     "type": "text"
+    },
+    {
+     "cell": "B213",
+     "text": "212",
+     "type": "value",
+     "value": "212.0"
+    },
+    {
+     "cell": "C213",
+     "error": 0,
+     "formula": "=251-B213",
+     "text": "39",
+     "type": "formula",
+     "value": "39.0"
+    },
+    {
+     "cell": "D213",
+     "error": 0,
+     "formula": "=FLOOR(B213/10;1;1)",
+     "text": "21",
+     "type": "formula",
+     "value": "21.0"
+    },
+    {
+     "cell": "E213",
+     "error": 0,
+     "formula": "=FLOOR(C213/10;1;1)",
+     "text": "3",
+     "type": "formula",
+     "value": "3.0"
+    },
+    {
+     "cell": "A214",
+     "text": "Item213",
+     "type": "text"
+    },
+    {
+     "cell": "B214",
+     "text": "213",
+     "type": "value",
+     "value": "213.0"
+    },
+    {
+     "cell": "C214",
+     "error": 0,
+     "formula": "=251-B214",
+     "text": "38",
+     "type": "formula",
+     "value": "38.0"
+    },
+    {
+     "cell": "D214",
+     "error": 0,
+     "formula": "=FLOOR(B214/10;1;1)",
+     "text": "21",
+     "type": "formula",
+     "value": "21.0"
+    },
+    {
+     "cell": "E214",
+     "error": 0,
+     "formula": "=FLOOR(C214/10;1;1)",
+     "text": "3",
+     "type": "formula",
+     "value": "3.0"
+    },
+    {
+     "cell": "A215",
+     "text": "Item214",
+     "type": "text"
+    },
+    {
+     "cell": "B215",
+     "text": "214",
+     "type": "value",
+     "value": "214.0"
+    },
+    {
+     "cell": "C215",
+     "error": 0,
+     "formula": "=251-B215",
+     "text": "37",
+     "type": "formula",
+     "value": "37.0"
+    },
+    {
+     "cell": "D215",
+     "error": 0,
+     "formula": "=FLOOR(B215/10;1;1)",
+     "text": "21",
+     "type": "formula",
+     "value": "21.0"
+    },
+    {
+     "cell": "E215",
+     "error": 0,
+     "formula": "=FLOOR(C215/10;1;1)",
+     "text": "3",
+     "type": "formula",
+     "value": "3.0"
+    },
+    {
+     "cell": "A216",
+     "text": "Item215",
+     "type": "text"
+    },
+    {
+     "cell": "B216",
+     "text": "215",
+     "type": "value",
+     "value": "215.0"
+    },
+    {
+     "cell": "C216",
+     "error": 0,
+     "formula": "=251-B216",
+     "text": "36",
+     "type": "formula",
+     "value": "36.0"
+    },
+    {
+     "cell": "D216",
+     "error": 0,
+     "formula": "=FLOOR(B216/10;1;1)",
+     "text": "21",
+     "type": "formula",
+     "value": "21.0"
+    },
+    {
+     "cell": "E216",
+     "error": 0,
+     "formula": "=FLOOR(C216/10;1;1)",
+     "text": "3",
+     "type": "formula",
+     "value": "3.0"
+    },
+    {
+     "cell": "A217",
+     "text": "Item216",
+     "type": "text"
+    },
+    {
+     "cell": "B217",
+     "text": "216",
+     "type": "value",
+     "value": "216.0"
+    },
+    {
+     "cell": "C217",
+     "error": 0,
+     "formula": "=251-B217",
+     "text": "35",
+     "type": "formula",
+     "value": "35.0"
+    },
+    {
+     "cell": "D217",
+     "error": 0,
+     "formula": "=FLOOR(B217/10;1;1)",
+     "text": "21",
+     "type": "formula",
+     "value": "21.0"
+    },
+    {
+     "cell": "E217",
+     "error": 0,
+     "formula": "=FLOOR(C217/10;1;1)",
+     "text": "3",
+     "type": "formula",
+     "value": "3.0"
+    },
+    {
+     "cell": "A218",
+     "text": "Item217",
+     "type": "text"
+    },
+    {
+     "cell": "B218",
+     "text": "217",
+     "type": "value",
+     "value": "217.0"
+    },
+    {
+     "cell": "C218",
+     "error": 0,
+     "formula": "=251-B218",
+     "text": "34",
+     "type": "formula",
+     "value": "34.0"
+    },
+    {
+     "cell": "D218",
+     "error": 0,
+     "formula": "=FLOOR(B218/10;1;1)",
+     "text": "21",
+     "type": "formula",
+     "value": "21.0"
+    },
+    {
+     "cell": "E218",
+     "error": 0,
+     "formula": "=FLOOR(C218/10;1;1)",
+     "text": "3",
+     "type": "formula",
+     "value": "3.0"
+    },
+    {
+     "cell": "A219",
+     "text": "Item218",
+     "type": "text"
+    },
+    {
+     "cell": "B219",
+     "text": "218",
+     "type": "value",
+     "value": "218.0"
+    },
+    {
+     "cell": "C219",
+     "error": 0,
+     "formula": "=251-B219",
+     "text": "33",
+     "type": "formula",
+     "value": "33.0"
+    },
+    {
+     "cell": "D219",
+     "error": 0,
+     "formula": "=FLOOR(B219/10;1;1)",
+     "text": "21",
+     "type": "formula",
+     "value": "21.0"
+    },
+    {
+     "cell": "E219",
+     "error": 0,
+     "formula": "=FLOOR(C219/10;1;1)",
+     "text": "3",
+     "type": "formula",
+     "value": "3.0"
+    },
+    {
+     "cell": "A220",
+     "text": "Item219",
+     "type": "text"
+    },
+    {
+     "cell": "B220",
+     "text": "219",
+     "type": "value",
+     "value": "219.0"
+    },
+    {
+     "cell": "C220",
+     "error": 0,
+     "formula": "=251-B220",
+     "text": "32",
+     "type": "formula",
+     "value": "32.0"
+    },
+    {
+     "cell": "D220",
+     "error": 0,
+     "formula": "=FLOOR(B220/10;1;1)",
+     "text": "21",
+     "type": "formula",
+     "value": "21.0"
+    },
+    {
+     "cell": "E220",
+     "error": 0,
+     "formula": "=FLOOR(C220/10;1;1)",
+     "text": "3",
+     "type": "formula",
+     "value": "3.0"
+    },
+    {
+     "cell": "A221",
+     "text": "Item220",
+     "type": "text"
+    },
+    {
+     "cell": "B221",
+     "text": "220",
+     "type": "value",
+     "value": "220.0"
+    },
+    {
+     "cell": "C221",
+     "error": 0,
+     "formula": "=251-B221",
+     "text": "31",
+     "type": "formula",
+     "value": "31.0"
+    },
+    {
+     "cell": "D221",
+     "error": 0,
+     "formula": "=FLOOR(B221/10;1;1)",
+     "text": "22",
+     "type": "formula",
+     "value": "22.0"
+    },
+    {
+     "cell": "E221",
+     "error": 0,
+     "formula": "=FLOOR(C221/10;1;1)",
+     "text": "3",
+     "type": "formula",
+     "value": "3.0"
+    },
+    {
+     "cell": "A222",
+     "text": "Item221",
+     "type": "text"
+    },
+    {
+     "cell": "B222",
+     "text": "221",
+     "type": "value",
+     "value": "221.0"
+    },
+    {
+     "cell": "C222",
+     "error": 0,
+     "formula": "=251-B222",
+     "text": "30",
+     "type": "formula",
+     "value": "30.0"
+    },
+    {
+     "cell": "D222",
+     "error": 0,
+     "formula": "=FLOOR(B222/10;1;1)",
+     "text": "22",
+     "type": "formula",
+     "value": "22.0"
+    },
+    {
+     "cell": "E222",
+     "error": 0,
+     "formula": "=FLOOR(C222/10;1;1)",
+     "text": "3",
+     "type": "formula",
+     "value": "3.0"
+    },
+    {
+     "cell": "A223",
+     "text": "Item222",
+     "type": "text"
+    },
+    {
+     "cell": "B223",
+     "text": "222",
+     "type": "value",
+     "value": "222.0"
+    },
+    {
+     "cell": "C223",
+     "error": 0,
+     "formula": "=251-B223",
+     "text": "29",
+     "type": "formula",
+     "value": "29.0"
+    },
+    {
+     "cell": "D223",
+     "error": 0,
+     "formula": "=FLOOR(B223/10;1;1)",
+     "text": "22",
+     "type": "formula",
+     "value": "22.0"
+    },
+    {
+     "cell": "E223",
+     "error": 0,
+     "formula": "=FLOOR(C223/10;1;1)",
+     "text": "2",
+     "type": "formula",
+     "value": "2.0"
+    },
+    {
+     "cell": "A224",
+     "text": "Item223",
+     "type": "text"
+    },
+    {
+     "cell": "B224",
+     "text": "223",
+     "type": "value",
+     "value": "223.0"
+    },
+    {
+     "cell": "C224",
+     "error": 0,
+     "formula": "=251-B224",
+     "text": "28",
+     "type": "formula",
+     "value": "28.0"
+    },
+    {
+     "cell": "D224",
+     "error": 0,
+     "formula": "=FLOOR(B224/10;1;1)",
+     "text": "22",
+     "type": "formula",
+     "value": "22.0"
+    },
+    {
+     "cell": "E224",
+     "error": 0,
+     "formula": "=FLOOR(C224/10;1;1)",
+     "text": "2",
+     "type": "formula",
+     "value": "2.0"
+    },
+    {
+     "cell": "A225",
+     "text": "Item224",
+     "type": "text"
+    },
+    {
+     "cell": "B225",
+     "text": "224",
+     "type": "value",
+     "value": "224.0"
+    },
+    {
+     "cell": "C225",
+     "error": 0,
+     "formula": "=251-B225",
+     "text": "27",
+     "type": "formula",
+     "value": "27.0"
+    },
+    {
+     "cell": "D225",
+     "error": 0,
+     "formula": "=FLOOR(B225/10;1;1)",
+     "text": "22",
+     "type": "formula",
+     "value": "22.0"
+    },
+    {
+     "cell": "E225",
+     "error": 0,
+     "formula": "=FLOOR(C225/10;1;1)",
+     "text": "2",
+     "type": "formula",
+     "value": "2.0"
+    },
+    {
+     "cell": "A226",
+     "text": "Item225",
+     "type": "text"
+    },
+    {
+     "cell": "B226",
+     "text": "225",
+     "type": "value",
+     "value": "225.0"
+    },
+    {
+     "cell": "C226",
+     "error": 0,
+     "formula": "=251-B226",
+     "text": "26",
+     "type": "formula",
+     "value": "26.0"
+    },
+    {
+     "cell": "D226",
+     "error": 0,
+     "formula": "=FLOOR(B226/10;1;1)",
+     "text": "22",
+     "type": "formula",
+     "value": "22.0"
+    },
+    {
+     "cell": "E226",
+     "error": 0,
+     "formula": "=FLOOR(C226/10;1;1)",
+     "text": "2",
+     "type": "formula",
+     "value": "2.0"
+    },
+    {
+     "cell": "A227",
+     "text": "Item226",
+     "type": "text"
+    },
+    {
+     "cell": "B227",
+     "text": "226",
+     "type": "value",
+     "value": "226.0"
+    },
+    {
+     "cell": "C227",
+     "error": 0,
+     "formula": "=251-B227",
+     "text": "25",
+     "type": "formula",
+     "value": "25.0"
+    },
+    {
+     "cell": "D227",
+     "error": 0,
+     "formula": "=FLOOR(B227/10;1;1)",
+     "text": "22",
+     "type": "formula",
+     "value": "22.0"
+    },
+    {
+     "cell": "E227",
+     "error": 0,
+     "formula": "=FLOOR(C227/10;1;1)",
+     "text": "2",
+     "type": "formula",
+     "value": "2.0"
+    },
+    {
+     "cell": "A228",
+     "text": "Item227",
+     "type": "text"
+    },
+    {
+     "cell": "B228",
+     "text": "227",
+     "type": "value",
+     "value": "227.0"
+    },
+    {
+     "cell": "C228",
+     "error": 0,
+     "formula": "=251-B228",
+     "text": "24",
+     "type": "formula",
+     "value": "24.0"
+    },
+    {
+     "cell": "D228",
+     "error": 0,
+     "formula": "=FLOOR(B228/10;1;1)",
+     "text": "22",
+     "type": "formula",
+     "value": "22.0"
+    },
+    {
+     "cell": "E228",
+     "error": 0,
+     "formula": "=FLOOR(C228/10;1;1)",
+     "text": "2",
+     "type": "formula",
+     "value": "2.0"
+    },
+    {
+     "cell": "A229",
+     "text": "Item228",
+     "type": "text"
+    },
+    {
+     "cell": "B229",
+     "text": "228",
+     "type": "value",
+     "value": "228.0"
+    },
+    {
+     "cell": "C229",
+     "error": 0,
+     "formula": "=251-B229",
+     "text": "23",
+     "type": "formula",
+     "value": "23.0"
+    },
+    {
+     "cell": "D229",
+     "error": 0,
+     "formula": "=FLOOR(B229/10;1;1)",
+     "text": "22",
+     "type": "formula",
+     "value": "22.0"
+    },
+    {
+     "cell": "E229",
+     "error": 0,
+     "formula": "=FLOOR(C229/10;1;1)",
+     "text": "2",
+     "type": "formula",
+     "value": "2.0"
+    },
+    {
+     "cell": "A230",
+     "text": "Item229",
+     "type": "text"
+    },
+    {
+     "cell": "B230",
+     "text": "229",
+     "type": "value",
+     "value": "229.0"
+    },
+    {
+     "cell": "C230",
+     "error": 0,
+     "formula": "=251-B230",
+     "text": "22",
+     "type": "formula",
+     "value": "22.0"
+    },
+    {
+     "cell": "D230",
+     "error": 0,
+     "formula": "=FLOOR(B230/10;1;1)",
+     "text": "22",
+     "type": "formula",
+     "value": "22.0"
+    },
+    {
+     "cell": "E230",
+     "error": 0,
+     "formula": "=FLOOR(C230/10;1;1)",
+     "text": "2",
+     "type": "formula",
+     "value": "2.0"
+    },
+    {
+     "cell": "A231",
+     "text": "Item230",
+     "type": "text"
+    },
+    {
+     "cell": "B231",
+     "text": "230",
+     "type": "value",
+     "value": "230.0"
+    },
+    {
+     "cell": "C231",
+     "error": 0,
+     "formula": "=251-B231",
+     "text": "21",
+     "type": "formula",
+     "value": "21.0"
+    },
+    {
+     "cell": "D231",
+     "error": 0,
+     "formula": "=FLOOR(B231/10;1;1)",
+     "text": "23",
+     "type": "formula",
+     "value": "23.0"
+    },
+    {
+     "cell": "E231",
+     "error": 0,
+     "formula": "=FLOOR(C231/10;1;1)",
+     "text": "2",
+     "type": "formula",
+     "value": "2.0"
+    },
+    {
+     "cell": "A232",
+     "text": "Item231",
+     "type": "text"
+    },
+    {
+     "cell": "B232",
+     "text": "231",
+     "type": "value",
+     "value": "231.0"
+    },
+    {
+     "cell": "C232",
+     "error": 0,
+     "formula": "=251-B232",
+     "text": "20",
+     "type": "formula",
+     "value": "20.0"
+    },
+    {
+     "cell": "D232",
+     "error": 0,
+     "formula": "=FLOOR(B232/10;1;1)",
+     "text": "23",
+     "type": "formula",
+     "value": "23.0"
+    },
+    {
+     "cell": "E232",
+     "error": 0,
+     "formula": "=FLOOR(C232/10;1;1)",
+     "text": "2",
+     "type": "formula",
+     "value": "2.0"
+    },
+    {
+     "cell": "A233",
+     "text": "Item232",
+     "type": "text"
+    },
+    {
+     "cell": "B233",
+     "text": "232",
+     "type": "value",
+     "value": "232.0"
+    },
+    {
+     "cell": "C233",
+     "error": 0,
+     "formula": "=251-B233",
+     "text": "19",
+     "type": "formula",
+     "value": "19.0"
+    },
+    {
+     "cell": "D233",
+     "error": 0,
+     "formula": "=FLOOR(B233/10;1;1)",
+     "text": "23",
+     "type": "formula",
+     "value": "23.0"
+    },
+    {
+     "cell": "E233",
+     "error": 0,
+     "formula": "=FLOOR(C233/10;1;1)",
+     "text": "1",
+     "type": "formula",
+     "value": "1.0"
+    },
+    {
+     "cell": "A234",
+     "text": "Item233",
+     "type": "text"
+    },
+    {
+     "cell": "B234",
+     "text": "233",
+     "type": "value",
+     "value": "233.0"
+    },
+    {
+     "cell": "C234",
+     "error": 0,
+     "formula": "=251-B234",
+     "text": "18",
+     "type": "formula",
+     "value": "18.0"
+    },
+    {
+     "cell": "D234",
+     "error": 0,
+     "formula": "=FLOOR(B234/10;1;1)",
+     "text": "23",
+     "type": "formula",
+     "value": "23.0"
+    },
+    {
+     "cell": "E234",
+     "error": 0,
+     "formula": "=FLOOR(C234/10;1;1)",
+     "text": "1",
+     "type": "formula",
+     "value": "1.0"
+    },
+    {
+     "cell": "A235",
+     "text": "Item234",
+     "type": "text"
+    },
+    {
+     "cell": "B235",
+     "text": "234",
+     "type": "value",
+     "value": "234.0"
+    },
+    {
+     "cell": "C235",
+     "error": 0,
+     "formula": "=251-B235",
+     "text": "17",
+     "type": "formula",
+     "value": "17.0"
+    },
+    {
+     "cell": "D235",
+     "error": 0,
+     "formula": "=FLOOR(B235/10;1;1)",
+     "text": "23",
+     "type": "formula",
+     "value": "23.0"
+    },
+    {
+     "cell": "E235",
+     "error": 0,
+     "formula": "=FLOOR(C235/10;1;1)",
+     "text": "1",
+     "type": "formula",
+     "value": "1.0"
+    },
+    {
+     "cell": "A236",
+     "text": "Item235",
+     "type": "text"
+    },
+    {
+     "cell": "B236",
+     "text": "235",
+     "type": "value",
+     "value": "235.0"
+    },
+    {
+     "cell": "C236",
+     "error": 0,
+     "formula": "=251-B236",
+     "text": "16",
+     "type": "formula",
+     "value": "16.0"
+    },
+    {
+     "cell": "D236",
+     "error": 0,
+     "formula": "=FLOOR(B236/10;1;1)",
+     "text": "23",
+     "type": "formula",
+     "value": "23.0"
+    },
+    {
+     "cell": "E236",
+     "error": 0,
+     "formula": "=FLOOR(C236/10;1;1)",
+     "text": "1",
+     "type": "formula",
+     "value": "1.0"
+    },
+    {
+     "cell": "A237",
+     "text": "Item236",
+     "type": "text"
+    },
+    {
+     "cell": "B237",
+     "text": "236",
+     "type": "value",
+     "value": "236.0"
+    },
+    {
+     "cell": "C237",
+     "error": 0,
+     "formula": "=251-B237",
+     "text": "15",
+     "type": "formula",
+     "value": "15.0"
+    },
+    {
+     "cell": "D237",
+     "error": 0,
+     "formula": "=FLOOR(B237/10;1;1)",
+     "text": "23",
+     "type": "formula",
+     "value": "23.0"
+    },
+    {
+     "cell": "E237",
+     "error": 0,
+     "formula": "=FLOOR(C237/10;1;1)",
+     "text": "1",
+     "type": "formula",
+     "value": "1.0"
+    },
+    {
+     "cell": "A238",
+     "text": "Item237",
+     "type": "text"
+    },
+    {
+     "cell": "B238",
+     "text": "237",
+     "type": "value",
+     "value": "237.0"
+    },
+    {
+     "cell": "C238",
+     "error": 0,
+     "formula": "=251-B238",
+     "text": "14",
+     "type": "formula",
+     "value": "14.0"
+    },
+    {
+     "cell": "D238",
+     "error": 0,
+     "formula": "=FLOOR(B238/10;1;1)",
+     "text": "23",
+     "type": "formula",
+     "value": "23.0"
+    },
+    {
+     "cell": "E238",
+     "error": 0,
+     "formula": "=FLOOR(C238/10;1;1)",
+     "text": "1",
+     "type": "formula",
+     "value": "1.0"
+    },
+    {
+     "cell": "A239",
+     "text": "Item238",
+     "type": "text"
+    },
+    {
+     "cell": "B239",
+     "text": "238",
+     "type": "value",
+     "value": "238.0"
+    },
+    {
+     "cell": "C239",
+     "error": 0,
+     "formula": "=251-B239",
+     "text": "13",
+     "type": "formula",
+     "value": "13.0"
+    },
+    {
+     "cell": "D239",
+     "error": 0,
+     "formula": "=FLOOR(B239/10;1;1)",
+     "text": "23",
+     "type": "formula",
+     "value": "23.0"
+    },
+    {
+     "cell": "E239",
+     "error": 0,
+     "formula": "=FLOOR(C239/10;1;1)",
+     "text": "1",
+     "type": "formula",
+     "value": "1.0"
+    },
+    {
+     "cell": "A240",
+     "text": "Item239",
+     "type": "text"
+    },
+    {
+     "cell": "B240",
+     "text": "239",
+     "type": "value",
+     "value": "239.0"
+    },
+    {
+     "cell": "C240",
+     "error": 0,
+     "formula": "=251-B240",
+     "text": "12",
+     "type": "formula",
+     "value": "12.0"
+    },
+    {
+     "cell": "D240",
+     "error": 0,
+     "formula": "=FLOOR(B240/10;1;1)",
+     "text": "23",
+     "type": "formula",
+     "value": "23.0"
+    },
+    {
+     "cell": "E240",
+     "error": 0,
+     "formula": "=FLOOR(C240/10;1;1)",
+     "text": "1",
+     "type": "formula",
+     "value": "1.0"
+    },
+    {
+     "cell": "A241",
+     "text": "Item240",
+     "type": "text"
+    },
+    {
+     "cell": "B241",
+     "text": "240",
+     "type": "value",
+     "value": "240.0"
+    },
+    {
+     "cell": "C241",
+     "error": 0,
+     "formula": "=251-B241",
+     "text": "11",
+     "type": "formula",
+     "value": "11.0"
+    },
+    {
+     "cell": "D241",
+     "error": 0,
+     "formula": "=FLOOR(B241/10;1;1)",
+     "text": "24",
+     "type": "formula",
+     "value": "24.0"
+    },
+    {
+     "cell": "E241",
+     "error": 0,
+     "formula": "=FLOOR(C241/10;1;1)",
+     "text": "1",
+     "type": "formula",
+     "value": "1.0"
+    },
+    {
+     "cell": "A242",
+     "text": "Item241",
+     "type": "text"
+    },
+    {
+     "cell": "B242",
+     "text": "241",
+     "type": "value",
+     "value": "241.0"
+    },
+    {
+     "cell": "C242",
+     "error": 0,
+     "formula": "=251-B242",
+     "text": "10",
+     "type": "formula",
+     "value": "10.0"
+    },
+    {
+     "cell": "D242",
+     "error": 0,
+     "formula": "=FLOOR(B242/10;1;1)",
+     "text": "24",
+     "type": "formula",
+     "value": "24.0"
+    },
+    {
+     "cell": "E242",
+     "error": 0,
+     "formula": "=FLOOR(C242/10;1;1)",
+     "text": "1",
+     "type": "formula",
+     "value": "1.0"
+    },
+    {
+     "cell": "A243",
+     "text": "Item242",
+     "type": "text"
+    },
+    {
+     "cell": "B243",
+     "text": "242",
+     "type": "value",
+     "value": "242.0"
+    },
+    {
+     "cell": "C243",
+     "error": 0,
+     "formula": "=251-B243",
+     "text": "9",
+     "type": "formula",
+     "value": "9.0"
+    },
+    {
+     "cell": "D243",
+     "error": 0,
+     "formula": "=FLOOR(B243/10;1;1)",
+     "text": "24",
+     "type": "formula",
+     "value": "24.0"
+    },
+    {
+     "cell": "E243",
+     "error": 0,
+     "formula": "=FLOOR(C243/10;1;1)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "A244",
+     "text": "Item243",
+     "type": "text"
+    },
+    {
+     "cell": "B244",
+     "text": "243",
+     "type": "value",
+     "value": "243.0"
+    },
+    {
+     "cell": "C244",
+     "error": 0,
+     "formula": "=251-B244",
+     "text": "8",
+     "type": "formula",
+     "value": "8.0"
+    },
+    {
+     "cell": "D244",
+     "error": 0,
+     "formula": "=FLOOR(B244/10;1;1)",
+     "text": "24",
+     "type": "formula",
+     "value": "24.0"
+    },
+    {
+     "cell": "E244",
+     "error": 0,
+     "formula": "=FLOOR(C244/10;1;1)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "A245",
+     "text": "Item244",
+     "type": "text"
+    },
+    {
+     "cell": "B245",
+     "text": "244",
+     "type": "value",
+     "value": "244.0"
+    },
+    {
+     "cell": "C245",
+     "error": 0,
+     "formula": "=251-B245",
+     "text": "7",
+     "type": "formula",
+     "value": "7.0"
+    },
+    {
+     "cell": "D245",
+     "error": 0,
+     "formula": "=FLOOR(B245/10;1;1)",
+     "text": "24",
+     "type": "formula",
+     "value": "24.0"
+    },
+    {
+     "cell": "E245",
+     "error": 0,
+     "formula": "=FLOOR(C245/10;1;1)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "A246",
+     "text": "Item245",
+     "type": "text"
+    },
+    {
+     "cell": "B246",
+     "text": "245",
+     "type": "value",
+     "value": "245.0"
+    },
+    {
+     "cell": "C246",
+     "error": 0,
+     "formula": "=251-B246",
+     "text": "6",
+     "type": "formula",
+     "value": "6.0"
+    },
+    {
+     "cell": "D246",
+     "error": 0,
+     "formula": "=FLOOR(B246/10;1;1)",
+     "text": "24",
+     "type": "formula",
+     "value": "24.0"
+    },
+    {
+     "cell": "E246",
+     "error": 0,
+     "formula": "=FLOOR(C246/10;1;1)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "A247",
+     "text": "Item246",
+     "type": "text"
+    },
+    {
+     "cell": "B247",
+     "text": "246",
+     "type": "value",
+     "value": "246.0"
+    },
+    {
+     "cell": "C247",
+     "error": 0,
+     "formula": "=251-B247",
+     "text": "5",
+     "type": "formula",
+     "value": "5.0"
+    },
+    {
+     "cell": "D247",
+     "error": 0,
+     "formula": "=FLOOR(B247/10;1;1)",
+     "text": "24",
+     "type": "formula",
+     "value": "24.0"
+    },
+    {
+     "cell": "E247",
+     "error": 0,
+     "formula": "=FLOOR(C247/10;1;1)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "A248",
+     "text": "Item247",
+     "type": "text"
+    },
+    {
+     "cell": "B248",
+     "text": "247",
+     "type": "value",
+     "value": "247.0"
+    },
+    {
+     "cell": "C248",
+     "error": 0,
+     "formula": "=251-B248",
+     "text": "4",
+     "type": "formula",
+     "value": "4.0"
+    },
+    {
+     "cell": "D248",
+     "error": 0,
+     "formula": "=FLOOR(B248/10;1;1)",
+     "text": "24",
+     "type": "formula",
+     "value": "24.0"
+    },
+    {
+     "cell": "E248",
+     "error": 0,
+     "formula": "=FLOOR(C248/10;1;1)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "A249",
+     "text": "Item248",
+     "type": "text"
+    },
+    {
+     "cell": "B249",
+     "text": "248",
+     "type": "value",
+     "value": "248.0"
+    },
+    {
+     "cell": "C249",
+     "error": 0,
+     "formula": "=251-B249",
+     "text": "3",
+     "type": "formula",
+     "value": "3.0"
+    },
+    {
+     "cell": "D249",
+     "error": 0,
+     "formula": "=FLOOR(B249/10;1;1)",
+     "text": "24",
+     "type": "formula",
+     "value": "24.0"
+    },
+    {
+     "cell": "E249",
+     "error": 0,
+     "formula": "=FLOOR(C249/10;1;1)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "A250",
+     "text": "Item249",
+     "type": "text"
+    },
+    {
+     "cell": "B250",
+     "text": "249",
+     "type": "value",
+     "value": "249.0"
+    },
+    {
+     "cell": "C250",
+     "error": 0,
+     "formula": "=251-B250",
+     "text": "2",
+     "type": "formula",
+     "value": "2.0"
+    },
+    {
+     "cell": "D250",
+     "error": 0,
+     "formula": "=FLOOR(B250/10;1;1)",
+     "text": "24",
+     "type": "formula",
+     "value": "24.0"
+    },
+    {
+     "cell": "E250",
+     "error": 0,
+     "formula": "=FLOOR(C250/10;1;1)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    },
+    {
+     "cell": "A251",
+     "text": "Item250",
+     "type": "text"
+    },
+    {
+     "cell": "B251",
+     "text": "250",
+     "type": "value",
+     "value": "250.0"
+    },
+    {
+     "cell": "C251",
+     "error": 0,
+     "formula": "=251-B251",
+     "text": "1",
+     "type": "formula",
+     "value": "1.0"
+    },
+    {
+     "cell": "D251",
+     "error": 0,
+     "formula": "=FLOOR(B251/10;1;1)",
+     "text": "25",
+     "type": "formula",
+     "value": "25.0"
+    },
+    {
+     "cell": "E251",
+     "error": 0,
+     "formula": "=FLOOR(C251/10;1;1)",
+     "text": "0",
+     "type": "formula",
+     "value": "0.0"
+    }
+   ],
+   "name": "A"
+  }
+ ]
+}

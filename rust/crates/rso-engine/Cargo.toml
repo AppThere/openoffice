@@ -1,0 +1,25 @@
+[package]
+name = "rso-engine"
+description = "The command registry every front end shares: GUI menus, the rso CLI, the JSON control channel and the MCP server."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[package.metadata.rso]
+layer = 4
+ported-from = ["officecfg/registry/data/org/openoffice/Office/UI/*Commands.xcu (command names)"]
+
+[dependencies]
+rso-model-core.workspace = true
+rso-model-text.workspace = true
+rso-odf.workspace = true
+rso-formats.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+schemars.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true
