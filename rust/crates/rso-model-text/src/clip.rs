@@ -249,6 +249,32 @@ impl TextDocument {
         }
     }
 
+    /// Takes direct character formatting off the selected text (Format > Clear Direct
+    /// Formatting): the text leaves its `text:span`s; links, notes and other marks stay.
+    pub fn clear_direct_formatting(&mut self, c: &Cursor) -> Result<(), EditError> {
+        let (s, e) = c.range();
+        let mut ps = paragraphs_mut(self, &c.text);
+        for (i, p) in ps.iter_mut().enumerate().take(e.para + 1).skip(s.para) {
+            let from = if i == s.para { s.offset } else { 0 };
+            let to = if i == e.para { e.offset } else { usize::MAX };
+            let mut ls = leaves(p);
+            split_at(&mut ls, from);
+            if to != usize::MAX {
+                split_at(&mut ls, to);
+            }
+            let mut off = 0;
+            for l in &mut ls {
+                let w = l.width();
+                if w > 0 && off >= from && off + w <= to {
+                    l.frames.retain(|f| f.name != "text:span");
+                }
+                off += w;
+            }
+            p.content = regroup(&ls, 0);
+        }
+        Ok(())
+    }
+
     /// Replaces the characters from `from` on in a paragraph with `chars`, one for one,
     /// keeping the formatting around each (for changing case).
     pub fn overwrite_chars(

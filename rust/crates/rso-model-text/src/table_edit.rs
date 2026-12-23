@@ -823,6 +823,70 @@ impl TextDocument {
         Ok(())
     }
 
+    /// The width of grid column `col` in 1/100 mm: its column style's width, or an equal share
+    /// of the table's width (17 cm when the table has none) when no column style gives one.
+    pub fn column_width(&self, t: usize, col: usize) -> Result<i64, EditError> {
+        let table = self.table(t)?;
+        let cols = column_elements(table).unwrap_or_default();
+        let n = cols.len().max(self.table_columns(t)).max(1);
+        if col >= n {
+            return Err(EditError::NoText);
+        }
+        let own = cols
+            .get(col)
+            .and_then(|e| e.attr("table:style-name"))
+            .and_then(|name| style_el(self, "table-column", Some(name)))
+            .and_then(|s| s.child("style:table-column-properties"))
+            .and_then(|p| p.attr("style:column-width"))
+            .and_then(parse_length);
+        if let Some(w) = own {
+            return Ok(w);
+        }
+        let total = style_el(self, "table", attr(&table.attrs, "table:style-name"))
+            .and_then(|s| s.child("style:table-properties"))
+            .and_then(|p| p.attr("style:width"))
+            .and_then(parse_length)
+            .unwrap_or(17000);
+        Ok(total / n as i64)
+    }
+
+    /// Sets the width of grid column `col` (1/100 mm), taking the difference from the column
+    /// after it (before it, for the last), so the table keeps its width as Writer's Column
+    /// Width dialog does.
+    pub fn set_column_width(&mut self, t: usize, col: usize, width: i64) -> Result<(), EditError> {
+        let n = self.table_columns(t);
+        if col >= n || width <= 0 {
+            return Err(EditError::NoText);
+        }
+        let width = crate::edit::to_twips_and_back(width);
+        let widths: Vec<i64> = (0..n)
+            .map(|c| self.column_width(t, c))
+            .collect::<Result<_, _>>()?;
+        let mut new = widths.clone();
+        let diff = width - widths[col];
+        new[col] = width;
+        if n > 1 {
+            let other = if col + 1 < n { col + 1 } else { col - 1 };
+            new[other] = (widths[other] - diff).max(50);
+        }
+        let tname = self.table_name_at(t)?;
+        let mut elements = column_elements(self.table(t)?).ok_or(EditError::NoText)?;
+        while elements.len() < n {
+            elements.push(Element::new("table:table-column"));
+        }
+        for (c, e) in elements.iter_mut().enumerate() {
+            let mut st = own_style(self, "table-column", e.attr("table:style-name"));
+            let cp = st.child_or_insert("style:table-column-properties");
+            cp.remove_attr("style:rel-column-width");
+            cp.set_attr("style:column-width", format_length(new[c]));
+            let name = add_auto_style(self, st, &format!("{tname}."));
+            e.set_attr("table:style-name", name);
+        }
+        let table = table_mut(self, t).ok_or(EditError::NoText)?;
+        set_column_elements(table, elements);
+        Ok(())
+    }
+
     /// Every cell as `(row, slot, column, row count, column count of its row)`.
     fn cell_grid(&self, t: usize) -> Vec<(usize, usize, usize, usize, usize)> {
         let Ok(table) = self.table(t) else { return vec![] };

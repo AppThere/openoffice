@@ -10,6 +10,7 @@ use rso_model_core::Element;
 use rso_model_text::model::{Block, Inline, Paragraph, RowItem, TablePart, TextDocument, for_each_paragraph};
 use rso_model_text::numbering::Numbering;
 use rso_odf::{OdtDocument, OdtError};
+use rso_odf_package::media::{TEXT, TEXT_TEMPLATE};
 use serde_json::{Value, json};
 
 /// The formats a Writer document can be read from and written to.
@@ -83,6 +84,8 @@ pub enum DocError {
     NotUtf8 { path: String },
     #[error("{path}: rso writes PDF but can't read it")]
     WriteOnly { path: String },
+    #[error("the document has no file yet; save it with Save As first")]
+    NoPath,
 }
 
 fn format_for(path: &Path, explicit: Option<&str>) -> Result<Format, DocError> {
@@ -149,7 +152,21 @@ pub fn open(path: &Path, format: Option<&str>) -> Result<OdtDocument, DocError> 
 /// The document in a format, as bytes.
 pub fn write(doc: &OdtDocument, format: Format, title: &str) -> Result<Vec<u8>, String> {
     Ok(match format {
-        Format::Odt | Format::Ott => doc.save().map_err(|e| e.to_string())?,
+        Format::Odt | Format::Ott => {
+            // A template is the same package with the template media type (sfx2 `AsTemplate`).
+            let media = if format == Format::Ott {
+                TEXT_TEMPLATE
+            } else {
+                TEXT
+            };
+            if doc.package.media_type().as_deref() == Some(media) {
+                doc.save().map_err(|e| e.to_string())?
+            } else {
+                let mut doc = doc.clone();
+                doc.package.set_media_type(media);
+                doc.save().map_err(|e| e.to_string())?
+            }
+        }
         Format::Txt => rso_formats::txt::export(&doc.text).into_bytes(),
         Format::Html => rso_formats::html::export(&doc.text, title).into_bytes(),
         Format::Markdown => rso_formats::md::export(&doc.text).into_bytes(),

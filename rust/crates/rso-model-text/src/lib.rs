@@ -7,6 +7,7 @@ pub mod edit;
 pub mod field_edit;
 pub mod flow;
 pub mod format;
+pub mod lists;
 pub mod model;
 pub mod numbering;
 pub mod redline;

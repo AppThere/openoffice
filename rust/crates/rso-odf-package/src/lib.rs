@@ -107,6 +107,27 @@ impl Package {
         p
     }
 
+    /// Changes the package's media type: the `mimetype` part and the manifest's root entry, as
+    /// saving a document as a template (or a template as a document) does.
+    pub fn set_media_type(&mut self, media_type: &str) {
+        if let Some(p) = self.parts.iter_mut().find(|p| p.name == MIMETYPE) {
+            p.data = media_type.as_bytes().to_vec();
+        } else {
+            self.parts.insert(
+                0,
+                Part {
+                    name: MIMETYPE.into(),
+                    data: media_type.as_bytes().to_vec(),
+                    stored: true,
+                },
+            );
+        }
+        match self.manifest.iter_mut().find(|e| e.full_path == "/") {
+            Some(root) => root.media_type = media_type.to_string(),
+            None => self.manifest.insert(0, ManifestEntry::new("/", media_type)),
+        }
+    }
+
     /// Reads a package from the bytes of a zip file.
     pub fn open(bytes: &[u8]) -> Result<Package, PackageError> {
         let mut zip = ZipArchive::new(Cursor::new(bytes))?;

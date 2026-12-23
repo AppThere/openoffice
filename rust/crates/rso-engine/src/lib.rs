@@ -12,6 +12,9 @@ use serde_json::{Value, json};
 
 pub mod builtin;
 pub mod document;
+pub mod recorder;
+pub mod session;
+pub mod writer;
 
 /// One parameter a command accepts.
 #[derive(Clone, Debug, PartialEq, Serialize)]

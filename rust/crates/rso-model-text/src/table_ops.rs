@@ -302,6 +302,34 @@ fn is_empty_cell(c: &Cell) -> bool {
 
 impl TextDocument {
     /// The grid of table `t`.
+    /// Adds an empty paragraph after a table that ends its text, since Writer's cursor needs a
+    /// paragraph to go to after a table.
+    pub fn ensure_paragraph_after(&mut self, t: usize) -> Result<(), EditError> {
+        let (blocks, i) = table_slot(self, t).ok_or(EditError::NoText)?;
+        if !blocks[i + 1..]
+            .iter()
+            .any(|b| count_paras(std::slice::from_ref(b)) > 0)
+        {
+            let mut p = Paragraph::new();
+            p.attrs = vec![("text:style-name".into(), "Standard".into())];
+            blocks.insert(i + 1, Block::Para(p));
+        }
+        Ok(())
+    }
+
+    /// Renames a table; the name must not be taken by another table.
+    pub fn set_table_name(&mut self, t: usize, name: &str) -> Result<(), EditError> {
+        if name.is_empty() || self.table_by_name(name).is_some_and(|other| other != t) {
+            return Err(EditError::BadValue {
+                name: "TableName".into(),
+                value: name.into(),
+            });
+        }
+        let table = crate::edit::table_mut(self, t).ok_or(EditError::NoText)?;
+        crate::model::set_attr(&mut table.attrs, "table:name", name);
+        Ok(())
+    }
+
     pub fn table_grid(&self, t: usize) -> Option<Grid> {
         tables(self).get(t).map(|tb| Grid::of(tb))
     }
