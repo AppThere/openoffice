@@ -57,7 +57,8 @@ impl OdtDocument {
         }
         let content = parse_part(&package, CONTENT)?.ok_or(OdtError::Missing("content.xml"))?;
         let styles = parse_part(&package, STYLES)?.unwrap_or_else(blank_styles);
-        let text = from_xml(content, styles)?;
+        let mut text = from_xml(content, styles)?;
+        text.meta = parse_part(&package, META).ok().flatten();
         Ok(Self { package, text })
     }
 
@@ -66,7 +67,8 @@ impl OdtDocument {
         let mut package = Package::new(media::TEXT);
         package.set(META, blank_meta(), media::XML);
         let content = xml::parse(BLANK_CONTENT.as_bytes()).expect("built-in content.xml");
-        let text = from_xml(content, blank_styles()).expect("built-in document");
+        let mut text = from_xml(content, blank_styles()).expect("built-in document");
+        text.meta = xml::parse(&blank_meta()).ok();
         Self { package, text }
     }
 
@@ -76,12 +78,19 @@ impl OdtDocument {
         let (content, styles) = to_xml(&self.text);
         pkg.set(CONTENT, xml::write(&content), media::XML);
         pkg.set(STYLES, xml::write(&styles), media::XML);
+        // meta.xml is written again only when the model changed it, so a document whose
+        // properties nobody touched keeps its file byte for byte.
+        if let Some(meta) = &self.text.meta
+            && parse_part(&self.package, META).ok().flatten().as_ref() != Some(meta)
+        {
+            pkg.set(META, xml::write(meta), media::XML);
+        }
         pkg.save()
     }
 
     /// `meta.xml`, if the document has one that reads.
     pub fn meta(&self) -> Option<XmlDocument> {
-        parse_part(&self.package, META).ok().flatten()
+        self.text.meta.clone()
     }
 }
 
@@ -104,6 +113,7 @@ pub fn from_xml(mut content: XmlDocument, styles: XmlDocument) -> Result<TextDoc
         body,
         content,
         styles,
+        meta: None,
     })
 }
 

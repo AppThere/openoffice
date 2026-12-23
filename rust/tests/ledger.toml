@@ -17388,17 +17388,20 @@ status = "todo"
 [[test]]
 id = "testuno:fvt/uno/sw/bookmark/CheckBookmarks.createBookmark"
 source = "test/testuno/source/fvt/uno/sw/bookmark/CheckBookmarks.java:104"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_bookmark.rs::create_bookmark"
 
 [[test]]
 id = "testuno:fvt/uno/sw/bookmark/CheckBookmarks.removeBookmark"
 source = "test/testuno/source/fvt/uno/sw/bookmark/CheckBookmarks.java:134"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_bookmark.rs::remove_bookmark"
 
 [[test]]
 id = "testuno:fvt/uno/sw/bookmark/CheckBookmarks.updateBookmarkContent"
 source = "test/testuno/source/fvt/uno/sw/bookmark/CheckBookmarks.java:114"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_bookmark.rs::update_bookmark_content"
 
 [[test]]
 id = "testuno:fvt/uno/sw/breaks/CheckBreaks.testInsertDeleteLineBreak"
@@ -17418,52 +17421,64 @@ status = "todo"
 [[test]]
 id = "testuno:fvt/uno/sw/field/CheckDateTimeField.testCreateDateFieldSaveDoc"
 source = "test/testuno/source/fvt/uno/sw/field/CheckDateTimeField.java:166"
-status = "todo"
+status = "pending-format"
+note = "Saves as .doc; waits for the Word filter. The ODT half is rso-odf/tests/sw_field.rs::date_field_odt."
 
 [[test]]
 id = "testuno:fvt/uno/sw/field/CheckDateTimeField.testCreateDateFieldSaveODT"
 source = "test/testuno/source/fvt/uno/sw/field/CheckDateTimeField.java:185"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_field.rs::date_field_odt"
 
 [[test]]
 id = "testuno:fvt/uno/sw/field/CheckDateTimeField.testCreateTimeFieldSaveDoc"
 source = "test/testuno/source/fvt/uno/sw/field/CheckDateTimeField.java:97"
-status = "todo"
+status = "pending-format"
+note = "Saves as .doc; waits for the Word filter. The ODT half is rso-odf/tests/sw_field.rs::time_field_odt."
 
 [[test]]
 id = "testuno:fvt/uno/sw/field/CheckDateTimeField.testCreateTimeFieldSaveODT"
 source = "test/testuno/source/fvt/uno/sw/field/CheckDateTimeField.java:116"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_field.rs::time_field_odt"
 
 [[test]]
 id = "testuno:fvt/uno/sw/field/PageCountField.testPageCountFieldDOC"
 source = "test/testuno/source/fvt/uno/sw/field/PageCountField.java:118"
-status = "todo"
+status = "pending-format"
+note = "Opens a .doc sample; waits for the Word filter (and pagination for the count)."
 
 [[test]]
 id = "testuno:fvt/uno/sw/field/PageCountField.testPageCountFieldODT"
 source = "test/testuno/source/fvt/uno/sw/field/PageCountField.java:90"
 status = "todo"
+note = "The count (3 pages) needs pagination, phase 2. The field and its numbering type already survive a save: rso-odf/tests/sw_field.rs::page_count_field_round_trips."
 
 [[test]]
 id = "testuno:fvt/uno/sw/field/PageNumberField.testPageNumberFieldDOC"
 source = "test/testuno/source/fvt/uno/sw/field/PageNumberField.java:118"
-status = "todo"
+status = "pending-format"
+note = "Opens a .doc sample; waits for the Word filter (and pagination for the number)."
 
 [[test]]
 id = "testuno:fvt/uno/sw/field/PageNumberField.testPageNumberFieldODT"
 source = "test/testuno/source/fvt/uno/sw/field/PageNumberField.java:89"
 status = "todo"
+note = "The number (page 3) needs pagination, phase 2. The field and its numbering type already survive a save: rso-odf/tests/sw_field.rs::page_number_field_round_trips."
 
 [[test]]
 id = "testuno:fvt/uno/sw/field/SubjectField.testSubjectFieldODT"
 source = "test/testuno/source/fvt/uno/sw/field/SubjectField.java:86"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_field.rs::subject_field_odt"
+note = "The test also saves the result as .doc; that half waits for the Word filter."
 
 [[test]]
 id = "testuno:fvt/uno/sw/field/TitleField.testTitleFieldODT"
 source = "test/testuno/source/fvt/uno/sw/field/TitleField.java:87"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_field.rs::title_field_odt"
+note = "The test also saves the result as .doc; that half waits for the Word filter."
 
 [[test]]
 id = "testuno:fvt/uno/sw/frame/CheckFrames.testLoadTextFrame"

@@ -100,3 +100,12 @@ pub fn yes() -> Value {
 pub fn s(t: &str) -> Value {
     Value::Str(t.to_string())
 }
+
+/// Opens a sample from AOO's UNO test data (`test/testuno/data/…`).
+pub fn sample(path: &str) -> OdtDocument {
+    let full = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../test/testuno/data")
+        .join(path);
+    let bytes = std::fs::read(&full).unwrap_or_else(|e| panic!("{}: {e}", full.display()));
+    OdtDocument::open(&bytes).unwrap_or_else(|e| panic!("{}: {e}", full.display()))
+}

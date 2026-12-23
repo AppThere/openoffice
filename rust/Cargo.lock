@@ -3440,6 +3440,7 @@ dependencies = [
 name = "rso-model-text"
 version = "0.0.1"
 dependencies = [
+ "jiff",
  "rso-model-core",
  "thiserror",
 ]

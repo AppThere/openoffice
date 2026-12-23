@@ -240,6 +240,17 @@ pub fn paragraphs<'a>(doc: &'a TextDocument, text: &TextId) -> Vec<&'a Paragraph
     v
 }
 
+/// Calls `f` on each paragraph of a text, for changing.
+pub(crate) fn for_each_paragraph_mut(
+    doc: &mut TextDocument,
+    text: &TextId,
+    f: &mut dyn FnMut(&mut Paragraph),
+) {
+    for p in paragraphs_mut(doc, text) {
+        f(p);
+    }
+}
+
 fn paragraphs_mut<'a>(doc: &'a mut TextDocument, text: &TextId) -> Vec<&'a mut Paragraph> {
     let mut v = Vec::new();
     if let Some(b) = blocks_mut(doc, text) {
@@ -304,6 +315,32 @@ fn flatten(content: &[Inline], frames: &mut Vec<Frame>, out: &mut Vec<Leaf>) {
             frames: frames.clone(),
         });
     }
+}
+
+/// Puts `items` into `p` at `offset`, formatted like the leaf before them, as typing does.
+fn insert_items(p: &mut Paragraph, offset: usize, items: Vec<Item>) {
+    let mut ls = leaves(p);
+    split_at(&mut ls, offset);
+    let mut idx = 0;
+    let mut at = 0;
+    while idx < ls.len() && at + ls[idx].width() <= offset && (at < offset || ls[idx].width() == 0) {
+        at += ls[idx].width();
+        idx += 1;
+    }
+    let frames = if idx > 0 {
+        ls[idx - 1].frames.clone()
+    } else {
+        ls.first().map(|l| l.frames.clone()).unwrap_or_default()
+    };
+    let new: Vec<Leaf> = items
+        .into_iter()
+        .map(|item| Leaf {
+            item,
+            frames: frames.clone(),
+        })
+        .collect();
+    ls.splice(idx..idx, new);
+    p.content = regroup(&ls, 0);
 }
 
 fn leaves(p: &Paragraph) -> Vec<Leaf> {
@@ -377,6 +414,85 @@ fn split_at(leaves: &mut Vec<Leaf>, at: usize) {
 }
 
 /// Indices of the leaves inside `[from, to)`. A zero-width leaf counts when it sits inside.
+/// Zero-width atoms (marks) between two offsets: strictly inside unless `from_incl` /
+/// `to_incl` take in those at the ends.
+fn zero_width_between(leaves: &[Leaf], from: usize, to: usize, from_incl: bool, to_incl: bool) -> Vec<usize> {
+    let mut out = Vec::new();
+    let mut pos = 0;
+    for (i, l) in leaves.iter().enumerate() {
+        let w = l.width();
+        if w == 0 && matches!(l.item, Item::Atom(_)) {
+            let after_from = if from_incl { pos >= from } else { pos > from };
+            let before_to = if to_incl { pos <= to } else { pos < to };
+            if after_from && before_to {
+                out.push(i);
+            }
+        }
+        pos += w;
+    }
+    out
+}
+
+fn atom(l: &Leaf) -> Element {
+    match &l.item {
+        Item::Atom(a) => a.clone(),
+        _ => Element::new("text:span"),
+    }
+}
+
+fn offset_of(leaves: &[Leaf], idx: usize) -> usize {
+    leaves[..idx].iter().map(Leaf::width).sum()
+}
+
+fn first_wide_after(leaves: &[Leaf], from: usize) -> usize {
+    (from..leaves.len())
+        .find(|&i| leaves[i].width() > 0)
+        .unwrap_or(leaves.len())
+}
+
+/// For a mark that comes in two halves (`text:bookmark-start` and `-end`, reference marks,
+/// change and comment ranges): its kind and the name that pairs the halves.
+fn mark_half(e: &Element) -> Option<(&str, bool, &str)> {
+    let (base, start) = if let Some(b) = e.name.strip_suffix("-start") {
+        (b, true)
+    } else {
+        (e.name.strip_suffix("-end")?, false)
+    };
+    let id = e
+        .attr("text:name")
+        .or_else(|| e.attr("text:change-id"))
+        .or_else(|| e.attr("office:name"))
+        .unwrap_or_default();
+    Some((base, start, id))
+}
+
+/// The halves among `inside` whose other half is not among them.
+fn surviving_halves(inside: &[Element]) -> Vec<Element> {
+    inside
+        .iter()
+        .filter(|e| match mark_half(e) {
+            Some((base, start, id)) => !inside
+                .iter()
+                .any(|o| mark_half(o).is_some_and(|(b, s2, i2)| b == base && s2 != start && i2 == id)),
+            None => false,
+        })
+        .cloned()
+        .collect()
+}
+
+/// Of the marks at `inside` (indexes into `leaves`), those a deletion removes: whole marks
+/// and both halves of a pair that both lie inside.
+fn marks_to_remove(leaves: &[Leaf], inside: &[usize]) -> Vec<usize> {
+    let els: Vec<Element> = inside.iter().map(|&i| atom(&leaves[i])).collect();
+    let keep = surviving_halves(&els);
+    inside
+        .iter()
+        .zip(&els)
+        .filter(|(_, e)| !keep.contains(e))
+        .map(|(&i, _)| i)
+        .collect()
+}
+
 fn leaves_in(leaves: &[Leaf], from: usize, to: usize) -> Vec<usize> {
     let mut out = Vec::new();
     let mut pos = 0;
@@ -935,6 +1051,28 @@ impl TextDocument {
         Ok(())
     }
 
+    /// Inserts an object that sits in the text as one character, such as a field, at the
+    /// cursor (replacing its selection when `absorb`), and leaves the cursor after it.
+    pub fn insert_atom(&mut self, c: &mut Cursor, e: Element, absorb: bool) -> Result<(), EditError> {
+        if absorb && !c.is_collapsed() {
+            self.delete_range(c)?;
+        }
+        let pos = c.point;
+        let width = Inline::Atom(e.clone()).width();
+        {
+            let mut ps = paragraphs_mut(self, &c.text);
+            let p = ps.get_mut(pos.para).ok_or(EditError::NoText)?;
+            insert_items(p, pos.offset, vec![Item::Atom(e)]);
+        }
+        let point = Pos {
+            para: pos.para,
+            offset: pos.offset + width,
+        };
+        c.anchor = point;
+        c.point = point;
+        Ok(())
+    }
+
     /// Inserts `s` at the cursor (replacing its selection when `absorb`), then leaves the
     /// cursor after it. `\r` starts a new paragraph.
     pub fn insert_string(&mut self, c: &mut Cursor, s: &str, absorb: bool) -> Result<(), EditError> {
@@ -947,36 +1085,15 @@ impl TextDocument {
         {
             let mut ps = paragraphs_mut(self, &c.text);
             let p = ps.get_mut(pos.para).ok_or(EditError::NoText)?;
-            let mut ls = leaves(p);
-            split_at(&mut ls, pos.offset);
-            // New text takes the formatting of the leaf before it, as typing does.
-            let mut idx = 0;
-            let mut at = 0;
-            while idx < ls.len()
-                && at + ls[idx].width() <= pos.offset
-                && (at < pos.offset || ls[idx].width() == 0)
-            {
-                at += ls[idx].width();
-                idx += 1;
-            }
-            let frames = if idx > 0 {
-                ls[idx - 1].frames.clone()
-            } else {
-                ls.first().map(|l| l.frames.clone()).unwrap_or_default()
-            };
-            let new: Vec<Leaf> = text_to_inlines(first)
+            let items = text_to_inlines(first)
                 .into_iter()
-                .map(|i| Leaf {
-                    item: match i {
-                        Inline::Text(t) => Item::Text(t),
-                        Inline::Tab => Item::Tab,
-                        _ => Item::LineBreak,
-                    },
-                    frames: frames.clone(),
+                .map(|i| match i {
+                    Inline::Text(t) => Item::Text(t),
+                    Inline::Tab => Item::Tab,
+                    _ => Item::LineBreak,
                 })
                 .collect();
-            ls.splice(idx..idx, new);
-            p.content = regroup(&ls, 0);
+            insert_items(p, pos.offset, items);
         }
         let mut point = Pos {
             para: pos.para,
@@ -1073,19 +1190,41 @@ impl TextDocument {
             let mut ls = leaves(p);
             split_at(&mut ls, s.offset);
             split_at(&mut ls, e.offset);
-            let drop = leaves_in(&ls, s.offset, e.offset);
+            let mut drop = leaves_in(&ls, s.offset, e.offset);
+            // Marks inside the range go with it unless the other half of a bookmark or
+            // reference lies outside; those stay, at the start of the range.
+            let inside = zero_width_between(&ls, s.offset, e.offset, false, false);
+            let gone = marks_to_remove(&ls, &inside);
+            drop.extend(gone);
+            drop.sort_unstable();
             for i in drop.into_iter().rev() {
                 ls.remove(i);
             }
             p.content = regroup(&ls, 0);
         } else {
+            let mut inside: Vec<Element> = Vec::new();
+            let mut at_start: Vec<Element> = Vec::new();
             // Keep the start of the first paragraph and the rest of the last, joined.
             let tail = {
                 let ps = paragraphs(self, &c.text);
+                for p in ps.iter().take(e.para).skip(s.para + 1) {
+                    let ls = leaves(p);
+                    inside.extend(
+                        zero_width_between(&ls, 0, usize::MAX, true, true)
+                            .iter()
+                            .map(|&i| atom(&ls[i])),
+                    );
+                }
                 let last = ps.get(e.para).ok_or(EditError::NoText)?;
                 let mut ls = leaves(last);
                 split_at(&mut ls, e.offset);
                 let cut = leaves_in(&ls, 0, e.offset).last().map_or(0, |i| i + 1);
+                inside.extend(
+                    zero_width_between(&ls, 0, e.offset, true, false)
+                        .into_iter()
+                        .filter(|&i| i < cut)
+                        .map(|i| atom(&ls[i])),
+                );
                 ls.split_off(cut)
             };
             {
@@ -1094,7 +1233,31 @@ impl TextDocument {
                 let mut ls = leaves(p);
                 split_at(&mut ls, s.offset);
                 let keep = leaves_in(&ls, 0, s.offset).last().map_or(0, |i| i + 1);
+                for (i, l) in ls.iter().enumerate().skip(keep) {
+                    if let Item::Atom(a) = &l.item
+                        && l.width() == 0
+                    {
+                        if offset_of(&ls, i) == s.offset && i < first_wide_after(&ls, keep) {
+                            at_start.push(a.clone());
+                        } else {
+                            inside.push(a.clone());
+                        }
+                    }
+                }
+                let frames = ls
+                    .get(keep.saturating_sub(1))
+                    .map(|l| l.frames.clone())
+                    .unwrap_or_default();
                 ls.truncate(keep);
+                // Marks that sat where the range starts stay there, and so do the halves of
+                // bookmarks whose other half is outside the range.
+                let survivors: Vec<Element> = surviving_halves(&inside);
+                for a in at_start.into_iter().chain(survivors) {
+                    ls.push(Leaf {
+                        item: Item::Atom(a),
+                        frames: frames.clone(),
+                    });
+                }
                 ls.extend(tail);
                 p.content = regroup(&ls, 0);
             }

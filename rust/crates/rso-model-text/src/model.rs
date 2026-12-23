@@ -39,6 +39,9 @@ pub struct TextDocument {
     pub content: XmlDocument,
     /// `styles.xml`: named styles, page layouts, master pages and their automatic styles.
     pub styles: XmlDocument,
+    /// `meta.xml`: the document's properties (title, subject, author, dates, statistics), when
+    /// the file has one.
+    pub meta: Option<XmlDocument>,
 }
 
 /// Something that stands on its own line in the text flow.
