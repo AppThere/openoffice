@@ -1,4 +1,4 @@
-# Rust rewrite (phase 0)
+# Rust rewrite (phase 1: headless ODT CLI)
 
 A Rust port of Apache OpenOffice, built test-first against AOO's own test suites. The full plan is
 in [docs/PLAN.md](docs/PLAN.md).
