@@ -317,6 +317,23 @@ fn input_methods_see_utf16_offsets() {
 }
 
 #[test]
+fn input_methods_can_select_in_the_caret_paragraph() {
+    let d = Document::new_text();
+    d.commit("one \u{1F600} two".into());
+    // "two" is units 7..10: o, n, e, space, the emoji's two units, space.
+    assert!(d.select_surrounding(7, 10));
+    let s = d.surrounding().unwrap();
+    assert_eq!((s.anchor, s.cursor), (7, 10));
+    // Typing replaces the selection, as autocorrect does.
+    d.commit("2".into());
+    assert_eq!(d.surrounding().unwrap().text, "one \u{1F600} 2");
+    // A caret alone; past the end is refused.
+    assert!(d.select_surrounding(0, 0));
+    assert_eq!(d.surrounding().unwrap().cursor, 0);
+    assert!(!d.select_surrounding(0, 99));
+}
+
+#[test]
 fn accessible_text_gives_lines_and_paragraphs_in_utf16() {
     let d = Document::new_text();
     d.commit("One\r\u{1F600} two".into());

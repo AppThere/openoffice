@@ -539,6 +539,23 @@ impl Document {
         })
     }
 
+    /// Selects from `anchor` to `cursor`, UTF-16 units into the caret's paragraph (the text
+    /// `surrounding` gives); false when either is past its end.
+    pub fn select_surrounding(&self, anchor: u32, cursor: u32) -> bool {
+        self.then_notify(|i| {
+            let Some(s) = i.view.surrounding() else {
+                return false;
+            };
+            let chars: Vec<char> = s.text.chars().collect();
+            let total = units(&chars, chars.len());
+            if anchor > total || cursor > total {
+                return false;
+            }
+            i.view
+                .select_surrounding(chars_at(&chars, anchor), chars_at(&chars, cursor))
+        })
+    }
+
     // ----- Accessibility -----
 
     /// The document as one text, for the platform's text accessibility interface.

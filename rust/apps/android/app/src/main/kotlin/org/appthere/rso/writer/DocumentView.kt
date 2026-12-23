@@ -389,6 +389,14 @@ class DocumentView(context: Context, private val onCommand: (String) -> Unit) : 
             return true
         }
 
+        override fun setSelection(start: Int, end: Int): Boolean {
+            val d = doc ?: return false
+            if (start < 0 || end < 0) return false
+            val done = d.selectSurrounding(start.toUInt(), end.toUInt())
+            invalidate()
+            return done
+        }
+
         override fun getTextBeforeCursor(n: Int, flags: Int): CharSequence {
             val s = doc?.surrounding() ?: return ""
             val at = minOf(s.cursor, s.anchor).toInt().coerceIn(0, s.text.length)
