@@ -25,6 +25,7 @@ import org.appthere.rso.ffi.Document
 import org.appthere.rso.ffi.Outcome
 import org.appthere.rso.ffi.PixelFormat
 import org.appthere.rso.shell.Keys
+import org.appthere.rso.shell.WriterSession
 import java.nio.ByteBuffer
 import kotlin.math.max
 import kotlin.math.min
@@ -40,13 +41,16 @@ import kotlin.math.roundToInt
  */
 @SuppressLint("ViewConstructor")
 class DocumentView(context: Context, private val onCommand: (String) -> Unit) : View(context) {
-    var document: Document? = null
+    var session: WriterSession? = null
         set(value) {
             field = value
             pages.clear()
             scrollPos = 0f to 0f
             layoutDocument()
         }
+
+    /** The document, while its session is open: the keyboard can call in after it's closed. */
+    private val document: Document? get() = session?.takeUnless { it.isClosed }?.document
 
     var editing = false
         set(value) {

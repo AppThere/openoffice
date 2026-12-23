@@ -105,4 +105,13 @@ class WriterSessionTest {
             assertFalse(s.canClose()) // the save dialog was cancelled
         }
     }
+
+    @Test
+    fun closingTwiceIsHarmlessAndMarksTheSession() {
+        val s = WriterSession(Document.newText(), FakeHost())
+        assertFalse(s.isClosed)
+        s.close()
+        s.close()
+        assertTrue(s.isClosed)
+    }
 }

@@ -17,6 +17,13 @@ class WriterSession(val document: Document, private val host: ShellHost) : AutoC
     var state: ShellState = ShellState().apply(document.state())
         private set
 
+    /**
+     * Whether [close] has run. Android can still call into a view after its activity's model is
+     * cleared (the keyboard's connection closes last), so views check this before each call.
+     */
+    var isClosed = false
+        private set
+
     init {
         document.setListener(object : DocumentListener {
             override fun changed(update: StateUpdate) {
@@ -98,6 +105,8 @@ class WriterSession(val document: Document, private val host: ShellHost) : AutoC
     }
 
     override fun close() {
+        if (isClosed) return
+        isClosed = true
         document.setListener(null)
         document.close()
     }

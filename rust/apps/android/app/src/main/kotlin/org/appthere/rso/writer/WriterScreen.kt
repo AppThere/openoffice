@@ -117,7 +117,7 @@ fun WriterScreen(model: WriterModel) {
             AndroidView(
                 factory = { ctx -> DocumentView(ctx, model::invoke) },
                 update = { v ->
-                    if (v.document !== model.session.document) v.document = model.session.document
+                    if (v.session !== model.session) v.session = model.session
                     v.editing = model.editing
                     v.tag = generation
                     v.refresh()
