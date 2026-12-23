@@ -838,7 +838,8 @@ fn write(d: &PropDef, v: &Value, out: &mut Attrs, style: &Element) -> Result<(),
         Strikeout => {
             let n = int(d, v)?;
             let (s, t, w, x) = match n {
-                0 => ("none", "", "", ""),
+                // DONTKNOW (3) has no line of its own; Writer writes it as none.
+                0 | 3 => ("none", "", "", ""),
                 1 => ("solid", "single", "", ""),
                 2 => ("solid", "double", "", ""),
                 4 => ("solid", "single", "bold", ""),

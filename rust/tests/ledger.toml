@@ -17903,137 +17903,166 @@ status = "todo"
 [[test]]
 id = "testuno:fvt/uno/sw/puretext/CharacterBackColor.testCharacterBackColorSetting"
 source = "test/testuno/source/fvt/uno/sw/puretext/CharacterBackColor.java:53"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_puretext.rs::character_back_color"
 
 [[test]]
 id = "testuno:fvt/uno/sw/puretext/CharacterBlink.testCharacterBlinkSetting"
 source = "test/testuno/source/fvt/uno/sw/puretext/CharacterBlink.java:61"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_puretext.rs::character_blink"
 
 [[test]]
 id = "testuno:fvt/uno/sw/puretext/CharacterChangeCase.testCharacterCapitalEveryWordSetting"
 source = "test/testuno/source/fvt/uno/sw/puretext/CharacterChangeCase.java:196"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_puretext.rs::character_capital_every_word"
 
 [[test]]
 id = "testuno:fvt/uno/sw/puretext/CharacterChangeCase.testCharacterLowerCaseSetting"
 source = "test/testuno/source/fvt/uno/sw/puretext/CharacterChangeCase.java:53"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_puretext.rs::character_lower_case"
 
 [[test]]
 id = "testuno:fvt/uno/sw/puretext/CharacterChangeCase.testCharacterNoCaseSetting"
 source = "test/testuno/source/fvt/uno/sw/puretext/CharacterChangeCase.java:243"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_puretext.rs::character_no_case"
 
 [[test]]
 id = "testuno:fvt/uno/sw/puretext/CharacterChangeCase.testCharacterSmallCapsSetting"
 source = "test/testuno/source/fvt/uno/sw/puretext/CharacterChangeCase.java:149"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_puretext.rs::character_small_caps"
 
 [[test]]
 id = "testuno:fvt/uno/sw/puretext/CharacterChangeCase.testCharacterUpperCaseSetting"
 source = "test/testuno/source/fvt/uno/sw/puretext/CharacterChangeCase.java:102"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_puretext.rs::character_upper_case"
 
 [[test]]
 id = "testuno:fvt/uno/sw/puretext/CharacterColor.testCharacterColorSetting"
 source = "test/testuno/source/fvt/uno/sw/puretext/CharacterColor.java:61"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_puretext.rs::character_color"
 
 [[test]]
 id = "testuno:fvt/uno/sw/puretext/CharacterFontname.testCharacterFontSetting"
 source = "test/testuno/source/fvt/uno/sw/puretext/CharacterFontname.java:52"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_puretext.rs::character_font_name"
 
 [[test]]
 id = "testuno:fvt/uno/sw/puretext/CharacterHidden.testCharacterHiddenSetting"
 source = "test/testuno/source/fvt/uno/sw/puretext/CharacterHidden.java:61"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_puretext.rs::character_hidden"
 
 [[test]]
 id = "testuno:fvt/uno/sw/puretext/CharacterHyperlink.testCharacterBackHyperlinkSetting"
 source = "test/testuno/source/fvt/uno/sw/puretext/CharacterHyperlink.java:55"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_puretext.rs::character_hyperlink"
+note = "AOO ignores the whole test over its .doc half (bug 120676); the ODT half is ported"
 
 [[test]]
 id = "testuno:fvt/uno/sw/puretext/CharacterLocale.testCharacterLocaleSetting"
 source = "test/testuno/source/fvt/uno/sw/puretext/CharacterLocale.java:53"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_puretext.rs::character_locale"
 
 [[test]]
 id = "testuno:fvt/uno/sw/puretext/CharacterOutline.testCharacterOutlineSetting"
 source = "test/testuno/source/fvt/uno/sw/puretext/CharacterOutline.java:61"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_puretext.rs::character_outline"
 
 [[test]]
 id = "testuno:fvt/uno/sw/puretext/CharacterPosition.testCharacterDefaultPositionSetting"
 source = "test/testuno/source/fvt/uno/sw/puretext/CharacterPosition.java:152"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_puretext.rs::character_default_position"
 
 [[test]]
 id = "testuno:fvt/uno/sw/puretext/CharacterPosition.testCharacterSuperscriptSetting"
 source = "test/testuno/source/fvt/uno/sw/puretext/CharacterPosition.java:54"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_puretext.rs::character_superscript"
 
 [[test]]
 id = "testuno:fvt/uno/sw/puretext/CharacterRelief.testCharacterReliefSetting"
 source = "test/testuno/source/fvt/uno/sw/puretext/CharacterRelief.java:54"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_puretext.rs::character_relief"
 
 [[test]]
 id = "testuno:fvt/uno/sw/puretext/CharacterRotationAndScaleWidth.testCharacterRotationDefineSetting"
 source = "test/testuno/source/fvt/uno/sw/puretext/CharacterRotationAndScaleWidth.java:158"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_puretext.rs::character_rotation_define"
+note = "AOO ignores the whole test over its .doc half (bug 120673); the ODT half is ported"
 
 [[test]]
 id = "testuno:fvt/uno/sw/puretext/CharacterRotationAndScaleWidth.testCharacterRotationNinetySetting"
 source = "test/testuno/source/fvt/uno/sw/puretext/CharacterRotationAndScaleWidth.java:104"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_puretext.rs::character_rotation_ninety"
 
 [[test]]
 id = "testuno:fvt/uno/sw/puretext/CharacterRotationAndScaleWidth.testCharacterRotationZeroSetting"
 source = "test/testuno/source/fvt/uno/sw/puretext/CharacterRotationAndScaleWidth.java:55"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_puretext.rs::character_rotation_zero"
 
 [[test]]
 id = "testuno:fvt/uno/sw/puretext/CharacterShadow.testCharacterShadowSetting"
 source = "test/testuno/source/fvt/uno/sw/puretext/CharacterShadow.java:61"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_puretext.rs::character_shadow"
 
 [[test]]
 id = "testuno:fvt/uno/sw/puretext/CharacterSize.testCharacterSizeSetting"
 source = "test/testuno/source/fvt/uno/sw/puretext/CharacterSize.java:53"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_puretext.rs::character_size"
 
 [[test]]
 id = "testuno:fvt/uno/sw/puretext/CharacterSpacing.testCharacterSpacing_Condens"
 source = "test/testuno/source/fvt/uno/sw/puretext/CharacterSpacing.java:145"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_puretext.rs::character_spacing_condens"
 
 [[test]]
 id = "testuno:fvt/uno/sw/puretext/CharacterSpacing.testCharacterSpacing_Default"
 source = "test/testuno/source/fvt/uno/sw/puretext/CharacterSpacing.java:53"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_puretext.rs::character_spacing_default"
 
 [[test]]
 id = "testuno:fvt/uno/sw/puretext/CharacterSpacing.testCharacterSpacing_Expand"
 source = "test/testuno/source/fvt/uno/sw/puretext/CharacterSpacing.java:99"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_puretext.rs::character_spacing_expand"
 
 [[test]]
 id = "testuno:fvt/uno/sw/puretext/CharacterStrikeThrough.testCharacterStrikeThroughSetting"
 source = "test/testuno/source/fvt/uno/sw/puretext/CharacterStrikeThrough.java:54"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_puretext.rs::character_strike_through"
 
 [[test]]
 id = "testuno:fvt/uno/sw/puretext/CharacterStyle.testCharacterStyleSetting"
 source = "test/testuno/source/fvt/uno/sw/puretext/CharacterStyle.java:53"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_puretext.rs::character_style"
 
 [[test]]
 id = "testuno:fvt/uno/sw/puretext/InsertCharacterToTable.testCreateTable"
 source = "test/testuno/source/fvt/uno/sw/puretext/InsertCharacterToTable.java:58"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_puretext.rs::insert_character_to_table"
 
 [[test]]
 id = "testuno:fvt/uno/sw/table/TableBasic.testCreateTable"
