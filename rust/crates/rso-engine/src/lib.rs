@@ -11,6 +11,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 pub mod builtin;
+pub mod document;
 
 /// One parameter a command accepts.
 #[derive(Clone, Debug, PartialEq, Serialize)]

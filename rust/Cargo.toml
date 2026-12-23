@@ -72,7 +72,7 @@ krilla = "0.8.2"
 # L4, L5
 serde_json = "1.0.157"
 schemars = "1.2"
-rmcp = "3.15"
+rmcp = { version = "3.15", default-features = false, features = ["base64", "macros", "server", "transport-io"] }
 tokio = { version = "1.54", features = ["rt-multi-thread", "macros", "io-std", "io-util"] }
 clap = { version = "4.6", features = ["derive"] }
 # L6

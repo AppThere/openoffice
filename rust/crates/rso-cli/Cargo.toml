@@ -9,7 +9,7 @@ repository.workspace = true
 
 [package.metadata.rso]
 layer = 7
-ported-from = ["main/desktop/source/app/cmdlineargs.cxx (headless options)"]
+ported-from = ["main/desktop/source/app/cmdlineargs.cxx (headless options)", "main/desktop/source/app/dispatchwatcher.cxx (--convert-to)"]
 
 [[bin]]
 name = "rso"
@@ -17,6 +17,8 @@ path = "src/main.rs"
 
 [dependencies]
 rso-engine.workspace = true
+rso-mcp.workspace = true
+tokio.workspace = true
 clap.workspace = true
 serde_json.workspace = true
 

@@ -12,6 +12,10 @@ layer = 4
 ported-from = ["officecfg/registry/data/org/openoffice/Office/UI/*Commands.xcu (command names)"]
 
 [dependencies]
+rso-model-core.workspace = true
+rso-model-text.workspace = true
+rso-odf.workspace = true
+rso-formats.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 schemars.workspace = true
