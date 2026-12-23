@@ -501,8 +501,84 @@ fn display_name(doc: &TextDocument, family: &str, name: &str) -> String {
         .unwrap_or_else(|| decode_style_name(name))
 }
 
+/// Writer's programmatic name for a pool style the API was given by its UI name (the setter
+/// takes either; the getter returns the programmatic one), after `SwStyleNameMapper`.
+pub fn programmatic_name<'a>(family: &str, api: &'a str) -> &'a str {
+    const TEXT: &[(&str, &str)] = &[
+        ("Footnote Characters", "Footnote Symbol"),
+        ("Caption Characters", "Caption characters"),
+        ("Bullets", "Bullet Symbols"),
+        ("Internet Link", "Internet link"),
+        ("Endnote Characters", "Endnote Symbol"),
+        ("Quotation", "Citation"),
+    ];
+    const PAGE: &[(&str, &str)] = &[("Default", "Standard")];
+    const PARA: &[(&str, &str)] = &[("Default", "Standard")];
+    let table = match family {
+        "text" => TEXT,
+        "page" => PAGE,
+        "paragraph" => PARA,
+        _ => &[],
+    };
+    table
+        .iter()
+        .find(|(ui, _)| *ui == api)
+        .map_or(api, |(_, prog)| *prog)
+}
+
+/// Writer keeps lengths in twips, so a length set in 1/100 mm comes back as the nearest value a
+/// whole number of twips gives (4000 reads 4001). This applies that rounding as the value is set.
+pub fn to_twips_and_back(mm100: i64) -> i64 {
+    let twips = if mm100 >= 0 {
+        (mm100 * 72 + 63) / 127
+    } else {
+        (mm100 * 72 - 63) / 127
+    };
+    if twips >= 0 {
+        (twips * 127 + 36) / 72
+    } else {
+        (twips * 127 - 36) / 72
+    }
+}
+
+fn writer_units(name: &str, value: &Value) -> Value {
+    use rso_model_core::props::{Conv, def};
+    let round_field = |v: &Value, field: &str| -> Value {
+        match v {
+            Value::Struct(fields) => Value::Struct(
+                fields
+                    .iter()
+                    .map(|(k, x)| match (k == field, x) {
+                        (true, Value::Int(i)) => (k.clone(), Value::Int(to_twips_and_back(*i))),
+                        _ => (k.clone(), x.clone()),
+                    })
+                    .collect(),
+            ),
+            other => other.clone(),
+        }
+    };
+    match name {
+        // Proportional spacing (mode 0) is a percentage, not a length.
+        "ParaLineSpacing" if value.field("Mode").and_then(Value::as_int).unwrap_or(0) != 0 => {
+            round_field(value, "Height")
+        }
+        "ParaTabStops" => match value {
+            Value::Seq(stops) => Value::Seq(stops.iter().map(|t| round_field(t, "Position")).collect()),
+            other => other.clone(),
+        },
+        "DropCapFormat" => round_field(value, "Distance"),
+        _ => match (def(name).map(|d| d.conv), value) {
+            (Some(Conv::Length(_) | Conv::LengthOrNormal(_)), Value::Int(i)) => {
+                Value::Int(to_twips_and_back(*i))
+            }
+            _ => value.clone(),
+        },
+    }
+}
+
 /// The stored name of a named style from its API name.
 fn stored_name(doc: &TextDocument, family: &str, api: &str) -> String {
+    let api = programmatic_name(family, api);
     if let Some(n) = styles::named(doc).and_then(|s| {
         s.elements()
             .find(|e| {
@@ -564,6 +640,8 @@ const PARA_SPECIAL: &[&str] = &[
     "ParaIsNumberingRestart",
     "NumberingLevel",
     "NumberingIsNumber",
+    "ParaBackGraphicLocation",
+    "PageDescName",
 ];
 
 fn kind(name: &str) -> Option<Kind> {
@@ -1030,6 +1108,8 @@ impl TextDocument {
 
     /// Sets a character or paragraph property on what the cursor covers.
     pub fn set_property(&mut self, c: &Cursor, name: &str, value: &Value) -> Result<(), EditError> {
+        let rounded = writer_units(name, value);
+        let value = &rounded;
         match kind(name).ok_or_else(|| EditError::UnknownProperty(name.to_string()))? {
             Kind::Char => self.set_char_property(c, name, value),
             Kind::Para => {
@@ -1317,6 +1397,19 @@ impl TextDocument {
                     .find_map(|s| s.child("style:paragraph-properties")?.child("style:drop-cap"));
                 read_drop_cap(self, dc, name)
             }
+            "ParaBackGraphicLocation" => Value::Int(
+                chain
+                    .iter()
+                    .find_map(|s| {
+                        s.child("style:paragraph-properties")?
+                            .child("style:background-image")
+                    })
+                    .map_or(0, read_graphic_location),
+            ),
+            "PageDescName" => match chain.iter().find_map(|s| s.attr("style:master-page-name")) {
+                Some(m) if !m.is_empty() => Value::Str(master_page_display_name(self, m)),
+                _ => Value::Str(String::new()),
+            },
             "NumberingRules" => self.numbering_rules_at(text, para).unwrap_or(Value::Seq(vec![])),
             "NumberingStyleName" => {
                 let n = self
@@ -1408,6 +1501,18 @@ impl TextDocument {
         let mut st = derive_style(self, "paragraph", Some(current.as_deref().unwrap_or("Standard")));
         match name {
             "ParaTabStops" => write_tab_stops(&mut st, value).ok_or_else(|| bad(name, value))?,
+            "ParaBackGraphicLocation" => {
+                write_graphic_location(&mut st, value.as_int().ok_or_else(|| bad(name, value))?)
+            }
+            "PageDescName" => {
+                let api = value.as_str().ok_or_else(|| bad(name, value))?;
+                if api.is_empty() {
+                    st.attrs.retain(|(k, _)| k != "style:master-page-name");
+                } else {
+                    let stored = ensure_master_page(self, api);
+                    st.set_attr("style:master-page-name", stored);
+                }
+            }
             "DropCapFormat" | "DropCapWholeWord" | "DropCapCharStyleName" => {
                 let stored = if name == "DropCapCharStyleName" {
                     Some(stored_name(self, "text", value.as_str().unwrap_or_default()))
@@ -1538,6 +1643,115 @@ fn write_tab_stops(style: &mut Element, v: &Value) -> Option<()> {
         .retain(|n| !matches!(n, Node::Element(e) if e.is("style:tab-stops")));
     pp.children.push(Node::Element(out));
     Some(())
+}
+
+/// `com.sun.star.style.GraphicLocation` against `style:position` of a background image:
+/// NONE 0, LEFT_TOP 1 .. RIGHT_BOTTOM 9, AREA 10 (stretch), TILED 11 (repeat).
+const GRAPHIC_POSITIONS: &[(&str, i64)] = &[
+    ("left top", 1),
+    ("center top", 2),
+    ("right top", 3),
+    ("left center", 4),
+    ("center center", 5),
+    ("right center", 6),
+    ("left bottom", 7),
+    ("center bottom", 8),
+    ("right bottom", 9),
+];
+
+fn read_graphic_location(bi: &Element) -> i64 {
+    let has_image =
+        bi.attr("xlink:href").is_some_and(|h| !h.is_empty()) || bi.child("office:binary-data").is_some();
+    if !has_image {
+        return 0;
+    }
+    match bi.attr("style:repeat").unwrap_or("repeat") {
+        "stretch" => 10,
+        "repeat" => 11,
+        _ => {
+            let pos = bi.attr("style:position").unwrap_or("center center");
+            GRAPHIC_POSITIONS
+                .iter()
+                .find(|(p, _)| *p == pos)
+                .map_or(5, |(_, v)| *v)
+        }
+    }
+}
+
+fn write_graphic_location(style: &mut Element, loc: i64) {
+    let pp = style.child_or_insert("style:paragraph-properties");
+    if loc == 0 {
+        // No graphic: keep an empty background image so the paragraph overrides any image its
+        // style has, the way Writer writes it.
+        pp.children
+            .retain(|n| !matches!(n, Node::Element(e) if e.is("style:background-image")));
+        pp.children
+            .push(Node::Element(Element::new("style:background-image")));
+        return;
+    }
+    let bi = pp.child_or_insert("style:background-image");
+    bi.attrs
+        .retain(|(k, _)| k != "style:repeat" && k != "style:position");
+    match loc {
+        10 => bi.set_attr("style:repeat", "stretch"),
+        11 => bi.set_attr("style:repeat", "repeat"),
+        _ => {
+            bi.set_attr("style:repeat", "no-repeat");
+            if let Some((p, _)) = GRAPHIC_POSITIONS.iter().find(|(_, v)| *v == loc) {
+                bi.set_attr("style:position", *p);
+            }
+        }
+    }
+}
+
+fn master_pages(doc: &TextDocument) -> impl Iterator<Item = &Element> {
+    doc.styles
+        .root
+        .child("office:master-styles")
+        .into_iter()
+        .flat_map(|m| m.elements().filter(|e| e.is("style:master-page")))
+}
+
+fn master_page_display_name(doc: &TextDocument, stored: &str) -> String {
+    master_pages(doc)
+        .find(|m| m.attr("style:name") == Some(stored))
+        .and_then(|m| m.attr("style:display-name"))
+        .map(str::to_string)
+        .unwrap_or_else(|| decode_style_name(stored))
+}
+
+/// The stored name of the master page a page style name (`PageDescName`) refers to. Writer's
+/// pool page styles a document doesn't have yet are added, on the default page's layout.
+fn ensure_master_page(doc: &mut TextDocument, api: &str) -> String {
+    let api = programmatic_name("page", api);
+    if let Some(n) = master_pages(doc)
+        .find(|m| m.attr("style:display-name") == Some(api) || m.attr("style:name") == Some(api))
+        .and_then(|m| m.attr("style:name"))
+    {
+        return n.to_string();
+    }
+    let stored = encode_style_name(api);
+    let layout = master_pages(doc)
+        .find(|m| m.attr("style:name") == Some("Standard"))
+        .or_else(|| master_pages(doc).next())
+        .and_then(|m| m.attr("style:page-layout-name"))
+        .map(str::to_string);
+    let mut mp = Element::new("style:master-page").with_attr("style:name", stored.as_str());
+    if stored != api {
+        mp.set_attr("style:display-name", api);
+    }
+    if let Some(l) = layout {
+        mp.set_attr("style:page-layout-name", l);
+    }
+    let root = &mut doc.styles.root;
+    if root.child("office:master-styles").is_none() {
+        root.children
+            .push(Node::Element(Element::new("office:master-styles")));
+    }
+    if let Some(ms) = root.child_mut("office:master-styles") {
+        ms.children.push(Node::Element(mp));
+    }
+    stored
 }
 
 fn read_drop_cap(doc: &TextDocument, dc: Option<&Element>, name: &str) -> Value {
@@ -1833,7 +2047,7 @@ fn write_level(doc: &mut TextDocument, level: usize, props_v: &Value) -> Element
         && !cs.is_empty()
     {
         let stored = stored_name(doc, "text", cs);
-        ensure_char_style(doc, &stored, cs);
+        ensure_char_style(doc, &stored, programmatic_name("text", cs));
         e.set_attr("text:style-name", stored);
     }
     match ty {
@@ -2005,6 +2219,27 @@ impl TextDocument {
                 .map(|i| read_level(self, ls.and_then(|l| styles::level_style(l, i + 1)), i))
                 .collect(),
         )
+    }
+
+    /// `XIndexReplace::replaceByIndex` on a numbering rule: the given properties replace
+    /// those of level `index`; the level's other properties stay as they were.
+    pub fn replace_level(rules: &mut Value, index: usize, props: &[(&str, Value)]) -> Result<(), EditError> {
+        let Value::Seq(levels) = rules else {
+            return Err(bad("NumberingRules", rules));
+        };
+        let Some(Value::Struct(level)) = levels.get_mut(index) else {
+            return Err(EditError::BadValue {
+                name: "NumberingRules".into(),
+                value: format!("level {index}"),
+            });
+        };
+        for (k, v) in props {
+            match level.iter_mut().find(|(n, _)| n == k) {
+                Some(slot) => slot.1 = v.clone(),
+                None => level.push(((*k).to_string(), v.clone())),
+            }
+        }
+        Ok(())
     }
 
     /// The numbering rule a fresh `com.sun.star.text.NumberingRules` instance holds.

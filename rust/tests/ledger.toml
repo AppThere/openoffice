@@ -17568,337 +17568,406 @@ status = "todo"
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphAlignment.testParagraphAlignmentCenter"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphAlignment.java:242"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::alignment_center"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphAlignment.testParagraphAlignmentLeft"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphAlignment.java:126"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::alignment_left"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphAlignment.testParagraphAlignmentRight"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphAlignment.java:185"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::alignment_right"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphBackColor.testParagraphBackColorSetting"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphBackColor.java:60"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::back_color"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphBackGraphic.testParagraphBackGraphic_Nonne"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphBackGraphic.java:722"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::back_graphic_none"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphDropcap.testParagraphDropcapSetting"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphDropcap.java:62"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::drop_cap"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphDropcap.testParagraphDropcapWholewordSetting"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphDropcap.java:119"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::drop_cap_whole_word"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphIndentAndSpacing.testParagraphSpacingSetting"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphIndentAndSpacing.java:61"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::indent_and_spacing"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphInsertBreak.InsertPage_BeforeBreak_NoSplit_KeepTogether"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphInsertBreak.java:53"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::page_break_no_split_keep_together"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphInsertBreak.InsertPage_BeforeBreak_Orphan_WindowControl"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphInsertBreak.java:105"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::page_break_orphan_widow_control"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphInsertBreak.InsertPage_Firstpage_BeforeBreak"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphInsertBreak.java:399"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::page_break_first_page"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphLineSpacing.testParagraphLineSpacingDouble"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphLineSpacing.java:363"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::line_spacing_double"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphLineSpacing.testParagraphLineSpacingFix"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphLineSpacing.java:63"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::line_spacing_fix"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphLineSpacing.testParagraphLineSpacingMinimum"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphLineSpacing.java:183"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::line_spacing_minimum"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphLineSpacing.testParagraphLineSpacingProp"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphLineSpacing.java:244"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::line_spacing_prop"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphLineSpacing.testParagraphLineSpacingUserDefine"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphLineSpacing.java:421"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::line_spacing_user_define"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphNumberingAndBulletAlignment.testNumberingBulletAlign_Center"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphNumberingAndBulletAlignment.java:203"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::numbering_align_center"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphNumberingAndBulletAlignment.testNumberingBulletAlign_Left"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphNumberingAndBulletAlignment.java:134"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::numbering_align_left"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphNumberingAndBulletAlignment.testNumberingBulletAlign_Right"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphNumberingAndBulletAlignment.java:65"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::numbering_align_right"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphNumberingAndBulletCharacterStyle.testNumberingBulletCharacterStyle_Bullets"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphNumberingAndBulletCharacterStyle.java:548"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::numbering_char_style_bullets"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphNumberingAndBulletCharacterStyle.testNumberingBulletCharacterStyle_CaptionCharacters"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphNumberingAndBulletCharacterStyle.java:341"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::numbering_char_style_caption_characters"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphNumberingAndBulletCharacterStyle.testNumberingBulletCharacterStyle_Definition"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphNumberingAndBulletCharacterStyle.java:1720"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::numbering_char_style_definition"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphNumberingAndBulletCharacterStyle.testNumberingBulletCharacterStyle_DropCaps"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphNumberingAndBulletCharacterStyle.java:410"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::numbering_char_style_drop_caps"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphNumberingAndBulletCharacterStyle.testNumberingBulletCharacterStyle_Emphasis"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphNumberingAndBulletCharacterStyle.java:134"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::numbering_char_style_emphasis"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphNumberingAndBulletCharacterStyle.testNumberingBulletCharacterStyle_EndnoteAnchor"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphNumberingAndBulletCharacterStyle.java:1169"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::numbering_char_style_endnote_anchor"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphNumberingAndBulletCharacterStyle.testNumberingBulletCharacterStyle_EndnoteCharacters"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphNumberingAndBulletCharacterStyle.java:893"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::numbering_char_style_endnote_characters"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphNumberingAndBulletCharacterStyle.testNumberingBulletCharacterStyle_Example"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphNumberingAndBulletCharacterStyle.java:1514"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::numbering_char_style_example"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphNumberingAndBulletCharacterStyle.testNumberingBulletCharacterStyle_FootnoteAnchor"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphNumberingAndBulletCharacterStyle.java:1100"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::numbering_char_style_footnote_anchor"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphNumberingAndBulletCharacterStyle.testNumberingBulletCharacterStyle_FootnoteCharacters"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphNumberingAndBulletCharacterStyle.java:203"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::numbering_char_style_footnote_characters"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphNumberingAndBulletCharacterStyle.testNumberingBulletCharacterStyle_Indexlink"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphNumberingAndBulletCharacterStyle.java:824"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::numbering_char_style_index_link"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphNumberingAndBulletCharacterStyle.testNumberingBulletCharacterStyle_InternetLink"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphNumberingAndBulletCharacterStyle.java:617"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::numbering_char_style_internet_link"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphNumberingAndBulletCharacterStyle.testNumberingBulletCharacterStyle_LineNumbering"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphNumberingAndBulletCharacterStyle.java:962"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::numbering_char_style_line_numbering"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphNumberingAndBulletCharacterStyle.testNumberingBulletCharacterStyle_MainIndexEntry"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphNumberingAndBulletCharacterStyle.java:1031"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::numbering_char_style_main_index_entry"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphNumberingAndBulletCharacterStyle.testNumberingBulletCharacterStyle_NumberingSymbols"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphNumberingAndBulletCharacterStyle.java:479"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::numbering_char_style_numbering_symbols"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphNumberingAndBulletCharacterStyle.testNumberingBulletCharacterStyle_PageNumber"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphNumberingAndBulletCharacterStyle.java:272"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::numbering_char_style_page_number"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphNumberingAndBulletCharacterStyle.testNumberingBulletCharacterStyle_Placeholder"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphNumberingAndBulletCharacterStyle.java:755"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::numbering_char_style_placeholder"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphNumberingAndBulletCharacterStyle.testNumberingBulletCharacterStyle_Quotation"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphNumberingAndBulletCharacterStyle.java:1307"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::numbering_char_style_quotation"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphNumberingAndBulletCharacterStyle.testNumberingBulletCharacterStyle_Rubies"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphNumberingAndBulletCharacterStyle.java:65"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::numbering_char_style_rubies"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphNumberingAndBulletCharacterStyle.testNumberingBulletCharacterStyle_Sourcetext"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphNumberingAndBulletCharacterStyle.java:1651"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::numbering_char_style_source_text"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphNumberingAndBulletCharacterStyle.testNumberingBulletCharacterStyle_StrongEmphasis"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphNumberingAndBulletCharacterStyle.java:1376"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::numbering_char_style_strong_emphasis"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphNumberingAndBulletCharacterStyle.testNumberingBulletCharacterStyle_Teletype"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphNumberingAndBulletCharacterStyle.java:1789"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::numbering_char_style_teletype"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphNumberingAndBulletCharacterStyle.testNumberingBulletCharacterStyle_UserEntry"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphNumberingAndBulletCharacterStyle.java:1582"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::numbering_char_style_user_entry"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphNumberingAndBulletCharacterStyle.testNumberingBulletCharacterStyle_Variable"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphNumberingAndBulletCharacterStyle.java:1445"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::numbering_char_style_variable"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphNumberingAndBulletCharacterStyle.testNumberingBulletCharacterStyle_VerticalNumberingSymbols"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphNumberingAndBulletCharacterStyle.java:1238"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::numbering_char_style_vertical_numbering_symbols"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphNumberingAndBulletCharacterStyle.testNumberingBulletCharacterStyle_VisitedInternetLink"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphNumberingAndBulletCharacterStyle.java:686"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::numbering_char_style_visited_internet_link"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphNumberingAndBulletIndentAtAndAlignAt.testNumberingBulletIndentAtAndAlignAt"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphNumberingAndBulletIndentAtAndAlignAt.java:65"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::numbering_indent_at_and_align_at"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphNumberingAndBulletTabStop.testNumberingBulletTabStop"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphNumberingAndBulletTabStop.java:64"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::numbering_tab_stop"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphNumberingAndBullet_CharacterBullet.testNumberingAndBullet_CharacterBullet1"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphNumberingAndBullet_CharacterBullet.java:66"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::numbering_character_bullet_1"
+note = "AOO ignores the whole test over its .doc half (bug 120963); the ODT half is ported"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphNumberingAndBullet_CharacterBullet.testNumberingAndBullet_CharacterBullet2"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphNumberingAndBullet_CharacterBullet.java:135"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::numbering_character_bullet_2"
+note = "AOO ignores the whole test over its .doc half (bug 120963); the ODT half is ported"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphNumberingAndBullet_Number_BeforeAndAfterCharacter.testNumberingBulletBeforeAndAfterCharacter"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphNumberingAndBullet_Number_BeforeAndAfterCharacter.java:64"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::numbering_before_and_after_character"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphNumberingAndBullet_Number_StartWith.testNumberingBulletStartWith"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphNumberingAndBullet_Number_StartWith.java:65"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::numbering_start_with"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphNumberingAndBullet_Numbering.testNumberingBullet_ARABIC"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphNumberingAndBullet_Numbering.java:66"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::numbering_arabic"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphNumberingAndBullet_Numbering.testNumberingBullet_ARABIC_Preffix_Suffix"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphNumberingAndBullet_Numbering.java:198"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::numbering_arabic_prefix_suffix"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphNumberingAndBullet_Numbering.testNumberingBullet_ARABIC_Suffix"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphNumberingAndBullet_Numbering.java:129"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::numbering_arabic_suffix"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphNumberingAndBullet_Numbering.testNumberingBullet_ROMAN_LOWER"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphNumberingAndBullet_Numbering.java:273"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::numbering_roman_lower"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphNumberingAndBullet_Numbering.testNumberingBullet_ROMAN_UPPER"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphNumberingAndBullet_Numbering.java:336"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::numbering_roman_upper"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphShadow.testParagraphShadow_None"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphShadow.java:288"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::shadow_none"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphSpacingtoBorder.testParagraphSpacingtoBorderSetting"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphSpacingtoBorder.java:62"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::spacing_to_border"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphTabs.ParagraphTabs_Center"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphTabs.java:56"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::tabs_center"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphTabs.ParagraphTabs_Decimal"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphTabs.java:230"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::tabs_decimal"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphTabs.ParagraphTabs_Left"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphTabs.java:114"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::tabs_left"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphTabs.ParagraphTabs_Right"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphTabs.java:172"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::tabs_right"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphTexttoTextAlignment.testTexttoTextAlignment_Automatic"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphTexttoTextAlignment.java:240"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::text_to_text_automatic"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphTexttoTextAlignment.testTexttoTextAlignment_Baseline"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphTexttoTextAlignment.java:60"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::text_to_text_baseline"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphTexttoTextAlignment.testTexttoTextAlignment_Bottom"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphTexttoTextAlignment.java:105"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::text_to_text_bottom"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphTexttoTextAlignment.testTexttoTextAlignment_Center"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphTexttoTextAlignment.java:150"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::text_to_text_center"
 
 [[test]]
 id = "testuno:fvt/uno/sw/paragraph/ParagraphTexttoTextAlignment.testTexttoTextAlignment_Top"
 source = "test/testuno/source/fvt/uno/sw/paragraph/ParagraphTexttoTextAlignment.java:195"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sw_paragraph.rs::text_to_text_top"
 
 [[test]]
 id = "testuno:fvt/uno/sw/puretext/CharacterBackColor.testCharacterBackColorSetting"
