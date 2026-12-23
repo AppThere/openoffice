@@ -12,9 +12,15 @@ layer = 2
 ported-from = ["main/sw/source/filter/ascii", "main/sw/source/filter/html", "main/sc/source/filter/csv", "main/sw/source/filter/rtf"]
 
 [dependencies]
+rso-model-text.workspace = true
+rso-model-core.workspace = true
 csv.workspace = true
 pulldown-cmark.workspace = true
 encoding_rs.workspace = true
+
+[dev-dependencies]
+rso-odf.workspace = true
+toml.workspace = true
 
 [lints]
 workspace = true

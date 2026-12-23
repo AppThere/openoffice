@@ -14,6 +14,12 @@ repository = "https://github.com/AppThere/openoffice"
 rso-base = { path = "crates/rso-base" }
 rso-geom = { path = "crates/rso-geom" }
 rso-engine = { path = "crates/rso-engine" }
+rso-model-core = { path = "crates/rso-model-core" }
+rso-model-text = { path = "crates/rso-model-text" }
+rso-odf = { path = "crates/rso-odf" }
+rso-odf-package = { path = "crates/rso-odf-package" }
+rso-formats = { path = "crates/rso-formats" }
+rso-mcp = { path = "crates/rso-mcp" }
 
 # test tooling
 proptest = "1.12"

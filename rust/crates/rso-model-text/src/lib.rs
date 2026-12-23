@@ -1,3 +1,8 @@
-//! The Writer document model: paragraphs, spans, tables, sections, frames, notes, and its editing operations.
-//!
-//! An empty shell until its first ported test goes red (see `tests/ledger.toml`).
+//! The Writer document model: paragraphs, spans, lists, tables and sections, the styles that
+//! format them, and the editing operations the UNO-style API offers.
+
+pub mod model;
+pub mod numbering;
+pub mod styles;
+
+pub use model::{Block, Inline, Paragraph, TextDocument};

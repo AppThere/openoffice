@@ -10,10 +10,11 @@ repository.workspace = true
 [package.metadata.rso]
 layer = 1
 ported-from = ["main/sw/source/core"]
+same-layer = ["rso-model-core"]
 
 [dependencies]
-regex.workspace = true
-fancy-regex.workspace = true
+rso-model-core.workspace = true
+thiserror.workspace = true
 
 [lints]
 workspace = true

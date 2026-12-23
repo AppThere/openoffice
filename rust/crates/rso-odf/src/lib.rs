@@ -1,3 +1,9 @@
-//! ODF XML read and write, keeping unknown elements and attributes.
-//!
-//! An empty shell until its first ported test goes red (see `tests/ledger.toml`).
+//! ODF XML: reading and writing parts as element trees, and Writer documents to and from the
+//! text model. Unknown elements and attributes are kept and written back.
+
+pub mod xml;
+
+pub use xml::{XmlError, parse, write};
+pub mod text;
+
+pub use text::{OdtDocument, OdtError};
