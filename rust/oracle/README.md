@@ -29,6 +29,20 @@ Or in a container, with the fonts fixed: see the `Dockerfile`.
 Volatile cells (`NOW()`, `RAND()` and the like) are marked `volatile` in `cells.json`, so a
 comparison skips their values.
 
+## Saved files open unchanged
+
+`check_open_unchanged.py` round-trips every Writer document in the corpus through `rso convert`
+and has an office suite (LibreOffice or AOO) open the original and the saved file. The office
+must read the same text from both and save them the same way; our saved content must also match
+the original. Comparisons ignore what an office makes up on every save, such as fresh `xml:id`
+values, and anything the office changes between two saves of the original itself.
+
+```sh
+cargo build --release -p rso-cli
+python3 rust/oracle/check_open_unchanged.py --office /usr/bin/soffice
+python3 rust/oracle/check_open_unchanged.py --office /opt/aoo/opt/openoffice4/program/soffice
+```
+
 ## Geometry outputs
 
 AOO disables most of its own clipper tests because their expected strings went stale. The

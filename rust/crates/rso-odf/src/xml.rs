@@ -165,6 +165,25 @@ impl PrefixMap {
     }
 }
 
+impl PrefixMap {
+    /// Keeps a second prefix for a URI that already has one.
+    ///
+    /// RDFa CURIEs such as `[bar:foo]` name prefixes inside attribute values,
+    /// so a prefix the file declared has to stay declared even when another
+    /// prefix already stands for the same namespace.
+    fn keep_alias(&mut self, prefix: &str, uri: &str) {
+        if prefix.is_empty()
+            || prefix == "xml"
+            || prefix == "xmlns"
+            || self.bound.iter().any(|(q, _)| q == prefix)
+            || uri_of(prefix).is_some_and(|u| u != uri)
+        {
+            return;
+        }
+        self.bound.push((prefix.to_string(), uri.to_string()));
+    }
+}
+
 fn split(qname: &str) -> (&str, &str) {
     match qname.split_once(':') {
         Some((p, l)) => (p, l),
@@ -230,6 +249,7 @@ pub fn parse(bytes: &[u8]) -> Result<XmlDocument, XmlError> {
                 for (p, u) in &decls {
                     if !u.is_empty() {
                         map.prefix_for(u, p);
+                        map.keep_alias(p, u);
                     }
                 }
                 scopes.stack.push(decls);
@@ -484,5 +504,16 @@ mod tests {
         doc.namespaces
             .push(("text".into(), uri_of("text").unwrap().into()));
         assert_eq!(parse(&write(&doc)).unwrap(), doc);
+    }
+
+    #[test]
+    fn a_second_prefix_for_one_namespace_stays_declared() {
+        // RDFa names prefixes inside values, so `bar` must survive even though `foo` came first.
+        let src =
+            r#"<r xmlns:foo="uri:"><p xmlns:bar="uri:" xmlns:foo="uri:" about="[bar:x]" foo:y="1"/></r>"#;
+        let doc = parse(src.as_bytes()).unwrap();
+        let out = String::from_utf8(write(&doc)).unwrap();
+        assert!(out.contains(r#"xmlns:bar="uri:""#), "{out}");
+        assert_eq!(parse(out.as_bytes()).unwrap(), doc);
     }
 }
