@@ -13,7 +13,6 @@ ported-from = ["main/vcl/source/glyphs", "main/vcl/source/gdi/outdev3.cxx (font 
 
 [dependencies]
 skrifa.workspace = true
-fontique.workspace = true
 harfrust.workspace = true
 
 [lints]

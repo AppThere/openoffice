@@ -12,7 +12,7 @@ layer = 3
 ported-from = ["main/drawinglayer/source/primitive2d"]
 
 [dependencies]
-kurbo.workspace = true
+rso-fonts.workspace = true
 
 [lints]
 workspace = true

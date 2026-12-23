@@ -17451,8 +17451,9 @@ note = "Opens a .doc sample; waits for the Word filter (and pagination for the c
 [[test]]
 id = "testuno:fvt/uno/sw/field/PageCountField.testPageCountFieldODT"
 source = "test/testuno/source/fvt/uno/sw/field/PageCountField.java:90"
-status = "todo"
-note = "The count (3 pages) needs pagination, phase 2. The field and its numbering type already survive a save: rso-odf/tests/sw_field.rs::page_count_field_round_trips."
+status = "green"
+rust = "rso-layout-text/tests/sw_page_fields.rs::page_count_field_odt"
+note = "Pagination gives 3 pages; the field and its numbering type survive a save and reload."
 
 [[test]]
 id = "testuno:fvt/uno/sw/field/PageNumberField.testPageNumberFieldDOC"
@@ -17463,8 +17464,9 @@ note = "Opens a .doc sample; waits for the Word filter (and pagination for the n
 [[test]]
 id = "testuno:fvt/uno/sw/field/PageNumberField.testPageNumberFieldODT"
 source = "test/testuno/source/fvt/uno/sw/field/PageNumberField.java:89"
-status = "todo"
-note = "The number (page 3) needs pagination, phase 2. The field and its numbering type already survive a save: rso-odf/tests/sw_field.rs::page_number_field_round_trips."
+status = "green"
+rust = "rso-layout-text/tests/sw_page_fields.rs::page_number_field_odt"
+note = "Pagination puts the field on page 3; the field and its numbering type survive a save and reload."
 
 [[test]]
 id = "testuno:fvt/uno/sw/field/SubjectField.testSubjectFieldODT"

@@ -10,12 +10,16 @@ repository.workspace = true
 [package.metadata.rso]
 layer = 3
 ported-from = ["main/sw/source/core/layout", "main/sw/source/core/text"]
+same-layer = ["rso-scene"]
 
 [dependencies]
+rso-model-core.workspace = true
+rso-model-text.workspace = true
+rso-odf.workspace = true
+rso-fonts.workspace = true
+rso-scene.workspace = true
 harfrust.workspace = true
 icu_segmenter.workspace = true
-unicode-bidi.workspace = true
-hyphenation.workspace = true
 
 [lints]
 workspace = true

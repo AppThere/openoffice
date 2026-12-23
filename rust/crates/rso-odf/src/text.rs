@@ -128,6 +128,12 @@ pub fn to_xml(doc: &TextDocument) -> (XmlDocument, XmlDocument) {
 
 // ---- reading ----
 
+/// Reads the block content of an element that holds text, such as a master page's
+/// `style:header` or a note's `text:note-body`.
+pub fn blocks_of(e: &Element) -> Vec<Block> {
+    read_blocks(e.children.clone())
+}
+
 fn read_blocks(children: Vec<Node>) -> Vec<Block> {
     let mut out = Vec::new();
     for c in children {

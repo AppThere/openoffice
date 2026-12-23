@@ -20,6 +20,11 @@ rso-odf = { path = "crates/rso-odf" }
 rso-odf-package = { path = "crates/rso-odf-package" }
 rso-formats = { path = "crates/rso-formats" }
 rso-mcp = { path = "crates/rso-mcp" }
+rso-fonts = { path = "crates/rso-fonts" }
+rso-scene = { path = "crates/rso-scene" }
+rso-layout-text = { path = "crates/rso-layout-text" }
+rso-render = { path = "crates/rso-render" }
+rso-pdf = { path = "crates/rso-pdf" }
 
 # test tooling
 proptest = "1.12"
