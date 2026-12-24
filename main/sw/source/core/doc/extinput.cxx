@@ -285,4 +285,3 @@ SwExtTextInput* SwDoc::GetExtTextInput( const SwNode& rNd,
 	}
 	return pRet;
 }
-

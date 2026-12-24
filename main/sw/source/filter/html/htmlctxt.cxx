@@ -549,4 +549,3 @@ void SwHTMLParser::SplitPREListingXMP( _HTMLAttrContext *pCntxt )
 	// PRE/Listing/XMP wird auuserdem sofort beendet
 	FinishPREListingXMP();
 }
-

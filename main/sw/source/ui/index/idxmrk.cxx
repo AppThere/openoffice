@@ -132,4 +132,3 @@ SwInsertAuthMarkWrapper::SwInsertAuthMarkWrapper(	Window *pParentWindow,
 	eChildAlignment = SFX_ALIGN_NOALIGNMENT;
 }
 /* -----------------07.09.99 09:14-------------------
-

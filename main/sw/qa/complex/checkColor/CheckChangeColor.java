@@ -40,4 +40,3 @@ import org.openoffice.test.OfficeConnection;
 import util.DesktopTools;
 import util.SOfficeFactory;
 import static org.junit.Assert.*;
-

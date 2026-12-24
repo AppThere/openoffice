@@ -158,5 +158,3 @@ IMPL_LINK( SwVisitingCardPage, FrameControlInitializedHdl, void*, EMPTYARG )
 	return 0;
 }
 /* -----------------22.07.99 11:06-------------------
-
-

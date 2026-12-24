@@ -179,4 +179,3 @@ void SwParaChangeTrackingInfo::reset()
     delete mpChangeTrackFormatChangeTextMarkupList;
     mpChangeTrackFormatChangeTextMarkupList = 0;
 }
-

@@ -417,5 +417,3 @@ static Writer& OutHTML_SwField( Writer& rWrt, const SwField* pFld,
 
 	return rWrt;
 }
-
-

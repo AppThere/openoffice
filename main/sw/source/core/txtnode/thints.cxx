@@ -1490,5 +1490,3 @@ sal_uInt16 SwTxtNode::GetLang( const xub_StrLen nBegin, const xub_StrLen nLen,
 	}
 	return nRet;
 }
-
-

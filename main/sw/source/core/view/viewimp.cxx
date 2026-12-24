@@ -584,4 +584,3 @@ void SwViewImp::InvalidateAccessiblePreViewSelection( sal_uInt16 nSelPage )
     if( IsAccessible() )
         GetAccessibleMap().InvalidatePreViewSelection( nSelPage );
 }
-

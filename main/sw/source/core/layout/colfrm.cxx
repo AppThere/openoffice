@@ -124,5 +124,3 @@ SwLayoutFrm * MA_FASTCALL lcl_FindColumns( SwLayoutFrm *pLay, sal_uInt16 nCount 
 	}
 	return 0;
 }
-
-

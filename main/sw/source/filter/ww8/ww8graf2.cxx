@@ -430,4 +430,3 @@ void WW8FSPAShadowToReal( WW8_FSPA_SHADOW * pFSPAS, WW8_FSPA * pFSPA )
     pFSPA->nTxbx = SVBT32ToUInt32( pFSPAS->nTxbx );
 }
 #endif // defined __WW8_NEEDS_COPY
-

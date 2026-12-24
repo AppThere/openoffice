@@ -230,4 +230,3 @@ void SwChangeDBDlg::ShowDBName(const SwDBData& rDBData)
 	aDocDBNameFT.SetText(sName);
 }
 /*-- 27.05.2004 09:14:01----------------------------------------------
-

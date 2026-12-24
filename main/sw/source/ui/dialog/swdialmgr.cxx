@@ -38,4 +38,3 @@
 String aEmptyStr;				// Konstante Strings
 
 ResMgr* pSwResMgr=0;
-

@@ -425,4 +425,3 @@ IMPL_LINK(SwTextGridPage, DisplayGridHdl, CheckBox*, EMPTYARG)
     return 0;
 }
 /* -----------------------------08.02.2002 11:54------------------------------
-

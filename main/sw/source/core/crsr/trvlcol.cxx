@@ -57,5 +57,3 @@ SwWhichColumn fnColumnCurr = &GetCurrColumn;
 SwWhichColumn fnColumnNext = &GetNextColumn;
 SwPosColumn fnColumnStart = &GetColumnStt;
 SwPosColumn fnColumnEnd = &GetColumnEnd;
-
-

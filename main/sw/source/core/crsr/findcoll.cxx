@@ -35,5 +35,3 @@
 #include <comcore.hrc>
 
 //------------------ Methoden der CrsrShell ---------------------------
-
-

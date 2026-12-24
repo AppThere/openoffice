@@ -276,4 +276,3 @@ IMPL_LINK( SwParagraphNumTabPage, LineCountHdl_Impl, CheckBox* , EMPTYARG)
 }
 
 /*-----------------05.02.98 13:39-------------------
-

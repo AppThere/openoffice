@@ -542,4 +542,3 @@ SwClient* SwClientIter::Last( TypeId nType )
 		} while( pAct );
 	return pAct;
 }
-

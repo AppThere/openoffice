@@ -155,4 +155,3 @@ static OldFormats aOldGetSetExpFmt30[] =
 
 	{ NF_NUMERIC_START, 				0  }				// Tabellenende
 };
-

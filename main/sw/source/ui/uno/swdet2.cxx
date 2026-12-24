@@ -45,4 +45,3 @@
 #include <unotools/moduleoptions.hxx>
 
 #include <unomid.h>
-

@@ -252,4 +252,3 @@ void SwXMLImport::_FinitItemImport()
 	delete pTableItemMapper;
 	delete pTwipUnitConv;
 }
-

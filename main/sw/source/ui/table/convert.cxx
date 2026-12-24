@@ -261,4 +261,3 @@ IMPL_LINK(SwConvertTableDlg, CheckBoxHdl, CheckBox*, EMPTYARG)
 
 	return 0;
 }
-

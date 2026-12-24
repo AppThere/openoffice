@@ -83,4 +83,3 @@ SwMailMergeOutputTypePage::~SwMailMergeOutputTypePage()
 {
 }
 /*-- 14.04.2004 14:44:07---------------------------------------------------
-

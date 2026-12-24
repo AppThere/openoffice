@@ -443,4 +443,3 @@ SwFootNoteOptionPage::SwFootNoteOptionPage( Window *pParent, const SfxItemSet &r
 SwFootNoteOptionPage::~SwFootNoteOptionPage()
 {
 }
-

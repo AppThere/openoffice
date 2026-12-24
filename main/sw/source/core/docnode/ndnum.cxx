@@ -214,4 +214,3 @@ void SwNodes::UpdtOutlineIdx( const SwNode& rNd )
 	if( !GetDoc()->IsInDtor() && IsDocNodes() )
 		UpdateOutlineNode( *(*pOutlineNds)[ nPos ]);
 }
-

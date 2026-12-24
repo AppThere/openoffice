@@ -549,4 +549,3 @@ IMPL_LINK(SwMailBodyDialog, ContainsHdl_Impl, CheckBox*, pBox)
     return 0;
 }
 /*-- 28.06.2004 11:22:42---------------------------------------------------
-

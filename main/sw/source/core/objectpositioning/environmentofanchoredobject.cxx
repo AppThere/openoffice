@@ -79,4 +79,3 @@ const SwLayoutFrm& SwEnvironmentOfAnchoredObject::GetHoriEnvironmentLayoutFrm(
 /** determine environment layout frame for possible vertical object positions
 
     OD 05.11.2003
-

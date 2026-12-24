@@ -131,5 +131,3 @@ int SwTblBoxValue::operator==( const SfxPoolItem& rAttr ) const
         ?   ::rtl::math::isNan(rOther.nValue)
         :   (nValue == rOther.nValue);
 }
-
-

@@ -87,5 +87,3 @@ void SwEditShell::SetTxtFmtColl( SwTxtFmtColl *pFmt,
 	EndAllAction();
 }
 // <--
-
-

@@ -1011,5 +1011,3 @@ void FlatFndBox::FillFlat(const _FndBox& rBox, sal_Bool bLastBox)
 /*--------------------------------------------------------------------
 	Beschreibung: Zugriff auf eine bestimmte Zelle
  --------------------------------------------------------------------*/
-
-

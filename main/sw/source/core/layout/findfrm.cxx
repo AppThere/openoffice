@@ -1202,4 +1202,3 @@ bool SwFrm::IsInBalancedSection() const
     }
     return bRet;
 }
-

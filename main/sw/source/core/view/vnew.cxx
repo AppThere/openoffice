@@ -413,4 +413,3 @@ SdrView* ViewShell::GetDrawView()
 {
 	return Imp()->GetDrawView();
 }
-

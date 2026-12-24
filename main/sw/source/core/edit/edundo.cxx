@@ -230,5 +230,3 @@ bool SwEditShell::Repeat(sal_uInt16 const nCount)
 	EndAllAction();
 	return bRet;
 }
-
-

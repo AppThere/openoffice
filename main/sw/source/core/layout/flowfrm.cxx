@@ -2369,4 +2369,3 @@ SwFlowFrm *SwFlowFrm::CastFlowFrm( SwFrm *pFrm )
 		return (SwSectionFrm*)pFrm;
 	return 0;
 }
-

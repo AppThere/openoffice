@@ -123,5 +123,3 @@ void SetMetric(MetricFormatter& rCtrl, FieldUnit eUnit)
 /*--------------------------------------------------------------------
 	Beschreibung:	Boxinfo-Attribut setzen
  --------------------------------------------------------------------*/
-
-

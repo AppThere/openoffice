@@ -4499,4 +4499,3 @@ SwMacroInfo::SwMacroInfo() :
 SwMacroInfo::~SwMacroInfo()
 {
 }
-

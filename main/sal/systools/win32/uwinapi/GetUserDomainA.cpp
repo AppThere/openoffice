@@ -28,4 +28,3 @@ EXTERN_C DWORD WINAPI GetUserDomainA( LPSTR lpBuffer, DWORD nSize )
 {
 	return GetEnvironmentVariableA( "USERDOMAIN", lpBuffer, nSize );
 }
-

@@ -131,4 +131,3 @@ void lcl_SetProp( uno::Reference< XPropertySetInfo > & xInfo,
 		xProps->setPropertyValue(uPropName, aValue);
 	}
 }
-

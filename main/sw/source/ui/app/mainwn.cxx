@@ -39,10 +39,3 @@
 #include <docsh.hxx>
 #include <swmodule.hxx>
 #include "swtypes.hxx"
-
-
-
-
-
-
-

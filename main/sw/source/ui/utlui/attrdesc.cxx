@@ -1322,4 +1322,3 @@ SfxItemPresentation SwDrawModeGrf::GetPresentation(
 	}
 	return ePres;
 }
-

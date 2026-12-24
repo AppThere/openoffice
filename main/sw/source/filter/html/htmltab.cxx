@@ -2773,5 +2773,3 @@ HTMLTableOptions::HTMLTableOptions( const HTMLOptions *pOptions,
 		eRules = HTML_TR_NONE;
 	}
 }
-
-

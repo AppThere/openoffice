@@ -181,4 +181,3 @@ IMPL_LINK(SwInsTableDlg, ReapeatHeaderCheckBoxHdl, void*, EMPTYARG)
 
 	return 0;
 }
-

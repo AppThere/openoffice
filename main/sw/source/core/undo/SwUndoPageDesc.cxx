@@ -260,4 +260,3 @@ void SwUndoPageDescDelete::RepeatImpl(::sw::RepeatContext &)
     ::sw::UndoGuard const undoGuard(pDoc->GetIDocumentUndoRedo());
     DoImpl();
 }
-

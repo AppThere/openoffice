@@ -33,4 +33,3 @@
 
 namespace {
     typedef ::std::map < SidebarWinKey, sw::sidebarwindows::SwSidebarWin*, SidebarWinOrder > SidebarWinContainer;
-

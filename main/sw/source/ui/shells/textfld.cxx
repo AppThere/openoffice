@@ -892,4 +892,3 @@ IMPL_LINK( SwTextShell, RedlineNextHdl, AbstractSvxPostItDialog *, pBtn )
 
 	return 0;
 }
-

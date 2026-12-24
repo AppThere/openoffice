@@ -264,8 +264,3 @@ void SwDoc::CorrAbs(
         ::PaMCorrAbs(aPam, rNewPos);
     }
 }
-
-
-
-
-

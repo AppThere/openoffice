@@ -763,4 +763,3 @@ OUString SAL_CALL SwXMailMerge_getImplementationName()
 {
     return OUString( C2U( "SwXMailMerge" ) );
 }
-

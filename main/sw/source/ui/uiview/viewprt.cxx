@@ -273,4 +273,3 @@ void __EXPORT SwView::ExecutePrint(SfxRequest& rReq)
 	Beschreibung:	Page Drucker/Zusaetze erzeugen fuer SwView und
 					SwPagePreview
  --------------------------------------------------------------------*/
-

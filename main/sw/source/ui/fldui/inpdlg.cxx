@@ -186,5 +186,3 @@ void SwFldInputDlg::Apply()
 
 	rSh.EndAllAction();
 }
-
-

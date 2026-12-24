@@ -470,4 +470,3 @@ const Font* SwRTFParser::FindFontOfItem( const SvxFontItem& rItem ) const
 /* */
 
 // dann noch die Ausgabe-Funktionen (nur fuer WinWord 97)
-

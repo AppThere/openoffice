@@ -35,7 +35,7 @@ static void computeRuns(UBiDi* pBiDi) {
 
     int32_t len = static_cast<int32_t>(pBiDi->text.size());
     UBiDiDirection currentDir = (pBiDi->paraLevel & 1) ? UBIDI_RTL : UBIDI_LTR;
-    
+
     int32_t runStart = 0;
     for (int32_t i = 0; i < len; ++i) {
         uint16_t c = pBiDi->text[i];

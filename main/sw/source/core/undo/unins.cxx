@@ -1019,5 +1019,3 @@ void SwUndoInsertLabel::RepeatImpl(::sw::RepeatContext & rContext)
             nFldId, nIdx, sCharacterStyle, bCpyBrd );
 	}
 }
-
-

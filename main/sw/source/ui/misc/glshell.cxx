@@ -140,4 +140,3 @@ sal_Bool SwWebGlosDocShell::Save()
  --------------------------------------------------------------------*/
 
 SV_IMPL_REF ( SwDocShell )
-

@@ -84,5 +84,3 @@ namespace sw { namespace mark
         }
         io_pDoc->SetModified();
     }
-
-

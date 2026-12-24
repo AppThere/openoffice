@@ -63,4 +63,3 @@ sal_Bool SwCursor::GotoRegion( const String& rName )
 	}
 	return bRet;
 }
-

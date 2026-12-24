@@ -273,4 +273,3 @@ sal_Bool    SwNumRuleItem::PutValue( const uno::Any& rVal, sal_uInt8 )
 	return sal_True;
 }
 /* -----------------19.05.2003 10:44-----------------
-

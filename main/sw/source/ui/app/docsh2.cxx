@@ -1617,4 +1617,3 @@ void SwDocShell::ReloadFromHtml( const String& rStreamName, SwSrcView* pSrcView 
 
     return nErr;
 }
-

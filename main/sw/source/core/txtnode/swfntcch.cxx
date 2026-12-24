@@ -75,4 +75,3 @@ SwFontAccess::SwFontAccess( const void *pOwn, ViewShell *pSh ) :
 	pShell( pSh )
 {
 }
-

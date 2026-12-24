@@ -40,4 +40,3 @@ int	SwWrtShellItem::operator==( const SfxPoolItem& rItem) const
 {
 	return ((SwWrtShellItem&)rItem).pWrtSh == pWrtSh;
 }
-

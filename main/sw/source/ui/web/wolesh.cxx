@@ -42,4 +42,3 @@
 
 #define SwWebOleShell
 #include "swslots.hxx"
-

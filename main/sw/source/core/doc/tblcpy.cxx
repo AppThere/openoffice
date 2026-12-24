@@ -867,10 +867,3 @@ sal_Bool SwTable::InsTable( const SwTable& rCpyTbl, const SwSelBoxes& rSelBoxes,
 	aFndBox.MakeFrms( *this );
 	return sal_True;
 }
-
-
-
-
-
-
-

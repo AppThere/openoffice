@@ -287,4 +287,3 @@ IMPL_LINK( SwAuthenticationSettingsDialog, CheckBoxHdl_Impl, CheckBox*, pBox)
     return 0;
 }
 /*-- 19.08.2004 14:33:59---------------------------------------------------
-

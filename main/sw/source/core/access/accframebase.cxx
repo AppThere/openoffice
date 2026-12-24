@@ -297,4 +297,3 @@ void SwAccessibleFrameBase::Dispose( sal_Bool bRecursive )
 
 	SwAccessibleContext::Dispose( bRecursive );
 }
-

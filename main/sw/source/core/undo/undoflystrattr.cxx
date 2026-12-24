@@ -84,4 +84,3 @@ void SwUndoFlyStrAttr::RedoImpl(::sw::UndoRedoContext &)
         }
     }
 }
-

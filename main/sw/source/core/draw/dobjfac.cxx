@@ -37,4 +37,3 @@ SwObjectFactory aSwObjectFactory;
 |* void SwObjectFactory::MakeObject()
 |*
 \************************************************************************/
-

@@ -44,4 +44,3 @@ namespace sw { namespace sidebarwindows {
 // initially created primitive (this one) always has to be view-independent,
 // but the decomposition is made view-dependent. Very simple primitive which
 // just remembers the discrete data and applies it at decomposition time.
-

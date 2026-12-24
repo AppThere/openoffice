@@ -201,5 +201,3 @@ uno::Sequence< ::rtl::OUString > SwXFilterOptions::getSupportedServiceNames()
 {
     return SwXFilterOptions::getSupportedServiceNames_Static();
 }
-
-

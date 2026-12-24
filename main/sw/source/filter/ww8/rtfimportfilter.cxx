@@ -123,4 +123,3 @@ uno::Sequence< OUString > SAL_CALL RtfImport_getSupportedServiceNames() throw()
     const uno::Sequence< OUString > aSeq( &aServiceName, 1 );
     return aSeq;
 }
-

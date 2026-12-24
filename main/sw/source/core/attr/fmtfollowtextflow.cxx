@@ -26,4 +26,3 @@
 #include <fmtfollowtextflow.hxx>
 
 TYPEINIT1(SwFmtFollowTextFlow, SfxBoolItem);
-

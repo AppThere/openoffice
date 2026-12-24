@@ -94,4 +94,3 @@ SwXMLTextBlockImport::~SwXMLTextBlockImport ( void )
 	throw()
 {
 }
-

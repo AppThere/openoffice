@@ -640,4 +640,3 @@ IMPL_LINK(SwFindEntryDialog, FindEnableHdl_Impl, Edit*, EMPTYARG)
     return 0;
 }
 /*-- 21.04.2004 15:36:36---------------------------------------------------
-

@@ -110,4 +110,3 @@ sal_Bool SwEditShell::SetRedlineComment( const String& rS )
 
 	return bRet;
 }
-

@@ -56,4 +56,3 @@
 
 using ::com::sun::star::uno::Reference;
 using ::com::sun::star::frame::XFrame;
-

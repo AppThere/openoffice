@@ -36,4 +36,3 @@ SwVbaPanes::getServiceImplName()
 	static rtl::OUString sImplName( RTL_CONSTASCII_USTRINGPARAM("SwVbaPanes") );
 	return sImplName;
 }
-

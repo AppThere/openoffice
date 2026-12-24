@@ -45,4 +45,3 @@
 
 #define SwWebGrfShell
 #include "swslots.hxx"
-

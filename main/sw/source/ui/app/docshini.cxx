@@ -796,4 +796,3 @@ void SwDocShell::SubInitNew()
 
 	mpDoc->ResetModified();
 }
-

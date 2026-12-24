@@ -259,13 +259,13 @@ OUString convertToFileUrl(const OString& fileName)
 
     OUString uUrlFileName;
     OUString uFileName(fileName.getStr(), fileName.getLength(), osl_getThreadTextEncoding());
-    
+
     sal_Bool isAbsolute = sal_False;
 #ifdef SAL_UNX
     if (fileName.indexOf('/') == 0)
         isAbsolute = sal_True;
 #else
-    if (fileName.indexOf('\\') == 0 || fileName.indexOf('/') == 0 || 
+    if (fileName.indexOf('\\') == 0 || fileName.indexOf('/') == 0 ||
         (fileName.getLength() >= 2 && fileName.getStr()[1] == ':'))
     {
         isAbsolute = sal_True;

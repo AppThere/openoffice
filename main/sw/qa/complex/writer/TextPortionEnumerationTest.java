@@ -92,6 +92,3 @@ class TreeNodeEnum
         m_StackActual.push(new Pair(actual, actual.createEnumeration()));
         if (m_DiffSequence != 0) {
         while (!stack.empty()) {
-
-
-

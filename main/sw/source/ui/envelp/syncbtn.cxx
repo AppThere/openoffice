@@ -93,4 +93,3 @@ SwSyncBtnDlg::SwSyncBtnDlg( SfxBindings* _pBindings,
 
 	Beschreibung:
  --------------------------------------------------------------------*/
-
