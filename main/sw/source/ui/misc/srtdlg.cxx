@@ -148,4 +148,3 @@ IMPL_LINK( SwSortDlg, CheckHdl, CheckBox *, pCheck )
 		pCheck->Check(sal_True);
 	return 0;
 }
-

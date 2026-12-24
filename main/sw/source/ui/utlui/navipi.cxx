@@ -1340,4 +1340,3 @@ void SwNavigationPI::DataChanged( const DataChangedEvent& rDCEvt )
     }
 }
 /* -----------------------------06.05.2002 10:07------------------------------
-

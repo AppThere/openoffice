@@ -376,4 +376,3 @@ sal_Bool SwCharURLPage::FillItemSet(SfxItemSet& rSet)
 
 
 --------------------------------------------------*/
-

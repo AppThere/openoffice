@@ -213,4 +213,3 @@ void __EXPORT SwRulerValueSet::UserDraw( const UserDrawEvent& rUDEvt )
 /*-----------------15.02.97 10.03-------------------
 
 --------------------------------------------------*/
-

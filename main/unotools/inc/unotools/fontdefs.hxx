@@ -56,8 +56,8 @@ inline String GetFontToken( const String& rName, xub_StrLen nToken )
 
 UNOTOOLS_DLLPUBLIC void AddTokenFontName( String& rName, const String& rNewToken );
 
-struct UNOTOOLS_DLLPUBLIC FontNameHash { 
-    int operator()(const String&) const; 
+struct UNOTOOLS_DLLPUBLIC FontNameHash {
+    int operator()(const String&) const;
 #if defined(_MSC_VER)
     enum {
         bucket_size = 4,

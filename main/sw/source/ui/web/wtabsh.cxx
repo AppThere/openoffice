@@ -47,4 +47,3 @@
 #include <sfx2/msg.hxx>
 #include "svx/svxids.hrc"
 #include "swslots.hxx"
-

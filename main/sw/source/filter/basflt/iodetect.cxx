@@ -522,4 +522,3 @@ bool SwIoSystem::IsDetectableText(const sal_Char* pBuf, sal_uLong &rLen,
 
     return bEncodedFilter || (!bIsBareUnicode && eSysLE == eLineEnd);
 }
-

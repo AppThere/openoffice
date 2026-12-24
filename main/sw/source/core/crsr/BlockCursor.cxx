@@ -38,4 +38,3 @@ SwBlockCursor::~SwBlockCursor()
     pStartPt = 0;
     pEndPt = 0;
 }
-

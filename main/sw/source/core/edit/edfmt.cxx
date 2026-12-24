@@ -138,12 +138,3 @@ SwTxtFmtColl* SwEditShell::GetTxtCollFromPool( sal_uInt16 nId )
 {
 	return GetDoc()->GetTxtCollFromPool( nId );
 }
-
-
-
-
-
-
-
-
-

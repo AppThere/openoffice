@@ -100,4 +100,3 @@ SwRect SwAsCharAnchoredObjectPosition::GetObjBoundRectInclSpacing() const
 {
     return maObjBoundRect;
 }
-

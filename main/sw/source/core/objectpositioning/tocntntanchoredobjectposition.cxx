@@ -86,5 +86,3 @@ const SwRect* SwToCntntAnchoredObjectPosition::ToCharRect() const
 
 
 /** determine frame for horizontal position
-
-

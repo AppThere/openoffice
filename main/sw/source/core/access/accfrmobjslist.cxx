@@ -161,4 +161,3 @@ SwAccessibleChildSList_const_iterator& SwAccessibleChildSList_const_iterator::ne
 
 	return *this;
 }
-

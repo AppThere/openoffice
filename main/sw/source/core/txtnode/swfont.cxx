@@ -1046,4 +1046,3 @@ SwUnderlineFont::~SwUnderlineFont()
 {
      delete pFnt;
 }
-

@@ -102,4 +102,3 @@ IMPL_LINK_INLINE_END( SwBreakDlg, PageNumHdl, CheckBox *, pBox )
 /*------------------------------------------------------------------------
  Beschreibung:	Durch Aendern der Seitennummer wird die Checkbox gecheckt.
 ------------------------------------------------------------------------*/
-

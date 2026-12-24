@@ -581,4 +581,3 @@ void SwForm::SetPattern(sal_uInt16 nLevel, const String & rStr)
     SwFormTokensHelper aHelper(rStr);
 	aPattern[nLevel] = aHelper.GetTokens();
 }
-

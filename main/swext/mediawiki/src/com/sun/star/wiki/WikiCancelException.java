@@ -22,4 +22,3 @@
 
 
 package com.sun.star.wiki;
-

@@ -86,6 +86,3 @@ Writer& Out_SfxItemSet( const SwAttrFnTab pTab, Writer& rWrt,
 	}
 	return rWrt;
 }
-
-
-

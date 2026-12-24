@@ -50,4 +50,3 @@ import util.AccessibilityTools;
 import util.DesktopTools;
 import util.SOfficeFactory;
 import static org.junit.Assert.*;
-

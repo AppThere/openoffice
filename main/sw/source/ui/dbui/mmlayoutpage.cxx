@@ -368,4 +368,3 @@ IMPL_LINK(SwMailMergeLayoutPage, GreetingsHdl_Impl, PushButton*, pButton)
     return 0;
 }
 /*-- 15.07.2004 16:05:30---------------------------------------------------
-

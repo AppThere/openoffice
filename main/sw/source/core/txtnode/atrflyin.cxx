@@ -217,4 +217,3 @@ void SwTxtFlyCnt::SetAnchor( const SwTxtNode *pNode )
  * gefunden, so wird ein neuer FlyFrm angelegt.
  * (siehe Kommentar ind SwTxtFlyCnt::MakeTxtHint)
  *************************************************************************/
-

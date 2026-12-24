@@ -64,5 +64,3 @@ SwMultiTOXMarkDlg::SwMultiTOXMarkDlg( Window* pParent, SwTOXMgr& rTOXMgr ) :
 
 	FreeResource();
 }
-
-

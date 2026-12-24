@@ -407,4 +407,3 @@ const struct  SvXMLEnumMapEntry aXMLTableVAlignMap[] =
     { XML_BOTTOM,               text::VertOrientation::BOTTOM     },
 	{ XML_TOKEN_INVALID, 0 }
 };
-

@@ -2274,5 +2274,3 @@ bool SwRootFrm::IsLeftToRightViewLayout() const
         aRet = maPageRects[ nPageNumber ];
     return aRet;
 }*/
-
-

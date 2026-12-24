@@ -65,4 +65,3 @@ void SwLabelConfig::Notify( const ::com::sun::star::uno::Sequence< rtl::OUString
 
 {
 /* -----------------------------23.01.01 11:36--------------------------------
-

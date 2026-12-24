@@ -1346,4 +1346,3 @@ Writer& OutHTML_FrmFmtOLENode( Writer& rWrt, const SwFrmFmt& rFrmFmt,
 
 	return rWrt;
 }
-

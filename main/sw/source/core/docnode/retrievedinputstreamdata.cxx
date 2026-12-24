@@ -63,4 +63,3 @@ bool SwRetrievedInputStreamDataManager::PopData( const tDataKey nDataKey,
 
     OD 2007-01-29 #i73788#
     Note: This method has to be run in the main thread.
-

@@ -2127,4 +2127,3 @@ void SwSectionIndentTabPage::SetWrtShell(SwWrtShell& rSh)
     aPreviewWin.SetSize(aPageSize);
 }
 /* -----------------13.06.2003 14:02-----------------
-

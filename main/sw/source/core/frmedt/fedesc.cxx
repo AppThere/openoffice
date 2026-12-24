@@ -223,4 +223,3 @@ sal_uInt16 SwFEShell::GetCurPageDesc( const sal_Bool bCalcFrm ) const
 	}
 	return 0;
 }
-

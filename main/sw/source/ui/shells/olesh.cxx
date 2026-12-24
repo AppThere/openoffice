@@ -57,5 +57,3 @@
 #define SwOleShell
 #include <sfx2/msg.hxx>
 #include <swslots.hxx>
-
-

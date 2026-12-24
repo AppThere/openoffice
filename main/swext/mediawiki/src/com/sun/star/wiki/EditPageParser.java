@@ -25,4 +25,3 @@ package com.sun.star.wiki;
 
 import javax.swing.text.html.*;
 import javax.swing.text.MutableAttributeSet;
-

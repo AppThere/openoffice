@@ -41,4 +41,3 @@
 
 #define SwWebListShell
 #include "swslots.hxx"
-

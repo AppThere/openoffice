@@ -96,4 +96,3 @@ SwPosRegion fnRegionEnd = &aBwrd;
 
 SwMoveFn fnMoveBackward	= &aBwrd;
 SwMoveFn fnMoveForward	= &aFwrd;
-

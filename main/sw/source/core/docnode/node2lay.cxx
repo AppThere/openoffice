@@ -263,4 +263,3 @@ SwNode2Layout::~SwNode2Layout()
 {
 	delete pImpl;
 }
-

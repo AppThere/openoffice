@@ -247,6 +247,3 @@ void SwXMLExport::_ExportAutoStyles()
 	if ( ( getExportFlags() & nContentAutostyles ) == nContentAutostyles )
 		GetFormExport()->exportAutoStyles();
 }
-
-
-

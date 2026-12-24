@@ -60,4 +60,3 @@ int SwFmtRefMark::operator==( const SfxPoolItem& rAttr ) const
 	ASSERT( SfxPoolItem::operator==( rAttr ), "keine gleichen Attribute" );
 	return aRefName == ((SwFmtRefMark&)rAttr).aRefName;
 }
-

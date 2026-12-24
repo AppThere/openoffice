@@ -1148,4 +1148,3 @@ void SwGlobalTree::InsertRegion( const SwGlblDocContent* _pContent, const Sequen
         Display();
     }
 }
-

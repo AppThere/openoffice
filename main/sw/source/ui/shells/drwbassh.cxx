@@ -807,4 +807,3 @@ sal_Bool SwDrawBaseShell::Disable(SfxItemSet& rSet, sal_uInt16 nWhich)
 
 	return bDisable;
 }
-

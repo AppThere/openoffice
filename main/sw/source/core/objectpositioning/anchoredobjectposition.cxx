@@ -918,4 +918,3 @@ SwTwips SwAnchoredObjectPosition::_CalcRelPosX(
 
 
 /** determine, if object has to draw aside another object
-

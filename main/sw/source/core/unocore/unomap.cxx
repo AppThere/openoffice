@@ -2727,5 +2727,3 @@ SwUnoPropertyMapProvider::~SwUnoPropertyMapProvider()
     return aMapEntriesArr[nPropertyId];
 }
 /*-- 17.02.2009 15:29:58---------------------------------------------------
-
-

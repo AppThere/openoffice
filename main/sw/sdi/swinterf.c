@@ -29,28 +29,3 @@
 static char pEmpty[] = "";
 
 extern void *pSvClient;
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

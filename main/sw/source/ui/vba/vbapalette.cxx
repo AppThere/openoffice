@@ -51,4 +51,3 @@ WdColor::wdColorGray25,           // 16
 };
 
 typedef ::cppu::WeakImplHelper1< container::XIndexAccess > XIndexAccess_BASE;
-

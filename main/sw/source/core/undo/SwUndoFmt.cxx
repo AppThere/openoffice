@@ -420,4 +420,3 @@ void SwUndoNumruleRename::RedoImpl(::sw::UndoRedoContext &)
 {
     pDoc->RenameNumRule(aOldName, aNewName, sal_True);
 }
-

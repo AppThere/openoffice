@@ -186,5 +186,3 @@ void SwDoc::CreateChartInternalDataProviders( const SwTable *pTable )
         }
     }
 }
-
-

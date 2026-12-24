@@ -943,4 +943,3 @@ Writer& OutHTML_NumBulListStart( SwHTMLWriter& rWrt,
 
 	return rWrt;
 }
-

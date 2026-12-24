@@ -180,4 +180,3 @@ String SwDDEField::GetPar2() const
 {
 	return ((SwDDEFieldType*)GetTyp())->GetCmd();
 }
-

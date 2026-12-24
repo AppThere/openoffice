@@ -103,4 +103,3 @@ void SwUndoFmtColl::DoSetFmtColl(SwDoc & rDoc, SwPaM & rPaM)
             mbResetListAttrs );
     }
 }
-

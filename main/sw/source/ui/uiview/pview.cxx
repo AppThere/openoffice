@@ -1717,4 +1717,3 @@ void SwPagePreView::SetVScrollbarThumbPos( const sal_uInt16 _nNewThumbPos )
         pVScrollbar->SetThumbPos( _nNewThumbPos );
     }
 }
-

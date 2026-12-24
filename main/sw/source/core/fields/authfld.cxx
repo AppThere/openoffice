@@ -577,4 +577,3 @@ sal_Int16 lcl_Find(const OUString& rFieldName)
 			return i;
 	return -1;
 }
-

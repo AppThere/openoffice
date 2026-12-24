@@ -124,4 +124,3 @@ void SwDocStatPage::Update()
 
 	SetData(aDocStat);
 }
-

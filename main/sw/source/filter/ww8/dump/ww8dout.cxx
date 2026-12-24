@@ -151,14 +151,3 @@ ostream&  __cdecl end2( ostream& s ) { level--; return s << indent2 << "END "; }
 //-----------------------------------------
 //			Ausgabe-Funktionen
 //-----------------------------------------
-
-
-
-
-
-
-
-
-
-
-

@@ -46,4 +46,3 @@ import org.openoffice.test.OfficeConnection;
 import util.AccessibilityTools;
 import util.WriterTools;
 import static org.junit.Assert.*;
-

@@ -921,4 +921,3 @@ void SwHTMLWrtTable::Write( SwHTMLWriter& rWrt, sal_Int16 eAlign,
 
 	rWrt.nDirection = nOldDirection;
 }
-

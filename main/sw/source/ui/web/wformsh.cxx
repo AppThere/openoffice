@@ -59,4 +59,3 @@ SwWebDrawFormShell::SwWebDrawFormShell(SwView& rVw) :
 	SwDrawFormShell(rVw)
 {
 }
-

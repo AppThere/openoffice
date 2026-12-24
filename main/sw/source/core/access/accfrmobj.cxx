@@ -239,4 +239,3 @@ bool SwAccessibleChild::IsValid() const
            mpDrawObj != 0 ||
            mpWindow != 0;
 }
-

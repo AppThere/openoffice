@@ -119,4 +119,3 @@ void SwEditShell::SetDefault( const SfxItemSet& rSet )
 */
 
 // Erfrage das Default Attribut in diesem Dokument.
-

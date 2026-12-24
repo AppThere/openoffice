@@ -304,5 +304,3 @@ void SwHTMLWriter::GetEEAttrsFromDrwObj( SfxItemSet& rItemSet,
 		nEEWhich = aIter.NextWhich();
 	}
 }
-
-

@@ -1006,4 +1006,3 @@ void SwEditShell::SetLinkUpdMode( sal_uInt16 nMode )
 
     FOREACHPAM_END()
 }
-

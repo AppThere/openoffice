@@ -188,4 +188,3 @@ void SwBaseShell::InsertRegionDialog(SfxRequest& rReq)
 		rReq.Done();
 	}
 }
-

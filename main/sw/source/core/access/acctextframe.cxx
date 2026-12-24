@@ -355,5 +355,3 @@ uno::Sequence< sal_Int8 > SAL_CALL SwAccessibleTextFrame::getImplementationId()
 //
 // XAccessibleRelationSet
 //
-
-
