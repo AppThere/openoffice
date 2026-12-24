@@ -1,0 +1,53 @@
+name: apple
+
+# The SwiftUI apps for the Mac, iPad and iPhone over rso-ffi: the shared Swift logic's tests,
+# the Mac app built, and the iPhone app built and driven by its UI tests on a simulator.
+# Kept apart from shells.yml because GitHub's macOS runners haven't been picking up this
+# repository's jobs (see macos-probe.yml); this workflow waits without holding the others up.
+on:
+  push:
+    paths: ["rust/**", ".github/workflows/apple.yml"]
+  pull_request:
+    paths: ["rust/**", ".github/workflows/apple.yml"]
+
+concurrency:
+  group: apple-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: rust/apps/apple
+
+jobs:
+  apple:
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin,aarch64-apple-ios,aarch64-apple-ios-sim,x86_64-apple-ios
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+          key: apple
+      - name: Build rso_ffi for Apple platforms
+        run: ./build-ffi.sh debug
+      - name: Test the shared Swift logic
+        run: swift test
+      - run: brew install xcodegen
+      - run: xcodegen generate
+      - name: Build the Mac app
+        run: xcodebuild -project AppThereWriter.xcodeproj -scheme WriterMac -destination 'platform=macOS' build CODE_SIGNING_ALLOWED=NO
+      - name: Drive the iPhone app on a simulator
+        run: |
+          xcodebuild -project AppThereWriter.xcodeproj -scheme WriterTouch \
+            -destination 'platform=iOS Simulator,name=iPhone 16' \
+            -resultBundlePath build/WriterTouch.xcresult test CODE_SIGNING_ALLOWED=NO
+      - name: Build for iPhone and iPad devices
+        run: xcodebuild -project AppThereWriter.xcodeproj -scheme WriterTouch -destination 'generic/platform=iOS' build CODE_SIGNING_ALLOWED=NO
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: WriterTouch-results
+          path: rust/apps/apple/build/WriterTouch.xcresult

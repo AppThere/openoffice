@@ -844,6 +844,31 @@ impl DocumentView {
         }
     }
 
+    /// Selects from `anchor` to `cursor`, offsets in characters into the caret's paragraph, for
+    /// an input method that moves the selection itself; false when either is past the end.
+    pub fn select_surrounding(&mut self, anchor: usize, cursor: usize) -> bool {
+        let c = self.session.cursor().clone();
+        let Some(len) = paragraphs(&self.session.document().text, &c.text)
+            .get(c.point.para)
+            .map(|p| writer_chars(&p.content).len())
+        else {
+            return false;
+        };
+        if anchor > len || cursor > len {
+            return false;
+        }
+        let at = |offset| Pos {
+            para: c.point.para,
+            offset,
+        };
+        let params = if anchor == cursor {
+            self.goto_params(&c.text, at(cursor), None)
+        } else {
+            self.goto_params(&c.text, at(anchor), Some(at(cursor)))
+        };
+        params.is_some_and(|p| self.session.run("writer.nav.goto", &p).is_ok())
+    }
+
     /// The window title: the document's name, marked when it has unsaved changes.
     pub fn title(&self) -> String {
         let name = self.session.path().and_then(|p| p.file_name()).map_or_else(

@@ -1,0 +1,23 @@
+name: macos-probe
+
+# Checks which macOS runner labels GitHub will start a job on, before the SwiftUI work relies on
+# one. Each job only prints the machine and Xcode it got.
+on:
+  workflow_dispatch:
+  push:
+    paths: [".github/workflows/macos-probe.yml"]
+
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-14, macos-15, macos-26, macos-15-intel, macos-13]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - run: |
+          uname -a
+          sw_vers
+          xcodebuild -version
+          xcrun --show-sdk-version --sdk iphonesimulator || true

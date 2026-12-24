@@ -1,0 +1,143 @@
+name: shells
+
+# The native shells over rso-ffi: the WinUI 3 app on Windows (built, unit-tested and driven by
+# its self-test), the shells' shared .NET logic on Linux too, and the Android app (its shell
+# logic tested on the JVM, then the app built and driven on an emulator).
+on:
+  push:
+    paths: ["rust/**", ".github/workflows/shells.yml"]
+  pull_request:
+    paths: ["rust/**", ".github/workflows/shells.yml"]
+
+concurrency:
+  group: shells-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: rust
+
+env:
+  # The C# generator; its version follows the uniffi version in rust/Cargo.toml.
+  UNIFFI_BINDGEN_CS: v0.12.1+v0.32.2
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+          key: shells
+      - uses: actions/cache@v4
+        id: bindgen
+        with:
+          path: ~/.cargo/bin/uniffi-bindgen-cs.exe
+          key: uniffi-bindgen-cs-${{ runner.os }}-${{ env.UNIFFI_BINDGEN_CS }}
+      - if: steps.bindgen.outputs.cache-hit != 'true'
+        run: cargo install uniffi-bindgen-cs --locked --git https://github.com/NordSecurity/uniffi-bindgen-cs --tag "${{ env.UNIFFI_BINDGEN_CS }}"
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: cargo xtask bindings --lang csharp --out apps/windows/Rso.Shell/Generated
+      - run: dotnet test apps/windows/Rso.Shell.Tests
+      - run: dotnet build apps/windows/RsoWriter -p:Platform=x64
+      - name: Drive the window with its self-test
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem apps/windows/RsoWriter/bin -Recurse -Filter RsoWriter.exe | Select-Object -First 1
+          $report = Join-Path $PWD "self-test.txt"
+          $p = Start-Process $exe.FullName -ArgumentList "--self-test", "`"$report`"" -PassThru -Wait
+          if (Test-Path $report) { Get-Content $report } else { Write-Output "no report written" }
+          exit $p.ExitCode
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: RsoWriter-windows-x64
+          path: rust/apps/windows/RsoWriter/bin/x64/Debug/net8.0-windows10.0.19041.0/win-x64/
+          retention-days: 14
+          if-no-files-found: warn
+
+  dotnet-linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+          key: shells
+      - uses: actions/cache@v4
+        id: bindgen
+        with:
+          path: ~/.cargo/bin/uniffi-bindgen-cs
+          key: uniffi-bindgen-cs-${{ runner.os }}-${{ env.UNIFFI_BINDGEN_CS }}
+      - if: steps.bindgen.outputs.cache-hit != 'true'
+        run: cargo install uniffi-bindgen-cs --locked --git https://github.com/NordSecurity/uniffi-bindgen-cs --tag "${{ env.UNIFFI_BINDGEN_CS }}"
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: cargo xtask bindings --lang csharp --out apps/windows/Rso.Shell/Generated
+      - run: dotnet test apps/windows/Rso.Shell.Tests
+      # The WinUI app compiles anywhere (its MSIX and resource steps need Windows).
+      - run: dotnet build apps/windows/RsoWriter -p:Platform=x64 -p:WindowsAppSDKSelfContained=false -p:AppxGeneratePriEnabled=false -p:EnableMsixTooling=false
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      CARGO_NDK: "4.1.2"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,x86_64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+          key: shells-android
+      - uses: actions/cache@v4
+        id: ndk
+        with:
+          path: ~/.cargo/bin/cargo-ndk
+          key: cargo-ndk-${{ runner.os }}-${{ env.CARGO_NDK }}
+      - if: steps.ndk.outputs.cache-hit != 'true'
+        run: cargo install cargo-ndk --locked --version "${{ env.CARGO_NDK }}"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Shell logic on the JVM, against the desktop rso_ffi
+        run: apps/android/gradlew -p apps/android/shell test
+      - name: rso_ffi for the phone and the emulator
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          cargo ndk -t arm64-v8a -t x86_64 -o apps/android/app/src/main/jniLibs build -p rso-ffi --release
+      - run: apps/android/gradlew -p apps/android :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Drive the app on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          working-directory: rust
+          script: apps/android/gradlew -p apps/android :app:connectedDebugAndroidTest
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: RsoWriter-android
+          path: |
+            rust/apps/android/app/build/outputs/apk/debug/
+            rust/apps/android/app/build/reports/androidTests/
+          retention-days: 14

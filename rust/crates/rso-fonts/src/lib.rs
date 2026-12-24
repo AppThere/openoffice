@@ -536,6 +536,11 @@ fn system_dirs() -> Vec<PathBuf> {
         if let Some(l) = std::env::var_os("LOCALAPPDATA") {
             dirs.push(PathBuf::from(l).join("Microsoft").join("Windows").join("Fonts"));
         }
+    } else if cfg!(target_os = "android") {
+        dirs.push("/system/fonts".into());
+    } else if cfg!(target_os = "ios") {
+        // Readable by apps, though the sandbox hides the rest of /System.
+        dirs.push("/System/Library/Fonts".into());
     } else if cfg!(target_os = "macos") {
         dirs.push("/System/Library/Fonts".into());
         dirs.push("/Library/Fonts".into());

@@ -1,0 +1,8 @@
+.gradle/
+build/
+local.properties
+*.iml
+.idea/
+.kotlin/
+# Built by cargo-ndk in CI.
+app/src/main/jniLibs/

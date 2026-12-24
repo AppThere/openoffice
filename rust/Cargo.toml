@@ -27,6 +27,7 @@ rso-render = { path = "crates/rso-render" }
 rso-pdf = { path = "crates/rso-pdf" }
 rso-ui-model = { path = "crates/rso-ui-model" }
 rso-a11y = { path = "crates/rso-a11y" }
+rso-ffi = { path = "crates/rso-ffi" }
 
 # test tooling
 proptest = "1.12"
@@ -83,7 +84,8 @@ rmcp = { version = "3.15", default-features = false, features = ["base64", "macr
 tokio = { version = "1.54", features = ["rt-multi-thread", "macros", "io-std", "io-util"] }
 clap = { version = "4.6", features = ["derive"] }
 # L6
-uniffi = "0.33"
+# 0.32: the newest uniffi-bindgen-cs (C#) is v0.12.1+v0.32.2.
+uniffi = "0.32.2"
 wgpu = "30" # the version vello uses, so only one wgpu is built
 raw-window-handle = "0.6.2"
 accesskit = "0.25"

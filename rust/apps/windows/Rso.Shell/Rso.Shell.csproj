@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The Writer shell's logic that is not WinUI: the generated UniFFI bindings to rso-ffi, key
+    and shortcut mapping, the menu tree, status text and the session that turns the document's
+    shell actions into forms, save prompts and reports. Plain .NET, so it is tested on every
+    platform CI runs.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RootNamespace>AppThere.Rso.Shell</RootNamespace>
+    <RsoNativeName Condition="$([MSBuild]::IsOSPlatform('Windows'))">rso_ffi.dll</RsoNativeName>
+    <RsoNativeName Condition="$([MSBuild]::IsOSPlatform('OSX'))">librso_ffi.dylib</RsoNativeName>
+    <RsoNativeName Condition="'$(RsoNativeName)' == ''">librso_ffi.so</RsoNativeName>
+    <RsoNativePath Condition="'$(RsoNativePath)' == ''">$(RsoTargetDir)$(RsoProfile)\$(RsoNativeName)</RsoNativePath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The Rust library, copied beside whatever uses this project. -->
+    <None Include="$(RsoNativePath)" Link="$(RsoNativeName)" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+
+  <Target Name="RsoCheckGenerated" BeforeTargets="BeforeBuild">
+    <Error Condition="!Exists('Generated\rso_ffi.cs')"
+           Text="Generate the C# bindings first: cd rust &amp;&amp; cargo xtask bindings --lang csharp --out apps/windows/Rso.Shell/Generated" />
+    <Error Condition="!Exists('$(RsoNativePath)')"
+           Text="Build the Rust library first: cd rust &amp;&amp; cargo build -p rso-ffi --lib (looked for $(RsoNativePath))" />
+  </Target>
+</Project>

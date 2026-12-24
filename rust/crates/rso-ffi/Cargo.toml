@@ -1,6 +1,6 @@
 [package]
 name = "rso-ffi"
-description = "Bindings for the native front ends: Swift, Kotlin and C# through uniffi."
+description = "The one interface the WinUI, SwiftUI and Compose apps call: documents, commands, state, the UI model, page images and input, through uniffi."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,10 +9,38 @@ repository.workspace = true
 
 [package.metadata.rso]
 layer = 6
-ported-from = []
+same-layer = ["rso-ui-model", "rso-a11y"]
+ported-from = [
+    "main/sw/source/ui/docvw/edtwin.cxx (through rso-ui-model)",
+    "main/framework (dispatch and status listeners, as Document::invoke and DocumentListener)",
+]
+
+[lib]
+# cdylib: the library WinUI, Android and macOS load. iOS links a static library, built with
+# `cargo rustc --crate-type staticlib` so ordinary builds don't make one.
+crate-type = ["lib", "cdylib"]
+
+[[bin]]
+# Generates the Swift and Kotlin bindings from the built library ("library mode").
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"
+required-features = ["bindgen"]
+
+[features]
+bindgen = ["uniffi/cli"]
 
 [dependencies]
 uniffi.workspace = true
+thiserror.workspace = true
+serde_json.workspace = true
+rso-engine.workspace = true
+rso-ui-model.workspace = true
+rso-a11y.workspace = true
 
-[lints]
-workspace = true
+[lints.rust]
+# uniffi's generated scaffolding is `extern "C"` code with `#[no_mangle]`, which the workspace's
+# `forbid` can't allow. Hand-written code here still may not use `unsafe` (each module says so).
+unsafe_code = "deny"
+
+[lints.clippy]
+float_cmp = "allow"

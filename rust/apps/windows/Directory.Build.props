@@ -1,0 +1,12 @@
+<Project>
+  <!-- Settings every project of the Windows shell shares. -->
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- rust/target, where cargo builds librso_ffi. -->
+    <RsoTargetDir>$(MSBuildThisFileDirectory)..\..\target\</RsoTargetDir>
+    <RsoProfile Condition="'$(RsoProfile)' == ''">debug</RsoProfile>
+  </PropertyGroup>
+</Project>
