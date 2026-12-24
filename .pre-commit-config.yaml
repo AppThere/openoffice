@@ -37,6 +37,9 @@ repos:
       - id: insert-license
         name: add license for all Markdown files
         files: \.md$
+        # Skill files must open with their YAML front matter, and a header
+        # above it stops the front matter from being read
+        exclude: ^\.claude/skills/
         args:
           - --comment-style
           - '<!--||-->'
