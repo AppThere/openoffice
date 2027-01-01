@@ -288,14 +288,14 @@ final class PagesView: UIView, UITextInput {
 }
 
 /// Scrolls the pages and passes them touches: they draw only what's visible, at the offset.
-final class DocumentScrollView: UIScrollView {
+public final class DocumentScrollView: UIScrollView {
     let pagesView = PagesView(frame: .zero)
     private var drag: Drag = .none
     private var handlePan: UIPanGestureRecognizer!
     private enum Drag { case none, select, start, end }
     private var lastWidth: CGFloat = 0
 
-    override init(frame: CGRect) {
+    override public init(frame: CGRect) {
         super.init(frame: frame)
         backgroundColor = .systemGray5
         addSubview(pagesView)
@@ -313,7 +313,7 @@ final class DocumentScrollView: UIScrollView {
         panGestureRecognizer.require(toFail: handle)
     }
 
-    required init?(coder: NSCoder) { fatalError("not from a storyboard") }
+    public required init?(coder: NSCoder) { fatalError("not from a storyboard") }
 
     private var doc: Document? { pagesView.document }
 
