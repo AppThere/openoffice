@@ -5,6 +5,8 @@ name: apple
 # Kept apart from shells.yml because GitHub's macOS runners haven't been picking up this
 # repository's jobs (see macos-probe.yml); this workflow waits without holding the others up.
 on:
+  # Runs from the Actions tab too, to rebuild without a change.
+  workflow_dispatch:
   push:
     paths: ["rust/**", ".github/workflows/apple.yml"]
   pull_request:
