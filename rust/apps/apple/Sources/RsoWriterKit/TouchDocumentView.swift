@@ -317,7 +317,7 @@ public final class DocumentScrollView: UIScrollView {
 
     private var doc: Document? { pagesView.document }
 
-    override func layoutSubviews() {
+    override public func layoutSubviews() {
         super.layoutSubviews()
         if bounds.width != lastWidth, let doc {
             lastWidth = bounds.width
@@ -379,7 +379,7 @@ public final class DocumentScrollView: UIScrollView {
         return near(ends.1) ? .end : near(ends.0) ? .start : .none
     }
 
-    override func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+    override public func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
         guard g === handlePan else { return super.gestureRecognizerShouldBegin(g) }
         drag = grabbed(g.location(in: pagesView))
         return drag != .none
@@ -453,6 +453,8 @@ public struct DocumentCanvas: UIViewRepresentable {
 public struct MobileBar: View {
     @ObservedObject var model: WriterModel
     private let tools = mobileToolbar().tools
+
+    public init(model: WriterModel) { self.model = model }
 
     public var body: some View {
         ToolRow(tools: tools, state: model.state, invoke: model.invoke)
