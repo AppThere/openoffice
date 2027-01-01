@@ -2,12 +2,16 @@ name: apple
 
 # The SwiftUI apps for the Mac, iPad and iPhone over rso-ffi: the shared Swift logic's tests,
 # the Mac app built, and the iPhone app built and driven by its UI tests on a simulator.
-# Kept apart from shells.yml because GitHub's macOS runners haven't been picking up this
-# repository's jobs (see macos-probe.yml); this workflow waits without holding the others up.
+# Kept apart from shells.yml so a wait for a macOS runner doesn't hold the others up. It runs on
+# the Intel image: GitHub's arm64 macOS runners are short of capacity and dropped this job after
+# waiting, while the Intel ones (which rust.yml also uses) pick it up. The Rust library is built
+# for both architectures either way.
 on:
   # Runs from the Actions tab too, to rebuild without a change.
   workflow_dispatch:
+  # On trunk only: a pull request's own run covers its branch, so each push needs one Mac, not two.
   push:
+    branches: [trunk]
     paths: ["rust/**", ".github/workflows/apple.yml"]
   pull_request:
     paths: ["rust/**", ".github/workflows/apple.yml"]
@@ -22,7 +26,7 @@ defaults:
 
 jobs:
   apple:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
