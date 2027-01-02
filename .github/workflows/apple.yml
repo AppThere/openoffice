@@ -47,6 +47,18 @@ jobs:
       - run: xcodegen generate
       - name: Build the Mac app
         run: xcodebuild -project AppThereWriter.xcodeproj -scheme WriterMac -destination 'platform=macOS' build CODE_SIGNING_ALLOWED=NO
+      # A fresh simulator shows a "slide to type" introduction over the keyboard the first time it
+      # opens, and the keyboard takes no taps until it's dismissed. Mark it seen before the tests.
+      - name: Start the simulator with the keyboard introduction already seen
+        run: |
+          xcrun simctl boot 'iPhone 16' || true
+          xcrun simctl bootstatus 'iPhone 16' -b
+          for key in DidShowContinuousPathIntroduction DidShowGestureKeyboardIntroduction \
+                     KeyboardDidShowProductivityTutorial UIKeyboardDidShowInternationalInfoIntroduction; do
+            xcrun simctl spawn 'iPhone 16' defaults write com.apple.Preferences "$key" -bool true
+          done
+          xcrun simctl spawn 'iPhone 16' defaults write com.apple.keyboard.ContinuousPath EnableContinuousPath -bool false || true
+
       - name: Drive the iPhone app on a simulator
         run: |
           xcodebuild -project AppThereWriter.xcodeproj -scheme WriterTouch \

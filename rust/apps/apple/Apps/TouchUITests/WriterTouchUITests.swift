@@ -29,6 +29,9 @@ final class WriterTouchUITests: XCTestCase {
     /// doesn't see them as a focused text field and its typeText() refuses them.
     private func typeOnKeyboard(_ text: String) {
         let keys = app.keyboards.firstMatch
+        // The first keyboard on a fresh simulator can carry an introduction that takes the taps.
+        let intro = app.buttons["Continue"]
+        if intro.waitForExistence(timeout: 2) { press(intro) }
         for ch in text {
             let name = ch == " " ? "space" : String(ch)
             var key = keys.keys[name]
@@ -39,9 +42,10 @@ final class WriterTouchUITests: XCTestCase {
         }
     }
 
+    /// The Intel simulator in CI can take many seconds to settle after a tap.
     private func wait(_ element: XCUIElement, _ format: String) {
         expectation(for: NSPredicate(format: format), evaluatedWith: element)
-        waitForExpectations(timeout: 5)
+        waitForExpectations(timeout: 20)
     }
 
     func testOpensReadingWithTheStatusLine() {
@@ -53,20 +57,22 @@ final class WriterTouchUITests: XCTestCase {
 
     func testEditingShowsTheFormattingBarAndTypingCounts() {
         press(app.buttons["edit"])
-        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 30))
         let bold = app.buttons["tool-writer.format.bold"]
-        XCTAssertTrue(bold.waitForExistence(timeout: 5), "the formatting bar sits above the keyboard")
+        XCTAssertTrue(bold.waitForExistence(timeout: 10), "the formatting bar sits above the keyboard")
         typeOnKeyboard("Hello world")
         let typed = NSPredicate(format: "value CONTAINS[c] 'hello world'")
         let arrived = XCTNSPredicateExpectation(predicate: typed, object: document)
-        XCTAssertEqual(XCTWaiter.wait(for: [arrived], timeout: 10), .completed,
-                       "the pages read \"\(document.value as? String ?? "nothing")\"")
+        if XCTWaiter.wait(for: [arrived], timeout: 20) != .completed {
+            print("What the test saw on screen:\n\(app.debugDescription)")
+            XCTFail("the pages read \"\(document.value as? String ?? "nothing")\"")
+        }
 
         press(bold)
         wait(bold, "selected == true")
 
         press(app.buttons["edit"])
-        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 20))
         XCTAssertEqual(text("status-words"), "2 words, 11 characters")
     }
 
