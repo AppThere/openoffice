@@ -60,10 +60,26 @@ jobs:
           xcrun simctl spawn 'iPhone 16' defaults write com.apple.keyboard.ContinuousPath EnableContinuousPath -bool false || true
 
       - name: Drive the iPhone app on a simulator
+        # The slow Intel simulator sometimes fails to start the test runner at all ("Timed out
+        # waiting for AX loaded notification"). That one error gets a second try; a failing test
+        # never does.
         run: |
-          xcodebuild -project AppThereWriter.xcodeproj -scheme WriterTouch \
-            -destination 'platform=iOS Simulator,name=iPhone 16' \
-            -resultBundlePath build/WriterTouch.xcresult test CODE_SIGNING_ALLOWED=NO
+          dest='platform=iOS Simulator,name=iPhone 16'
+          mkdir -p build
+          xcodebuild -project AppThereWriter.xcodeproj -scheme WriterTouch -destination "$dest" \
+            build-for-testing CODE_SIGNING_ALLOWED=NO
+          for try in 1 2; do
+            set +e
+            xcodebuild -project AppThereWriter.xcodeproj -scheme WriterTouch -destination "$dest" \
+              -resultBundlePath "build/WriterTouch-$try.xcresult" test-without-building \
+              CODE_SIGNING_ALLOWED=NO 2>&1 | tee "build/test-$try.log"
+            status=${PIPESTATUS[0]}
+            set -e
+            [ "$status" -eq 0 ] && exit 0
+            grep -q "failed to initialize for UI testing" "build/test-$try.log" || exit "$status"
+            echo "::warning::The test runner didn't start on try $try; trying once more."
+          done
+          exit 1
       - name: Show what the keyboard sent, if the screen tests failed
         if: failure()
         # The test run shuts the simulator down; its log survives, so boot it again to read it.
@@ -80,4 +96,4 @@ jobs:
         if: always()
         with:
           name: WriterTouch-results
-          path: rust/apps/apple/build/WriterTouch.xcresult
+          path: rust/apps/apple/build/WriterTouch-*.xcresult
