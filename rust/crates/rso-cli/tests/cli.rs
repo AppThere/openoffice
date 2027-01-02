@@ -274,3 +274,45 @@ fn doc_and_out_are_for_writer_commands_only() {
     assert!(!ok);
     assert!(err.contains("Writer commands"), "{err}");
 }
+
+const SORT: &str = "test/testgui/data/bvt/sort.ods";
+
+#[test]
+fn info_describes_a_spreadsheet() {
+    let (ok, out, err) = rso(&["info", &repo_file(SORT)]);
+    assert!(ok, "{err}");
+    let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(v["media_type"], "application/vnd.oasis.opendocument.spreadsheet");
+    assert_eq!(v["sheets"][0]["name"], "Sheet1");
+    assert_eq!(v["sheets"][0]["used_range"], "A1:E10");
+    assert_eq!(v["counts"]["cells"], 46);
+}
+
+#[test]
+fn converts_a_spreadsheet_to_csv_html_and_ods() {
+    let d = scratch("sheets");
+    let csv = d.join("sort.csv");
+    let (ok, _, err) = rso(&["convert", &repo_file(SORT), csv.to_str().unwrap()]);
+    assert!(ok, "{err}");
+    // What AOO 4.1.17 writes with its default CSV options (comma, quote, UTF-8, as shown).
+    let csv = std::fs::read_to_string(csv).unwrap();
+    assert!(
+        csv.starts_with("10,FALSE,IBM,Monday,$200.00\n0,TRUE,,Thursday,$0.00\n"),
+        "{csv}"
+    );
+
+    let html = d.join("sort.html");
+    assert!(rso(&["convert", &repo_file(SORT), html.to_str().unwrap()]).0);
+    let html = std::fs::read_to_string(html).unwrap();
+    assert!(
+        html.contains("<h1>Sheet1</h1>") && html.contains("<td>OpenOffice</td>"),
+        "{html}"
+    );
+
+    let ods = d.join("copy.ods");
+    assert!(rso(&["convert", &repo_file(SORT), ods.to_str().unwrap()]).0);
+    let (ok, out, err) = rso(&["info", ods.to_str().unwrap()]);
+    assert!(ok, "{err}");
+    let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(v["counts"]["cells"], 46);
+}

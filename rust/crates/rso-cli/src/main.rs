@@ -18,7 +18,8 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Convert a document to odt, ott, txt, html, md or pdf, chosen by extension or --to.
+    /// Convert a document to odt, ott, txt, html, md or pdf, or a spreadsheet to ods, ots, csv
+    /// (its first sheet) or html, chosen by extension or --to.
     Convert {
         /// The document to read.
         input: PathBuf,
@@ -34,13 +35,14 @@ enum Command {
         #[arg(long)]
         outdir: Option<PathBuf>,
     },
-    /// Describe a document as JSON: metadata, counts, outline and styles.
+    /// Describe a document as JSON: metadata, counts, outline and styles, or for a spreadsheet
+    /// its sheets with their used areas.
     Info {
         input: PathBuf,
         /// Read it as this format whatever its extension.
         #[arg(long)]
         from: Option<String>,
-        /// Also include the plain text.
+        /// Also include the plain text (for a spreadsheet, each sheet as CSV).
         #[arg(long)]
         text: bool,
     },

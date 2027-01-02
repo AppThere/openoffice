@@ -1,3 +1,6 @@
 //! Calc formula parsing, compilation and the function library.
 //!
-//! An empty shell until its first ported test goes red (see `tests/ledger.toml`).
+//! So far: formula text between the API grammar and ODF's ([`odf`]).
+
+pub mod addins;
+pub mod odf;

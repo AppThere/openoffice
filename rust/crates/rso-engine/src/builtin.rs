@@ -1,11 +1,12 @@
 //! Commands that act on files rather than an open window: the version, and inspecting and
-//! converting Writer documents.
+//! converting documents.
 
 use std::path::Path;
 
 use serde_json::{Value, json};
 
 use crate::document::{self, Format};
+use crate::sheet;
 use crate::{CommandError, CommandSpec, ParamSpec, Registry};
 
 /// State for commands that run without a document open.
@@ -55,6 +56,10 @@ fn version_spec() -> CommandSpec<AppContext> {
 fn inspect(_: &mut AppContext, p: &Value) -> Result<Value, CommandError> {
     const ID: &str = "document.inspect";
     let path = p["path"].as_str().unwrap_or_default();
+    if sheet::input_format(Path::new(path), p["format"].as_str()).is_some() {
+        let doc = sheet::open(Path::new(path)).map_err(|e| failed(ID, e))?;
+        return Ok(sheet::inspect(&doc, p["text"].as_bool().unwrap_or(false)));
+    }
     let doc = document::open(Path::new(path), p["format"].as_str()).map_err(|e| failed(ID, e))?;
     Ok(document::inspect(&doc, p["text"].as_bool().unwrap_or(false)))
 }
@@ -77,7 +82,7 @@ fn inspect_spec() -> CommandSpec<AppContext> {
                 name: "format",
                 kind: "string",
                 required: false,
-                help: "Read it as this format (odt, ott, txt, html, md) whatever its extension.",
+                help: "Read it as this format (odt, ott, txt, html, md, ods, ots, sxc) whatever its extension.",
             },
             ParamSpec {
                 name: "text",
@@ -96,6 +101,11 @@ fn convert(_: &mut AppContext, p: &Value) -> Result<Value, CommandError> {
     const ID: &str = "document.convert";
     let input = p["input"].as_str().unwrap_or_default();
     let output = p["output"].as_str().unwrap_or_default();
+    if let Some(fmt) = sheet::input_format(Path::new(input), p["from"].as_str()) {
+        let (from, to) = sheet::convert(Path::new(input), Path::new(output), fmt, p["to"].as_str())
+            .map_err(|e| failed(ID, e))?;
+        return Ok(json!({ "input": input, "from": from.name(), "output": output, "to": to.name() }));
+    }
     let (from, to) = document::convert(
         Path::new(input),
         Path::new(output),

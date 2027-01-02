@@ -4,6 +4,9 @@
 pub mod xml;
 
 pub use xml::{XmlError, parse, write};
+pub mod ooo1;
+pub mod sheet;
+pub use sheet::{OdsDocument, OdsError};
 pub mod text;
 
 pub use text::{OdtDocument, OdtError};

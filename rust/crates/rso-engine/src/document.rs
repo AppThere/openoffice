@@ -72,12 +72,16 @@ impl Format {
 pub enum DocError {
     #[error("{path}: {source}")]
     Io { path: String, source: std::io::Error },
-    #[error("can't tell the format of `{0}`; name one of odt, ott, txt, html or md")]
+    #[error("can't tell the format of `{0}`; name one of odt, ott, txt, html, md, ods or ots")]
     UnknownFormat(String),
-    #[error("unknown format `{0}`; use one of odt, ott, txt, html, md or pdf")]
+    #[error(
+        "unknown format `{0}`; use one of odt, ott, txt, html, md or pdf, or for a spreadsheet ods, ots, csv or html"
+    )]
     BadFormat(String),
     #[error("{path}: {source}")]
     Odt { path: String, source: OdtError },
+    #[error("{path}: {source}")]
+    Ods { path: String, source: rso_odf::OdsError },
     #[error("{path}: {message}")]
     Save { path: String, message: String },
     #[error("{path}: the text isn't UTF-8")]
@@ -267,11 +271,10 @@ fn document_title(doc: &OdtDocument) -> Option<String> {
     (!t.trim().is_empty()).then_some(t)
 }
 
-/// What `rso info` and `inspect_document` report: metadata, counts and the outline.
-pub fn inspect(doc: &OdtDocument, with_text: bool) -> Value {
-    let text = &doc.text;
+/// The metadata in `meta.xml` as JSON: title, dates, statistics, keywords and user fields.
+pub fn meta_json(meta_doc: Option<&rso_model_core::XmlDocument>) -> serde_json::Map<String, Value> {
     let mut meta = serde_json::Map::new();
-    if let Some(m) = doc.meta()
+    if let Some(m) = meta_doc
         && let Some(om) = m.root.child("office:meta")
     {
         for e in om.elements() {
@@ -309,6 +312,13 @@ pub fn inspect(doc: &OdtDocument, with_text: bool) -> Value {
             }
         }
     }
+    meta
+}
+
+/// What `rso info` and `inspect_document` report: metadata, counts and the outline.
+pub fn inspect(doc: &OdtDocument, with_text: bool) -> Value {
+    let text = &doc.text;
+    let meta = meta_json(doc.meta().as_ref());
 
     let mut c = Counts::default();
     count_blocks(&text.body, &mut c);
