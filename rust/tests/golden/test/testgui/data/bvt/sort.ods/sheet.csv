@@ -1,0 +1,11 @@
+# sheet: Sheet1
+10,FALSE,IBM,Monday,$200.00
+0,TRUE,,Thursday,$0.00
+0,TRUE,OpenOffice,Tuesday,$400.00
+9999999,TRUE,Apache,Wednesday,$1.00
+-9999999,TRUE,Oracle,Saturday,$3.00
+-1.1,TRUE,Google,Sunday,$0.00
+0.1,FALSE,OpenOffice,Friday,"$10,000.00"
+12,FALSE,facebook ,,$123.00
+-1.1,TRUE,!yahoo,,-$10.00
+9999999,TRUE,IBM,,$9.00

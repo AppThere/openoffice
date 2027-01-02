@@ -1,0 +1,3 @@
+# sheet: Sheet1
+TestID,StarBasic Clng,Expected,TestOK
+&HFFFFFFFF,#VALUE!,-1,#VALUE!

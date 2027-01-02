@@ -11,6 +11,7 @@ pub mod document;
 pub mod props;
 pub mod runs;
 pub mod sheet;
+pub mod stringutil;
 
 pub use address::{CellAddr, MAX_COL, MAX_ROW, Range, column_name};
 pub use cell::{Cell, CellValue};

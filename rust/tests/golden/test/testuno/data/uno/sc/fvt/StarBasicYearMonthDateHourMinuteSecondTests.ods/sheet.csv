@@ -1,0 +1,7 @@
+# sheet: Sheet1
+,Calc formula,,,,,,Basic runtime,,,,,,
+TestID,Year,Month,Day,Hour,Minute,Second,Year,Month,Day,Hour,Minute,Second,TestOK
+08/15/999 00:01:02,999,8,20,0,1,2,#VALUE!,#VALUE!,#VALUE!,#VALUE!,#VALUE!,#VALUE!,#VALUE!
+12/26/1899 20:36:07,1899,12,26,20,36,7,#VALUE!,#VALUE!,#VALUE!,#VALUE!,#VALUE!,#VALUE!,#VALUE!
+01/02/1900 03:23:53,1900,1,2,3,23,53,#VALUE!,#VALUE!,#VALUE!,#VALUE!,#VALUE!,#VALUE!,#VALUE!
+03/22/2001 15:02:51,2001,3,22,15,2,51,#VALUE!,#VALUE!,#VALUE!,#VALUE!,#VALUE!,#VALUE!,#VALUE!

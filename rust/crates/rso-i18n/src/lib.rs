@@ -1,3 +1,8 @@
 //! Locale data, collation, segmentation, calendars and number formatting glue over ICU4X.
 //!
-//! An empty shell until its first ported test goes red (see `tests/ledger.toml`).
+//! So far: AOO's locale data ([`localedata`]), native digits ([`natnum`]) and the calendar
+//! arithmetic that number formats need ([`calendar`]).
+
+pub mod calendar;
+pub mod localedata;
+pub mod natnum;

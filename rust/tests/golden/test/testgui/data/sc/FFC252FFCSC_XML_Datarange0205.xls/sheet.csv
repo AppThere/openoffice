@@ -1,0 +1,18 @@
+# sheet: Sheet1
+,,,,,,,
+,,,,,,,
+,,,,,,,
+,,,,,,,
+,,,,5,8,45,45
+,,,,54,56,23,345
+,,,,34,768,5,66
+,,,,45,46,4,787
+,,,,,,,
+,,,,,,,
+,,,,,,,
+,,,,,,,
+,,,,,,,
+,,,,,,,
+Testcase_ID,FFC252FFCSC_XML_Datarange0205(Doesn't ignore blank - Integer),,,,,,
+Sub-Function,FFC\FFC with MS office\FFC with MS Excel 2003 XML\Data range\Data validation\Use Blank,,,,,,
+TestPoint,Doesn't ignore blank - Integer,,,,,,

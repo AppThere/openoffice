@@ -29,7 +29,11 @@ pub fn open_sample(rel: &str) -> OdsDocument {
 
 /// `XCell::setValue`.
 pub fn set_value(s: &mut Sheet, a: CellAddr, v: f64) {
-    s.cell_mut(a).set_number(v, &rso_numfmt::general(v));
+    let text = rso_numfmt::formatter::Formatter::new()
+        .general(rso_numfmt::formatter::LANGUAGE_ENGLISH_US)
+        .output(v)
+        .text;
+    s.cell_mut(a).set_number(v, &text);
 }
 
 /// `XCell::getValue`: the number behind the cell, 0 for text and empty cells.

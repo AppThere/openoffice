@@ -9,19 +9,19 @@ repository.workspace = true
 
 [package.metadata.rso]
 layer = 2
-ported-from = ["main/sw/source/filter/ascii", "main/sw/source/filter/html", "main/sc/source/filter/csv", "main/sw/source/filter/rtf"]
+ported-from = ["main/sw/source/filter/ascii", "main/sw/source/filter/html", "main/sc/source/filter/csv", "main/sw/source/filter/rtf", "main/sc/source/ui/docshell/docsh.cxx"]
+same-layer = ["rso-odf"]
 
 [dependencies]
 rso-model-text.workspace = true
 rso-model-core.workspace = true
 rso-model-sheet.workspace = true
-rso-numfmt.workspace = true
+rso-odf.workspace = true
 csv.workspace = true
 pulldown-cmark.workspace = true
 encoding_rs.workspace = true
 
 [dev-dependencies]
-rso-odf.workspace = true
 toml.workspace = true
 
 [lints]

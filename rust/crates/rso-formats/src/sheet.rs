@@ -1,30 +1,32 @@
-//! Spreadsheets as CSV and HTML: one sheet as comma-separated values (sc `ScImportExport::Doc2Text`
-//! with AOO's default options) and every sheet as an HTML table (sc `ScHTMLExport`, simplified).
+//! Spreadsheets as CSV and HTML: one sheet as comma-separated values (sc
+//! `ScDocShell::AsciiSave` with the options `44,34,76,1,,0,false,true,true`: comma, double
+//! quote, UTF-8, cell contents as shown) and every sheet as an HTML table (sc `ScHTMLExport`,
+//! simplified). Cells show what Calc shows, through their number formats.
 
 use rso_model_sheet::{Cell, CellAddr, CellValue, Sheet, SpreadsheetDocument};
-
-/// What a cell shows. The stored text when the file has one, which is the formatted value
-/// Calc wrote; otherwise the number in the General format.
-pub fn display_text(cell: &Cell) -> String {
-    let text = cell.text();
-    if !text.is_empty() {
-        return text;
-    }
-    match cell.value() {
-        CellValue::Text(t) => t,
-        CellValue::Bool(b) => if b { "TRUE" } else { "FALSE" }.to_string(),
-        v => v.number().map(rso_numfmt::general).unwrap_or_default(),
-    }
-}
+use rso_odf::numfmt::CellFormats;
 
 fn is_numeric(cell: &Cell) -> bool {
     !matches!(cell.value(), CellValue::Text(_) | CellValue::Empty)
 }
 
+/// Whether a cell counts toward the used area: it has a value, a formula, text or a note.
+/// Drawing objects anchored to a cell don't count.
+fn has_content(cell: &Cell) -> bool {
+    cell.formula().is_some()
+        || cell.value() != CellValue::Empty
+        || !cell.text().is_empty()
+        || cell.annotation.is_some()
+}
+
 /// The cells from A1 to the last cell with content, row by row: `grid[row][col]`. Like
 /// `ScDocument::GetCellArea`, merges don't widen the area; covered cells with content count.
 fn grid(sheet: &Sheet) -> Vec<Vec<Option<&Cell>>> {
-    let cells = sheet.cells();
+    let cells: Vec<_> = sheet
+        .cells()
+        .into_iter()
+        .filter(|(_, c)| has_content(c))
+        .collect();
     let Some(rows) = cells.iter().map(|(a, _)| a.row as usize + 1).max() else {
         return Vec::new();
     };
@@ -37,8 +39,8 @@ fn grid(sheet: &Sheet) -> Vec<Vec<Option<&Cell>>> {
 }
 
 fn csv_field(s: &str, out: &mut String) {
-    // AOO quotes a field only when it holds the separator, the quote or a line break.
-    if s.contains([',', '"', '\n', '\r']) {
+    // AOO quotes a field only when it holds the separator, the quote or a line feed.
+    if s.contains([',', '"', '\n']) {
         out.push('"');
         out.push_str(&s.replace('"', "\"\""));
         out.push('"');
@@ -47,11 +49,12 @@ fn csv_field(s: &str, out: &mut String) {
     }
 }
 
-/// One sheet as CSV: comma separated, text quoted where it must be, lines ending in `\n`,
-/// covering the sheet's used area from A1.
-pub fn to_csv(sheet: &Sheet) -> String {
+/// One sheet of `doc` as CSV: comma separated, fields quoted where they must be, lines ending
+/// in `\n`, covering the sheet's used area from A1.
+pub fn to_csv(doc: &SpreadsheetDocument, sheet: &Sheet) -> String {
+    let mut formats = CellFormats::new(doc);
     let mut out = String::new();
-    for row in grid(sheet) {
+    for (r, row) in grid(sheet).into_iter().enumerate() {
         for (i, cell) in row.iter().enumerate() {
             if i > 0 {
                 out.push(',');
@@ -59,7 +62,8 @@ pub fn to_csv(sheet: &Sheet) -> String {
             if let Some(cell) = cell
                 && !cell.covered
             {
-                csv_field(&display_text(cell), &mut out);
+                let a = CellAddr::new(i as u32, r as u32);
+                csv_field(&formats.display_text(sheet, a, cell), &mut out);
             }
         }
         out.push('\n');
@@ -82,6 +86,7 @@ fn escape(s: &str, out: &mut String) {
 
 /// Every visible sheet as a heading and a table, merged cells as spans.
 pub fn to_html(doc: &SpreadsheetDocument, title: &str) -> String {
+    let mut formats = CellFormats::new(doc);
     let mut out = String::new();
     out.push_str("<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"utf-8\">\n<title>");
     escape(title, &mut out);
@@ -117,7 +122,8 @@ pub fn to_html(doc: &SpreadsheetDocument, title: &str) -> String {
                 }
                 out.push('>');
                 if let Some(cell) = cell {
-                    escape(&display_text(cell), &mut out);
+                    let a = CellAddr::new(c as u32, r as u32);
+                    escape(&formats.display_text(sheet, a, cell), &mut out);
                 }
                 out.push_str("</td>");
             }
@@ -147,6 +153,10 @@ mod tests {
         s.cell_mut(CellAddr::new(2, 0)).set_string("say \"hi\"");
         s.cell_mut(CellAddr::new(0, 1)).set_number(1.5, "1.50");
         s.cell_mut(CellAddr::new(2, 2)).set_number(0.1, "");
-        assert_eq!(to_csv(&s), "plain,\"a, b\",\"say \"\"hi\"\"\"\n1.50,,\n,,0.1\n");
+        let doc = SpreadsheetDocument::default();
+        assert_eq!(
+            to_csv(&doc, &s),
+            "plain,\"a, b\",\"say \"\"hi\"\"\"\n1.5,,\n,,0.1\n"
+        );
     }
 }
