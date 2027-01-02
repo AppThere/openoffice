@@ -51,10 +51,18 @@ final class PagesView: UIView, UITextInput {
 
     override var canBecomeFirstResponder: Bool { editing }
 
+    @discardableResult
     override func becomeFirstResponder() -> Bool {
         let became = super.becomeFirstResponder()
         Self.log.notice("becomeFirstResponder: \(became), document \(self.document != nil)")
         return became
+    }
+
+    @discardableResult
+    override func resignFirstResponder() -> Bool {
+        let resigned = super.resignFirstResponder()
+        Self.log.notice("resignFirstResponder: \(resigned)")
+        return resigned
     }
     override var inputAccessoryView: UIView? { accessory }
 
@@ -142,6 +150,7 @@ final class PagesView: UIView, UITextInput {
     }
 
     func deleteBackward() {
+        Self.log.notice("deleteBackward")
         handle(document?.key(key: KeyEvent(name: "Backspace", ctrl: false, shift: false, alt: false)))
     }
 

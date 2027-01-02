@@ -54,8 +54,11 @@ jobs:
             -resultBundlePath build/WriterTouch.xcresult test CODE_SIGNING_ALLOWED=NO
       - name: Show what the keyboard sent, if the screen tests failed
         if: failure()
+        # The test run shuts the simulator down; its log survives, so boot it again to read it.
         run: |
-          xcrun simctl spawn 'iPhone 16' log show --last 30m --style compact \
+          xcrun simctl boot 'iPhone 16' || true
+          xcrun simctl bootstatus 'iPhone 16' || true
+          xcrun simctl spawn 'iPhone 16' log show --last 60m --style compact \
             --predicate 'subsystem == "org.appthere.rso.writer"' || true
       - name: Build for iPhone and iPad devices
         # Built even when a screen test fails, so one run reports both.
