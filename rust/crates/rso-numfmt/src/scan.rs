@@ -5,6 +5,10 @@
 //! rewrites the symbols for output, as `ScanFormat` does. Positions count characters; an error
 //! is reported as a non-zero position, and, as in AOO, an error found at position 0 passes.
 
+// Several `if` chains keep AOO's branches, including ones that do the same thing, so they
+// read against the C++.
+#![allow(clippy::if_same_then_else)]
+
 use crate::keywords::*;
 use crate::types::*;
 use rso_i18n::localedata::LocaleData;
@@ -57,14 +61,8 @@ fn starts_with(hay: &[char], needle: &str) -> bool {
     if needle.is_empty() {
         return false; // String::Search of an empty string finds nothing
     }
-    let mut i = 0;
-    for c in needle.chars() {
-        if hay.get(i) != Some(&c) {
-            return false;
-        }
-        i += 1;
-    }
-    true
+    let needle: Vec<char> = needle.chars().collect();
+    hay.starts_with(&needle)
 }
 
 fn find_from(hay: &[char], needle: &[char], from: usize) -> Option<usize> {
@@ -231,7 +229,6 @@ impl<'a> Scanner<'a> {
         self.strs.get(i).map(String::as_str).unwrap_or("")
     }
 
-
     fn c0(&self, i: usize) -> char {
         first(self.s(i))
     }
@@ -244,10 +241,10 @@ impl<'a> Scanner<'a> {
         let mut i = (0..10)
             .find(|&i| up == self.kw.get(NF_KEY_FIRSTCOLOR + i as i16))
             .unwrap_or(10);
-        if i >= 10 {
-            if let Some(j) = ENGLISH_COLORS.iter().position(|c| *c == up) {
-                i = j;
-            }
+        if i >= 10
+            && let Some(j) = ENGLISH_COLORS.iter().position(|c| *c == up)
+        {
+            i = j;
         }
         if i >= 10 {
             let color_word = self.kw.get(NF_KEY_COLOR);
@@ -258,7 +255,11 @@ impl<'a> Scanner<'a> {
                 .zip(color_word.chars())
                 .take_while(|(a, b)| **a == *b)
                 .count();
-            let n_pos = if m == upc.len() && m == clen(color_word) { usize::MAX } else { m };
+            let n_pos = if m == upc.len() && m == clen(color_word) {
+                usize::MAX
+            } else {
+                m
+            };
             if n_pos > 0 && n_pos != usize::MAX {
                 let rest: String = s.chars().skip(n_pos).collect();
                 *s = format!("{}{}", color_word, rest.trim_matches(' '));
@@ -354,8 +355,8 @@ impl<'a> Scanner<'a> {
                         }
                     }
                     match c {
-                        '#' | '0' | '?' | '%' | '@' | '[' | ']' | ',' | '.' | '/' | '\'' | ' '
-                        | ':' | '-' => {
+                        '#' | '0' | '?' | '%' | '@' | '[' | ']' | ',' | '.' | '/' | '\'' | ' ' | ':'
+                        | '-' => {
                             ty = SYM_DEL;
                             sym.push(c);
                             st = St::Stop;
@@ -414,9 +415,7 @@ impl<'a> Scanner<'a> {
                                     } else {
                                         ty = tmp;
                                         let n = clen(self.kw.get(ty));
-                                        *sym = s[*pos - 1..(*pos - 1 + n).min(s.len())]
-                                            .iter()
-                                            .collect();
+                                        *sym = s[*pos - 1..(*pos - 1 + n).min(s.len())].iter().collect();
                                         if ty == NF_KEY_E || self.kw.is_ambiguous_e(ty) {
                                             let next = at(*pos);
                                             match next {
@@ -615,9 +614,7 @@ impl<'a> Scanner<'a> {
         let mut res = ' ';
         if i + 1 < self.anz {
             let mut i = i + 1;
-            while i + 1 < self.anz
-                && matches!(self.types[i], SYM_EMPTY | SYM_STRING | SYM_STAR | SYM_BLANK)
-            {
+            while i + 1 < self.anz && matches!(self.types[i], SYM_EMPTY | SYM_STRING | SYM_STAR | SYM_BLANK) {
                 i += 1;
             }
             if let Some(c) = self.strs[i].chars().next() {
@@ -651,8 +648,7 @@ impl<'a> Scanner<'a> {
 
     fn is_100sec_zero(&self, i: usize, had_dec_sep: bool) -> bool {
         let pre = self.previous_keyword(i);
-        (pre == NF_KEY_S || pre == NF_KEY_SS)
-            && (had_dec_sep || (i > 0 && self.types[i - 1] == SYM_STRING))
+        (pre == NF_KEY_S || pre == NF_KEY_SS) && (had_dec_sep || (i > 0 && self.types[i - 1] == SYM_STRING))
     }
 
     /// `ScanType`.
@@ -663,9 +659,8 @@ impl<'a> Scanner<'a> {
         let mut have_general = false;
         self.skip_strings(&mut i, &mut pos);
         while i < self.anz {
-            let new_type;
-            if self.types[i] > 0 {
-                new_type = match self.types[i] {
+            let new_type = if self.types[i] > 0 {
+                match self.types[i] {
                     NF_KEY_E => NUMBERFORMAT_SCIENTIFIC,
                     NF_KEY_AMPM | NF_KEY_AP | NF_KEY_H | NF_KEY_HH | NF_KEY_S | NF_KEY_SS => {
                         NUMBERFORMAT_TIME
@@ -686,21 +681,19 @@ impl<'a> Scanner<'a> {
                             NUMBERFORMAT_DATE
                         }
                     }
-                    NF_KEY_MMM | NF_KEY_MMMM | NF_KEY_MMMMM | NF_KEY_Q | NF_KEY_QQ | NF_KEY_D
-                    | NF_KEY_DD | NF_KEY_DDD | NF_KEY_DDDD | NF_KEY_YY | NF_KEY_YYYY | NF_KEY_NN
-                    | NF_KEY_NNN | NF_KEY_NNNN | NF_KEY_WW | NF_KEY_AAA | NF_KEY_AAAA | NF_KEY_EC
-                    | NF_KEY_EEC | NF_KEY_G | NF_KEY_GG | NF_KEY_GGG | NF_KEY_R | NF_KEY_RR => {
-                        NUMBERFORMAT_DATE
-                    }
+                    NF_KEY_MMM | NF_KEY_MMMM | NF_KEY_MMMMM | NF_KEY_Q | NF_KEY_QQ | NF_KEY_D | NF_KEY_DD
+                    | NF_KEY_DDD | NF_KEY_DDDD | NF_KEY_YY | NF_KEY_YYYY | NF_KEY_NN | NF_KEY_NNN
+                    | NF_KEY_NNNN | NF_KEY_WW | NF_KEY_AAA | NF_KEY_AAAA | NF_KEY_EC | NF_KEY_EEC
+                    | NF_KEY_G | NF_KEY_GG | NF_KEY_GGG | NF_KEY_R | NF_KEY_RR => NUMBERFORMAT_DATE,
                     NF_KEY_CCC => NUMBERFORMAT_CURRENCY,
                     NF_KEY_GENERAL => {
                         have_general = true;
                         NUMBERFORMAT_NUMBER
                     }
                     _ => NUMBERFORMAT_UNDEFINED,
-                };
+                }
             } else {
-                new_type = match self.c0(i) {
+                match self.c0(i) {
                     '#' | '?' => NUMBERFORMAT_NUMBER,
                     '0' => {
                         if self.scanned_type & NUMBERFORMAT_TIME == NUMBERFORMAT_TIME {
@@ -717,13 +710,10 @@ impl<'a> Scanner<'a> {
                     '%' => NUMBERFORMAT_PERCENT,
                     '/' => NUMBERFORMAT_FRACTION,
                     '[' => {
-                        if i + 1 < self.anz && self.types[i + 1] == SYM_STRING && self.c0(i + 1) == '$'
-                        {
+                        if i + 1 < self.anz && self.types[i + 1] == SYM_STRING && self.c0(i + 1) == '$' {
                             match_bracket = true;
                             NUMBERFORMAT_CURRENCY
-                        } else if i + 1 < self.anz
-                            && self.types[i + 1] == SYM_STRING
-                            && self.c0(i + 1) == '~'
+                        } else if i + 1 < self.anz && self.types[i + 1] == SYM_STRING && self.c0(i + 1) == '~'
                         {
                             match_bracket = true;
                             NUMBERFORMAT_DATE
@@ -746,8 +736,8 @@ impl<'a> Scanner<'a> {
                         }
                         NUMBERFORMAT_UNDEFINED
                     }
-                };
-            }
+                }
+            };
             if self.scanned_type == NUMBERFORMAT_UNDEFINED {
                 self.scanned_type = new_type;
             } else if self.scanned_type == NUMBERFORMAT_TEXT || new_type == NUMBERFORMAT_TEXT {
@@ -954,8 +944,7 @@ impl<'a> Scanner<'a> {
                         self.types[i] = SYM_STRING;
                     }
                     let ti = self.types[i];
-                    if ti == SYM_BLANK || ti == SYM_STAR || ti == NF_KEY_CCC || ti == NF_KEY_GENERAL
-                    {
+                    if ti == SYM_BLANK || ti == SYM_STAR || ti == NF_KEY_CCC || ti == NF_KEY_GENERAL {
                         if ti == NF_KEY_GENERAL {
                             self.n_thousand = FLAG_STANDARD_IN_FORMAT;
                         }
@@ -1220,8 +1209,7 @@ impl<'a> Scanner<'a> {
                             '/' => {
                                 if self.scanned_type == NUMBERFORMAT_FRACTION {
                                     if i == 0
-                                        || (self.types[i - 1] != SYM_DIGIT
-                                            && self.types[i - 1] != SYM_EMPTY)
+                                        || (self.types[i - 1] != SYM_DIGIT && self.types[i - 1] != SYM_EMPTY)
                                     {
                                         return if pos != 0 { pos } else { 1 };
                                     } else if !self.frac || (self.dec_sep_seen && counter > 0) {
@@ -1283,8 +1271,7 @@ impl<'a> Scanner<'a> {
                                         }
                                         i += 1;
                                     }
-                                    if !self.strs[r].is_empty() && i < self.anz && self.c0(i) == ']'
-                                    {
+                                    if !self.strs[r].is_empty() && i < self.anz && self.c0(i) == ']' {
                                         self.types[i] = SYM_CURRDEL;
                                         pos += clen(&self.strs[i]);
                                         i += 1;
@@ -1406,12 +1393,11 @@ impl<'a> Scanner<'a> {
                                 }
                             }
                         }
-                        NF_KEY_THAI_T | NF_KEY_M | NF_KEY_MM | NF_KEY_MMM | NF_KEY_MMMM
-                        | NF_KEY_MMMMM | NF_KEY_Q | NF_KEY_QQ | NF_KEY_D | NF_KEY_DD
-                        | NF_KEY_DDD | NF_KEY_DDDD | NF_KEY_YY | NF_KEY_YYYY | NF_KEY_NN
-                        | NF_KEY_NNN | NF_KEY_NNNN | NF_KEY_WW | NF_KEY_AAA | NF_KEY_AAAA
-                        | NF_KEY_EC | NF_KEY_EEC | NF_KEY_G | NF_KEY_GG | NF_KEY_GGG | NF_KEY_R
-                        | NF_KEY_RR => {
+                        NF_KEY_THAI_T | NF_KEY_M | NF_KEY_MM | NF_KEY_MMM | NF_KEY_MMMM | NF_KEY_MMMMM
+                        | NF_KEY_Q | NF_KEY_QQ | NF_KEY_D | NF_KEY_DD | NF_KEY_DDD | NF_KEY_DDDD
+                        | NF_KEY_YY | NF_KEY_YYYY | NF_KEY_NN | NF_KEY_NNN | NF_KEY_NNNN | NF_KEY_WW
+                        | NF_KEY_AAA | NF_KEY_AAAA | NF_KEY_EC | NF_KEY_EEC | NF_KEY_G | NF_KEY_GG
+                        | NF_KEY_GGG | NF_KEY_R | NF_KEY_RR => {
                             if self.types[i] == NF_KEY_THAI_T {
                                 thai_t = true;
                             }
@@ -1502,8 +1488,8 @@ impl<'a> Scanner<'a> {
                             pos += clen(&self.strs[i]);
                             i += 1;
                         }
-                        NF_KEY_THAI_T | NF_KEY_MI | NF_KEY_MMI | NF_KEY_H | NF_KEY_HH
-                        | NF_KEY_S | NF_KEY_SS => {
+                        NF_KEY_THAI_T | NF_KEY_MI | NF_KEY_MMI | NF_KEY_H | NF_KEY_HH | NF_KEY_S
+                        | NF_KEY_SS => {
                             if self.types[i] == NF_KEY_THAI_T {
                                 thai_t = true;
                             }
@@ -1595,12 +1581,11 @@ impl<'a> Scanner<'a> {
                             pos += clen(&self.strs[i]);
                             i += 1;
                         }
-                        NF_KEY_M | NF_KEY_MM | NF_KEY_MMM | NF_KEY_MMMM | NF_KEY_MMMMM
-                        | NF_KEY_Q | NF_KEY_QQ | NF_KEY_D | NF_KEY_DD | NF_KEY_DDD
-                        | NF_KEY_DDDD | NF_KEY_YY | NF_KEY_YYYY | NF_KEY_NN | NF_KEY_NNN
-                        | NF_KEY_NNNN | NF_KEY_WW | NF_KEY_AAA | NF_KEY_AAAA | NF_KEY_EC
-                        | NF_KEY_EEC | NF_KEY_G | NF_KEY_GG | NF_KEY_GGG | NF_KEY_R
-                        | NF_KEY_RR => {
+                        NF_KEY_M | NF_KEY_MM | NF_KEY_MMM | NF_KEY_MMMM | NF_KEY_MMMMM | NF_KEY_Q
+                        | NF_KEY_QQ | NF_KEY_D | NF_KEY_DD | NF_KEY_DDD | NF_KEY_DDDD | NF_KEY_YY
+                        | NF_KEY_YYYY | NF_KEY_NN | NF_KEY_NNN | NF_KEY_NNNN | NF_KEY_WW | NF_KEY_AAA
+                        | NF_KEY_AAAA | NF_KEY_EC | NF_KEY_EEC | NF_KEY_G | NF_KEY_GG | NF_KEY_GGG
+                        | NF_KEY_R | NF_KEY_RR => {
                             time_part = false;
                             self.strs[i] = self.kw.get(self.types[i]).to_string();
                             pos += clen(&self.strs[i]);
@@ -1630,9 +1615,7 @@ impl<'a> Scanner<'a> {
             && (self.cnt_pre + self.cnt_post == 0 || self.cnt_exp == 0)
         {
             return pos;
-        } else if self.scanned_type == NUMBERFORMAT_FRACTION
-            && (self.cnt_exp > 8 || self.cnt_exp == 0)
-        {
+        } else if self.scanned_type == NUMBERFORMAT_FRACTION && (self.cnt_exp > 8 || self.cnt_exp == 0) {
             return pos;
         }
         if thai_t && self.natnum == 0 {
@@ -1664,8 +1647,7 @@ impl<'a> Scanner<'a> {
                                             || (c == ' ' && equals_char(&self.thou_sep, NBSP)))
                                     {
                                         code.push_str(&si);
-                                    } else if (st & NUMBERFORMAT_DATE) != 0
-                                        && equals_char(&self.date_sep, c)
+                                    } else if (st & NUMBERFORMAT_DATE) != 0 && equals_char(&self.date_sep, c)
                                     {
                                         code.push_str(&si);
                                     } else if (st & NUMBERFORMAT_TIME) != 0
@@ -1684,12 +1666,10 @@ impl<'a> Scanner<'a> {
                         } else {
                             code.push_str(&si);
                         }
-                        if remove_quotes(&mut self.strs[i]) > 0
-                            && self.scanned_type == NUMBERFORMAT_CURRENCY
+                        if remove_quotes(&mut self.strs[i]) > 0 && self.scanned_type == NUMBERFORMAT_CURRENCY
                         {
-                            let tmp = upper_chars(
-                                &self.strs[ipos].chars().skip(arr_pos).collect::<Vec<char>>(),
-                            );
+                            let tmp =
+                                upper_chars(&self.strs[ipos].chars().skip(arr_pos).collect::<Vec<char>>());
                             if let Some(cpos) = find_from(&tmp, &old_cur, 0) {
                                 replace_chars(
                                     &mut self.strs[ipos],
@@ -1721,9 +1701,7 @@ impl<'a> Scanner<'a> {
                         i -= 1;
                     }
                     if self.scanned_type == NUMBERFORMAT_CURRENCY && string_pos < clen(code) {
-                        let tmp = upper_chars(
-                            &self.strs[ipos].chars().skip(arr_pos).collect::<Vec<char>>(),
-                        );
+                        let tmp = upper_chars(&self.strs[ipos].chars().skip(arr_pos).collect::<Vec<char>>());
                         if let Some(cpos) = find_from(&tmp, &old_cur, 0) {
                             replace_chars(
                                 &mut self.strs[ipos],
@@ -1821,7 +1799,12 @@ pub(crate) struct DigitGroupingIterator<'g> {
 
 impl<'g> DigitGroupingIterator<'g> {
     pub(crate) fn new(groupings: &'g [i32]) -> Self {
-        let mut it = DigitGroupingIterator { groupings, group: 0, digits: 3, next_pos: 0 };
+        let mut it = DigitGroupingIterator {
+            groupings,
+            group: 0,
+            digits: 3,
+            next_pos: 0,
+        };
         it.set_digits();
         it
     }
@@ -1829,7 +1812,10 @@ impl<'g> DigitGroupingIterator<'g> {
         self.group >= self.groupings.len()
     }
     fn grouping(&self) -> i32 {
-        self.groupings.get(self.group).map(|&n| n.clamp(0, 0xFFFF)).unwrap_or(0)
+        self.groupings
+            .get(self.group)
+            .map(|&n| n.clamp(0, 0xFFFF))
+            .unwrap_or(0)
     }
     fn set_pos(&mut self) {
         if self.next_pos <= i32::MAX - self.digits {

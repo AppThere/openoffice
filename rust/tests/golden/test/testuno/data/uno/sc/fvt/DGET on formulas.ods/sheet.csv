@@ -1,0 +1,16 @@
+# sheet: Sheet1
+TestID,DGET,TestOK,,,,,,,,,,,
+F10,Monday,TRUE,,,,,,,,,,,
+F11,Tuesday,TRUE,,,,,,,,,,,
+F12,Wednesday,TRUE,,,,,,,,,,,
+F13,123,TRUE,,,,,,,,,,,
+F14,1234,TRUE,,,,,,,,,,,
+F15,12345,TRUE,,,,,,,,,,,
+,,,,,,,,,,,,,
+,,,,NUMBER,ORIGINAL,FORMULA,,NUMBER,NUMBER,NUMBER,NUMBER,NUMBER,NUMBER
+,,,,1,Monday,Monday,,1,2,3,4,5,6
+,,,,2,Tuesday,Tuesday,,,,,,,
+,,,,3,Wednesday,Wednesday,,,,,,,
+,,,,4,123,123,,,,,,,
+,,,,5,1234,1234,,,,,,,
+,,,,6,12345,12345,,,,,,,

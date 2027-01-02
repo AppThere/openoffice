@@ -23,7 +23,11 @@ pub struct Date {
 impl Date {
     /// The era index (0 = BC, 1 = AD) and the year within the era.
     pub fn era_year(&self) -> (usize, i64) {
-        if self.year <= 0 { (0, 1 - self.year) } else { (1, self.year) }
+        if self.year <= 0 {
+            (0, 1 - self.year)
+        } else {
+            (1, self.year)
+        }
     }
 }
 
@@ -66,8 +70,7 @@ fn jdn_gregorian(year: i64, month: u32, day: u32) -> i64 {
     let a = (14 - i64::from(month)) / 12;
     let y = year + 4800 - a;
     let m = i64::from(month) + 12 * a - 3;
-    i64::from(day) + (153 * m + 2) / 5 + 365 * y + y.div_euclid(4) - y.div_euclid(100)
-        + y.div_euclid(400)
+    i64::from(day) + (153 * m + 2) / 5 + 365 * y + y.div_euclid(4) - y.div_euclid(100) + y.div_euclid(400)
         - 32045
 }
 
@@ -200,14 +203,42 @@ struct Era {
 }
 
 const GENGOU_ERAS: &[Era] = &[
-    Era { year: 1868, month: 1, day: 1 },
-    Era { year: 1912, month: 7, day: 30 },
-    Era { year: 1926, month: 12, day: 25 },
-    Era { year: 1989, month: 1, day: 8 },
-    Era { year: 2019, month: 5, day: 1 },
+    Era {
+        year: 1868,
+        month: 1,
+        day: 1,
+    },
+    Era {
+        year: 1912,
+        month: 7,
+        day: 30,
+    },
+    Era {
+        year: 1926,
+        month: 12,
+        day: 25,
+    },
+    Era {
+        year: 1989,
+        month: 1,
+        day: 8,
+    },
+    Era {
+        year: 2019,
+        month: 5,
+        day: 1,
+    },
 ];
-const ROC_ERAS: &[Era] = &[Era { year: 1912, month: 1, day: 1 }];
-const BUDDHIST_ERAS: &[Era] = &[Era { year: -542, month: 1, day: 1 }];
+const ROC_ERAS: &[Era] = &[Era {
+    year: 1912,
+    month: 1,
+    day: 1,
+}];
+const BUDDHIST_ERAS: &[Era] = &[Era {
+    year: -542,
+    month: 1,
+    day: 1,
+}];
 
 fn era_table(id: &str) -> Option<&'static [Era]> {
     match id {
@@ -272,11 +303,16 @@ fn eras_from_gregorian(f: &mut Fields, eras: &[Era]) {
         e += 1;
     }
     f.era = e as i16;
-    f.year = if e == 0 { eras[0].year.wrapping_sub(y) } else { y.wrapping_sub(eras[e - 1].year).wrapping_add(1) };
+    f.year = if e == 0 {
+        eras[0].year.wrapping_sub(y)
+    } else {
+        y.wrapping_sub(eras[e - 1].year).wrapping_add(1)
+    };
 }
 
 // Calendar_hijri.
-const RAD_PER_DEG: f64 = 0.017_453_292_519_943_295_77;
+// AOO writes 0.01745329251994329577; an f64 keeps what it can.
+const RAD_PER_DEG: f64 = 0.017_453_292_519_943_295;
 const SYN_PERIOD: f64 = 29.530_588_68;
 const JD1900: f64 = 2_415_020.759_33;
 const SYN_REF: i32 = 1252;
@@ -315,7 +351,11 @@ fn hijri_julian_day(day: i32, month: i32, year: i32) -> f64 {
     if year == 1582 && month == 10 && day > 4 && day < 15 {
         return -1.0;
     }
-    let (jy, jm) = if month > 2 { (f64::from(year), f64::from(month + 1)) } else { (f64::from(year - 1), f64::from(month + 13)) };
+    let (jy, jm) = if month > 2 {
+        (f64::from(year), f64::from(month + 1))
+    } else {
+        (f64::from(year - 1), f64::from(month + 13))
+    };
     let mut intgr = ((365.25 * jy) as i32)
         .wrapping_add((30.6001 * jm) as i32)
         .wrapping_add(day)
@@ -386,7 +426,9 @@ fn hebrew_elapsed_days(year: i32) -> i32 {
         .wrapping_add(12i32.wrapping_mul(months))
         .wrapping_add(793i32.wrapping_mul(months / 1080))
         .wrapping_add(parts / 1080);
-    let conj_day = 1i32.wrapping_add(29i32.wrapping_mul(months)).wrapping_add(hours / 24);
+    let conj_day = 1i32
+        .wrapping_add(29i32.wrapping_mul(months))
+        .wrapping_add(hours / 24);
     let conj_parts = 1080i32.wrapping_mul(hours % 24).wrapping_add(parts % 1080);
     let alt = if conj_parts >= 19440
         || (conj_day % 7 == 2 && conj_parts >= 9924 && !hebrew_leap_year(year))
@@ -396,7 +438,11 @@ fn hebrew_elapsed_days(year: i32) -> i32 {
     } else {
         conj_day
     };
-    if alt % 7 == 0 || alt % 7 == 3 || alt % 7 == 5 { alt.wrapping_add(1) } else { alt }
+    if alt % 7 == 0 || alt % 7 == 3 || alt % 7 == 5 {
+        alt.wrapping_add(1)
+    } else {
+        alt
+    }
 }
 
 fn days_in_hebrew_year(year: i32) -> i32 {
@@ -435,7 +481,8 @@ fn hebrew_to_absolute(month: i32, day: i32, year: i32) -> i32 {
             n = n.wrapping_add(last_day_of_hebrew_month(m, year));
         }
     }
-    n.wrapping_add(hebrew_elapsed_days(year)).wrapping_add(HEBREW_EPOCH)
+    n.wrapping_add(hebrew_elapsed_days(year))
+        .wrapping_add(HEBREW_EPOCH)
 }
 
 /// `HebrewDate(int)`: (month, day, year) of an absolute date.
@@ -473,7 +520,10 @@ fn gregorian_to_absolute(month: i32, day: i32, year: i32) -> i32 {
         n = n.wrapping_add(last_day_of_gregorian_month(m, year));
     }
     let y = year.wrapping_sub(1);
-    n.wrapping_add(365i32.wrapping_mul(y)).wrapping_add(y / 4).wrapping_sub(y / 100).wrapping_add(y / 400)
+    n.wrapping_add(365i32.wrapping_mul(y))
+        .wrapping_add(y / 4)
+        .wrapping_sub(y / 100)
+        .wrapping_add(y / 400)
 }
 
 /// `Calendar_jewish::mapFromGregorian`.
@@ -497,11 +547,39 @@ mod tests {
     // New tests: AOO's calendar tests do not cover this; the values are what Calc shows.
     #[test]
     fn serial_dates() {
-        assert_eq!(date_from_jdn(NULL_DATE_JDN), Date { year: 1899, month: 12, day: 30 });
-        assert_eq!(date_from_jdn(NULL_DATE_JDN + 37623), Date { year: 2003, month: 1, day: 2 });
+        assert_eq!(
+            date_from_jdn(NULL_DATE_JDN),
+            Date {
+                year: 1899,
+                month: 12,
+                day: 30
+            }
+        );
+        assert_eq!(
+            date_from_jdn(NULL_DATE_JDN + 37623),
+            Date {
+                year: 2003,
+                month: 1,
+                day: 2
+            }
+        );
         // Calc shows -328849.9992824074 as 08/15/999 00:01:02.
-        assert_eq!(date_from_jdn(NULL_DATE_JDN - 328850), Date { year: 999, month: 8, day: 15 });
-        assert_eq!(date_from_jdn(GREGORIAN_CUTOVER_JDN - 1), Date { year: 1582, month: 10, day: 4 });
+        assert_eq!(
+            date_from_jdn(NULL_DATE_JDN - 328850),
+            Date {
+                year: 999,
+                month: 8,
+                day: 15
+            }
+        );
+        assert_eq!(
+            date_from_jdn(GREGORIAN_CUTOVER_JDN - 1),
+            Date {
+                year: 1582,
+                month: 10,
+                day: 4
+            }
+        );
         assert_eq!(jdn(2003, 1, 2) - NULL_DATE_JDN, 37623);
         assert_eq!(jdn(999, 8, 15) - NULL_DATE_JDN, -328850);
     }

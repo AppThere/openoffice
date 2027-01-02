@@ -1,0 +1,27 @@
+# sheet: NAT_NUM_1
+,Country,Dialect,Native Numbers,Western style number
+NatNum1,,,,
+,Chinese,,,
+,,Hongkong,一二、三四五．四八,12345.678
+,,Macau,一二、三四六．四八,12346.678
+,,Simplified,一二、三四七．四八,12347.678
+,,Singapore,一二、三四八．四八,12348.678
+,,Traditional,一二、三四九．四八,12349.678
+,,,,
+,Japanese,,,
+,,,一二、三四五・六八,12345.68
+,,,,
+,Korean,,,
+,,,一二、三四五．六八,12345.68
+,,,,
+,Thai,,,
+,,,"๑๒,๓๔๕.๖๘",12345.68
+,,,,
+,Arabic,,,
+,,Egypt,١٢٬٣٤٥٫٦٨,12345.68
+,,Lebanon,١٢٬٣٤٥٫٦٨,12345.68
+,,Saudi Arabia,١٢٬٣٤٥٫٦٨,12345.68
+,,Tunesia,١٢٬٣٤٥٫٦٨,12345.68
+,,,,
+,Hindi,,,
+,,,"१२,३४५.६८",12345.68

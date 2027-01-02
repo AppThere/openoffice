@@ -9,10 +9,11 @@ repository.workspace = true
 
 [package.metadata.rso]
 layer = 1
-ported-from = ["main/sc/source/core/data"]
+ported-from = ["main/sc/source/core/data", "main/sc/source/core/tool/stringutil.cxx"]
 same-layer = ["rso-model-core"]
 
 [dependencies]
+rso-base.workspace = true
 rso-model-core.workspace = true
 thiserror.workspace = true
 

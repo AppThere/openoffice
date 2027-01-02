@@ -5,10 +5,14 @@
 #   {"code", "locale", "value"}  -> "text": the cell's text with that format code
 #   {"code", "locale", "string"} -> "text": a text cell's text with that format code
 #   {"input", "locale"}          -> "type", "value", "code": what Calc made of the typed input
+#   {"detect", "locale", "code"?} -> "value", "type", "code", "changed": what the number
+#                                   formatter reads in the text (IsNumberFormat), with the code's
+#                                   format or the locale's General; "error" when it is text
 # A code Calc rejects gets "error" instead of "text".
 # Usage: python aoo_numfmt.py PIPE_NAME CASES_JSON OUT_JSON
 from __future__ import print_function
 
+import datetime
 import io
 import json
 import sys
@@ -53,6 +57,9 @@ def main():
         state["doc"] = desktop.loadComponentFromURL(
             "private:factory/scalc", "_blank", 0, props(Hidden=True))
         state["formats"] = state["doc"].getNumberFormats()
+        state["formatter"] = ctx.ServiceManager.createInstanceWithContext(
+            "com.sun.star.util.NumberFormatter", ctx)
+        state["formatter"].attachNumberFormatsSupplier(state["doc"])
         state["cell"] = state["doc"].getSheets().getByIndex(0).getCellByPosition(0, 0)
         state["group"] = group
         keys.clear()
@@ -79,7 +86,21 @@ def main():
         open_doc(c.get("group"))
         formats, cell = state["formats"], state["cell"]
         try:
-            if "input" in c:
+            if "detect" in c:
+                l = locale(c["locale"])
+                if "code" in c:
+                    k = key(c["code"], c["locale"])
+                else:
+                    k = formats.getStandardFormat(16, l)  # NumberFormat.NUMBER: General
+                nf = state["formatter"]
+                n = nf.detectNumberFormat(k, c["detect"])
+                r["value"] = nf.convertStringToNumber(k, c["detect"])
+                f = formats.getByKey(n)
+                r["type"] = f.getPropertyValue("Type")
+                r["changed"] = n != k
+                if n != k:
+                    r["new_code"] = f.getPropertyValue("FormatString")
+            elif "input" in c:
                 cell.setPropertyValue("NumberFormat", 0)
                 cell.setPropertyValue("CharLocale", locale(c["locale"]))
                 cell.setFormula(c["input"])
@@ -105,7 +126,7 @@ def main():
     if state["doc"] is not None:
         state["doc"].close(True)
     with open(out_path, "wb") as f:
-        f.write(json.dumps(out))
+        f.write(json.dumps({"today": datetime.date.today().isoformat(), "cases": out}))
 
 
 main()

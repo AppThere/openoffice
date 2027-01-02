@@ -112,7 +112,7 @@ def main():
         cpath.write_text(json.dumps(cases(), ensure_ascii=False), encoding="utf-8")
         subprocess.run([str(program / "python"), str(HERE / "aoo_numfmt.py"), pipe, str(cpath),
                         str(opath)], check=True)
-        res = json.loads(opath.read_text(encoding="utf-8"))
+        res = json.loads(opath.read_text(encoding="utf-8"))["cases"]
     OUT.parent.mkdir(parents=True, exist_ok=True)
     body = json.dumps(res, ensure_ascii=False, indent=0, sort_keys=True).encode("utf-8")
     OUT.write_bytes(gzip.compress(body, mtime=0))

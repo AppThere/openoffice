@@ -71,7 +71,11 @@ const CHAR_WIDTHS: [u8; 96] = [
 fn insert_blanks(r: &mut Vec<char>, mut pos: usize, c: char) -> usize {
     let c = c as u32;
     if c >= 32 {
-        let n = if c <= 127 { CHAR_WIDTHS[(c - 32) as usize] } else { 2 };
+        let n = if c <= 127 {
+            CHAR_WIDTHS[(c - 32) as usize]
+        } else {
+            2
+        };
         for _ in 0..n {
             r.insert(pos, ' ');
             pos += 1;
@@ -151,7 +155,13 @@ pub struct NatNum {
 
 impl Default for NatNum {
     fn default() -> Self {
-        NatNum { lang: LANGUAGE_DONTKNOW, num: 0, dbnum: false, date: false, set: false }
+        NatNum {
+            lang: LANGUAGE_DONTKNOW,
+            num: 0,
+            dbnum: false,
+            date: false,
+            set: false,
+        }
     }
 }
 
@@ -168,7 +178,11 @@ impl NatNum {
 
     /// `GetNatNum`: the native number mode, with `[DBNumN]` mapped.
     pub fn natnum(&self) -> u8 {
-        if self.dbnum { map_dbnum_to_natnum(self.num, self.lang, self.date) } else { self.num }
+        if self.dbnum {
+            map_dbnum_to_natnum(self.num, self.lang, self.date)
+        } else {
+            self.num
+        }
     }
 }
 
@@ -202,6 +216,114 @@ fn map_dbnum_to_natnum(dbnum: u8, lang: u16, date: bool) -> u8 {
     }
 }
 
+/// `HasStringNegativeSign`: a `-` at the start or the end of a string, blanks aside.
+pub(crate) fn has_string_negative_sign(s: &str) -> bool {
+    let t = s.trim_matches(' ');
+    t.starts_with('-') || t.ends_with('-')
+}
+
+/// The order of day, month and year in dates (`DateFormat`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DateOrder {
+    Mdy,
+    Dmy,
+    Ymd,
+}
+
+impl DateOrder {
+    /// `LocaleDataWrapper::scanDateFormatImpl`: the order in a date code, reading the
+    /// translated keywords of some European languages.
+    pub fn scan(code: &str) -> DateOrder {
+        let find = |c: char| code.find(c);
+        let (mut d, mut m, mut y) = (find('D'), find('M'), find('Y'));
+        if d.is_none() || m.is_none() || y.is_none() {
+            if m.is_none() {
+                m = find('K');
+                if m.is_some() {
+                    d = find('P');
+                    y = find('V');
+                }
+            } else if d.is_none() {
+                d = find('T');
+                if d.is_some() {
+                    y = find('J');
+                } else {
+                    y = find('A');
+                    if y.is_some() {
+                        d = find('J').or_else(|| find('G'));
+                    }
+                }
+            } else {
+                y = find('A').or_else(|| find('J'));
+            }
+        }
+        let len = code.len();
+        let (d, m, y) = (d.unwrap_or(len), m.unwrap_or(len), y.unwrap_or(len));
+        if d <= m && m <= y {
+            DateOrder::Dmy
+        } else if m <= d && d <= y {
+            DateOrder::Mdy
+        } else if y <= m && m <= d {
+            DateOrder::Ymd
+        } else {
+            DateOrder::Dmy
+        }
+    }
+
+    /// `LocaleDataWrapper::getDateFormat` (`long` false) and `getLongDateFormat` (true): the
+    /// order of the locale's edit date format, or of its long date format.
+    fn of_locale_impl(loc: &LocaleData, long: bool) -> DateOrder {
+        use rso_i18n::localedata::FormatUsage;
+        let dates: Vec<_> = loc
+            .formats
+            .iter()
+            .filter(|f| f.usage == FormatUsage::Date)
+            .collect();
+        if dates.is_empty() {
+            return DateOrder::Dmy;
+        }
+        let (mut edit, mut def, mut medium, mut lng) = (None, None, None, None);
+        for (i, f) in dates.iter().enumerate() {
+            if edit.is_none() && f.index == 21 {
+                edit = Some(i);
+            }
+            if def.is_none() && f.default {
+                def = Some(i);
+            }
+            match f.kind {
+                "medium" => {
+                    if f.default {
+                        def = Some(i);
+                        medium = Some(i);
+                    } else if medium.is_none() {
+                        medium = Some(i);
+                    }
+                }
+                "long" if (f.default || lng.is_none()) => {
+                    lng = Some(i);
+                }
+                _ => {}
+            }
+        }
+        let edit = edit.unwrap_or_else(|| def.or(medium).or(lng).unwrap_or(0));
+        let df = DateOrder::scan(dates[edit].code);
+        if !long || dates[edit].kind == "long" {
+            return df;
+        }
+        lng.map_or(df, |l| DateOrder::scan(dates[l].code))
+    }
+
+    /// `getDateFormat`: the order of the locale's short dates.
+    pub fn of_locale(loc: &LocaleData) -> DateOrder {
+        Self::of_locale_impl(loc, false)
+    }
+
+    /// `getLongDateFormat`: the order of the locale's long dates.
+    pub fn of_locale_long(loc: &LocaleData) -> DateOrder {
+        Self::of_locale_impl(loc, true)
+    }
+}
+
 /// `ImpSvNumFor`: one subformat.
 #[derive(Clone, Debug)]
 struct NumFor {
@@ -214,7 +336,10 @@ struct NumFor {
 impl Default for NumFor {
     fn default() -> Self {
         NumFor {
-            info: FormatInfo { scanned_type: NUMBERFORMAT_UNDEFINED, ..FormatInfo::default() },
+            info: FormatInfo {
+                scanned_type: NUMBERFORMAT_UNDEFINED,
+                ..FormatInfo::default()
+            },
             color: None,
             color_name: String::new(),
             natnum: NatNum::default(),
@@ -506,11 +631,7 @@ impl NumberFormat {
                     || (f.num_for[0].count() == 1 && f.num_for[0].info.types[0] != NF_KEY_GENERAL))
             {
                 add_general(&mut f, 1, &mut s, true);
-            } else if n_index == 2
-                && f.num_for[2].count() == 0
-                && last != Some(';')
-                && f.op2 != LimitOp::No
-            {
+            } else if n_index == 2 && f.num_for[2].count() == 0 && last != Some(';') && f.op2 != LimitOp::No {
                 add_general(&mut f, 2, &mut s, true);
             }
         }
@@ -736,13 +857,13 @@ impl NumberFormat {
         self.lang
     }
 
-    /// Marks the format as one of the locale's standard formats (`SetStandard`), as the
-    /// formatter does for the General format.
     /// Whether this is the locale's default format of its type (`IsStandard`).
     pub fn is_standard(&self) -> bool {
         self.standard
     }
 
+    /// Marks the format as one of the locale's standard formats (`SetStandard`), as the
+    /// formatter does for the General format.
     pub fn set_standard(&mut self) {
         self.standard = true;
     }
@@ -760,6 +881,140 @@ impl NumberFormat {
     /// `HasTextFormat`: a fourth subformat for text.
     pub fn has_text_format(&self) -> bool {
         self.num_for[3].count() > 0 || self.num_for[3].info.scanned_type == NUMBERFORMAT_TEXT
+    }
+
+    /// `GetNumForString`: a symbol of subformat `nf`, the last one for `pos` `u16::MAX`. With
+    /// `string`, the first string or currency symbol from `pos` on (backwards from the end for
+    /// the last).
+    pub(crate) fn num_for_string(&self, nf: usize, pos: u16, string: bool) -> Option<&str> {
+        let is_str = |t: i16| t == SYM_STRING || t == SYM_CURRENCY;
+        let info = &self.num_for.get(nf)?.info;
+        let n = info.types.len();
+        if n == 0 {
+            return None;
+        }
+        let mut p;
+        if pos == u16::MAX {
+            p = n - 1;
+            if string {
+                while p > 0 && !is_str(info.types[p]) {
+                    p -= 1;
+                }
+                if !is_str(info.types[p]) {
+                    return None;
+                }
+            }
+        } else {
+            p = usize::from(pos);
+            if p > n - 1 {
+                return None;
+            }
+            if string {
+                while p < n && !is_str(info.types[p]) {
+                    p += 1;
+                }
+                if p >= n {
+                    return None;
+                }
+            }
+        }
+        Some(&info.strs[p])
+    }
+
+    /// `ImpGetNumForStringElementCount`: the strings and separators of a subformat.
+    fn num_for_string_element_count(&self, nf: usize) -> usize {
+        self.num_for[nf]
+            .info
+            .types
+            .iter()
+            .filter(|&&t| {
+                matches!(
+                    t,
+                    SYM_STRING | SYM_CURRENCY | SYM_DATESEP | SYM_TIMESEP | SYM_TIME100SECSEP | SYM_PERCENT
+                )
+            })
+            .count()
+    }
+
+    /// `IsNumForStringElementCountEqual`: whether input with `all` parts, `nums` of them
+    /// numbers, has as many strings as subformat `nf`.
+    pub(crate) fn num_for_string_element_count_equal(&self, nf: usize, all: usize, nums: usize) -> bool {
+        if nf < 4 {
+            let cnt = self.num_for[nf].count();
+            if all == cnt {
+                return true;
+            }
+            if all < cnt {
+                return self.num_for_string_element_count(nf) == all - nums;
+            }
+        }
+        false
+    }
+
+    /// `IsNegativeRealNegative`: whether the second subformat is for negative numbers rather
+    /// than for another condition.
+    pub(crate) fn negative_real_negative(&self) -> bool {
+        self.is_negative_real_negative()
+    }
+
+    /// `IsNegativeWithoutSign`: a negative subformat that shows no minus sign.
+    pub(crate) fn negative_without_sign(&self) -> bool {
+        if self.is_negative_real_negative()
+            && let Some(s) = self.num_for_string(1, 0, true)
+        {
+            return !has_string_negative_sign(s);
+        }
+        false
+    }
+
+    /// `GetNewCurrencySymbol`: the first `[$…]` currency symbol of any subformat.
+    pub(crate) fn new_currency_symbol(&self) -> Option<&str> {
+        self.num_for.iter().find_map(|nf| {
+            let i = nf.info.types.iter().position(|&t| t == SYM_CURRENCY)?;
+            Some(nf.info.strs[i].as_str())
+        })
+    }
+
+    /// `GetDateOrder`: the order of day, month and year in a date format's first subformat,
+    /// the locale's for any other format.
+    pub fn date_order(&self) -> DateOrder {
+        if self.typ & NUMBERFORMAT_DATE == NUMBERFORMAT_DATE {
+            for &t in &self.num_for[0].info.types {
+                match t {
+                    NF_KEY_D | NF_KEY_DD => return DateOrder::Dmy,
+                    NF_KEY_M | NF_KEY_MM | NF_KEY_MMM | NF_KEY_MMMM | NF_KEY_MMMMM => return DateOrder::Mdy,
+                    NF_KEY_YY | NF_KEY_YYYY | NF_KEY_EC | NF_KEY_EEC | NF_KEY_R | NF_KEY_RR => {
+                        return DateOrder::Ymd;
+                    }
+                    _ => {}
+                }
+            }
+        }
+        DateOrder::of_locale(self.loc)
+    }
+
+    /// `GetExactDateOrder`: the first three of `D`, `M` and `Y` in a date format's first
+    /// subformat, one byte each, the first highest; 0 for other formats.
+    pub fn exact_date_order(&self) -> u32 {
+        let mut ret = 0u32;
+        if self.typ & NUMBERFORMAT_DATE != NUMBERFORMAT_DATE {
+            return ret;
+        }
+        let mut shift = 0;
+        for &t in &self.num_for[0].info.types {
+            if shift >= 3 {
+                break;
+            }
+            let c = match t {
+                NF_KEY_D | NF_KEY_DD => b'D',
+                NF_KEY_M | NF_KEY_MM | NF_KEY_MMM | NF_KEY_MMMM | NF_KEY_MMMMM => b'M',
+                NF_KEY_YY | NF_KEY_YYYY | NF_KEY_EC | NF_KEY_EEC | NF_KEY_R | NF_KEY_RR => b'Y',
+                _ => continue,
+            };
+            ret = (ret << 8) | u32::from(c);
+            shift += 1;
+        }
+        ret
     }
 
     fn dec_sep(&self) -> char {
@@ -789,7 +1044,11 @@ impl NumberFormat {
         }
         let v = val.to_string();
         let s = if min_digits == 2 {
-            if (0..10).contains(&val) { format!("0{val}") } else { v }
+            if (0..10).contains(&val) {
+                format!("0{val}")
+            } else {
+                v
+            }
         } else if v.len() >= min_digits {
             v
         } else {
@@ -802,7 +1061,15 @@ impl NumberFormat {
     fn output_standard(&self, v: f64, std_prec: u16) -> String {
         if v.abs() > 1.0e15 {
             let prec = std_prec.min(14);
-            math::double_to_string(v, StringFormat::E, i32::from(prec), self.dec_sep(), None, None, false)
+            math::double_to_string(
+                v,
+                StringFormat::E,
+                i32::from(prec),
+                self.dec_sep(),
+                None,
+                None,
+                false,
+            )
         } else {
             self.output_std_to_precision(v, std_prec)
         }
@@ -811,7 +1078,15 @@ impl NumberFormat {
     /// `ImpGetOutputStdToPrecision`.
     fn output_std_to_precision(&self, v: f64, prec: u16) -> String {
         let prec = prec.min(UPPER_PRECISION);
-        let mut s = math::double_to_string(v, StringFormat::F, i32::from(prec), self.dec_sep(), None, None, true);
+        let mut s = math::double_to_string(
+            v,
+            StringFormat::F,
+            i32::from(prec),
+            self.dec_sep(),
+            None,
+            None,
+            true,
+        );
         if s.starts_with('-') && s[1..].chars().all(|c| c == '0') {
             s.remove(0);
         }
@@ -861,7 +1136,10 @@ impl NumberFormat {
                 }
             }
         }
-        Some(Output { text: out.into_iter().collect(), color: nf.color })
+        Some(Output {
+            text: out.into_iter().collect(),
+            color: nf.color,
+        })
     }
 
     /// `GetOutputString` for a number, with the General format's precision unlimited.
@@ -965,9 +1243,7 @@ impl NumberFormat {
             NUMBERFORMAT_DATE => self.date_output(v, ix),
             NUMBERFORMAT_TIME => self.time_output(v, ix),
             NUMBERFORMAT_DATETIME => self.date_time_output(v, ix),
-            NUMBERFORMAT_NUMBER | NUMBERFORMAT_PERCENT | NUMBERFORMAT_CURRENCY => {
-                self.number_output(v, ix)
-            }
+            NUMBERFORMAT_NUMBER | NUMBERFORMAT_PERCENT | NUMBERFORMAT_CURRENCY => self.number_output(v, ix),
             NUMBERFORMAT_FRACTION => self.fraction_output(v, ix),
             NUMBERFORMAT_SCIENTIFIC => self.scientific_output(v, ix),
             _ => String::new(),
@@ -1075,7 +1351,6 @@ impl NumberFormat {
             }
             let (f, d) = if v - flow < fup - v { (x0, y0) } else { (x1, y1) };
             n_frac = f;
-            let mut d = d;
             if upper_half {
                 if n_frac == 0 && d == 1 {
                     f_num += 1.0;
@@ -1083,8 +1358,6 @@ impl NumberFormat {
                     n_frac = d - n_frac;
                 }
             }
-            // keep d
-            d = d.max(0);
             n_div = d;
         } else {
             let mut div: u64 = 10_000_000;
@@ -1123,7 +1396,10 @@ impl NumberFormat {
         } else if f_num == 0.0 && n_frac != 0 {
             s_str = Vec::new();
         } else {
-            s_str = self.transliterate(&format!("{f_num:.0}"), &nf.natnum).chars().collect();
+            s_str = self
+                .transliterate(&format!("{f_num:.0}"), &nf.natnum)
+                .chars()
+                .collect();
         }
         let (mut s_frac, mut s_div): (Vec<char>, Vec<char>) = if info.cnt_pre > 0 && n_frac == 0 {
             (Vec::new(), Vec::new())
@@ -1663,9 +1939,7 @@ impl NumberFormat {
                     insert_blanks(&mut v, l, char_at(st, 1));
                     *out = v.into_iter().collect();
                 }
-                SYM_STRING | SYM_CURRENCY | SYM_DATESEP | SYM_TIMESEP | SYM_TIME100SECSEP => {
-                    out.push_str(st)
-                }
+                SYM_STRING | SYM_CURRENCY | SYM_DATESEP | SYM_TIMESEP | SYM_TIME100SECSEP => out.push_str(st),
                 SYM_DIGIT => {
                     let len = clen(st);
                     let mut n = 0;
@@ -1717,9 +1991,7 @@ impl NumberFormat {
                     insert_blanks(&mut v, l, char_at(st, 1));
                     out = v.into_iter().collect();
                 }
-                SYM_STRING | SYM_CURRENCY | SYM_DATESEP | SYM_TIMESEP | SYM_TIME100SECSEP => {
-                    out.push_str(st)
-                }
+                SYM_STRING | SYM_CURRENCY | SYM_DATESEP | SYM_TIMESEP | SYM_TIME100SECSEP => out.push_str(st),
                 t => self.append_date_field(&mut out, ix, t, &mut d),
             }
         }
@@ -1856,7 +2128,14 @@ impl DateState {
         let day = (millis / 86_400_000.0).floor() as i64;
         let jdn = day + calendar::NULL_DATE_JDN + NULL_DATE_TO_EPOCH as i64;
         let cal = loc.calendar();
-        let mut d = DateState { loc, cal, jdn, f: Self::fields_of(cal, jdn), org: None, other: false };
+        let mut d = DateState {
+            loc,
+            cal,
+            jdn,
+            f: Self::fields_of(cal, jdn),
+            org: None,
+            other: false,
+        };
         d.other = d.is_other_calendar(nf);
         if d.other {
             d.switch_to_other();
@@ -1916,10 +2195,11 @@ impl DateState {
 
     /// `SwitchToGregorianCalendar`.
     fn switch_to_gregorian(&mut self) {
-        if self.org.is_some() && !self.is_gregorian() {
-            if let Some(c) = self.loc.calendar_by_id("gregorian") {
-                self.load(c);
-            }
+        if self.org.is_some()
+            && !self.is_gregorian()
+            && let Some(c) = self.loc.calendar_by_id("gregorian")
+        {
+            self.load(c);
         }
     }
 
@@ -1980,12 +2260,19 @@ impl DateState {
             _ => {}
         }
         let name = |list: &[localedata::Name], i: i16, long: bool| {
-            list.get(i as usize).map(|n| if long { n.full } else { n.abbrev }).unwrap_or("").to_string()
+            list.get(i as usize)
+                .map(|n| if long { n.full } else { n.abbrev })
+                .unwrap_or("")
+                .to_string()
         };
         let (value, text) = match code {
             ShortQuarter | LongQuarter => {
                 let q = (f.month / 3).min(3);
-                let t = if code == ShortQuarter { self.loc.quarter_abbrevs[q as usize] } else { self.loc.quarters[q as usize] };
+                let t = if code == ShortQuarter {
+                    self.loc.quarter_abbrevs[q as usize]
+                } else {
+                    self.loc.quarters[q as usize]
+                };
                 (f.month, t.to_string())
             }
             ShortMonth => (f.month, (f.month + 1).to_string()),
@@ -1993,11 +2280,19 @@ impl DateState {
             ShortDay => (f.day, f.day.to_string()),
             LongDay => (f.day, format!("{:02}", f.day)),
             LongYear => {
-                let t = if cal.id == "gengou" { format!("{:02}", f.year) } else { f.year.to_string() };
+                let t = if cal.id == "gengou" {
+                    format!("{:02}", f.year)
+                } else {
+                    f.year.to_string()
+                };
                 (f.year, t)
             }
             ShortYear => {
-                let t = if f.year < 100 || era_table { f.year.to_string() } else { format!("{:02}", f.year % 100) };
+                let t = if f.year < 100 || era_table {
+                    f.year.to_string()
+                } else {
+                    format!("{:02}", f.year % 100)
+                };
                 (f.year, t)
             }
             ShortDayName => return name(cal.days, f.weekday, false),
@@ -2010,7 +2305,11 @@ impl DateState {
         };
         if nat > 0 {
             // The first year of a Japanese era is called gan.
-            if cal.id == "gengou" && value == 1 && matches!(code, ShortYear | LongYear) && matches!(nat, 1 | 2) {
+            if cal.id == "gengou"
+                && value == 1
+                && matches!(code, ShortYear | LongYear)
+                && matches!(nat, 1 | 2)
+            {
                 return "\u{5143}".to_string();
             }
             let mode = self.natnum_for_calendar(code, nat, value);
@@ -2117,8 +2416,11 @@ fn parse_limit(s: &str, loc: &LocaleData) -> Option<f64> {
     let t = s.replace(loc.decimal_sep, ".");
     let t = t.strip_prefix('+').unwrap_or(&t);
     let ok = !t.is_empty()
-        && t.chars().next().is_some_and(|c| c.is_ascii_digit() || c == '-' || c == '.')
-        && t.chars().all(|c| c.is_ascii_digit() || matches!(c, '.' | '-' | '+' | 'e' | 'E'));
+        && t.chars()
+            .next()
+            .is_some_and(|c| c.is_ascii_digit() || c == '-' || c == '.')
+        && t.chars()
+            .all(|c| c.is_ascii_digit() || matches!(c, '.' | '-' | '+' | 'e' | 'E'));
     if !ok {
         return None;
     }
@@ -2165,11 +2467,11 @@ fn is_single_symbol(s: &[char], mut pos: usize) -> bool {
 fn to_i32(s: &[char]) -> i32 {
     let mut it = s.iter().peekable();
     let mut neg = false;
-    if let Some(&&c) = it.peek() {
-        if c == '-' || c == '+' {
-            neg = c == '-';
-            it.next();
-        }
+    if let Some(&&c) = it.peek()
+        && (c == '-' || c == '+')
+    {
+        neg = c == '-';
+        it.next();
     }
     let mut n: i64 = 0;
     for &c in it {
@@ -2211,7 +2513,10 @@ mod tests {
         assert_eq!(en("# ?/?", 1.25), "1 1/4");
         assert_eq!(show("#,##0", 0x0804, 1234.5), "1,235");
         assert_eq!(show("#,##0.00 [$€-407]", 0x0407, -1234.5), "-1.234,50000 €");
-        assert_eq!(show("[NatNum1][$-804]#,##0.00", 0x0804, 12345.48), "一二、三四五．四八");
+        assert_eq!(
+            show("[NatNum1][$-804]#,##0.00", 0x0804, 12345.48),
+            "一二、三四五．四八"
+        );
     }
 
     #[test]
@@ -2222,14 +2527,23 @@ mod tests {
         assert_eq!(en("NNNN MMMM DD, YYYY", 37623.0), "Thursday,  January 02, 2003");
         assert_eq!(en("MMM D, YY", 37623.0), "Jan 2, 03");
         assert_eq!(en("WW QQ", 37623.0), "1 1st quarter");
-        assert_eq!(en("YYYY-MM-DD HH:MM:SS.00", 37623.123456789), "2003-01-02 02:57:46.67");
-        assert_eq!(en("MM/DD/YYYY HH:MM:SS", -328849.9992824074), "08/15/999 00:01:02");
+        assert_eq!(
+            en("YYYY-MM-DD HH:MM:SS.00", 37623.123456789),
+            "2003-01-02 02:57:46.67"
+        );
+        assert_eq!(
+            en("MM/DD/YYYY HH:MM:SS", -328849.9992824074),
+            "08/15/999 00:01:02"
+        );
     }
 
     #[test]
     fn text() {
         let t = |code: &str, s: &str| {
-            NumberFormat::new(code, 0x0409).unwrap().output_text(s).map(|o| o.text)
+            NumberFormat::new(code, 0x0409)
+                .unwrap()
+                .output_text(s)
+                .map(|o| o.text)
         };
         assert_eq!(t("@", "hi").as_deref(), Some("hi"));
         assert_eq!(t("\"x\"@\" y\"", "hi").as_deref(), Some("xhi y"));

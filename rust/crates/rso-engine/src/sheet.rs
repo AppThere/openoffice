@@ -107,8 +107,8 @@ pub fn write(doc: &OdsDocument, format: SheetFormat, title: &str) -> Result<Vec<
             }
         }
         SheetFormat::Sxc => return Err("rso reads SXC but writes ODS; save as .ods".into()),
-        SheetFormat::Csv => match doc.sheet.sheets.first() {
-            Some(s) => rso_formats::sheet::to_csv(s).into_bytes(),
+        SheetFormat::Csv => match doc.sheet.sheets.get(doc.active_sheet()) {
+            Some(s) => rso_formats::sheet::to_csv(&doc.sheet, s).into_bytes(),
             None => Vec::new(),
         },
         SheetFormat::Html => rso_formats::sheet::to_html(&doc.sheet, title).into_bytes(),
@@ -179,7 +179,7 @@ pub fn inspect(doc: &OdsDocument, with_text: bool) -> Value {
                 "comments": comments,
             });
             if with_text {
-                v["csv"] = json!(rso_formats::sheet::to_csv(s));
+                v["csv"] = json!(rso_formats::sheet::to_csv(book, s));
             }
             v
         })

@@ -40,7 +40,7 @@ const DZ: usize = 30;
 const NUMBER_CHAR: [[u16; 10]; 31] = [
     [0x0030, 0x0031, 0x0032, 0x0033, 0x0034, 0x0035, 0x0036, 0x0037, 0x0038, 0x0039], // Half Width (Ascii)
     [0xFF10, 0xFF11, 0xFF12, 0xFF13, 0xFF14, 0xFF15, 0xFF16, 0xFF17, 0xFF18, 0xFF19], // Full Width
-    [0x3007, 0x4E00, 0x4E8c, 0x4E09, 0x56DB, 0x4E94, 0x516D, 0x4E03, 0x516B, 0x4E5D], // Chinese Lower
+    [0x3007, 0x4E00, 0x4E8C, 0x4E09, 0x56DB, 0x4E94, 0x516D, 0x4E03, 0x516B, 0x4E5D], // Chinese Lower
     [0x96F6, 0x58F9, 0x8D30, 0x53C1, 0x8086, 0x4F0D, 0x9646, 0x67D2, 0x634C, 0x7396], // S. Chinese Upper
     [0x96F6, 0x58F9, 0x8CB3, 0x53C3, 0x8086, 0x4F0D, 0x9678, 0x67D2, 0x634C, 0x7396], // T. Chinese Upper
     [0x3007, 0x4E00, 0x4E8C, 0x4E09, 0x56DB, 0x4E94, 0x516D, 0x4E03, 0x516B, 0x4E5D], // Japanese Modern
@@ -187,7 +187,11 @@ const NATNUM4: [Number; 4] = [
 const NATNUM5: [Number; 4] = [
     n(UPPER_ZH, Mult::Six(MULTIPLIER_UPPER_ZH), 0),
     n(UPPER_ZH_TW, Mult::Six(MULTIPLIER_UPPER_ZH_TW), 0),
-    n(TRADITIONAL_JA, Mult::Seven(MULTIPLIER_TRADITIONAL_JA), OMIT_ZERO_ONE_67),
+    n(
+        TRADITIONAL_JA,
+        Mult::Seven(MULTIPLIER_TRADITIONAL_JA),
+        OMIT_ZERO_ONE_67,
+    ),
     n(UPPER_KO, Mult::Six(MULTIPLIER_UPPER_ZH_TW), OMIT_ZERO),
 ];
 const NATNUM6: [Number; 4] = [
@@ -205,26 +209,57 @@ const NATNUM7: [Number; 4] = [
 const NATNUM8: [Number; 4] = [
     n(UPPER_ZH, Mult::Six(MULTIPLIER_UPPER_ZH), OMIT_ALL),
     n(UPPER_ZH_TW, Mult::Six(MULTIPLIER_UPPER_ZH_TW), OMIT_ALL),
-    n(TRADITIONAL_JA, Mult::Two(MULTIPLIER_TRADITIONAL_JA), OMIT_ZERO_ONE),
+    n(
+        TRADITIONAL_JA,
+        Mult::Two(MULTIPLIER_TRADITIONAL_JA),
+        OMIT_ZERO_ONE,
+    ),
     n(UPPER_KO, Mult::Six(MULTIPLIER_UPPER_ZH_TW), OMIT_ALL),
 ];
 const NATNUM10: Number = n(HANGUL_KO, Mult::Six(MULTIPLIER_HANGUL_KO), OMIT_ZERO);
 const NATNUM11: Number = n(HANGUL_KO, Mult::Six(MULTIPLIER_HANGUL_KO), OMIT_ALL);
 
 const NATNUM1_LOCALES: [&str; 25] = [
-    "zh_CN", "zh_TW", "ja", "ko", "he", "ar", "th", "hi", "or", "mr", "bn", "pa", "gu", "ta", "te",
-    "kn", "ml", "lo", "bo", "my", "km", "mn", "ne", "dz", "fa",
+    "zh_CN", "zh_TW", "ja", "ko", "he", "ar", "th", "hi", "or", "mr", "bn", "pa", "gu", "ta", "te", "kn",
+    "ml", "lo", "bo", "my", "km", "mn", "ne", "dz", "fa",
 ];
 const NATNUM1: [usize; 25] = [
-    LOWER_ZH, LOWER_ZH, MODERN_JA, LOWER_KO, HE, INDIC_AR, TH, HI, OR, MR, BN, PA, GU, TA, TE, KN,
-    ML, LO, BO, MY, KM, MN, NE, DZ, EAST_INDIC_AR,
+    LOWER_ZH,
+    LOWER_ZH,
+    MODERN_JA,
+    LOWER_KO,
+    HE,
+    INDIC_AR,
+    TH,
+    HI,
+    OR,
+    MR,
+    BN,
+    PA,
+    GU,
+    TA,
+    TE,
+    KN,
+    ML,
+    LO,
+    BO,
+    MY,
+    KM,
+    MN,
+    NE,
+    DZ,
+    EAST_INDIC_AR,
 ];
 const NATNUM2: [usize; 5] = [UPPER_ZH, UPPER_ZH_TW, TRADITIONAL_JA, UPPER_KO, HE];
 
 /// `getLanguageNumber`: the row of the locale in the NatNum tables, if it has one.
 fn language_number(lang: &str, country: &str) -> Option<usize> {
     if lang == "zh" {
-        return Some(if matches!(country, "TW" | "HK" | "MO") { 1 } else { 0 });
+        return Some(if matches!(country, "TW" | "HK" | "MO") {
+            1
+        } else {
+            0
+        });
     }
     NATNUM1_LOCALES[2..]
         .iter()
@@ -365,11 +400,7 @@ pub fn native_number_char(c: char, lang: &str, country: &str, mode: u16) -> char
 /// `number:transliteration-format` (the native "1") and `number:transliteration-style`.
 pub fn natnum_from_xml(format: &str, style: &str) -> u16 {
     let first = format.chars().next();
-    let num = first.and_then(|c| {
-        NUMBER_CHAR
-            .iter()
-            .position(|row| u32::from(row[1]) == c as u32)
-    });
+    let num = first.and_then(|c| NUMBER_CHAR.iter().position(|row| u32::from(row[1]) == c as u32));
     let in1 = |n: usize| NATNUM1.contains(&n);
     let in2 = |n: usize| NATNUM2.contains(&n);
     let Some(num) = num else { return 0 };
@@ -511,6 +542,7 @@ fn number_maker(
         }
     } else {
         let mut print_power = false;
+        #[allow(clippy::needless_range_loop)] // `i == count` is past `exps`' used part
         for i in 1..=count {
             let tmp = len - if i == count { 0 } else { exps[i] };
             if tmp > 0 {
@@ -740,9 +772,7 @@ fn hebrew_number_string(s: &str, geresh: bool, seps: &Seps) -> String {
                 return s.to_string();
             }
             value = value * 10 + i64::from(c as u32 - '0' as u32);
-        } else if seps.is_separator(c) && count > 0 {
-        } else if is_minus(c) && count == 0 {
-        } else {
+        } else if !((seps.is_separator(c) && count > 0) || (is_minus(c) && count == 0)) {
             break;
         }
         i += 1;

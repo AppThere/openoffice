@@ -55,20 +55,76 @@ enum Dea {
 const DEFAULT_DATE_FORMATS: &[(u16, [Dea; 7], bool)] = {
     use Dea::*;
     &[
-        (fmt::NF_DATE_SYSTEM_SHORT, [None, Any, Any, Any, None, None, None], true),
-        (fmt::NF_DATE_SYSTEM_LONG, [Any, Any, Any, Any, None, None, None], true),
-        (fmt::NF_DATE_SYS_MMYY, [None, None, Long, Short, None, None, None], false),
-        (fmt::NF_DATE_SYS_DDMMM, [None, Long, TextShort, None, None, None, None], false),
-        (fmt::NF_DATE_SYS_DDMMYYYY, [None, Long, Long, Long, None, None, None], false),
-        (fmt::NF_DATE_SYS_DDMMYY, [None, Long, Long, Short, None, None, None], false),
-        (fmt::NF_DATE_SYS_DMMMYY, [None, Short, TextShort, Short, None, None, None], false),
-        (fmt::NF_DATE_SYS_DMMMYYYY, [None, Short, TextShort, Long, None, None, None], false),
-        (fmt::NF_DATE_SYS_DMMMMYYYY, [None, Short, TextLong, Long, None, None, None], false),
-        (fmt::NF_DATE_SYS_NNDMMMYY, [Short, Short, TextShort, Short, None, None, None], false),
-        (fmt::NF_DATE_SYS_NNDMMMMYYYY, [Short, Short, TextLong, Long, None, None, None], false),
-        (fmt::NF_DATE_SYS_NNNNDMMMMYYYY, [Long, Short, TextLong, Long, None, None, None], false),
-        (fmt::NF_DATETIME_SYSTEM_SHORT_HHMM, [None, Any, Any, Any, Any, Any, None], true),
-        (fmt::NF_DATETIME_SYS_DDMMYYYY_HHMMSS, [None, Any, Any, Any, Any, Any, Any], false),
+        (
+            fmt::NF_DATE_SYSTEM_SHORT,
+            [None, Any, Any, Any, None, None, None],
+            true,
+        ),
+        (
+            fmt::NF_DATE_SYSTEM_LONG,
+            [Any, Any, Any, Any, None, None, None],
+            true,
+        ),
+        (
+            fmt::NF_DATE_SYS_MMYY,
+            [None, None, Long, Short, None, None, None],
+            false,
+        ),
+        (
+            fmt::NF_DATE_SYS_DDMMM,
+            [None, Long, TextShort, None, None, None, None],
+            false,
+        ),
+        (
+            fmt::NF_DATE_SYS_DDMMYYYY,
+            [None, Long, Long, Long, None, None, None],
+            false,
+        ),
+        (
+            fmt::NF_DATE_SYS_DDMMYY,
+            [None, Long, Long, Short, None, None, None],
+            false,
+        ),
+        (
+            fmt::NF_DATE_SYS_DMMMYY,
+            [None, Short, TextShort, Short, None, None, None],
+            false,
+        ),
+        (
+            fmt::NF_DATE_SYS_DMMMYYYY,
+            [None, Short, TextShort, Long, None, None, None],
+            false,
+        ),
+        (
+            fmt::NF_DATE_SYS_DMMMMYYYY,
+            [None, Short, TextLong, Long, None, None, None],
+            false,
+        ),
+        (
+            fmt::NF_DATE_SYS_NNDMMMYY,
+            [Short, Short, TextShort, Short, None, None, None],
+            false,
+        ),
+        (
+            fmt::NF_DATE_SYS_NNDMMMMYYYY,
+            [Short, Short, TextLong, Long, None, None, None],
+            false,
+        ),
+        (
+            fmt::NF_DATE_SYS_NNNNDMMMMYYYY,
+            [Long, Short, TextLong, Long, None, None, None],
+            false,
+        ),
+        (
+            fmt::NF_DATETIME_SYSTEM_SHORT_HHMM,
+            [None, Any, Any, Any, Any, Any, None],
+            true,
+        ),
+        (
+            fmt::NF_DATETIME_SYS_DDMMYYYY_HHMMSS,
+            [None, Any, Any, Any, Any, Any, Any],
+            false,
+        ),
     ]
 };
 
@@ -127,7 +183,9 @@ fn standard_precision(styles: &Element) -> u16 {
 }
 
 fn styles_in<'d>(root: &'d Element, container: &str) -> Vec<&'d Element> {
-    root.child(container).map(|c| c.elements().collect()).unwrap_or_default()
+    root.child(container)
+        .map(|c| c.elements().collect())
+        .unwrap_or_default()
 }
 
 /// The text directly inside an element, as SAX `Characters` delivers it to xmloff.
@@ -168,7 +226,11 @@ fn language(lang: Option<&str>, country: Option<&str>) -> u16 {
 
 /// The language the formatter works in for a `LanguageType`: the system language is en-US.
 fn effective(lang: u16) -> u16 {
-    if lang == LANGUAGE_SYSTEM || lang == LANGUAGE_DONTKNOW { LANGUAGE_ENGLISH_US } else { lang }
+    if lang == LANGUAGE_SYSTEM || lang == LANGUAGE_DONTKNOW {
+        LANGUAGE_ENGLISH_US
+    } else {
+        lang
+    }
 }
 
 /// `SvXMLNumberInfo`.
@@ -203,9 +265,7 @@ impl NumberInfo {
                 "number:decimal-places" => n.decimals = xml_int(v).unwrap_or(n.decimals),
                 "number:min-integer-digits" => n.integer = xml_int(v).unwrap_or(n.integer),
                 "number:grouping" => n.grouping = xml_bool(v).unwrap_or(n.grouping),
-                "number:display-factor" => {
-                    n.display_factor = v.trim().parse().unwrap_or(n.display_factor)
-                }
+                "number:display-factor" => n.display_factor = v.trim().parse().unwrap_or(n.display_factor),
                 "number:decimal-replacement" => {
                     if v.is_empty() {
                         n.var_decimals = true;
@@ -215,9 +275,7 @@ impl NumberInfo {
                 }
                 "number:min-exponent-digits" => n.exp_digits = xml_int(v).unwrap_or(n.exp_digits),
                 "number:min-numerator-digits" => n.numer_digits = xml_int(v).unwrap_or(n.numer_digits),
-                "number:min-denominator-digits" => {
-                    n.denom_digits = xml_int(v).unwrap_or(n.denom_digits)
-                }
+                "number:min-denominator-digits" => n.denom_digits = xml_int(v).unwrap_or(n.denom_digits),
                 _ => {}
             }
         }
@@ -295,18 +353,19 @@ impl Builder<'_> {
         let mut quote = true;
         if (n == 1 && self.valid_char(v[0])) || (n == 2 && self.valid_char(v[0]) && v[1] == ' ') {
             quote = false;
-        } else if self.typ == StyleType::Percentage && n > 1 {
-            if let Some(pos) = v.iter().position(|&c| c == '%') {
-                if pos + 1 < n && !(pos + 2 == n && self.valid_char(v[pos + 1])) {
-                    v.insert(pos + 1, '"');
-                    v.push('"');
-                }
-                if pos > 0 && !(pos == 1 && self.valid_char(v[0])) {
-                    v.insert(pos, '"');
-                    v.insert(0, '"');
-                }
-                quote = false;
+        } else if self.typ == StyleType::Percentage
+            && n > 1
+            && let Some(pos) = v.iter().position(|&c| c == '%')
+        {
+            if pos + 1 < n && !(pos + 2 == n && self.valid_char(v[pos + 1])) {
+                v.insert(pos + 1, '"');
+                v.push('"');
             }
+            if pos > 0 && !(pos == 1 && self.valid_char(v[0])) {
+                v.insert(pos, '"');
+                v.insert(0, '"');
+            }
+            quote = false;
         }
         if quote {
             let escape = v.contains(&'"');
@@ -355,7 +414,10 @@ impl Builder<'_> {
             self.has_long_dow = true;
         }
         let mut word = self.keyword(key);
-        if matches!(key, NF_KEY_H | NF_KEY_HH | NF_KEY_MI | NF_KEY_MMI | NF_KEY_S | NF_KEY_SS) {
+        if matches!(
+            key,
+            NF_KEY_H | NF_KEY_HH | NF_KEY_MI | NF_KEY_MMI | NF_KEY_S | NF_KEY_SS
+        ) {
             if !self.truncate && !self.has_date_time {
                 word = format!("[{word}]");
             }
@@ -414,9 +476,17 @@ impl Builder<'_> {
                 return;
             }
         }
-        let gen_prec = if info.dec_replace || info.var_decimals { 0 } else { prec };
+        let gen_prec = if info.dec_replace || info.var_decimals {
+            0
+        } else {
+            prec
+        };
         let grouping = info.grouping && info.embedded.is_empty();
-        let mut num: Vec<char> = self.f.generate_number_code(lang, grouping, gen_prec, leading).chars().collect();
+        let mut num: Vec<char> = self
+            .f
+            .generate_number_code(lang, grouping, gen_prec, leading)
+            .chars()
+            .collect();
         if info.exp_digits >= 0 && leading == 0 && !grouping && info.embedded.is_empty() {
             while num.first() == Some(&'#') {
                 num.remove(0);
@@ -448,7 +518,11 @@ impl Builder<'_> {
             self.code.extend(std::iter::repeat_n(c, usize::from(prec)));
         }
         if info.display_factor != 1.0 && info.display_factor > 0.0 {
-            let seps = rso_base::math::round(info.display_factor.log10() / 3.0, 0, rso_base::math::RoundingMode::Corrected) as i32;
+            let seps = rso_base::math::round(
+                info.display_factor.log10() / 3.0,
+                0,
+                rso_base::math::RoundingMode::Corrected,
+            ) as i32;
             for _ in 0..seps.max(0) {
                 self.code.push_str(self.loc().thousand_sep);
             }
@@ -460,7 +534,11 @@ impl Builder<'_> {
         let mut automatic = false;
         let mut symbol = content.to_string();
         if symbol.is_empty() {
-            symbol = self.loc().compatibility_currency().map(|c| c.symbol.to_string()).unwrap_or_default();
+            symbol = self
+                .loc()
+                .compatibility_currency()
+                .map(|c| c.symbol.to_string())
+                .unwrap_or_default();
             automatic = true;
         } else if lang == LANGUAGE_SYSTEM && symbol == "CCC" {
             automatic = true;
@@ -639,7 +717,9 @@ impl<'d> CellFormats<'d> {
         let mut cell_styles = HashMap::new();
         let mut add = |scope: Scope, list: Vec<&'d Element>| {
             for e in list {
-                let Some(name) = e.attr("style:name") else { continue };
+                let Some(name) = e.attr("style:name") else {
+                    continue;
+                };
                 if style_type(&e.name).is_some() {
                     data.insert((scope, name), e);
                 } else if e.is("style:style") && e.attr("style:family") == Some("table-cell") {
@@ -647,7 +727,10 @@ impl<'d> CellFormats<'d> {
                 }
             }
         };
-        add(Scope::Auto, styles_in(&doc.content.root, "office:automatic-styles"));
+        add(
+            Scope::Auto,
+            styles_in(&doc.content.root, "office:automatic-styles"),
+        );
         add(Scope::Common, styles_in(&doc.styles.root, "office:styles"));
         CellFormats {
             formatter: Formatter::new(),
@@ -661,7 +744,11 @@ impl<'d> CellFormats<'d> {
     /// The format of a data style, looked up in `scope` and then in the common styles
     /// (`XMLTableStyleContext::GetNumberFormat`).
     fn data_style(&mut self, scope: Scope, name: &str) -> Option<NumberFormat> {
-        let scope = if self.data.contains_key(&(scope, name)) { scope } else { Scope::Common };
+        let scope = if self.data.contains_key(&(scope, name)) {
+            scope
+        } else {
+            Scope::Common
+        };
         let key = (scope, name.to_string());
         if let Some(k) = self.keys.get(&key) {
             return k.clone();
@@ -681,7 +768,9 @@ impl<'d> CellFormats<'d> {
         let lang = language(a("number:language"), a("number:country"));
         let auto_order = a("number:automatic-order").and_then(xml_bool).unwrap_or(false);
         let from_system = a("number:format-source").map(str::trim) == Some("language");
-        let truncate = a("number:truncate-on-overflow").and_then(xml_bool).unwrap_or(true);
+        let truncate = a("number:truncate-on-overflow")
+            .and_then(xml_bool)
+            .unwrap_or(true);
         let mut code = String::new();
         if let Some(format) = a("number:transliteration-format").filter(|f| !f.is_empty()) {
             let nat = natnum::natnum_from_xml(format, a("number:transliteration-style").unwrap_or(""));
@@ -690,7 +779,11 @@ impl<'d> CellFormats<'d> {
                 a("number:transliteration-language").unwrap_or(""),
                 a("number:transliteration-country").unwrap_or(""),
             );
-            let tl = if tl == LANGUAGE_DONTKNOW { LANGUAGE_SYSTEM } else { tl };
+            let tl = if tl == LANGUAGE_DONTKNOW {
+                LANGUAGE_SYSTEM
+            } else {
+                tl
+            };
             if tl != lang && tl != LANGUAGE_SYSTEM {
                 code.push_str(&format!("][$-{tl:X}"));
             }
@@ -723,14 +816,26 @@ impl<'d> CellFormats<'d> {
                 b.element(c);
             }
         }
-        let Builder { mut code, auto_dec, auto_int, has_extra_text, date, date_no_default, .. } = b;
+        let Builder {
+            mut code,
+            auto_dec,
+            auto_int,
+            has_extra_text,
+            date,
+            date_no_default,
+            ..
+        } = b;
         let flang = effective(lang);
 
         // The conditions, with the codes of the styles they apply.
         let mut cond = String::new();
         for (i, (condition, apply)) in conditions.iter().enumerate() {
-            let Some(applied) = self.data_style(scope, apply) else { continue };
-            let Some(real) = condition.strip_prefix("value()") else { continue };
+            let Some(applied) = self.data_style(scope, apply) else {
+                continue;
+            };
+            let Some(real) = condition.strip_prefix("value()") else {
+                continue;
+            };
             let first = cond.is_empty();
             let mut default = first && conditions.len() == 1 && real == ">=0";
             if typ == StyleType::Text && i == 2 {
@@ -758,7 +863,8 @@ impl<'d> CellFormats<'d> {
 
         let f = &mut self.formatter;
         let mut found: Option<NumberFormat> = None;
-        let plain = typ == StyleType::Number && !has_extra_text && conditions.is_empty() && !code.starts_with('[');
+        let plain =
+            typ == StyleType::Number && !has_extra_text && conditions.is_empty() && !code.starts_with('[');
         if auto_dec && plain {
             found = Some(f.general(flang));
         }
@@ -768,10 +874,12 @@ impl<'d> CellFormats<'d> {
         if typ == StyleType::Boolean {
             found = f.builtin(flang, fmt::NF_BOOLEAN);
         }
-        if typ == StyleType::Date && auto_order && !date_no_default {
-            if let Some(o) = default_date_format(date, from_system) {
-                found = f.builtin(flang, o);
-            }
+        if typ == StyleType::Date
+            && auto_order
+            && !date_no_default
+            && let Some(o) = default_date_format(date, from_system)
+        {
+            found = f.builtin(flang, o);
         }
         if found.is_none() && !code.is_empty() {
             found = f.format(&code, flang).ok();
@@ -820,8 +928,18 @@ impl<'d> CellFormats<'d> {
         let style = cell
             .attr("table:style-name")
             .filter(|s| !s.is_empty())
-            .or_else(|| sheet.row(addr.row).and_then(|r| r.default_cell_style()).filter(|s| !s.is_empty()))
-            .or_else(|| sheet.column(addr.col).and_then(|c| c.default_cell_style()).filter(|s| !s.is_empty()));
+            .or_else(|| {
+                sheet
+                    .row(addr.row)
+                    .and_then(|r| r.default_cell_style())
+                    .filter(|s| !s.is_empty())
+            })
+            .or_else(|| {
+                sheet
+                    .column(addr.col)
+                    .and_then(|c| c.default_cell_style())
+                    .filter(|s| !s.is_empty())
+            });
         let styled = style.and_then(|s| self.cell_style_format(Scope::Auto, s, 0));
         let current = styled
             .clone()
@@ -843,12 +961,21 @@ impl<'d> CellFormats<'d> {
         set_type(&mut self.formatter, current, cell_type)
     }
 
-    /// The text a value cell shows (`ScCellFormat::GetString`), or the cell's text for
-    /// others.
+    /// What a cell shows (`ScCellFormat::GetString`): a value through its number format, a
+    /// one-line string through the format's text section if it has one, and anything else
+    /// (text with several lines, an empty cell) as it is.
     pub fn display_text(&mut self, sheet: &Sheet, addr: CellAddr, cell: &Cell) -> String {
         let v = match cell.value() {
-            CellValue::Bool(b) => f64::from(u8::from(b)),
-            CellValue::Text(_) | CellValue::Empty => return cell.text(),
+            CellValue::Empty => return cell.text(),
+            CellValue::Text(_) => {
+                let text = cell.text();
+                if text.contains('\n') {
+                    // An edit cell: AOO shows its paragraphs without the format.
+                    return text;
+                }
+                let f = self.format(sheet, addr, cell);
+                return f.output_text(&text).map_or(text, |o| o.text);
+            }
             v => match v.number() {
                 Some(n) => n,
                 None => return cell.text(),
@@ -857,6 +984,11 @@ impl<'d> CellFormats<'d> {
         let f = self.format(sheet, addr, cell);
         f.output_prec(v, self.std_prec).text
     }
+
+    /// Whether a cell's format is a text format (`SvNumberFormatter::IsTextFormat`).
+    pub fn is_text_format(&mut self, sheet: &Sheet, addr: CellAddr, cell: &Cell) -> bool {
+        self.format(sheet, addr, cell).format_type() & NUMBERFORMAT_TEXT != 0
+    }
 }
 
 /// `ScXMLImport::SetType`: the locale's standard format of the cell's type when the current
@@ -864,7 +996,10 @@ impl<'d> CellFormats<'d> {
 fn set_type(f: &mut Formatter, current: NumberFormat, cell_type: i16) -> NumberFormat {
     let cur = current.format_type() & !NUMBERFORMAT_DEFINED;
     let number_ok = cell_type == NUMBERFORMAT_NUMBER
-        && matches!(cur, NUMBERFORMAT_SCIENTIFIC | NUMBERFORMAT_FRACTION | NUMBERFORMAT_LOGICAL | 0);
+        && matches!(
+            cur,
+            NUMBERFORMAT_SCIENTIFIC | NUMBERFORMAT_FRACTION | NUMBERFORMAT_LOGICAL | 0
+        );
     let date_ok = cell_type == NUMBERFORMAT_DATETIME && cur == NUMBERFORMAT_DATE;
     if cell_type != cur && !(number_ok || cur == NUMBERFORMAT_TEXT) && !date_ok {
         return f.standard_format(cell_type, current.language());

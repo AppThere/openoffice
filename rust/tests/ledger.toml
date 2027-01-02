@@ -14663,7 +14663,8 @@ status = "todo"
 [[test]]
 id = "gtest:sc/stringutiltests/StringUtilsTest.TestSignThenThousandSeparator"
 source = "main/sc/test/stringutiltests.cxx:32"
-status = "todo"
+status = "green"
+rust = "rso-model-sheet/tests/stringutil.rs::sign_then_thousand_separator"
 
 [[test]]
 id = "gtest:sdext/tests/PDFITest.testOdfDrawExport"

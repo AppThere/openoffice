@@ -3378,7 +3378,6 @@ dependencies = [
  "rso-model-core",
  "rso-model-sheet",
  "rso-model-text",
- "rso-numfmt",
  "rso-odf",
  "toml 0.9.12+spec-1.1.0",
 ]
@@ -3477,6 +3476,7 @@ version = "0.0.1"
 name = "rso-model-sheet"
 version = "0.0.1"
 dependencies = [
+ "rso-base",
  "rso-model-core",
  "thiserror",
 ]

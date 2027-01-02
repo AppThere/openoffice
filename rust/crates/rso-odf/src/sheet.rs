@@ -115,6 +115,26 @@ impl OdsDocument {
         Self { package, sheet }
     }
 
+    /// The sheet a view shows when the file opens: `ActiveTable` in `settings.xml`, else the
+    /// first. It's the one AOO's CSV filter saves (`ScDocShell::GetSaveTab`).
+    pub fn active_sheet(&self) -> usize {
+        let Ok(Some(settings)) = parse_part(&self.package, SETTINGS) else {
+            return 0;
+        };
+        fn find(e: &rso_model_core::Element) -> Option<&str> {
+            if e.is("config:config-item") && e.attr("config:name") == Some("ActiveTable") {
+                return e.children.iter().find_map(|n| match n {
+                    rso_model_core::Node::Text(t) => Some(t.as_str()),
+                    _ => None,
+                });
+            }
+            e.elements().find_map(find)
+        }
+        find(&settings.root)
+            .and_then(|name| self.sheet.sheet_index(name.trim()))
+            .unwrap_or(0)
+    }
+
     /// The bytes of the saved file.
     pub fn save(&self) -> Result<Vec<u8>, PackageError> {
         let mut pkg = self.package.clone();

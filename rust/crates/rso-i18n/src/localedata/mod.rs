@@ -4,6 +4,7 @@
 //! `gen/localedata.py`; this module holds the types and the lookups that AOO's
 //! `LocaleDataWrapper` and `MsLangId` provide.
 
+#[rustfmt::skip]
 mod generated;
 
 /// A currency of a locale (`<Currency>`).
@@ -115,7 +116,10 @@ pub const LANGUAGE_ENGLISH_US: u16 = 0x0409;
 impl LocaleData {
     /// The default calendar.
     pub fn calendar(&self) -> &'static Calendar {
-        self.calendars.iter().find(|c| c.default).unwrap_or(&self.calendars[0])
+        self.calendars
+            .iter()
+            .find(|c| c.default)
+            .unwrap_or(&self.calendars[0])
     }
 
     /// The calendar with the given `unoid`.
@@ -138,6 +142,82 @@ impl LocaleData {
             .iter()
             .find(|c| c.compatible)
             .or_else(|| self.default_currency())
+    }
+
+    /// `LocaleDataWrapper::getCurrPositiveFormat` and `getCurrNegativeFormat`: where the
+    /// currency symbol, the sign and a blank go, read from the locale's currency format codes
+    /// (`getCurrFormatsImpl`). The numbers are those of `NfCurrencyEntry`'s
+    /// `CompletePositiveFormatString` (0 to 3) and `CompleteNegativeFormatString` (0 to 15).
+    pub fn curr_formats(&self) -> (u16, u16) {
+        let codes: Vec<&FormatElement> = self
+            .formats
+            .iter()
+            .filter(|f| f.usage == FormatUsage::Currency)
+            .collect();
+        if codes.is_empty() {
+            return (0, 0);
+        }
+        // A negative code and a default, medium preferred (not necessarily the same one).
+        let (mut def, mut neg, mut medium) = (None, None, None);
+        for (i, f) in codes.iter().enumerate() {
+            let has_neg = f.code.contains(';');
+            if f.kind == "medium" {
+                if f.default {
+                    def = Some(i);
+                    medium = Some(i);
+                    if has_neg {
+                        neg = Some(i);
+                    }
+                } else {
+                    if (neg.is_none() || medium.is_none()) && has_neg {
+                        neg = Some(i);
+                    }
+                    if medium.is_none() {
+                        medium = Some(i);
+                    }
+                }
+            } else {
+                if def.is_none() && f.default {
+                    def = Some(i);
+                }
+                if neg.is_none() && has_neg {
+                    neg = Some(i);
+                }
+            }
+        }
+        let sym = self.default_currency().map_or("", |c| c.symbol);
+        let p = scan_curr_format(codes[def.or(neg).unwrap_or(0)].code, 0, sym);
+        let positive = match (p.blank.is_some(), p.sym < p.num) {
+            (false, true) => 0,
+            (false, false) => 1,
+            (true, true) => 2,
+            (true, false) => 3,
+        };
+        let Some(neg) = neg else {
+            return (positive, 0);
+        };
+        let code = codes[neg].code;
+        let start = code.chars().position(|c| c == ';').unwrap_or(0) + 1;
+        let n = scan_curr_format(code, start, sym);
+        let negative = match (n.blank.is_some(), n.sym < n.num) {
+            (false, true) if n.par < n.sym => 0,
+            (false, true) if n.sign < n.sym => 1,
+            (false, true) if n.num < n.sign => 3,
+            (false, true) => 2,
+            (false, false) if n.par < n.num => 4,
+            (false, false) if n.sign < n.num => 5,
+            (false, false) if n.sym < n.sign => 7,
+            (false, false) => 6,
+            (true, true) if n.par < n.sym => 14,
+            (true, true) if n.sign < n.sym => 9,
+            (true, true) if n.num < n.sign => 12,
+            (true, true) => 11,
+            (true, false) if n.par < n.num => 15,
+            (true, false) if n.sign < n.num => 8,
+            (true, false) if n.sym < n.sign => 10,
+            (true, false) => 13,
+        };
+        (positive, negative)
     }
 
     /// The built-in format code with `formatindex` `index`.
@@ -245,6 +325,84 @@ pub fn locale_for_id(id: u16) -> &'static LocaleData {
             Some((l, c)) => locale(l, c),
             None => en_us(),
         })
+}
+
+/// Positions `LocaleDataWrapper::scanCurrFormatImpl` finds in a currency format code;
+/// `usize::MAX` for not found, as AOO's `STRING_NOTFOUND` compares.
+struct CurrScan {
+    sign: usize,
+    par: usize,
+    num: usize,
+    blank: Option<usize>,
+    sym: usize,
+}
+
+fn scan_curr_format(code: &str, start: usize, sym: &str) -> CurrScan {
+    const NOT_FOUND: usize = usize::MAX;
+    let s: Vec<char> = code.chars().collect();
+    let symc: Vec<char> = sym.chars().collect();
+    let mut r = CurrScan {
+        sign: NOT_FOUND,
+        par: NOT_FOUND,
+        num: NOT_FOUND,
+        blank: None,
+        sym: NOT_FOUND,
+    };
+    let mut in_section = 0;
+    let mut quote = false;
+    let mut p = start;
+    while p < s.len() {
+        let c = s[p];
+        if quote {
+            if c == '"' && s[p - 1] != '\\' {
+                quote = false;
+            }
+        } else {
+            match c {
+                '"' if p == 0 || s[p - 1] != '\\' => quote = true,
+                '"' => {}
+                '-' if in_section == 0 && r.sign == NOT_FOUND => r.sign = p,
+                '(' if in_section == 0 && r.par == NOT_FOUND => r.par = p,
+                '0' | '#' if in_section == 0 && r.num == NOT_FOUND => r.num = p,
+                '[' => in_section += 1,
+                ']' if in_section > 0 => {
+                    in_section -= 1;
+                    if in_section == 0
+                        && r.blank.is_none()
+                        && r.sym != NOT_FOUND
+                        && p + 1 < s.len()
+                        && s[p + 1] == ' '
+                    {
+                        r.blank = Some(p + 1);
+                    }
+                }
+                '$' if r.sym == NOT_FOUND && in_section > 0 && p > 0 && s[p - 1] == '[' => {
+                    r.sym = p + 1;
+                    if r.num != NOT_FOUND && p >= 2 && s[p - 2] == ' ' {
+                        r.blank = Some(p - 2);
+                    }
+                }
+                ';' if in_section == 0 => p = s.len(),
+                '-' | '(' | '0' | '#' | ']' | '$' | ';' => {}
+                _ => {
+                    if in_section == 0 && r.sym == NOT_FOUND && !symc.is_empty() && s[p..].starts_with(&symc)
+                    {
+                        // The currency symbol not in [$...].
+                        r.sym = p;
+                        if r.blank.is_none() && p > 0 && s[p - 1] == ' ' {
+                            r.blank = Some(p - 1);
+                        }
+                        p += symc.len() - 1;
+                        if r.blank.is_none() && p + 2 < s.len() && s[p + 2] == ' ' {
+                            r.blank = Some(p + 2);
+                        }
+                    }
+                }
+            }
+        }
+        p += 1;
+    }
+    r
 }
 
 #[cfg(test)]

@@ -9,8 +9,7 @@ use rso_numfmt::formatter::Formatter;
 use serde_json::Value;
 
 fn cases() -> Vec<Value> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tests/golden/numfmt/aoo.json.gz");
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/golden/numfmt/aoo.json.gz");
     let gz = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let mut s = String::new();
     flate2::read::GzDecoder::new(&gz[..])

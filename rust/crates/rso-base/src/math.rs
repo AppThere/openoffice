@@ -46,19 +46,17 @@ const N10S: [[f64; 16]; 2] = [
         1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15, 1e16,
     ],
     [
-        1e-1, 1e-2, 1e-3, 1e-4, 1e-5, 1e-6, 1e-7, 1e-8, 1e-9, 1e-10, 1e-11, 1e-12, 1e-13, 1e-14,
-        1e-15, 1e-16,
+        1e-1, 1e-2, 1e-3, 1e-4, 1e-5, 1e-6, 1e-7, 1e-8, 1e-9, 1e-10, 1e-11, 1e-12, 1e-13, 1e-14, 1e-15, 1e-16,
     ],
 ];
 
 const KORR_VAL: [f64; 16] = [
-    0.0, 9e-1, 9e-2, 9e-3, 9e-4, 9e-5, 9e-6, 9e-7, 9e-8, 9e-9, 9e-10, 9e-11, 9e-12, 9e-13, 9e-14,
-    9e-15,
+    0.0, 9e-1, 9e-2, 9e-3, 9e-4, 9e-5, 9e-6, 9e-7, 9e-8, 9e-9, 9e-10, 9e-11, 9e-12, 9e-13, 9e-14, 9e-15,
 ];
 
 const ROUND_VAL: [f64; 16] = [
-    5.0e+0, 0.5e+0, 0.5e-1, 0.5e-2, 0.5e-3, 0.5e-4, 0.5e-5, 0.5e-6, 0.5e-7, 0.5e-8, 0.5e-9,
-    0.5e-10, 0.5e-11, 0.5e-12, 0.5e-13, 0.5e-14,
+    5.0e+0, 0.5e+0, 0.5e-1, 0.5e-2, 0.5e-3, 0.5e-4, 0.5e-5, 0.5e-6, 0.5e-7, 0.5e-8, 0.5e-9, 0.5e-10, 0.5e-11,
+    0.5e-12, 0.5e-13, 0.5e-14,
 ];
 
 /// `getN10Exp`: `10^exp`, from a table for `|exp| <= 16`.
@@ -78,6 +76,170 @@ pub fn pow10(exp: i32) -> f64 {
     } else {
         1.0
     }
+}
+
+/// `rtl_math_ConversionStatus`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ConversionStatus {
+    Ok,
+    OutOfRange,
+}
+
+/// `rtl::math::pow10Exp`: `value * 10^exp`.
+pub fn pow10_exp(value: f64, exp: i32) -> f64 {
+    value * pow10(exp)
+}
+
+/// `rtl::math::stringToDouble`: reads a number from the start of `s`, with `dec` as the
+/// decimal separator and `group` as a group separator that digits may carry anywhere before
+/// it. Gives the value, whether it was in range, and how many characters it read (0 when it
+/// read no number).
+pub fn string_to_double(s: &[char], dec: char, group: char) -> (f64, ConversionStatus, usize) {
+    const SIGS: i32 = (f64::MANTISSA_DIGITS as i32 / 3) + 1;
+    let n = s.len();
+    let mut val = 0.0f64;
+    let mut status = ConversionStatus::Ok;
+    let mut p0 = 0;
+    while p0 < n && (s[p0] == ' ' || s[p0] == '\t') {
+        p0 += 1;
+    }
+    let mut sign = false;
+    if p0 < n && s[p0] == '-' {
+        sign = true;
+        p0 += 1;
+    } else if p0 < n && s[p0] == '+' {
+        p0 += 1;
+    }
+    let mut p = p0;
+    let mut done = false;
+    if n - p == 3 {
+        if s[p..p + 3] == ['N', 'a', 'N'] {
+            p += 3;
+            val = f64::NAN;
+            done = true;
+        } else if s[p..p + 3] == ['I', 'N', 'F'] {
+            p += 3;
+            val = f64::INFINITY;
+            status = ConversionStatus::OutOfRange;
+            done = true;
+        }
+    }
+    if !done {
+        while p < n && (s[p] == '0' || s[p] == group) {
+            p += 1;
+        }
+        let mut val_exp: i64 = 0;
+        while p < n {
+            let c = s[p];
+            if let Some(d) = c.to_digit(10).filter(|_| c.is_ascii_digit()) {
+                val = val * 10.0 + f64::from(d);
+                val_exp += 1;
+            } else if c != group {
+                break;
+            }
+            p += 1;
+        }
+        if p < n && s[p] == dec {
+            p += 1;
+            let mut frac = 0.0f64;
+            let mut frac_exp: i64 = 0;
+            while p < n && s[p] == '0' {
+                frac_exp -= 1;
+                p += 1;
+            }
+            if val_exp == 0 {
+                val_exp = frac_exp - 1;
+            }
+            let mut digs = 0;
+            while p < n && s[p].is_ascii_digit() {
+                if digs < SIGS {
+                    frac = frac * 10.0 + f64::from(s[p] as u8 - b'0');
+                    frac_exp -= 1;
+                    digs += 1;
+                }
+                p += 1;
+            }
+            if frac != 0.0 {
+                val += pow10_exp(frac, frac_exp as i32);
+            } else if val_exp < 0 {
+                val_exp = 0;
+            }
+        }
+        if val_exp > 0 {
+            val_exp -= 1;
+        }
+        if p != p0 && p < n && (s[p] == 'E' || s[p] == 'e') {
+            p += 1;
+            let mut exp_sign = false;
+            if p < n && s[p] == '-' {
+                exp_sign = true;
+                p += 1;
+            } else if p < n && s[p] == '+' {
+                p += 1;
+            }
+            if val == 0.0 {
+                while p < n && s[p].is_ascii_digit() {
+                    p += 1;
+                }
+            } else {
+                let mut overflow = false;
+                let mut exp: i64 = 0;
+                while p < n && s[p].is_ascii_digit() {
+                    let i = i64::from(s[p] as u8 - b'0');
+                    // `long10Overflow`, with a 64-bit long.
+                    if exp > i64::MAX / 10 || (exp == i64::MAX / 10 && i > i64::MAX % 10) {
+                        exp = i64::MAX;
+                        overflow = true;
+                    } else {
+                        exp = exp * 10 + i;
+                    }
+                    p += 1;
+                }
+                if exp != 0 {
+                    if exp_sign {
+                        exp = -exp;
+                    }
+                    let all = if overflow { 0 } else { exp + val_exp };
+                    if all > i64::from(f64::MAX_10_EXP) || (overflow && !exp_sign) {
+                        val = f64::INFINITY;
+                        status = ConversionStatus::OutOfRange;
+                    } else if all < i64::from(f64::MIN_10_EXP) || (overflow && exp_sign) {
+                        val = 0.0;
+                        status = ConversionStatus::OutOfRange;
+                    } else if exp > i64::from(f64::MAX_10_EXP) || exp < i64::from(f64::MIN_10_EXP) {
+                        val = pow10_exp(val, -val_exp as i32);
+                        val = pow10_exp(val, all as i32);
+                    } else {
+                        val = pow10_exp(val, exp as i32);
+                    }
+                }
+            }
+        } else if p >= 2 && p - p0 == 2 && p < n && s[p] == '#' && s[p - 1] == dec && s[p - 2] == '1' {
+            let rest = &s[p..];
+            if rest.len() >= 4 && rest[1..4] == ['I', 'N', 'F'] {
+                p += 4;
+                val = f64::INFINITY;
+                status = ConversionStatus::OutOfRange;
+                while p < n && s[p].is_ascii_digit() {
+                    p += 1;
+                }
+            } else if rest.len() >= 4 && rest[1..4] == ['N', 'A', 'N'] {
+                p += 4;
+                val = if sign { -f64::NAN } else { f64::NAN };
+                sign = false;
+                while p < n && s[p].is_ascii_digit() {
+                    p += 1;
+                }
+            }
+        }
+    }
+    if val == f64::INFINITY {
+        status = ConversionStatus::OutOfRange;
+    }
+    if sign {
+        val = -val;
+    }
+    (val, status, if p == p0 { 0 } else { p })
 }
 
 /// `rtl::math::doubleToString`.
@@ -435,6 +597,19 @@ mod tests {
             None,
             true,
         )
+    }
+
+    /// `test-rtl-math.cxx`'s `test_stringToDouble_good` and `test_stringToDouble_bad`.
+    #[test]
+    fn string_to_double_reads_a_prefix() {
+        let s: Vec<char> = "  +1.E01foo".chars().collect();
+        assert_eq!(string_to_double(&s, '.', ','), (10.0, ConversionStatus::Ok, 8));
+        let s: Vec<char> = "  +Efoo".chars().collect();
+        assert_eq!(string_to_double(&s, '.', ','), (0.0, ConversionStatus::Ok, 0));
+        let s: Vec<char> = "1,234.25".chars().collect();
+        assert_eq!(string_to_double(&s, '.', ','), (1234.25, ConversionStatus::Ok, 8));
+        let s: Vec<char> = "1e400".chars().collect();
+        assert_eq!(string_to_double(&s, '.', ',').1, ConversionStatus::OutOfRange);
     }
 
     // New tests: AOO's test-rtl-math.cxx covers only stringToDouble, so these pin the C++ behaviour.

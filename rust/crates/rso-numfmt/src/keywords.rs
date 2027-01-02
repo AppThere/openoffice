@@ -138,11 +138,9 @@ fn extract_standard_general_name(code: &str) -> String {
                     beg = p + 1;
                 }
             }
-            ';' => {
-                if !md {
-                    done = true;
-                    p = p.wrapping_sub(1);
-                }
+            ';' if !md => {
+                done = true;
+                p = p.wrapping_sub(1);
             }
             _ => {}
         }
@@ -206,8 +204,8 @@ impl Keywords {
         const FINNISH: u16 = 0x040B;
         const PORTUGUESE: &[u16] = &[0x0816, 0x0416];
         const SPANISH: &[u16] = &[
-            0x0C0A, 0x040A, 0x080A, 0x100A, 0x140A, 0x180A, 0x1C0A, 0x200A, 0x240A, 0x280A,
-            0x2C0A, 0x300A, 0x340A, 0x380A, 0x3C0A, 0x400A, 0x440A, 0x480A, 0x4C0A, 0x500A,
+            0x0C0A, 0x040A, 0x080A, 0x100A, 0x140A, 0x180A, 0x1C0A, 0x200A, 0x240A, 0x280A, 0x2C0A, 0x300A,
+            0x340A, 0x380A, 0x3C0A, 0x400A, 0x440A, 0x480A, 0x4C0A, 0x500A,
         ];
         const DUTCH: &[u16] = &[0x0413, 0x0813];
         const NORDIC_T: &[u16] = &[0x040B, 0x041D, 0x081D, 0x0406, 0x0014, 0x0414, 0x0814];
@@ -255,7 +253,10 @@ impl Keywords {
             } else {
                 ["D", "DD", "DDD", "DDDD"]
             };
-            for (k, s) in [NF_KEY_D, NF_KEY_DD, NF_KEY_DDD, NF_KEY_DDDD].into_iter().zip(days) {
+            for (k, s) in [NF_KEY_D, NF_KEY_DD, NF_KEY_DDD, NF_KEY_DDDD]
+                .into_iter()
+                .zip(days)
+            {
                 set(k, s);
             }
             let months = if id == FINNISH {
