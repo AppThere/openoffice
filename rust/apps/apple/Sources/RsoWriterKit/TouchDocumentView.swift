@@ -3,6 +3,7 @@ import RsoFfi
 import RsoShell
 import SwiftUI
 import UIKit
+import os
 
 /// A place in the caret's paragraph, in UTF-16 units: the text the keyboard sees.
 final class ParagraphPosition: UITextPosition {
@@ -27,6 +28,8 @@ final class ParagraphRange: UITextRange {
 /// (keep the finger down to extend it), the handles drag the selection's ends, and the keyboard
 /// types through UITextInput, so autocorrect, dictation and Japanese input work.
 final class PagesView: UIView, UITextInput {
+    /// What the keyboard sends, by length only; CI prints it when the screen tests fail.
+    private static let log = Logger(subsystem: "org.appthere.rso.writer", category: "keyboard")
     var session: WriterSession?
     var onCommand: (String) -> Void = { _ in }
     var editing = false { didSet { setNeedsDisplay() } }
@@ -47,6 +50,12 @@ final class PagesView: UIView, UITextInput {
     required init?(coder: NSCoder) { fatalError("not from a storyboard") }
 
     override var canBecomeFirstResponder: Bool { editing }
+
+    override func becomeFirstResponder() -> Bool {
+        let became = super.becomeFirstResponder()
+        Self.log.notice("becomeFirstResponder: \(became), document \(self.document != nil)")
+        return became
+    }
     override var inputAccessoryView: UIView? { accessory }
 
     func toDocument(_ p: CGPoint) -> CGPoint { CGPoint(x: p.x + origin.x, y: p.y + origin.y) }
@@ -118,14 +127,17 @@ final class PagesView: UIView, UITextInput {
     var hasText: Bool { true }
 
     func insertText(_ text: String) {
-        guard let doc = document else { return }
+        guard let doc = document else {
+            Self.log.notice("insertText(\(text.count)) with no document")
+            return
+        }
         doc.setPreedit(text: "", cursor: 0)
         // The keyboard sends Return as a newline; the document takes it as the Enter key.
-        if text == "\n" {
-            handle(doc.key(key: KeyEvent(name: "Enter", ctrl: false, shift: false, alt: false)))
-        } else {
-            handle(doc.commit(text: text))
-        }
+        let outcome = text == "\n"
+            ? doc.key(key: KeyEvent(name: "Enter", ctrl: false, shift: false, alt: false))
+            : doc.commit(text: text)
+        Self.log.notice("insertText(\(text.count)): \(String(describing: outcome), privacy: .public), paragraph now \(doc.surrounding()?.text.count ?? -1)")
+        handle(outcome)
         (superview as? DocumentScrollView)?.scrollToCaret()
     }
 
@@ -151,6 +163,7 @@ final class PagesView: UIView, UITextInput {
     }
 
     func replace(_ range: UITextRange, withText text: String) {
+        Self.log.notice("replace(\(text.count))")
         guard let doc = document, let r = range as? ParagraphRange else { return }
         _ = doc.selectSurrounding(anchor: UInt32(r.lo.offset), cursor: UInt32(r.hi.offset))
         handle(doc.commit(text: text))
@@ -177,6 +190,7 @@ final class PagesView: UIView, UITextInput {
     var markedTextStyle: [NSAttributedString.Key: Any]?
 
     func setMarkedText(_ markedText: String?, selectedRange: NSRange) {
+        Self.log.notice("setMarkedText(\(markedText?.count ?? 0))")
         document?.setPreedit(text: markedText ?? "", cursor: UInt32(max(0, selectedRange.location)))
         seen = document?.surrounding()
         setNeedsDisplay()

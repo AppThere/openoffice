@@ -57,7 +57,10 @@ final class WriterTouchUITests: XCTestCase {
         let bold = app.buttons["tool-writer.format.bold"]
         XCTAssertTrue(bold.waitForExistence(timeout: 5), "the formatting bar sits above the keyboard")
         typeOnKeyboard("Hello world")
-        wait(document, "value CONTAINS[c] 'hello world'")
+        let typed = NSPredicate(format: "value CONTAINS[c] 'hello world'")
+        let arrived = XCTNSPredicateExpectation(predicate: typed, object: document)
+        XCTAssertEqual(XCTWaiter.wait(for: [arrived], timeout: 10), .completed,
+                       "the pages read \"\(document.value as? String ?? "nothing")\"")
 
         press(bold)
         wait(bold, "selected == true")

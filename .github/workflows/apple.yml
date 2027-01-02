@@ -52,7 +52,14 @@ jobs:
           xcodebuild -project AppThereWriter.xcodeproj -scheme WriterTouch \
             -destination 'platform=iOS Simulator,name=iPhone 16' \
             -resultBundlePath build/WriterTouch.xcresult test CODE_SIGNING_ALLOWED=NO
+      - name: Show what the keyboard sent, if the screen tests failed
+        if: failure()
+        run: |
+          xcrun simctl spawn 'iPhone 16' log show --last 30m --style compact \
+            --predicate 'subsystem == "org.appthere.rso.writer"' || true
       - name: Build for iPhone and iPad devices
+        # Built even when a screen test fails, so one run reports both.
+        if: ${{ !cancelled() }}
         run: xcodebuild -project AppThereWriter.xcodeproj -scheme WriterTouch -destination 'generic/platform=iOS' build CODE_SIGNING_ALLOWED=NO
       - uses: actions/upload-artifact@v4
         if: always()
