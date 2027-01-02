@@ -82,6 +82,7 @@ fn compare(path: &str, doc: &OdsDocument, gold: &Json) -> (Vec<String>, usize) {
         problems.push(format!("{path}: sheets {ours:?}, AOO has {names:?}"));
         return (problems, 0);
     }
+    let mut formats = rso_odf::numfmt::CellFormats::new(&doc.sheet);
     for (gs, s) in sheets.iter().zip(&doc.sheet.sheets) {
         let mut expected = std::collections::BTreeSet::new();
         for c in gs["cells"].as_array().unwrap() {
@@ -108,6 +109,12 @@ fn compare(path: &str, doc: &OdsDocument, gold: &Json) -> (Vec<String>, usize) {
                     match cell.value().number() {
                         Some(v) if close(v, want) => {}
                         other => problems.push(format!("{at}: value {other:?}, AOO {want}")),
+                    }
+                    // What the cell shows, through its number format.
+                    let want = c["text"].as_str().unwrap();
+                    let shown = formats.display_text(s, a, cell);
+                    if shown != want {
+                        problems.push(format!("{at}: shows {shown:?}, AOO {want:?}"));
                     }
                 }
                 _ => {

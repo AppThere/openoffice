@@ -12,6 +12,7 @@ repository = "https://github.com/AppThere/openoffice"
 [workspace.dependencies]
 # internal crates
 rso-base = { path = "crates/rso-base" }
+rso-i18n = { path = "crates/rso-i18n" }
 rso-geom = { path = "crates/rso-geom" }
 rso-engine = { path = "crates/rso-engine" }
 rso-model-core = { path = "crates/rso-model-core" }

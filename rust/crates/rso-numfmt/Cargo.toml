@@ -13,3 +13,11 @@ ported-from = ["main/svl/source/numbers"]
 
 [lints]
 workspace = true
+
+[dependencies]
+rso-base.workspace = true
+rso-i18n.workspace = true
+
+[dev-dependencies]
+flate2.workspace = true
+serde_json.workspace = true

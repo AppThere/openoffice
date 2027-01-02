@@ -3493,6 +3493,12 @@ dependencies = [
 [[package]]
 name = "rso-numfmt"
 version = "0.0.1"
+dependencies = [
+ "flate2",
+ "rso-base",
+ "rso-i18n",
+ "serde_json",
+]
 
 [[package]]
 name = "rso-odf"
@@ -3500,7 +3506,9 @@ version = "0.0.1"
 dependencies = [
  "flate2",
  "quick-xml",
+ "rso-base",
  "rso-formula",
+ "rso-i18n",
  "rso-model-core",
  "rso-model-sheet",
  "rso-model-text",
