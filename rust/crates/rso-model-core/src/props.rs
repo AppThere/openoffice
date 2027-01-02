@@ -456,7 +456,8 @@ const UL_STYLE: &[(&str, i64)] = &[
 /// AOO's `FontUnderline` values as ODF style, type and width (`undlihdl.cxx`).
 fn underline_parts(v: i64) -> Option<(&'static str, &'static str, &'static str)> {
     Some(match v {
-        0 => ("none", "", ""),
+        // DONTKNOW (4) has no ODF value; AOO writes nothing, so it reads back as none.
+        0 | 4 => ("none", "", ""),
         1 => ("solid", "single", "auto"),
         2 => ("solid", "double", "auto"),
         3 => ("dotted", "single", "auto"),

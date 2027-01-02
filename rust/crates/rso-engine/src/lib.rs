@@ -14,6 +14,7 @@ pub mod builtin;
 pub mod document;
 pub mod recorder;
 pub mod session;
+pub mod sheet;
 pub mod writer;
 
 /// One parameter a command accepts.

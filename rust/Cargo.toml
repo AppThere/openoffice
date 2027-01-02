@@ -16,6 +16,9 @@ rso-geom = { path = "crates/rso-geom" }
 rso-engine = { path = "crates/rso-engine" }
 rso-model-core = { path = "crates/rso-model-core" }
 rso-model-text = { path = "crates/rso-model-text" }
+rso-numfmt = { path = "crates/rso-numfmt" }
+rso-formula = { path = "crates/rso-formula" }
+rso-model-sheet = { path = "crates/rso-model-sheet" }
 rso-odf = { path = "crates/rso-odf" }
 rso-odf-package = { path = "crates/rso-odf-package" }
 rso-formats = { path = "crates/rso-formats" }

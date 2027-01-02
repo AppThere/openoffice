@@ -14,6 +14,7 @@ ported-from = ["officecfg/registry/data/org/openoffice/Office/UI/*Commands.xcu (
 [dependencies]
 rso-model-core.workspace = true
 rso-model-text.workspace = true
+rso-model-sheet.workspace = true
 rso-odf.workspace = true
 rso-odf-package.workspace = true
 regex.workspace = true

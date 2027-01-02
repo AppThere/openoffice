@@ -15131,7 +15131,8 @@ status = "todo"
 [[test]]
 id = "testgui:bvt/gui/FileTypeTest.testSaveNewODS"
 source = "test/testgui/source/bvt/gui/FileTypeTest.java:140"
-status = "todo"
+status = "green"
+rust = "rso-engine/tests/sc_gui_bvt.rs::save_new_ods"
 
 [[test]]
 id = "testgui:bvt/gui/FileTypeTest.testSaveNewODT"
@@ -15152,7 +15153,8 @@ status = "todo"
 [[test]]
 id = "testgui:bvt/gui/FileTypeTest.testSaveNewOTS"
 source = "test/testgui/source/bvt/gui/FileTypeTest.java:145"
-status = "todo"
+status = "green"
+rust = "rso-engine/tests/sc_gui_bvt.rs::save_new_ots"
 
 [[test]]
 id = "testgui:bvt/gui/FileTypeTest.testSaveNewOTT"
@@ -16623,52 +16625,68 @@ status = "todo"
 [[test]]
 id = "testuno:fvt/uno/sc/cell/CellAlignment.testCellAlignment"
 source = "test/testuno/source/fvt/uno/sc/cell/CellAlignment.java:137"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sc_cell.rs::cell_alignment_ods"
+note = "ODS half; the .xls half waits for the Excel filter."
 
 [[test]]
 id = "testuno:fvt/uno/sc/cell/CellBorder.testCellBorder"
 source = "test/testuno/source/fvt/uno/sc/cell/CellBorder.java:175"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sc_cell.rs::cell_border_ods"
+note = "ODS half; the .xls half waits for the Excel filter."
 
 [[test]]
 id = "testuno:fvt/uno/sc/cell/CellColor.testCellColor"
 source = "test/testuno/source/fvt/uno/sc/cell/CellColor.java:131"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sc_cell.rs::cell_color_ods"
+note = "ODS half; the .xls half waits for the Excel filter."
 
 [[test]]
 id = "testuno:fvt/uno/sc/cell/CellEffectOverline.testCharOverline"
 source = "test/testuno/source/fvt/uno/sc/cell/CellEffectOverline.java:163"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sc_cell.rs::cell_overline_ods"
+note = "ODS half; the .xls half waits for the Excel filter."
 
 [[test]]
 id = "testuno:fvt/uno/sc/cell/CellEffectUnderline.testCharUnderline"
 source = "test/testuno/source/fvt/uno/sc/cell/CellEffectUnderline.java:162"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sc_cell.rs::cell_underline_ods"
+note = "ODS half; the .xls half waits for the Excel filter."
 
 [[test]]
 id = "testuno:fvt/uno/sc/cell/CellFontSize.testCellFontSize"
 source = "test/testuno/source/fvt/uno/sc/cell/CellFontSize.java:125"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sc_cell.rs::cell_font_size_ods"
+note = "ODS half; the .xls half waits for the Excel filter."
 
 [[test]]
 id = "testuno:fvt/uno/sc/cell/CellProtected.testCellProtected"
 source = "test/testuno/source/fvt/uno/sc/cell/CellProtected.java:136"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sc_cell.rs::cell_protection_ods"
 
 [[test]]
 id = "testuno:fvt/uno/sc/cell/DeleteContents.testDeleteContents"
 source = "test/testuno/source/fvt/uno/sc/cell/DeleteContents.java:97"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sc_cell.rs::delete_contents"
 
 [[test]]
 id = "testuno:fvt/uno/sc/cell/InsertDeleteCells.testDeleteCells"
 source = "test/testuno/source/fvt/uno/sc/cell/InsertDeleteCells.java:210"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sc_cell.rs::delete_cells"
 
 [[test]]
 id = "testuno:fvt/uno/sc/cell/InsertDeleteCells.testInsertCells"
 source = "test/testuno/source/fvt/uno/sc/cell/InsertDeleteCells.java:80"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sc_cell.rs::insert_cells"
 
 [[test]]
 id = "testuno:fvt/uno/sc/chart/ChartAxis.testCreateXYAxes"
@@ -16848,52 +16866,62 @@ status = "todo"
 [[test]]
 id = "testuno:fvt/uno/sc/rowcolumn/CellMerge.testCellMerge"
 source = "test/testuno/source/fvt/uno/sc/rowcolumn/CellMerge.java:78"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sc_rowcolumn.rs::cell_merge"
 
 [[test]]
 id = "testuno:fvt/uno/sc/rowcolumn/CreateShowHideEditDeleteComments.testCreateEditDeleteComments"
 source = "test/testuno/source/fvt/uno/sc/rowcolumn/CreateShowHideEditDeleteComments.java:94"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sc_rowcolumn.rs::create_edit_delete_comments"
 
 [[test]]
 id = "testuno:fvt/uno/sc/rowcolumn/CreateShowHideEditDeleteComments.testShowHideComments"
 source = "test/testuno/source/fvt/uno/sc/rowcolumn/CreateShowHideEditDeleteComments.java:156"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sc_rowcolumn.rs::show_hide_comments"
 
 [[test]]
 id = "testuno:fvt/uno/sc/rowcolumn/InsertDeleteRowAndColumn.testInsertDeleteColumns"
 source = "test/testuno/source/fvt/uno/sc/rowcolumn/InsertDeleteRowAndColumn.java:113"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sc_rowcolumn.rs::insert_delete_columns"
 
 [[test]]
 id = "testuno:fvt/uno/sc/rowcolumn/InsertDeleteRowAndColumn.testInsertDeleteRows"
 source = "test/testuno/source/fvt/uno/sc/rowcolumn/InsertDeleteRowAndColumn.java:67"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sc_rowcolumn.rs::insert_delete_rows"
 
 [[test]]
 id = "testuno:fvt/uno/sc/rowcolumn/ResizeHideShowRowColumn.testResizeColumn"
 source = "test/testuno/source/fvt/uno/sc/rowcolumn/ResizeHideShowRowColumn.java:65"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sc_rowcolumn.rs::resize_column"
 
 [[test]]
 id = "testuno:fvt/uno/sc/rowcolumn/ResizeHideShowRowColumn.testResizeRow"
 source = "test/testuno/source/fvt/uno/sc/rowcolumn/ResizeHideShowRowColumn.java:157"
-status = "todo"
+status = "pending-format"
+note = "Saves as .xls; waits for the Excel filter. The same steps through ODS are rso-odf/tests/sc_rowcolumn.rs::resize_row_ods."
 
 [[test]]
 id = "testuno:fvt/uno/sc/sheet/SheetBasicTest.copypastesheet"
 source = "test/testuno/source/fvt/uno/sc/sheet/SheetBasicTest.java:124"
-status = "todo"
+status = "pending-format"
+note = "Saves as .xls; waits for the Excel filter. The same steps through ODS are rso-odf/tests/sc_sheet.rs::copy_sheet_ods."
 
 [[test]]
 id = "testuno:fvt/uno/sc/sheet/SheetBasicTest.hideShowSheet"
 source = "test/testuno/source/fvt/uno/sc/sheet/SheetBasicTest.java:216"
-status = "todo"
+status = "pending-format"
+note = "Saves as .xls and checks the active sheet, which needs the view; visibility through ODS is rso-odf/tests/sc_sheet.rs::hide_show_sheet_ods."
 
 [[test]]
 id = "testuno:fvt/uno/sc/sheet/SheetBasicTest.insertRenameDeleteSheet"
 source = "test/testuno/source/fvt/uno/sc/sheet/SheetBasicTest.java:80"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sc_sheet.rs::insert_rename_delete_sheet"
 
 [[test]]
 id = "testuno:fvt/uno/sc/sheet/SheetBasicTest.insertSheetFromfile"
@@ -16903,12 +16931,14 @@ status = "todo"
 [[test]]
 id = "testuno:fvt/uno/sc/sheet/SheetBasicTest.movesheet"
 source = "test/testuno/source/fvt/uno/sc/sheet/SheetBasicTest.java:160"
-status = "todo"
+status = "pending-format"
+note = "Saves as .xls; waits for the Excel filter. The same steps through ODS are rso-odf/tests/sc_sheet.rs::move_sheet_ods."
 
 [[test]]
 id = "testuno:fvt/uno/sc/sheet/SheetBasicTest.sheetColor"
 source = "test/testuno/source/fvt/uno/sc/sheet/SheetBasicTest.java:271"
-status = "todo"
+status = "green"
+rust = "rso-odf/tests/sc_sheet.rs::sheet_color"
 
 [[test]]
 id = "testuno:fvt/uno/sd/animation/CustomAnimation.testShapeAnimation"

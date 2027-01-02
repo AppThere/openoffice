@@ -21,6 +21,10 @@ pub mod media {
     pub const TEXT: &str = "application/vnd.oasis.opendocument.text";
     pub const TEXT_TEMPLATE: &str = "application/vnd.oasis.opendocument.text-template";
     pub const SPREADSHEET: &str = "application/vnd.oasis.opendocument.spreadsheet";
+    pub const SPREADSHEET_TEMPLATE: &str = "application/vnd.oasis.opendocument.spreadsheet-template";
+    /// OpenOffice.org 1.x spreadsheets (`.sxc`) and their templates (`.stc`).
+    pub const SXC: &str = "application/vnd.sun.xml.calc";
+    pub const SXC_TEMPLATE: &str = "application/vnd.sun.xml.calc.template";
     pub const PRESENTATION: &str = "application/vnd.oasis.opendocument.presentation";
     pub const DRAWING: &str = "application/vnd.oasis.opendocument.graphics";
     pub const XML: &str = "text/xml";

@@ -15,11 +15,16 @@ same-layer = ["rso-odf-package"]
 [dependencies]
 rso-model-core.workspace = true
 rso-model-text.workspace = true
+rso-model-sheet.workspace = true
 rso-odf-package.workspace = true
 quick-xml.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
+flate2.workspace = true
+rso-formula.workspace = true
+rso-numfmt.workspace = true
+serde_json.workspace = true
 toml.workspace = true
 
 [lints]

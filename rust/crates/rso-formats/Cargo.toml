@@ -1,6 +1,6 @@
 [package]
 name = "rso-formats"
-description = "Plain formats: text, CSV, HTML, Markdown and RTF."
+description = "Plain formats: text, CSV, HTML, Markdown and RTF, for documents and spreadsheets."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -14,6 +14,8 @@ ported-from = ["main/sw/source/filter/ascii", "main/sw/source/filter/html", "mai
 [dependencies]
 rso-model-text.workspace = true
 rso-model-core.workspace = true
+rso-model-sheet.workspace = true
+rso-numfmt.workspace = true
 csv.workspace = true
 pulldown-cmark.workspace = true
 encoding_rs.workspace = true

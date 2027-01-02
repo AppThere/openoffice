@@ -12,7 +12,6 @@ layer = 1
 ported-from = ["main/formula", "main/sc/source/core/tool/interpr*.cxx"]
 
 [dependencies]
-rust_decimal.workspace = true
 
 [lints]
 workspace = true
