@@ -18,8 +18,8 @@ final class WriterTouchUITests: XCTestCase {
         return t.label
     }
 
-    /// Taps the middle of an element. Buttons in the navigation bar refuse XCTest's
-    /// scroll-to-visible step, so a plain tap() fails on them.
+    /// Taps the middle of an element. In this app the navigation bar's buttons and the
+    /// keyboard's keys refuse XCTest's scroll-to-visible step, so a plain tap() fails on them.
     private func press(_ element: XCUIElement) {
         XCTAssertTrue(element.waitForExistence(timeout: 5))
         element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
@@ -35,7 +35,7 @@ final class WriterTouchUITests: XCTestCase {
             if !key.exists { key = keys.keys[name.uppercased()] }
             if !key.exists { key = keys.keys[name.lowercased()] }
             XCTAssertTrue(key.waitForExistence(timeout: 2), "no key for \(name)")
-            key.tap()
+            press(key)
         }
     }
 
@@ -59,7 +59,7 @@ final class WriterTouchUITests: XCTestCase {
         typeOnKeyboard("Hello world")
         wait(document, "value CONTAINS[c] 'hello world'")
 
-        bold.tap()
+        press(bold)
         wait(bold, "selected == true")
 
         press(app.buttons["edit"])
