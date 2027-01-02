@@ -4,6 +4,8 @@ name: shells
 # its self-test), the shells' shared .NET logic on Linux too, and the Android app (its shell
 # logic tested on the JVM, then the app built and driven on an emulator).
 on:
+  # Runs from the Actions tab too, to rebuild without a change.
+  workflow_dispatch:
   push:
     paths: ["rust/**", ".github/workflows/shells.yml"]
   pull_request:

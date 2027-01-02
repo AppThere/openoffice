@@ -2,10 +2,16 @@ name: apple
 
 # The SwiftUI apps for the Mac, iPad and iPhone over rso-ffi: the shared Swift logic's tests,
 # the Mac app built, and the iPhone app built and driven by its UI tests on a simulator.
-# Kept apart from shells.yml because GitHub's macOS runners haven't been picking up this
-# repository's jobs (see macos-probe.yml); this workflow waits without holding the others up.
+# Kept apart from shells.yml so a wait for a macOS runner doesn't hold the others up. It runs on
+# the Intel image: GitHub's arm64 macOS runners are short of capacity and dropped this job after
+# waiting, while the Intel ones (which rust.yml also uses) pick it up. The Rust library is built
+# for both architectures either way.
 on:
+  # Runs from the Actions tab too, to rebuild without a change.
+  workflow_dispatch:
+  # On trunk only: a pull request's own run covers its branch, so each push needs one Mac, not two.
   push:
+    branches: [trunk]
     paths: ["rust/**", ".github/workflows/apple.yml"]
   pull_request:
     paths: ["rust/**", ".github/workflows/apple.yml"]
@@ -20,7 +26,7 @@ defaults:
 
 jobs:
   apple:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
@@ -31,6 +37,8 @@ jobs:
         with:
           workspaces: rust
           key: apple
+          # Keep the Rust build when a later Swift step fails, so the next run starts from it.
+          cache-on-failure: true
       - name: Build rso_ffi for Apple platforms
         run: ./build-ffi.sh debug
       - name: Test the shared Swift logic
@@ -39,15 +47,53 @@ jobs:
       - run: xcodegen generate
       - name: Build the Mac app
         run: xcodebuild -project AppThereWriter.xcodeproj -scheme WriterMac -destination 'platform=macOS' build CODE_SIGNING_ALLOWED=NO
-      - name: Drive the iPhone app on a simulator
+      # A fresh simulator shows a "slide to type" introduction over the keyboard the first time it
+      # opens, and the keyboard takes no taps until it's dismissed. Mark it seen before the tests.
+      - name: Start the simulator with the keyboard introduction already seen
         run: |
-          xcodebuild -project AppThereWriter.xcodeproj -scheme WriterTouch \
-            -destination 'platform=iOS Simulator,name=iPhone 16' \
-            -resultBundlePath build/WriterTouch.xcresult test CODE_SIGNING_ALLOWED=NO
+          xcrun simctl boot 'iPhone 16' || true
+          xcrun simctl bootstatus 'iPhone 16' -b
+          for key in DidShowContinuousPathIntroduction DidShowGestureKeyboardIntroduction \
+                     KeyboardDidShowProductivityTutorial UIKeyboardDidShowInternationalInfoIntroduction; do
+            xcrun simctl spawn 'iPhone 16' defaults write com.apple.Preferences "$key" -bool true
+          done
+          xcrun simctl spawn 'iPhone 16' defaults write com.apple.keyboard.ContinuousPath EnableContinuousPath -bool false || true
+
+      - name: Drive the iPhone app on a simulator
+        # The slow Intel simulator sometimes fails to start the test runner at all ("Timed out
+        # waiting for AX loaded notification"). That one error gets a second try; a failing test
+        # never does.
+        run: |
+          dest='platform=iOS Simulator,name=iPhone 16'
+          mkdir -p build
+          xcodebuild -project AppThereWriter.xcodeproj -scheme WriterTouch -destination "$dest" \
+            build-for-testing CODE_SIGNING_ALLOWED=NO
+          for try in 1 2; do
+            set +e
+            xcodebuild -project AppThereWriter.xcodeproj -scheme WriterTouch -destination "$dest" \
+              -resultBundlePath "build/WriterTouch-$try.xcresult" test-without-building \
+              CODE_SIGNING_ALLOWED=NO 2>&1 | tee "build/test-$try.log"
+            status=${PIPESTATUS[0]}
+            set -e
+            [ "$status" -eq 0 ] && exit 0
+            grep -q "failed to initialize for UI testing" "build/test-$try.log" || exit "$status"
+            echo "::warning::The test runner didn't start on try $try; trying once more."
+          done
+          exit 1
+      - name: Show what the keyboard sent, if the screen tests failed
+        if: failure()
+        # The test run shuts the simulator down; its log survives, so boot it again to read it.
+        run: |
+          xcrun simctl boot 'iPhone 16' || true
+          xcrun simctl bootstatus 'iPhone 16' || true
+          xcrun simctl spawn 'iPhone 16' log show --last 60m --style compact \
+            --predicate 'subsystem == "org.appthere.rso.writer"' || true
       - name: Build for iPhone and iPad devices
+        # Built even when a screen test fails, so one run reports both.
+        if: ${{ !cancelled() }}
         run: xcodebuild -project AppThereWriter.xcodeproj -scheme WriterTouch -destination 'generic/platform=iOS' build CODE_SIGNING_ALLOWED=NO
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: WriterTouch-results
-          path: rust/apps/apple/build/WriterTouch.xcresult
+          path: rust/apps/apple/build/WriterTouch-*.xcresult

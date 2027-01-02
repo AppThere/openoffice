@@ -3,6 +3,7 @@ import RsoFfi
 import RsoShell
 import SwiftUI
 import UIKit
+import os
 
 /// A place in the caret's paragraph, in UTF-16 units: the text the keyboard sees.
 final class ParagraphPosition: UITextPosition {
@@ -27,6 +28,8 @@ final class ParagraphRange: UITextRange {
 /// (keep the finger down to extend it), the handles drag the selection's ends, and the keyboard
 /// types through UITextInput, so autocorrect, dictation and Japanese input work.
 final class PagesView: UIView, UITextInput {
+    /// What the keyboard sends, by length only; CI prints it when the screen tests fail.
+    private static let log = Logger(subsystem: "org.appthere.rso.writer", category: "keyboard")
     var session: WriterSession?
     var onCommand: (String) -> Void = { _ in }
     var editing = false { didSet { setNeedsDisplay() } }
@@ -47,6 +50,20 @@ final class PagesView: UIView, UITextInput {
     required init?(coder: NSCoder) { fatalError("not from a storyboard") }
 
     override var canBecomeFirstResponder: Bool { editing }
+
+    @discardableResult
+    override func becomeFirstResponder() -> Bool {
+        let became = super.becomeFirstResponder()
+        Self.log.notice("becomeFirstResponder: \(became), document \(self.document != nil)")
+        return became
+    }
+
+    @discardableResult
+    override func resignFirstResponder() -> Bool {
+        let resigned = super.resignFirstResponder()
+        Self.log.notice("resignFirstResponder: \(resigned)")
+        return resigned
+    }
     override var inputAccessoryView: UIView? { accessory }
 
     func toDocument(_ p: CGPoint) -> CGPoint { CGPoint(x: p.x + origin.x, y: p.y + origin.y) }
@@ -118,18 +135,22 @@ final class PagesView: UIView, UITextInput {
     var hasText: Bool { true }
 
     func insertText(_ text: String) {
-        guard let doc = document else { return }
+        guard let doc = document else {
+            Self.log.notice("insertText(\(text.count)) with no document")
+            return
+        }
         doc.setPreedit(text: "", cursor: 0)
         // The keyboard sends Return as a newline; the document takes it as the Enter key.
-        if text == "\n" {
-            handle(doc.key(key: KeyEvent(name: "Enter", ctrl: false, shift: false, alt: false)))
-        } else {
-            handle(doc.commit(text: text))
-        }
+        let outcome = text == "\n"
+            ? doc.key(key: KeyEvent(name: "Enter", ctrl: false, shift: false, alt: false))
+            : doc.commit(text: text)
+        Self.log.notice("insertText(\(text.count)): \(String(describing: outcome), privacy: .public), paragraph now \(doc.surrounding()?.text.count ?? -1)")
+        handle(outcome)
         (superview as? DocumentScrollView)?.scrollToCaret()
     }
 
     func deleteBackward() {
+        Self.log.notice("deleteBackward")
         handle(document?.key(key: KeyEvent(name: "Backspace", ctrl: false, shift: false, alt: false)))
     }
 
@@ -151,6 +172,7 @@ final class PagesView: UIView, UITextInput {
     }
 
     func replace(_ range: UITextRange, withText text: String) {
+        Self.log.notice("replace(\(text.count))")
         guard let doc = document, let r = range as? ParagraphRange else { return }
         _ = doc.selectSurrounding(anchor: UInt32(r.lo.offset), cursor: UInt32(r.hi.offset))
         handle(doc.commit(text: text))
@@ -177,6 +199,7 @@ final class PagesView: UIView, UITextInput {
     var markedTextStyle: [NSAttributedString.Key: Any]?
 
     func setMarkedText(_ markedText: String?, selectedRange: NSRange) {
+        Self.log.notice("setMarkedText(\(markedText?.count ?? 0))")
         document?.setPreedit(text: markedText ?? "", cursor: UInt32(max(0, selectedRange.location)))
         seen = document?.surrounding()
         setNeedsDisplay()
@@ -288,14 +311,14 @@ final class PagesView: UIView, UITextInput {
 }
 
 /// Scrolls the pages and passes them touches: they draw only what's visible, at the offset.
-final class DocumentScrollView: UIScrollView {
+public final class DocumentScrollView: UIScrollView {
     let pagesView = PagesView(frame: .zero)
     private var drag: Drag = .none
     private var handlePan: UIPanGestureRecognizer!
     private enum Drag { case none, select, start, end }
     private var lastWidth: CGFloat = 0
 
-    override init(frame: CGRect) {
+    override public init(frame: CGRect) {
         super.init(frame: frame)
         backgroundColor = .systemGray5
         addSubview(pagesView)
@@ -313,11 +336,11 @@ final class DocumentScrollView: UIScrollView {
         panGestureRecognizer.require(toFail: handle)
     }
 
-    required init?(coder: NSCoder) { fatalError("not from a storyboard") }
+    public required init?(coder: NSCoder) { fatalError("not from a storyboard") }
 
     private var doc: Document? { pagesView.document }
 
-    override func layoutSubviews() {
+    override public func layoutSubviews() {
         super.layoutSubviews()
         if bounds.width != lastWidth, let doc {
             lastWidth = bounds.width
@@ -379,7 +402,7 @@ final class DocumentScrollView: UIScrollView {
         return near(ends.1) ? .end : near(ends.0) ? .start : .none
     }
 
-    override func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+    override public func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
         guard g === handlePan else { return super.gestureRecognizerShouldBegin(g) }
         drag = grabbed(g.location(in: pagesView))
         return drag != .none
@@ -453,6 +476,8 @@ public struct DocumentCanvas: UIViewRepresentable {
 public struct MobileBar: View {
     @ObservedObject var model: WriterModel
     private let tools = mobileToolbar().tools
+
+    public init(model: WriterModel) { self.model = model }
 
     public var body: some View {
         ToolRow(tools: tools, state: model.state, invoke: model.invoke)

@@ -1,6 +1,8 @@
 name: rust
 
 on:
+  # Runs from the Actions tab too, to rebuild without a change.
+  workflow_dispatch:
   push:
     paths: ["rust/**", ".github/workflows/rust.yml"]
   pull_request:

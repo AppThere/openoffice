@@ -194,8 +194,8 @@ final class MacDocumentView: NSView, NSTextInputClient {
 }
 
 /// The scroll view that tells the pages its size, so they lay out for the window's width.
-final class DocumentScrollView: NSScrollView {
-    override func tile() {
+public final class DocumentScrollView: NSScrollView {
+    override public func tile() {
         super.tile()
         (documentView as? MacDocumentView)?.viewportChanged(contentSize)
     }
